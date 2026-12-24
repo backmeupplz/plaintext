@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Trình quản lý mật khẩu dòng lệnh", "item": "https://getplaintext.org/vi/docs/cli/"}], "inLanguage": "vi"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Nạp bí mật vào lệnh và mẫu bằng Plaintext CLI", "description": "Chạy lệnh với thay thế biến môi trường pt://, xuất tệp cấu hình 0600 từ mẫu, che đầu ra ngoài TTY và áp dụng vai trò see so với use, thử nghiệm ngày 2026-12-24 với Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/vi/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "vi"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Chuyển đến nội dung</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; dòng lệnh</p>
     <h1 data-calm>Trình quản lý mật khẩu dòng lệnh (CLI) cho terminal, script và CI</h1>
-    <p data-calm>Công cụ dòng lệnh bao quát mọi thứ từ đăng ký và chia sẻ kho đến tác nhân và nhập dữ liệu, và giữ khóa bí mật cùng phiên của bạn trong chuỗi khóa của hệ điều hành. Script và tác vụ CI có khóa tác nhân riêng thay vì dùng phiên của bạn.</p>
+    <p data-calm>Dòng lệnh Plaintext nạp bí mật vào lệnh và mẫu cấu hình từ các tham chiếu <code>pt://</code> mà không đưa giá trị thô vào lịch sử shell hay tham số tiến trình, đồng thời lưu khóa bí mật cùng phiên của bạn trong chuỗi khóa của hệ điều hành. Thử nghiệm ngày 2026-12-24 với Plaintext v0.1.16, <code>plaintext run --env-file</code> giải quyết bốn tham chiếu trong trung vị 22.9 ms, còn <code>plaintext inject</code> xuất tệp cấu hình quyền <code>0600</code> trong trung vị 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Trên máy chủ hoặc trong CI, hãy chạy lệnh này với <a href="/vi/docs/agents/">khóa tác nhân</a> và <code>--approve never</code>. Khi đó, lệnh chỉ cung cấp các khóa trong những kho mà tác nhân đó được phép dùng bí mật, và mỗi chữ ký đều hiện trong hoạt động của tác nhân.</p>
+
+<h2 id="run-inject">Nạp bí mật vào lệnh và mẫu cấu hình</h2>
+<p>Thay vì xuất mật khẩu thô vào lịch sử shell hoặc truyền làm tham số lệnh mà người dùng cục bộ khác có thể thấy qua <code>ps</code>, hãy lưu tham chiếu <code>pt://Vault/Item/field</code> trong tệp env hoặc tệp mẫu rồi để <code>plaintext run</code> hoặc <code>plaintext inject</code> giải quyết lúc chạy.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Thử nghiệm ngày 2026-12-24 với Plaintext v0.1.16 trên Linux x86_64 (tệp nhị phân musl tĩnh <code>plaintext-server</code> và <code>plaintext</code>, đã xác minh checksum) trên máy chủ cục bộ chứa kho <code>Deploy</code> với một thông tin đăng nhập (<code>Prod DB</code>: tên người dùng, mật khẩu, trường ẩn tùy chỉnh <code>API Token</code> và mã <code>totp</code> 6 chữ số trực tiếp), được truy cập bởi hai tác nhân: <code>ci-runner</code> (<code>Deploy:use</code>) và <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">kiểm tra</th><th scope="col">đo được (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 tham chiếu, /bin/true)</th><td>trung vị 22.9 ms (5 lần chạy)</td></tr>
+<tr><th scope="row">run trực tiếp / --env-file (Python)</th><td>trung vị 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">Che đầu ra ngoài TTY</th><td>68.2 ms (5 định dạng, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (đầu ra nguyên vẹn)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>trung vị 45.9 ms (quyền 0600)</td></tr>
+<tr><th scope="row">inject từ stdin sang stdout</th><td>15.9 ms (khớp chính xác)</td></tr>
+<tr><th scope="row">read với tác nhân :use / :see</th><td>12.4 ms (mã thoát 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> đã giải quyết đủ cả bốn tham chiếu từ biến môi trường trực tiếp (trung vị 62.4 ms với Python) lẫn từ <code>--env-file app.env</code> (trung vị 52.6 ms với Python, trung vị 22.9 ms với <code>/bin/true</code>), giữ nguyên các biến thường như <code>APP_ENV=staging</code>, loại bỏ <code>PLAINTEXT_AGENT_KEY</code> khỏi môi trường tiến trình con và không để bí mật thô lọt vào <code>/proc/self/cmdline</code>. Bất cứ khi nào stdout hoặc stderr không phải thiết bị đầu cuối (pipe, tệp, nhật ký CI hoặc shell tác nhân), <code>plaintext run</code> thay mọi bí mật đã giải quyết dài từ 4 ký tự trở lên bằng <code>[secret]</code>: trong thử nghiệm, dạng văn bản thuần, base64, HTTP Basic (<code>username:password</code>), mã hóa phần trăm, thoát ký tự JSON và stderr đều in ra <code>[secret]</code> mà không rò rỉ byte thô nào, trong khi <code>--no-masking</code> giữ nguyên đầu ra chính xác cho luồng nhị phân hoặc bản sao lưu cơ sở dữ liệu.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> điền cả bốn vị trí <code>{{ pt://… }}</code> (119 byte) và ghi tệp nguyên tử qua tệp tạm với quyền <code>0600</code> trong trung vị 45.9 ms qua năm lần chạy, đồng thời truyền stdin sang stdout trong 15.9 ms. Ranh giới vai trò được giữ vững ở <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) bị từ chối trong 12.4 ms với mã thoát 1 vì chỉ được dùng mà không được xem bí mật, còn <code>audit-reader</code> (<code>Deploy:see</code>) in ra bí mật trong 16.7 ms. <code>plaintext vault audit Deploy</code> và <code>plaintext agent activity</code> ghi nhận từng lượt gọi <code>plaintext run</code>, <code>plaintext inject</code> và <code>plaintext read</code> thành công theo tác nhân và mục (các lượt lặp lại trong vòng một phút chỉ hiện một lần). Không chạy trong thử nghiệm này: bỏ qua che giấu trên TTY tương tác, giữ stdout của tiến trình nền và chuỗi khóa hệ điều hành macOS hoặc Windows (thiết lập chủ sở hữu trên Linux dùng <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Việc che giấu ngăn sự cố vô ý và không phải là bức tường: một lệnh có thể biến đổi bí mật trước khi in ra, và <code>plaintext inject</code> ghi ra giá trị nguyên trạng, kể cả với tác nhân chỉ được phép dùng chúng. Ranh giới thực sự là tác nhân mở được những kho nào, vì vậy <a href="/vi/docs/agents/">chỉ cấp cho mỗi tác nhân những kho mà nó cần</a>.</p>
 
 <h2 id="secrets">Giữ bí mật ngoài tham số dòng lệnh</h2>
 <p><code>--password</code>, <code>--totp</code> và <code>--concealed LABEL</code> khi không kèm giá trị sẽ hỏi bí mật, hoặc khi stdin được nối ống (pipe), đọc mỗi tham số một dòng theo đúng thứ tự đó, vì những người dùng khác trên máy tính có thể thấy tham số của một lệnh.</p>

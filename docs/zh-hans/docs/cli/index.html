@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "命令行密码管理器", "item": "https://getplaintext.org/zh-hans/docs/cli/"}], "inLanguage": "zh-Hans"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "使用 Plaintext CLI 向命令和模板注入机密", "description": "使用 pt:// 环境变量替换运行命令、从模板生成 0600 配置文件、屏蔽非 TTY 输出并执行 see 与 use 角色限制，已于 2026-12-24 使用 Plaintext v0.1.16 实测。", "dateModified": "2026-12-24", "url": "https://getplaintext.org/zh-hans/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hans"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 命令行</p>
     <h1 data-calm>适用于终端、脚本和 CI 的命令行密码管理器</h1>
-    <p data-calm>命令行从注册、共享保险库到智能体和导入，无所不包；它会把你的秘密密钥和会话保存在操作系统的钥匙串中。脚本和 CI 任务使用它们自己的智能体密钥，而不是你的会话。</p>
+    <p data-calm>Plaintext 命令行通过 <code>pt://</code> 引用向命令和配置模板注入机密，不会把原始值留在 shell 历史记录或进程参数中，并将你的秘密密钥和会话保存在操作系统钥匙串里。2026-12-24 使用 Plaintext v0.1.16 实测，<code>plaintext run --env-file</code> 解析四个引用的中位数耗时为 22.9 ms，而 <code>plaintext inject</code> 渲染 <code>0600</code> 权限配置文件的中位数耗时为 45.9 ms。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>在服务器上或 CI 中，请使用<a href="/zh-hans/docs/agents/">智能体密钥</a>和 <code>--approve never</code> 运行它。这样，它只提供该智能体有权使用机密信息的那些保险库中的密钥，并且每次签名都会显示在该智能体的活动中。</p>
+
+<h2 id="run-inject">向命令和模板注入机密</h2>
+<p>与其把明文密码导出到 shell 历史记录或作为其他本地用户在 <code>ps</code> 中可见的命令参数传入，不如把 <code>pt://Vault/Item/field</code> 引用写在 env 文件或模板里，让 <code>plaintext run</code> 或 <code>plaintext inject</code> 在运行时解析。</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>于 2026-12-24 在 Linux x86_64 上使用 Plaintext v0.1.16（静态 musl 二进制文件 <code>plaintext-server</code> 和 <code>plaintext</code>，已校验哈希）连接本地服务器测试；服务器中的 <code>Deploy</code> 保险库含一条登录信息（<code>Prod DB</code>：用户名、密码、自定义隐藏字段 <code>API Token</code> 与实时 6 位 <code>totp</code>），由两个智能体访问：<code>ci-runner</code>（<code>Deploy:use</code>）和 <code>audit-reader</code>（<code>Deploy:see</code>）。</p>
+<table>
+<thead><tr><th scope="col">测试项</th><th scope="col">实测结果 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file（4 个引用，/bin/true）</th><td>中位数 22.9 ms（5 次运行）</td></tr>
+<tr><th scope="row">run 内联 / --env-file（Python）</th><td>中位数 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">非 TTY 输出屏蔽</th><td>68.2 ms（5 种编码，stderr）</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms（原样输出）</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>中位数 45.9 ms（权限 0600）</td></tr>
+<tr><th scope="row">inject stdin 到 stdout</th><td>15.9 ms（完全一致）</td></tr>
+<tr><th scope="row">:use / :see 智能体执行 read</th><td>12.4 ms（退出码 1）/ 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> 从内联环境变量（配合 Python 中位数 62.4 ms）和 <code>--env-file app.env</code>（配合 Python 中位数 52.6 ms，配合 <code>/bin/true</code> 中位数 22.9 ms）都完整解析了全部四个引用，原样透传 <code>APP_ENV=staging</code> 等普通变量，同时从子进程环境中移除 <code>PLAINTEXT_AGENT_KEY</code> 并确保原始机密不出现在 <code>/proc/self/cmdline</code> 中。只要 stdout 或 stderr 不是终端（管道、文件、CI 日志或智能体 shell），<code>plaintext run</code> 就会将每个长度不少于 4 个字符的已解析机密替换为 <code>[secret]</code>：测试中明文、base64、HTTP Basic（<code>username:password</code>）、百分号编码、JSON 转义以及 stderr 输出全部打印为 <code>[secret]</code>，零原始字节泄露；而 <code>--no-masking</code> 可为二进制流或数据库导出保留精确输出。</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> 渲染了全部四个 <code>{{ pt://… }}</code> 占位符（119 字节），五次运行中位数 45.9 ms，并通过 <code>0600</code> 权限的临时文件原子写入目标文件；stdin 到 stdout 管道耗时 15.9 ms。<code>plaintext read</code> 严格执行了角色边界：<code>ci-runner</code>（<code>Deploy:use</code>）因只能使用而不能查看机密，在 12.4 ms 内以退出码 1 被拒绝；<code>audit-reader</code>（<code>Deploy:see</code>）则在 16.7 ms 内打印了机密。<code>plaintext vault audit Deploy</code> 与 <code>plaintext agent activity</code> 按智能体和项目记录了每次成功的 <code>plaintext run</code>、<code>plaintext inject</code> 和 <code>plaintext read</code> 调用（一分钟内的重复调用只显示一次）。本次未测项：交互式 TTY 不屏蔽行为、后台进程保持 stdout 打开以及 macOS 或 Windows 系统钥匙串（Linux 所有者环境使用了 <code>PLAINTEXT_KEYCHAIN=file</code>）。</p>
+<p>屏蔽能防止意外，但不是一堵墙：命令可以在打印之前改变机密的形式，而 <code>plaintext inject</code> 会原样写出这些值，即使智能体只有使用权限也是如此。真正的边界在于智能体能打开哪些保险库，所以<a href="/zh-hans/docs/agents/">只给每个智能体它需要的保险库</a>。</p>
 
 <h2 id="secrets">不让机密出现在命令参数中</h2>
 <p><code>--password</code>、<code>--totp</code> 和 <code>--concealed LABEL</code> 不带值时会提示你输入机密；当 stdin 来自管道时，则按此顺序各读取一行，因为这台电脑的其他用户可以看到命令的参数。</p>

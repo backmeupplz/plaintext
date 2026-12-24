@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Menedżer haseł w wierszu poleceń", "item": "https://getplaintext.org/pl/docs/cli/"}], "inLanguage": "pl"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Wstrzykuj sekrety do poleceń i szablonów za pomocą CLI Plaintext", "description": "Uruchamiaj polecenia z podstawianiem środowiska pt://, generuj pliki konfiguracyjne 0600 z szablonów, maskuj wyjście poza TTY i egzekwuj role see oraz use — przetestowano 2026-12-24 na Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/pl/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pl"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Przejdź do treści</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; wiersz poleceń</p>
     <h1 data-calm>Menedżer haseł w wierszu poleceń: do terminala, skryptów i CI</h1>
-    <p data-calm>Wiersz poleceń obejmuje wszystko, od rejestracji i udostępniania sejfów po agentów i import, a tajny klucz i sesję przechowuje w pęku kluczy systemu operacyjnego. Skrypty i zadania CI dostają własny klucz agenta zamiast Twojej sesji.</p>
+    <p data-calm>Wiersz poleceń Plaintext wstrzykuje sekrety do poleceń i szablonów konfiguracji z odwołań <code>pt://</code> bez zapisywania jawnych wartości w historii powłoki ani w argumentach procesów, a tajny klucz i sesję przechowuje w pęku kluczy systemu operacyjnego. W teście z 2026-12-24 na Plaintext v0.1.16 polecenie <code>plaintext run --env-file</code> rozwiązało cztery odwołania z medianą 22.9 ms, a <code>plaintext inject</code> wyrenderowało plik konfiguracji <code>0600</code> z medianą 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Na serwerze lub w CI uruchom je z <a href="/pl/docs/agents/">kluczem agenta</a> i <code>--approve never</code>. Oferuje wtedy tylko klucze z sejfów, w których ten agent może używać sekretów, a każdy podpis pojawia się w aktywności agenta.</p>
+
+<h2 id="run-inject">Wstrzykiwanie sekretów do poleceń i szablonów</h2>
+<p>Zamiast eksportować jawne hasła do historii powłoki lub przekazywać je jako argumenty poleceń widoczne dla innych użytkowników lokalnych w <code>ps</code>, przechowuj odwołania <code>pt://Vault/Item/field</code> w pliku env albo w szablonie i pozwól <code>plaintext run</code> lub <code>plaintext inject</code> rozwiązać je w czasie uruchomienia.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Przetestowano 2026-12-24 na Plaintext v0.1.16 pod Linux x86_64 (statyczne binaria musl <code>plaintext-server</code> i <code>plaintext</code>, zweryfikowane sumy kontrolne) na lokalnym serwerze z sejfem <code>Deploy</code> i jednymi danymi logowania (<code>Prod DB</code>: nazwa użytkownika, hasło, własne ukryte pole <code>API Token</code> oraz bieżący 6-cyfrowy <code>totp</code>), do którego dostęp mają dwaj agenci: <code>ci-runner</code> (<code>Deploy:use</code>) i <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">sprawdzenie</th><th scope="col">zmierzone (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 ref., /bin/true)</th><td>mediana 22.9 ms (5 prób)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>mediana 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">Maskowanie wyjścia poza TTY</th><td>68.2 ms (5 kodowań, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (dokładne wyjście)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>mediana 45.9 ms (tryb 0600)</td></tr>
+<tr><th scope="row">inject z stdin na stdout</th><td>15.9 ms (dokładne dopasowanie)</td></tr>
+<tr><th scope="row">read z agentem :use / :see</th><td>12.4 ms (kod 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> rozwiązało wszystkie cztery odwołania zarówno ze zmiennych środowiskowych podanych wprost (mediana 62.4 ms z Pythonem), jak i z <code>--env-file app.env</code> (mediana 52.6 ms z Pythonem, mediana 22.9 ms z <code>/bin/true</code>), przepuszczając zwykłe zmienne takie jak <code>APP_ENV=staging</code> bez zmian, usuwając <code>PLAINTEXT_AGENT_KEY</code> ze środowiska procesu potomnego i trzymając jawne sekrety z dala od <code>/proc/self/cmdline</code>. Zawsze gdy stdout lub stderr nie jest terminalem (potok, plik, log CI lub powłoka agenta), <code>plaintext run</code> zastępuje każdy rozwiązany sekret o długości co najmniej 4 znaków ciągiem <code>[secret]</code>: w teście wystąpienia jawne, base64, HTTP Basic (<code>username:password</code>), kodowane procentowo, z ucieczkami JSON i na stderr zostały wypisane jako <code>[secret]</code> bez wycieku ani jednego bajtu, a <code>--no-masking</code> zachowało dokładne wyjście dla strumieni binarnych i zrzutów baz danych.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> wypełniło wszystkie cztery znaczniki <code>{{ pt://… }}</code> (119 bajtów) i zapisało plik atomowo przez plik tymczasowy z uprawnieniami <code>0600</code> z medianą 45.9 ms w pięciu próbach, a przesłanie z stdin na stdout zajęło 15.9 ms. Granice ról zadziałały przy <code>plaintext read</code>: agent <code>ci-runner</code> (<code>Deploy:use</code>) został odrzucony w 12.4 ms z kodem wyjścia 1, ponieważ może używać sekretów bez ich podglądu, natomiast <code>audit-reader</code> (<code>Deploy:see</code>) wypisał sekret w 16.7 ms. <code>plaintext vault audit Deploy</code> i <code>plaintext agent activity</code> zapisały każde udane wywołanie <code>plaintext run</code>, <code>plaintext inject</code> oraz <code>plaintext read</code> według agenta i elementu (powtórzenia w ciągu minuty pojawiają się raz). Pominięto w tym teście: brak maskowania w interaktywnym TTY, utrzymywanie stdout przez procesy w tle oraz pęki kluczy macOS i Windows (konfiguracja właściciela na Linuksie użyła <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Maskowanie zapobiega wypadkom i nie jest murem: polecenie może przekształcić sekret, zanim go wypisze, a <code>plaintext inject</code> zapisuje wartości bez zmian, nawet dla agenta, który może ich tylko używać. Prawdziwą granicą jest to, które sejfy agent może otworzyć, więc <a href="/pl/docs/agents/">daj każdemu agentowi tylko te sejfy, których potrzebuje</a>.</p>
 
 <h2 id="secrets">Sekrety poza argumentami polecenia</h2>
 <p><code>--password</code>, <code>--totp</code> i <code>--concealed LABEL</code> podane bez wartości proszą o sekret, a gdy dane przychodzą potokiem na stdin, odczytują po jednym wierszu w tej kolejności, bo inni użytkownicy komputera widzą argumenty polecenia.</p>

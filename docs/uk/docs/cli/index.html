@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Документація", "item": "https://getplaintext.org/uk/docs/"}, {"@type": "ListItem", "position": 3, "name": "Менеджер паролів для командного рядка", "item": "https://getplaintext.org/uk/docs/cli/"}], "inLanguage": "uk"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Підстановка секретів у команди й шаблони за допомогою CLI Plaintext", "description": "Запуск команд із підстановкою середовища pt://, рендеринг конфігів 0600 із шаблонів, маскування виводу поза TTY і дотримання ролей see та use — перевірено 2026-12-24 на Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/uk/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "uk"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Перейти до вмісту</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>документація</b> &middot; командний рядок</p>
     <h1 data-calm>Менеджер паролів для командного рядка: термінал, скрипти й CI</h1>
-    <p data-calm>Командний рядок уміє все, від реєстрації та надання доступу до сейфів до агентів та імпорту, а ваш секретний ключ і сеанс зберігає в системному сховищі ключів. Скрипти й завдання CI отримують власний ключ агента, а не ваш сеанс.</p>
+    <p data-calm>Командний рядок Plaintext підставляє секрети в команди й шаблони конфігурації за посиланнями <code>pt://</code>, не залишаючи відкриті значення в історії оболонки чи аргументах процесів, і зберігає ваш секретний ключ і сеанс в системному сховищі ключів. У тесті 2026-12-24 на Plaintext v0.1.16 команда <code>plaintext run --env-file</code> розв’язала чотири посилання з медіаною 22.9 ms, а <code>plaintext inject</code> згенерувала конфіг із правами <code>0600</code> з медіаною 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="Документація">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>На сервері або в CI запускайте її з <a href="/uk/docs/agents/">ключем агента</a> і <code>--approve never</code>. Тоді вона пропонує лише ключі з тих сейфів, де цьому агенту дозволено використовувати секрети, а кожен підпис видно в активності агента.</p>
+
+<h2 id="run-inject">Підстановка секретів у команди й шаблони</h2>
+<p>Замість експорту відкритих паролів в історію оболонки чи передавання їх аргументами, які інші локальні користувачі бачать у <code>ps</code>, зберігайте посилання <code>pt://Vault/Item/field</code> в env-файлі або шаблоні та дозвольте <code>plaintext run</code> чи <code>plaintext inject</code> розв’язувати їх під час запуску.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Перевірено 2026-12-24 на Plaintext v0.1.16 під Linux x86_64 (статичні musl-бінарники <code>plaintext-server</code> і <code>plaintext</code>, контрольні суми перевірено) на локальному сервері із сейфом <code>Deploy</code> та одним логіном (<code>Prod DB</code>: ім’я користувача, пароль, власне приховане поле <code>API Token</code> і чинний 6-значний <code>totp</code>), до якого звертаються два агенти: <code>ci-runner</code> (<code>Deploy:use</code>) та <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">перевірка</th><th scope="col">виміряно (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 посилання, /bin/true)</th><td>медіана 22.9 ms (5 запусків)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>медіана 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">Маскування виводу поза TTY</th><td>68.2 ms (5 кодувань, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (точний вивід)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>медіана 45.9 ms (права 0600)</td></tr>
+<tr><th scope="row">inject зі stdin у stdout</th><td>15.9 ms (точний збіг)</td></tr>
+<tr><th scope="row">read з агентом :use / :see</th><td>12.4 ms (код 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> розв’язала всі чотири посилання як із вбудованих змінних середовища (медіана 62.4 ms із Python), так і з <code>--env-file app.env</code> (медіана 52.6 ms із Python, медіана 22.9 ms із <code>/bin/true</code>), передала звичайні змінні на кшталт <code>APP_ENV=staging</code> без змін, видалила <code>PLAINTEXT_AGENT_KEY</code> із дочірнього середовища та не допустила відкриті секрети в <code>/proc/self/cmdline</code>. Щоразу, коли stdout або stderr не є терміналом (конвеєр, файл, журнал CI чи оболонка агента), <code>plaintext run</code> замінює кожен розв’язаний секрет завдовжки щонайменше 4 символи на <code>[secret]</code>: у тесті відкритий текст, base64, HTTP Basic (<code>username:password</code>), відсоткове кодування, JSON-екранування та stderr надрукувалися як <code>[secret]</code> без витоку жодного відкритого байта, а <code>--no-masking</code> зберіг точний вивід для бінарних потоків чи дампів баз даних.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> заповнила всі чотири підстановки <code>{{ pt://… }}</code> (119 байтів) й атомарно записала файл через тимчасовий файл із правами <code>0600</code> з медіаною 45.9 ms у п’яти запусках, а конвеєр зі stdin у stdout спрацював за 15.9 ms. Межі ролей спрацювали в <code>plaintext read</code>: агенту <code>ci-runner</code> (<code>Deploy:use</code>) відмовили за 12.4 ms із кодом виходу 1, бо він може використовувати секрети без перегляду, тоді як <code>audit-reader</code> (<code>Deploy:see</code>) вивів секрет за 16.7 ms. <code>plaintext vault audit Deploy</code> і <code>plaintext agent activity</code> зафіксували кожен успішний виклик <code>plaintext run</code>, <code>plaintext inject</code> та <code>plaintext read</code> за агентом і записом (повтори протягом хвилини показано один раз). У цьому тесті не запускалося: вимкнення маскування в інтерактивному TTY, утримання stdout фоновими процесами та системні сховища ключів macOS або Windows (налаштування власника в Linux використовувало <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Маскування запобігає випадковостям і не є стіною: команда може перетворити секрет перед виведенням, а <code>plaintext inject</code> записує значення як є, навіть для агента, якому дозволено лише використовувати їх. Справжня межа — це те, які сейфи агент може відкрити, тож <a href="/uk/docs/agents/">давайте кожному агентові лише потрібні йому сейфи</a>.</p>
 
 <h2 id="secrets">Секрети поза аргументами команд</h2>
 <p><code>--password</code>, <code>--totp</code> і <code>--concealed LABEL</code> без значення запитують секрет або, коли stdin передається через канал, читають по одному рядку в тому самому порядку, бо інші користувачі комп’ютера можуть бачити аргументи команди.</p>

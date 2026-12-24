@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "コマンドラインのパスワードマネージャー", "item": "https://getplaintext.org/ja/docs/cli/"}], "inLanguage": "ja"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext CLIでコマンドとテンプレートにシークレットを注入する", "description": "pt://環境変数置換でのコマンド実行、テンプレートからの0600設定ファイル生成、非TTY出力のマスキング、seeとuseのロール制御を2026-12-24にPlaintext v0.1.16で実測。", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ja/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">コンテンツへスキップ</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; コマンドライン</p>
     <h1 data-calm>ターミナル、スクリプト、CIで使えるコマンドラインのパスワードマネージャー</h1>
-    <p data-calm>コマンドラインは、登録や保管庫の共有からエージェント、インポートまで、すべてに対応しています。シークレットキーとセッションは、OSのキーチェーンに保存します。スクリプトやCIジョブは、本人のセッションの代わりに専用のエージェントキーを使います。</p>
+    <p data-calm>Plaintextのコマンドラインは、生の値をシェル履歴やプロセス引数に残すことなく<code>pt://</code>参照からコマンドや設定テンプレートへシークレットを注入し、シークレットキーとセッションをOSのキーチェーンに保管します。2026-12-24にPlaintext v0.1.16で検証したところ、<code>plaintext run --env-file</code>は4件の参照を中央値22.9 msで解決し、<code>plaintext inject</code>は<code>0600</code>権限の設定ファイルを中央値45.9 msで生成しました。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>サーバーやCIでは、<a href="/ja/docs/agents/">エージェントキー</a>と<code>--approve never</code>を付けて実行します。その場合に提供されるのは、そのエージェントが機密情報を使える保管庫にあるキーだけで、署名は1件ずつエージェントのアクティビティに表示されます。</p>
+
+<h2 id="run-inject">コマンドとテンプレートへのシークレット注入</h2>
+<p>生のパスワードをシェル履歴へエクスポートしたり、他のローカルユーザーから<code>ps</code>で見えるコマンド引数に渡したりする代わりに、<code>pt://Vault/Item/field</code>参照をenvファイルやテンプレートに置き、実行時に<code>plaintext run</code>または<code>plaintext inject</code>で解決します。</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>2026-12-24にLinux x86_64上でPlaintext v0.1.16（静的muslバイナリ<code>plaintext-server</code>と<code>plaintext</code>、チェックサム検証済み）を用い、1件のログイン（<code>Prod DB</code>：ユーザー名、パスワード、カスタムの非表示フィールド<code>API Token</code>、ライブ6桁<code>totp</code>）を入れた<code>Deploy</code>保管庫を持つローカルサーバーに対して、<code>ci-runner</code>（<code>Deploy:use</code>）と<code>audit-reader</code>（<code>Deploy:see</code>）の2エージェントで検証しました。</p>
+<table>
+<thead><tr><th scope="col">検証項目</th><th scope="col">実測値 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4参照、/bin/true)</th><td>中央値 22.9 ms (5回)</td></tr>
+<tr><th scope="row">run インライン / --env-file (Python)</th><td>中央値 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">非TTY出力のマスキング</th><td>68.2 ms (5形式、stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (そのまま出力)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>中央値 45.9 ms (権限 0600)</td></tr>
+<tr><th scope="row">inject stdinからstdout</th><td>15.9 ms (完全一致)</td></tr>
+<tr><th scope="row">:use / :see エージェントでのread</th><td>12.4 ms (終了1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code>はインライン環境変数（Pythonで中央値62.4 ms）と<code>--env-file app.env</code>（Pythonで中央値52.6 ms、<code>/bin/true</code>で中央値22.9 ms）の両方で4件すべての参照を解決し、<code>APP_ENV=staging</code>のような通常変数はそのまま渡しつつ、子プロセスの環境から<code>PLAINTEXT_AGENT_KEY</code>を取り除き、生のシークレットを<code>/proc/self/cmdline</code>に出しませんでした。stdoutやstderrが端末でない場合（パイプ、ファイル、CIログ、エージェントのシェル）、<code>plaintext run</code>は4文字以上の解決済みシークレットをすべて<code>[secret]</code>に置換します。検証では、平文、base64、HTTP Basic（<code>username:password</code>）、パーセントエンコード、JSONエスケープ、stderr出力のすべてが生のバイトを一切漏らさず<code>[secret]</code>と出力され、<code>--no-masking</code>を付けるとバイナリストリームやデータベースダンプ向けに正確な出力が保たれました。</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code>は4件の<code>{{ pt://… }}</code>プレースホルダー（119バイト）を展開し、5回の中央値45.9 msで一時ファイル経由の権限<code>0600</code>ファイルとしてアトミックに書き込み、stdinからstdoutへのパイプは15.9 msで完了しました。<code>plaintext read</code>ではロール境界が機能し、値を閲覧せず使用する権限の<code>ci-runner</code>（<code>Deploy:use</code>）は12.4 msで終了コード1で拒否され、<code>audit-reader</code>（<code>Deploy:see</code>）は16.7 msでシークレットを出力しました。<code>plaintext vault audit Deploy</code>と<code>plaintext agent activity</code>には、<code>plaintext run</code>、<code>plaintext inject</code>、<code>plaintext read</code>の成功した呼び出しがそれぞれエージェントとアイテムごとに記録されました（1分以内の繰り返しは1回だけ表示されます）。今回の検証対象外：対話TTYでのマスク非適用、バックグラウンドプロセスのstdout保持、macOSやWindowsのOSキーチェーン（Linuxのオーナー設定には<code>PLAINTEXT_KEYCHAIN=file</code>を使用）。</p>
+<p>マスキングは事故を防ぐためのもので、壁ではありません。コマンドはシークレットを変形してから出力でき、<code>plaintext inject</code>は、使用だけを許可されたエージェントに対しても値をそのまま書き出します。本当の境界は、エージェントがどの保管庫を開けるかです。<a href="/ja/docs/agents/">各エージェントには必要な保管庫だけを渡してください</a>。</p>
 
 <h2 id="secrets">シークレットを引数に含めない</h2>
 <p><code>--password</code>、<code>--totp</code>、<code>--concealed LABEL</code>を値なしで指定すると、シークレットの入力を求めます。標準入力がパイプの場合は、この順に1行ずつ読み込みます。コマンドの引数は、そのコンピューターのほかのユーザーにも見えるからです。</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ตัวจัดการรหัสผ่านแบบบรรทัดคำสั่ง", "item": "https://getplaintext.org/th/docs/cli/"}], "inLanguage": "th"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "แทรกข้อมูลลับลงในคำสั่งและเทมเพลตด้วย Plaintext CLI", "description": "รันคำสั่งด้วยการแทนที่ตัวแปรสภาพแวดล้อม pt:// สร้างไฟล์ตั้งค่าสิทธิ์ 0600 จากเทมเพลต ปกปิดเอาต์พุตที่ไม่ใช่ TTY และบังคับสิทธิ์ see กับ use ทดสอบเมื่อ 2026-12-24 ด้วย Plaintext v0.1.16", "dateModified": "2026-12-24", "url": "https://getplaintext.org/th/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">ข้ามไปยังเนื้อหา</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; บรรทัดคำสั่ง</p>
     <h1 data-calm>ตัวจัดการรหัสผ่านแบบบรรทัดคำสั่งสำหรับเทอร์มินัล สคริปต์ และ CI</h1>
-    <p data-calm>บรรทัดคำสั่งครอบคลุมทุกอย่างตั้งแต่การสมัครใช้และการแชร์ตู้นิรภัย ไปจนถึงเอเจนต์และการนำเข้า และเก็บคีย์ลับและเซสชันของคุณไว้ในพวงกุญแจของระบบปฏิบัติการ สคริปต์และงาน CI จะได้คีย์เอเจนต์ของตัวเองแทนการใช้เซสชันของคุณ</p>
+    <p data-calm>บรรทัดคำสั่งของ Plaintext แทรกข้อมูลลับลงในคำสั่งและเทมเพลตตั้งค่าจากอ้างอิง <code>pt://</code> โดยไม่เก็บค่าดิบไว้ในประวัติเชลล์หรืออาร์กิวเมนต์ของโพรเซส และเก็บคีย์ลับกับเซสชันของคุณไว้ในพวงกุญแจของระบบปฏิบัติการ ทดสอบเมื่อ 2026-12-24 ด้วย Plaintext v0.1.16 พบว่า <code>plaintext run --env-file</code> แปลงอ้างอิงสี่รายการด้วยค่ามัธยฐาน 22.9 ms และ <code>plaintext inject</code> สร้างไฟล์ตั้งค่าสิทธิ์ <code>0600</code> ด้วยค่ามัธยฐาน 45.9 ms</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>บนเซิร์ฟเวอร์หรือใน CI ให้รันด้วย<a href="/th/docs/agents/">คีย์เอเจนต์</a>และ <code>--approve never</code> จากนั้นจะเสนอเฉพาะคีย์ในตู้นิรภัยที่เอเจนต์นั้นมีสิทธิ์ใช้ข้อมูลลับ และลายเซ็นแต่ละรายการจะแสดงในกิจกรรมของเอเจนต์</p>
+
+<h2 id="run-inject">การแทรกข้อมูลลับลงในคำสั่งและเทมเพลต</h2>
+<p>แทนที่จะส่งออกรหัสผ่านดิบลงในประวัติเชลล์หรือส่งเป็นอาร์กิวเมนต์คำสั่งที่ผู้ใช้ในเครื่องคนอื่นมองเห็นผ่าน <code>ps</code> ให้เก็บอ้างอิง <code>pt://Vault/Item/field</code> ไว้ในไฟล์ env หรือเทมเพลต แล้วให้ <code>plaintext run</code> หรือ <code>plaintext inject</code> แปลงค่าตอนรัน</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>ทดสอบเมื่อ 2026-12-24 ด้วย Plaintext v0.1.16 บน Linux x86_64 (ไบนารี musl แบบสแตติก <code>plaintext-server</code> และ <code>plaintext</code> ตรวจสอบเช็กซัมแล้ว) กับเซิร์ฟเวอร์ในเครื่องที่มีตู้นิรภัย <code>Deploy</code> และข้อมูลเข้าสู่ระบบหนึ่งรายการ (<code>Prod DB</code>: ชื่อผู้ใช้ รหัสผ่าน ช่องซ่อนที่กำหนดเอง <code>API Token</code> และรหัส <code>totp</code> 6 หลักแบบสด) โดยเข้าถึงผ่านเอเจนต์สองตัวคือ <code>ci-runner</code> (<code>Deploy:use</code>) และ <code>audit-reader</code> (<code>Deploy:see</code>)</p>
+<table>
+<thead><tr><th scope="col">รายการตรวจ</th><th scope="col">ค่าที่วัดได้ (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 อ้างอิง, /bin/true)</th><td>มัธยฐาน 22.9 ms (5 รอบ)</td></tr>
+<tr><th scope="row">run แบบอินไลน์ / --env-file (Python)</th><td>มัธยฐาน 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">การปกปิดเอาต์พุตที่ไม่ใช่ TTY</th><td>68.2 ms (5 รูปแบบ, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (เอาต์พุตตรงค่าจริง)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>มัธยฐาน 45.9 ms (โหมด 0600)</td></tr>
+<tr><th scope="row">inject จาก stdin ไป stdout</th><td>15.9 ms (ตรงกันทุกอักขระ)</td></tr>
+<tr><th scope="row">read ด้วยเอเจนต์ :use / :see</th><td>12.4 ms (ออกด้วย 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> แปลงอ้างอิงทั้งสี่รายการได้ทั้งจากตัวแปรสภาพแวดล้อมแบบอินไลน์ (มัธยฐาน 62.4 ms กับ Python) และจาก <code>--env-file app.env</code> (มัธยฐาน 52.6 ms กับ Python, มัธยฐาน 22.9 ms กับ <code>/bin/true</code>) โดยส่งต่อตัวแปรธรรมดาอย่าง <code>APP_ENV=staging</code> ตามเดิม ถอด <code>PLAINTEXT_AGENT_KEY</code> ออกจากสภาพแวดล้อมของโพรเซสลูก และไม่ให้ข้อมูลลับดิบปรากฏใน <code>/proc/self/cmdline</code> เมื่อใดที่ stdout หรือ stderr ไม่ใช่เทอร์มินัล (ไปป์ ไฟล์ บันทึก CI หรือเชลล์ของเอเจนต์) <code>plaintext run</code> จะแทนที่ทุกข้อมูลลับที่แปลงแล้วซึ่งยาวอย่างน้อย 4 อักขระด้วย <code>[secret]</code>: ในการทดสอบ ทั้งข้อความธรรมดา base64, HTTP Basic (<code>username:password</code>), การเข้ารหัสเปอร์เซ็นต์, JSON-escaped และ stderr ล้วนพิมพ์เป็น <code>[secret]</code> โดยไม่มีไบต์ดิบรั่วไหล ขณะที่ <code>--no-masking</code> คงเอาต์พุตตรงตามเดิมสำหรับสตรีมไบนารีหรือการดัมพ์ฐานข้อมูล</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> แทนที่ตัวแปร <code>{{ pt://… }}</code> ทั้งสี่ตำแหน่ง (119 ไบต์) และเขียนไฟล์แบบอะตอมผ่านไฟล์ชั่วคราวสิทธิ์ <code>0600</code> ด้วยมัธยฐาน 45.9 ms จากห้ารอบ และส่งต่อจาก stdin ไป stdout ใน 15.9 ms ขอบเขตสิทธิ์ทำงานตรงตามกำหนดใน <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) ถูกปฏิเสธใน 12.4 ms ด้วยรหัสออก 1 เพราะใช้ข้อมูลลับได้โดยไม่ได้รับสิทธิ์ดู ขณะที่ <code>audit-reader</code> (<code>Deploy:see</code>) พิมพ์ข้อมูลลับใน 16.7 ms ทั้ง <code>plaintext vault audit Deploy</code> และ <code>plaintext agent activity</code> บันทึกการเรียก <code>plaintext run</code>, <code>plaintext inject</code> และ <code>plaintext read</code> ที่สำเร็จทุกครั้งตามเอเจนต์และรายการ (การเรียกซ้ำภายในหนึ่งนาทีแสดงเพียงครั้งเดียว) สิ่งที่ไม่ได้รันในการทดสอบนี้: การไม่ปกปิดบน TTY แบบโต้ตอบ การคง stdout ของโพรเซสเบื้องหลัง และพวงกุญแจของ macOS หรือ Windows (การตั้งค่าเจ้าของบน Linux ใช้ <code>PLAINTEXT_KEYCHAIN=file</code>)</p>
+<p>การปกปิดช่วยป้องกันอุบัติเหตุและไม่ใช่กำแพง เพราะคำสั่งสามารถแปลงข้อมูลลับก่อนพิมพ์ออกมาได้ และ <code>plaintext inject</code> เขียนค่าออกมาตามเดิม แม้สำหรับเอเจนต์ที่ได้รับอนุญาตเพียงให้ใช้ค่าเหล่านั้นโดยดูไม่ได้ ขอบเขตที่แท้จริงคือตู้นิรภัยใดบ้างที่เอเจนต์เปิดได้ ดังนั้น<a href="/th/docs/agents/">ให้เอเจนต์แต่ละตัวเข้าถึงเฉพาะตู้นิรภัยที่จำเป็น</a></p>
 
 <h2 id="secrets">กันข้อมูลลับไว้นอกอาร์กิวเมนต์</h2>
 <p><code>--password</code>, <code>--totp</code> และ <code>--concealed LABEL</code> ที่ไม่ระบุค่า จะถามข้อมูลลับ หรือเมื่อ stdin ถูกส่งต่อผ่าน pipe ก็จะอ่านทีละบรรทัดตามลำดับนั้น เพราะผู้ใช้คนอื่นบนคอมพิวเตอร์เห็นอาร์กิวเมนต์ของคำสั่งได้</p>

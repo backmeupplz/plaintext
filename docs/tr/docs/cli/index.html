@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Komut satırı parola yöneticisi", "item": "https://getplaintext.org/tr/docs/cli/"}], "inLanguage": "tr"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext CLI ile komutlara ve şablonlara gizli bilgi enjekte edin", "description": "pt:// ortam değişkeni ikamesiyle komut çalıştırın, şablonlardan 0600 yapılandırma dosyaları oluşturun, TTY dışı çıktıyı maskeleyin ve see ile use rollerini uygulayın; 2026-12-24 tarihinde Plaintext v0.1.16 ile test edildi.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/tr/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "tr"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">İçeriğe geç</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; komut satırı</p>
     <h1 data-calm>Terminaliniz, betikleriniz ve CI için bir komut satırı parola yöneticisi</h1>
-    <p data-calm>Komut satırı kaydolmaktan kasa paylaşmaya, ajanlardan içe aktarmaya kadar her şeyi kapsar ve gizli anahtarınızı ve oturumunuzu işletim sisteminin anahtar zincirinde tutar. Betikler ve CI işleri, sizin oturumunuz yerine kendilerine ait bir ajan anahtarı alır.</p>
+    <p data-calm>Plaintext komut satırı, ham değerleri kabuk geçmişine veya işlem argümanlarına yazmadan <code>pt://</code> başvurularından komutlara ve yapılandırma şablonlarına gizli bilgileri enjekte eder; gizli anahtarınızı ve oturumunuzu işletim sisteminin anahtar zincirinde saklar. 2026-12-24 tarihinde Plaintext v0.1.16 ile test edildiğinde <code>plaintext run --env-file</code> dört başvuruyu 22.9 ms medyan sürede çözdü ve <code>plaintext inject</code> bir <code>0600</code> yapılandırma dosyasını 45.9 ms medyan sürede oluşturdu.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Bir sunucuda ya da CI’da onu bir <a href="/tr/docs/agents/">ajan anahtarı</a> ve <code>--approve never</code> ile çalıştırın. O zaman yalnızca o ajanın sırları kullanabildiği kasalardaki anahtarları sunar ve her imza ajanın etkinliğinde görünür.</p>
+
+<h2 id="run-inject">Komutlara ve şablonlara gizli bilgi enjekte etme</h2>
+<p>Ham parolaları kabuk geçmişinize aktarmak ya da diğer yerel kullanıcıların <code>ps</code> içinde görebileceği komut argümanları olarak geçirmek yerine, <code>pt://Vault/Item/field</code> başvurularını bir env dosyasında veya şablonda tutun ve çalışma anında <code>plaintext run</code> ya da <code>plaintext inject</code> tarafından çözülmesini sağlayın.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>2026-12-24 tarihinde Linux x86_64 üzerinde Plaintext v0.1.16 ile (statik musl ikilileri <code>plaintext-server</code> ve <code>plaintext</code>, sağlama toplamları doğrulandı) tek bir giriş bilgisi (<code>Prod DB</code>: kullanıcı adı, parola, özel gizli <code>API Token</code> alanı ve canlı 6 haneli <code>totp</code>) içeren <code>Deploy</code> kasasına sahip yerel sunucuda iki ajanla test edildi: <code>ci-runner</code> (<code>Deploy:use</code>) ve <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">kontrol</th><th scope="col">ölçülen (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 başvuru, /bin/true)</th><td>22.9 ms medyan (5 koşum)</td></tr>
+<tr><th scope="row">run satır içi / --env-file (Python)</th><td>62.4 ms / 52.6 ms medyan</td></tr>
+<tr><th scope="row">TTY dışı çıktı maskeleme</th><td>68.2 ms (5 kodlama, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (birebir çıktı)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms medyan (kip 0600)</td></tr>
+<tr><th scope="row">inject stdin’den stdout’a</th><td>15.9 ms (tam eşleşme)</td></tr>
+<tr><th scope="row">:use / :see ajanı ile read</th><td>12.4 ms (çıkış 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> dört başvurunun tamamını hem satır içi ortam değişkenlerinden (Python ile 62.4 ms medyan) hem de <code>--env-file app.env</code> dosyasından (Python ile 52.6 ms medyan, <code>/bin/true</code> ile 22.9 ms medyan) çözdü; <code>APP_ENV=staging</code> gibi düz değişkenleri değiştirmeden geçirirken alt ortamdan <code>PLAINTEXT_AGENT_KEY</code> değişkenini kaldırdı ve ham gizli bilgileri <code>/proc/self/cmdline</code> dışında tuttu. stdout veya stderr bir terminal olmadığında (boru, dosya, CI günlüğü veya ajan kabuğu), <code>plaintext run</code> en az 4 karakter uzunluğundaki her çözülmüş sırrı <code>[secret]</code> ile değiştirir: testte düz metin, base64, HTTP Basic (<code>username:password</code>), yüzde kodlamalı, JSON kaçışlı ve stderr çıktılarının tamamı tek bir ham bayt sızdırmadan <code>[secret]</code> olarak yazdırıldı; <code>--no-masking</code> ise ikili akışlar veya veritabanı dökümleri için çıktıyı olduğu gibi korudu.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> dört <code>{{ pt://… }}</code> yer tutucunun tamamını (119 bayt) işledi ve dosyayı beş koşumda 45.9 ms medyan sürede <code>0600</code> kipli geçici bir dosya üzerinden atomik olarak yazdı; stdin’den stdout’a aktarım 15.9 ms sürdü. <code>plaintext read</code> komutunda rol sınırları korundu: <code>ci-runner</code> (<code>Deploy:use</code>) gizli bilgileri görmeden kullanabildiği için 12.4 ms içinde çıkış kodu 1 ile reddedilirken, <code>audit-reader</code> (<code>Deploy:see</code>) sırrı 16.7 ms içinde yazdırdı. <code>plaintext vault audit Deploy</code> ve <code>plaintext agent activity</code>, başarılı her <code>plaintext run</code>, <code>plaintext inject</code> ve <code>plaintext read</code> çağrısını ajana ve öğeye göre kaydetti (bir dakika içindeki yinelemeler bir kez görünür). Bu testte çalıştırılmayanlar: etkileşimli TTY’de maskelemenin devre dışı kalması, arka plan işlemlerinin stdout’u açık tutması ve macOS veya Windows anahtar zincirleri (Linux’taki sahip kurulumu <code>PLAINTEXT_KEYCHAIN=file</code> kullandı).</p>
+<p>Maskeleme kazaları önler ve bir duvar değildir: bir komut sırrı yazdırmadan önce değiştirebilir ve <code>plaintext inject</code>, değerleri yalnızca kullanabilen bir ajan için bile olduğu gibi yazar. Asıl sınır, bir ajanın hangi kasaları açabildiğidir; bu yüzden <a href="/tr/docs/agents/">her ajana yalnızca ihtiyaç duyduğu kasaları verin</a>.</p>
 
 <h2 id="secrets">Sırları argümanların dışında tutma</h2>
 <p>Değer verilmeden kullanılan <code>--password</code>, <code>--totp</code> ve <code>--concealed LABEL</code> sırrı sorar ya da stdin bir yönlendirmeden geliyorsa bu sırayla her biri için bir satır okur, çünkü bilgisayarın diğer kullanıcıları bir komutun argümanlarını görebilir.</p>

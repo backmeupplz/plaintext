@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "कमांड लाइन पासवर्ड मैनेजर", "item": "https://getplaintext.org/hi/docs/cli/"}], "inLanguage": "hi"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext CLI से कमांड और टेम्पलेट्स में सीक्रेट इंजेक्ट करें", "description": "pt:// एनवायरनमेंट प्रतिस्थापन के साथ कमांड चलाएं, टेम्पलेट्स से 0600 कॉन्फ़िग फ़ाइलें बनाएं, नॉन-TTY आउटपुट मास्क करें और see बनाम use रोल लागू करें, 2026-12-24 को Plaintext v0.1.16 पर परीक्षित।", "dateModified": "2026-12-24", "url": "https://getplaintext.org/hi/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">सीधे सामग्री पर जाएं</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; कमांड लाइन</p>
     <h1 data-calm>आपके टर्मिनल, स्क्रिप्ट और CI के लिए कमांड लाइन पासवर्ड मैनेजर</h1>
-    <p data-calm>कमांड लाइन साइन अप करने और वॉल्ट शेयर करने से लेकर एजेंट और इंपोर्ट तक सब कुछ संभालती है, और यह आपकी सीक्रेट कुंजी और सेशन को ऑपरेटिंग सिस्टम की कीचेन में रखती है। स्क्रिप्ट और CI जॉब को आपके सेशन के बजाय उनकी अपनी एजेंट कुंजी मिलती है।</p>
+    <p data-calm>Plaintext की कमांड लाइन शेल हिस्ट्री या प्रोसेस आर्ग्युमेंट्स में कच्चे मान रखे बिना <code>pt://</code> संदर्भों से कमांड और कॉन्फ़िग टेम्पलेट्स में सीक्रेट इंजेक्ट करती है, और आपकी सीक्रेट कुंजी और सेशन को ऑपरेटिंग सिस्टम के कीचेन में रखती है। 2026-12-24 को Plaintext v0.1.16 पर परीक्षण करने पर, <code>plaintext run --env-file</code> ने चार संदर्भों को 22.9 ms के मीडियन में हल किया और <code>plaintext inject</code> ने 45.9 ms के मीडियन में <code>0600</code> कॉन्फ़िग फ़ाइल तैयार की।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>सर्वर पर या CI में इसे <a href="/hi/docs/agents/">एजेंट कुंजी</a> और <code>--approve never</code> के साथ चलाएं। तब यह सिर्फ़ उन वॉल्ट की कुंजियां देता है जिनमें उस एजेंट को गोपनीय जानकारी इस्तेमाल करने की अनुमति है, और हर हस्ताक्षर एजेंट की गतिविधि में दिखता है।</p>
+
+<h2 id="run-inject">कमांड और टेम्पलेट्स में सीक्रेट इंजेक्ट करना</h2>
+<p>कच्चे पासवर्ड को शेल हिस्ट्री में एक्सपोर्ट करने या कमांड आर्ग्युमेंट्स में देने (जिन्हें अन्य स्थानीय उपयोगकर्ता <code>ps</code> में देख सकते हैं) के बजाय, किसी env फ़ाइल या टेम्पलेट में <code>pt://Vault/Item/field</code> संदर्भ रखें और रन टाइम पर <code>plaintext run</code> या <code>plaintext inject</code> से उन्हें हल कराएं।</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>2026-12-24 को Linux x86_64 पर Plaintext v0.1.16 (स्टैटिक musl बाइनरी <code>plaintext-server</code> और <code>plaintext</code>, चेकसम सत्यापित) के साथ एक स्थानीय सर्वर पर परीक्षण किया गया जिसमें <code>Deploy</code> वॉल्ट और एक लॉगिन (<code>Prod DB</code>: उपयोगकर्ता नाम, पासवर्ड, कस्टम छिपा हुआ <code>API Token</code> और लाइव 6-अंकीय <code>totp</code>) था, जिसे दो एजेंटों <code>ci-runner</code> (<code>Deploy:use</code>) और <code>audit-reader</code> (<code>Deploy:see</code>) ने एक्सेस किया।</p>
+<table>
+<thead><tr><th scope="col">जाँच</th><th scope="col">मापा गया (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 संदर्भ, /bin/true)</th><td>22.9 ms मीडियन (5 रन)</td></tr>
+<tr><th scope="row">run इनलाइन / --env-file (Python)</th><td>62.4 ms / 52.6 ms मीडियन</td></tr>
+<tr><th scope="row">नॉन-TTY आउटपुट मास्किंग</th><td>68.2 ms (5 एन्कोडिंग, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (सटीक आउटपुट)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms मीडियन (मोड 0600)</td></tr>
+<tr><th scope="row">inject stdin से stdout</th><td>15.9 ms (सटीक मिलान)</td></tr>
+<tr><th scope="row">:use / :see एजेंट के साथ read</th><td>12.4 ms (एक्ज़िट 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> ने चारों संदर्भों को इनलाइन एनवायरनमेंट वेरिएबल (Python के साथ 62.4 ms मीडियन) और <code>--env-file app.env</code> (Python के साथ 52.6 ms मीडियन, <code>/bin/true</code> के साथ 22.9 ms मीडियन) दोनों से हल किया, <code>APP_ENV=staging</code> जैसे सामान्य वेरिएबल को बिना बदले आगे भेजा, चाइल्ड एनवायरनमेंट से <code>PLAINTEXT_AGENT_KEY</code> हटाया और कच्चे सीक्रेट को <code>/proc/self/cmdline</code> से बाहर रखा। जब भी stdout या stderr टर्मिनल नहीं होता (पाइप, फ़ाइल, CI लॉग या एजेंट शेल), <code>plaintext run</code> कम से कम 4 अक्षरों वाले हर हल किए गए सीक्रेट को <code>[secret]</code> से बदल देता है: परीक्षण में प्लेन, base64, HTTP Basic (<code>username:password</code>), परसेंट-एन्कोडेड, JSON-एस्केप्ड और stderr आउटपुट सभी शून्य कच्चे बाइट लीक के साथ <code>[secret]</code> के रूप में छपे, जबकि <code>--no-masking</code> ने बाइनरी स्ट्रीम या डेटाबेस डंप के लिए सटीक आउटपुट बनाए रखा।</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> ने चारों <code>{{ pt://… }}</code> प्लेसहोल्डर (119 बाइट्स) भरे और पांच रन में 45.9 ms के मीडियन में <code>0600</code> मोड वाली अस्थायी फ़ाइल के ज़रिए फ़ाइल को एटॉमिक रूप से लिखा, तथा stdin से stdout को 15.9 ms में पाइप किया। <code>plaintext read</code> पर रोल की सीमाएं बनी रहीं: <code>ci-runner</code> (<code>Deploy:use</code>) को 12.4 ms में एक्ज़िट कोड 1 के साथ अस्वीकार किया गया क्योंकि वह सीक्रेट देखे बिना उनका उपयोग कर सकता है, जबकि <code>audit-reader</code> (<code>Deploy:see</code>) ने 16.7 ms में सीक्रेट प्रिंट किया। <code>plaintext vault audit Deploy</code> और <code>plaintext agent activity</code> ने एजेंट और आइटम के अनुसार हर सफल <code>plaintext run</code>, <code>plaintext inject</code> और <code>plaintext read</code> कॉल को दर्ज किया (एक मिनट के भीतर दोहराई गई कॉल एक ही बार दिखती हैं)। इस परीक्षण में नहीं चलाया गया: इंटरैक्टिव TTY मास्किंग बाईपास, बैकग्राउंड प्रोसेस का stdout खुला रहना, और macOS या Windows के OS कीचेन (Linux पर ओनर सेटअप ने <code>PLAINTEXT_KEYCHAIN=file</code> का उपयोग किया)।</p>
+<p>मास्किंग गलती से होने वाले लीक रोकती है, यह कोई दीवार नहीं है: कोई कमांड सीक्रेट को प्रिंट करने से पहले बदल सकती है, और <code>plaintext inject</code> मानों को जैसे का तैसा लिखता है, उस एजेंट के लिए भी जिसे उनके सिर्फ़ उपयोग की अनुमति है। असली सीमा यह है कि कोई एजेंट कौन-से वॉल्ट खोल सकता है, इसलिए <a href="/hi/docs/agents/">हर एजेंट को सिर्फ़ वे वॉल्ट दें जिनकी उसे ज़रूरत है</a>।</p>
 
 <h2 id="secrets">गोपनीय वैल्यू को आर्ग्युमेंट से बाहर रखना</h2>
 <p><code>--password</code>, <code>--totp</code> और <code>--concealed LABEL</code> बिना वैल्यू के गोपनीय वैल्यू मांगते हैं, या stdin पाइप होने पर उसी क्रम में एक-एक लाइन पढ़ते हैं, क्योंकि कंप्यूटर के दूसरे उपयोगकर्ता किसी कमांड के आर्ग्युमेंट देख सकते हैं।</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestionnaire de mots de passe en ligne de commande", "item": "https://getplaintext.org/fr/docs/cli/"}], "inLanguage": "fr"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Injecter des secrets dans des commandes et des modèles avec la CLI Plaintext", "description": "Exécutez des commandes avec substitution d’environnement pt://, générez des fichiers de configuration 0600 depuis des modèles, masquez la sortie hors TTY et appliquez les rôles see et use, testé le 2026-12-24 avec Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/fr/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "fr"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; ligne de commande</p>
     <h1 data-calm>Un gestionnaire de mots de passe en ligne de commande pour votre terminal, vos scripts et la CI</h1>
-    <p data-calm>La ligne de commande couvre tout, de l’inscription et du partage de coffres jusqu’aux agents et aux imports, et conserve votre clé secrète et votre session dans le trousseau du système d’exploitation. Les scripts et les tâches de CI reçoivent leur propre clé d’agent au lieu de votre session.</p>
+    <p data-calm>La ligne de commande de Plaintext injecte des secrets dans des commandes et des modèles de configuration à partir de références <code>pt://</code> sans exposer de valeurs brutes dans l’historique du shell ni dans les arguments de processus, tout en gardant votre clé secrète et votre session dans le trousseau du système. Testé le 2026-12-24 avec Plaintext v0.1.16, <code>plaintext run --env-file</code> a résolu quatre références en 22.9 ms en médiane, et <code>plaintext inject</code> a généré un fichier de configuration en mode <code>0600</code> en 45.9 ms en médiane.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Sur un serveur ou en CI, lancez-le avec une <a href="/fr/docs/agents/">clé d’agent</a> et <code>--approve never</code>. Il ne propose alors que les clés des coffres où cet agent peut utiliser les secrets, et chaque signature apparaît dans l’activité de l’agent.</p>
+
+<h2 id="run-inject">Injecter des secrets dans des commandes et des modèles</h2>
+<p>Au lieu d’exporter des mots de passe en clair dans l’historique du shell ou de les passer en arguments visibles par d’autres utilisateurs locaux dans <code>ps</code>, gardez des références <code>pt://Vault/Item/field</code> dans un fichier env ou un modèle et laissez <code>plaintext run</code> ou <code>plaintext inject</code> les résoudre à l’exécution.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Testé le 2026-12-24 avec Plaintext v0.1.16 sur Linux x86_64 (binaires statiques musl <code>plaintext-server</code> et <code>plaintext</code>, sommes vérifiées) sur un serveur local contenant un coffre <code>Deploy</code> avec un identifiant (<code>Prod DB</code> : nom d’utilisateur, mot de passe, champ masqué personnalisé <code>API Token</code> et <code>totp</code> actif à 6 chiffres), consulté par deux agents : <code>ci-runner</code> (<code>Deploy:use</code>) et <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">vérification</th><th scope="col">mesuré (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 réfs, /bin/true)</th><td>22.9 ms médiane (5 essais)</td></tr>
+<tr><th scope="row">run en ligne / --env-file (Python)</th><td>62.4 ms / 52.6 ms médiane</td></tr>
+<tr><th scope="row">Masquage de sortie hors TTY</th><td>68.2 ms (5 encodages, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (sortie exacte)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms médiane (mode 0600)</td></tr>
+<tr><th scope="row">inject de stdin vers stdout</th><td>15.9 ms (correspondance exacte)</td></tr>
+<tr><th scope="row">read avec agent :use / :see</th><td>12.4 ms (code 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> a résolu les quatre références à la fois depuis des variables d’environnement en ligne (médiane de 62.4 ms avec Python) et depuis <code>--env-file app.env</code> (médiane de 52.6 ms avec Python, 22.9 ms avec <code>/bin/true</code>), en laissant intactes les variables ordinaires comme <code>APP_ENV=staging</code>, en retirant <code>PLAINTEXT_AGENT_KEY</code> de l’environnement enfant et en gardant les secrets hors de <code>/proc/self/cmdline</code>. Dès que stdout ou stderr n’est pas un terminal (tube, fichier, journal CI ou shell d’agent), <code>plaintext run</code> remplace chaque secret résolu d’au moins 4 caractères par <code>[secret]</code> : lors du test, les formes en clair, base64, HTTP Basic (<code>username:password</code>), encodées en pourcentage, échappées en JSON et sur stderr se sont toutes affichées comme <code>[secret]</code> sans fuite d’octet brut, tandis que <code>--no-masking</code> a conservé la sortie exacte pour les flux binaires ou les sauvegardes de base de données.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> a résolu les quatre emplacements <code>{{ pt://… }}</code> (119 octets) et écrit le fichier de manière atomique via un fichier temporaire en mode <code>0600</code> en 45.9 ms en médiane sur cinq essais, et transmis de stdin vers stdout en 15.9 ms. Les limites de rôles ont tenu sur <code>plaintext read</code> : <code>ci-runner</code> (<code>Deploy:use</code>) a été refusé en 12.4 ms avec le code de sortie 1 car il peut utiliser les secrets sans les voir, tandis que <code>audit-reader</code> (<code>Deploy:see</code>) a affiché le secret en 16.7 ms. <code>plaintext vault audit Deploy</code> et <code>plaintext agent activity</code> ont enregistré chaque appel réussi à <code>plaintext run</code>, <code>plaintext inject</code> et <code>plaintext read</code> par agent et élément (les répétitions en moins d’une minute n’apparaissent qu’une fois). Non exécuté dans ce test : contournement du masquage sur TTY interactif, maintien de stdout pour les processus en arrière-plan et trousseaux macOS ou Windows (la configuration propriétaire sur Linux a utilisé <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Le masquage évite les accidents et n’est pas un mur : une commande peut transformer un secret avant de l’afficher, et <code>plaintext inject</code> écrit les valeurs telles quelles, même pour un agent qui peut seulement les utiliser. La vraie limite, ce sont les coffres qu’un agent peut ouvrir, alors <a href="/fr/docs/agents/">donnez à chaque agent uniquement les coffres dont il a besoin</a>.</p>
 
 <h2 id="secrets">Garder les secrets hors des arguments</h2>
 <p><code>--password</code>, <code>--totp</code> et <code>--concealed LABEL</code> sans valeur demandent le secret ou, quand stdin est redirigé, lisent une ligne chacun dans cet ordre, car les autres utilisateurs de l’ordinateur peuvent voir les arguments d’une commande.</p>

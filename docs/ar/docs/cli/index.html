@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "مدير كلمات المرور لسطر الأوامر", "item": "https://getplaintext.org/ar/docs/cli/"}], "inLanguage": "ar"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "حقن الأسرار في الأوامر والقوالب عبر سطر أوامر Plaintext", "description": "نفّذ الأوامر باستبدال متغيرات البيئة pt://، وأنشئ ملفات إعداد 0600 من القوالب، وأخفِ المخرجات غير الطرفية وطبّق أدوار see مقابل use، تم الاختبار في 2026-12-24 مع Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ar/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">الانتقال إلى المحتوى</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; سطر الأوامر</p>
     <h1 data-calm>مدير كلمات مرور لسطر الأوامر، للطرفية والسكربتات وCI</h1>
-    <p data-calm>يغطي سطر الأوامر كل شيء من إنشاء الحساب ومشاركة الخزنات إلى الوكلاء والاستيراد، ويحفظ مفتاحك السري وجلستك في سلسلة مفاتيح نظام التشغيل. وتحصل السكربتات ومهام CI على مفتاح وكيل خاص بها بدلًا من جلستك.</p>
+    <p data-calm>تحقن أداة سطر أوامر Plaintext الأسرار في الأوامر وقوالب الإعدادات من مراجع <code>pt://</code> دون وضع القيم الخام في سجل الصدفة أو وسائط العمليات، وتحتفظ بمفتاحك السري وجلستك في سلسلة مفاتيح نظام التشغيل. في اختبار يوم 2026-12-24 مع Plaintext v0.1.16، حلّ الأمر <code>plaintext run --env-file</code> أربعة مراجع بوسيط 22.9 ms، وأنتج الأمر <code>plaintext inject</code> ملف إعداد بصلاحيات <code>0600</code> بوسيط 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>على خادم أو في CI، شغّله باستخدام <a href="/ar/docs/agents/">مفتاح وكيل</a> مع <code>--approve never</code>. عندئذٍ لا يقدّم إلا المفاتيح الموجودة في الخزنات التي يُسمح لذلك الوكيل باستخدام الأسرار فيها، ويظهر كل توقيع في نشاط الوكيل.</p>
+
+<h2 id="run-inject">حقن الأسرار في الأوامر والقوالب</h2>
+<p>بدلاً من تصدير كلمات المرور الخام إلى سجل الصدفة أو تمريرها كوسائط أوامر يمكن للمستخدمين المحليين الآخرين رؤيتها عبر <code>ps</code>، احتفظ بمراجع <code>pt://Vault/Item/field</code> في ملف بيئة أو قالب ودع <code>plaintext run</code> أو <code>plaintext inject</code> يحلّها وقت التشغيل.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>تم الاختبار في 2026-12-24 باستخدام Plaintext v0.1.16 على Linux x86_64 (ملفات musl الثابتة <code>plaintext-server</code> و<code>plaintext</code> بعد التحقق من البصمات) على خادم محلي يضم خزنة <code>Deploy</code> تحتوي على بيانات تسجيل دخول واحدة (<code>Prod DB</code>: اسم مستخدم، كلمة مرور، حقل مخفي مخصص <code>API Token</code> ورمز <code>totp</code> حي من 6 أرقام)، يصل إليه وكيلان: <code>ci-runner</code> (<code>Deploy:use</code>) و<code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">الفحص</th><th scope="col">القيمة المقاسة (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 مراجع، /bin/true)</th><td>وسيط 22.9 ms (5 جولات)</td></tr>
+<tr><th scope="row">run مضمّن / --env-file (Python)</th><td>وسيط 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">إخفاء المخرجات دون طرفية (Non-TTY)</th><td>68.2 ms (5 ترميزات، stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (مخرجات مطابقة)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>وسيط 45.9 ms (صلاحيات 0600)</td></tr>
+<tr><th scope="row">inject من stdin إلى stdout</th><td>15.9 ms (تطابق تام)</td></tr>
+<tr><th scope="row">read مع وكيل :use / :see</th><td>12.4 ms (خروج 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p>حلّ الأمر <code>plaintext run</code> المراجع الأربعة كلها سواء من متغيرات البيئة المضمّنة (بوسيط 62.4 ms مع Python) أو من <code>--env-file app.env</code> (بوسيط 52.6 ms مع Python، وبوسيط 22.9 ms مع <code>/bin/true</code>)، ومرّر المتغيرات العادية مثل <code>APP_ENV=staging</code> دون تغيير مع إزالة <code>PLAINTEXT_AGENT_KEY</code> من بيئة العملية الفرعية وإبقاء الأسرار الخام خارج <code>/proc/self/cmdline</code>. وكلما لم تكن stdout أو stderr طرفية (أنبوب أو ملف أو سجل CI أو صدفة وكيل)، يستبدل <code>plaintext run</code> كل سر محلول لا يقل طوله عن 4 أحرف بـ <code>[secret]</code>: في الاختبار، طُبعت جميع الصيغ النصية وbase64 وHTTP Basic (<code>username:password</code>) والترميز المئوي وتهريب JSON ومخرجات stderr كـ <code>[secret]</code> دون تسريب أي بايت خام، بينما حافظ <code>--no-masking</code> على المخرجات الدقيقة للتدفقات الثنائية أو نسخ قواعد البيانات.</p>
+<p>ملأ الأمر <code>plaintext inject -i config.tpl -o config.yml</code> جميع العناصر النائبة الأربعة <code>{{ pt://… }}</code> (119 بايت) وكتب الملف ذرياً عبر ملف مؤقت بصلاحيات <code>0600</code> بوسيط 45.9 ms عبر خمس جولات، ومرّر الإدخال من stdin إلى stdout خلال 15.9 ms. وصمدت حدود الأدوار في <code>plaintext read</code>: رُفض <code>ci-runner</code> (<code>Deploy:use</code>) خلال 12.4 ms برمز خروج 1 لأنه يملك صلاحية استخدام الأسرار دون رؤيتها، بينما طبع <code>audit-reader</code> (<code>Deploy:see</code>) السر خلال 16.7 ms. وسجّل <code>plaintext vault audit Deploy</code> و<code>plaintext agent activity</code> كل استدعاء ناجح لـ <code>plaintext run</code> و<code>plaintext inject</code> و<code>plaintext read</code> حسب الوكيل والعنصر (ويظهر التكرار خلال دقيقة مرة واحدة). لم يُختبَر في هذه الجولة: تجاوز الإخفاء في الطرفية التفاعلية TTY، وإبقاء stdout مفتوحاً للعمليات الخلفية، وسلاسل مفاتيح macOS أو Windows (استخدم إعداد المالك على Linux المتغير <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>يمنع الإخفاء الحوادث وليس جدارًا: يستطيع الأمر تغيير السر قبل طباعته، ويكتب <code>plaintext inject</code> القيم كما هي، حتى لوكيل لا يُسمح له إلا باستخدامها. الحد الحقيقي هو الخزنات التي يستطيع الوكيل فتحها، لذلك <a href="/ar/docs/agents/">امنح كل وكيل الخزنات التي يحتاجها فقط</a>.</p>
 
 <h2 id="secrets">إبقاء الأسرار خارج الوسائط</h2>
 <p>حين تُستخدم <code>--password</code> و<code>--totp</code> و<code>--concealed LABEL</code> دون قيمة، تطلب السر، أو تقرأ سطرًا واحدًا لكلٍّ منها بهذا الترتيب حين يكون الإدخال القياسي موصولًا بأنبوب، لأن مستخدمي الحاسوب الآخرين يستطيعون رؤية وسائط الأوامر.</p>

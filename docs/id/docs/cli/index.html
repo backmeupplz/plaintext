@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Pengelola kata sandi baris perintah", "item": "https://getplaintext.org/id/docs/cli/"}], "inLanguage": "id"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Suntikkan rahasia ke perintah dan templat dengan CLI Plaintext", "description": "Jalankan perintah dengan substitusi lingkungan pt://, render file konfigurasi 0600 dari templat, samarkan keluaran non-TTY, dan tegakkan peran see vs use, diuji pada 2026-12-24 dengan Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/id/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Langsung ke konten</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; baris perintah</p>
     <h1 data-calm>Pengelola kata sandi baris perintah (CLI) untuk terminal, skrip, dan CI</h1>
-    <p data-calm>Baris perintah mencakup semuanya mulai dari mendaftar dan berbagi brankas hingga agen dan impor, dan menyimpan kunci rahasia serta sesi Anda di keychain sistem operasi. Skrip dan pekerjaan CI mendapat kunci agen mereka sendiri, bukan sesi Anda.</p>
+    <p data-calm>Baris perintah Plaintext menyuntikkan rahasia ke dalam perintah dan templat konfigurasi dari referensi <code>pt://</code> tanpa menaruh nilai mentah di riwayat shell atau argumen proses, dan menyimpan kunci rahasia serta sesi Anda di keychain sistem operasi. Diuji pada 2026-12-24 dengan Plaintext v0.1.16, <code>plaintext run --env-file</code> menyelesaikan empat referensi dalam median 22.9 ms, dan <code>plaintext inject</code> merender file konfigurasi <code>0600</code> dalam median 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Di server atau di CI, jalankan dengan <a href="/id/docs/agents/">kunci agen</a> dan <code>--approve never</code>. Perintah ini lalu hanya menawarkan kunci di brankas tempat agen itu boleh memakai rahasia, dan setiap tanda tangan muncul di aktivitas agen.</p>
+
+<h2 id="run-inject">Menyuntikkan rahasia ke perintah dan templat</h2>
+<p>Alih-alih mengekspor kata sandi mentah ke riwayat shell atau meneruskannya sebagai argumen perintah yang bisa dilihat pengguna lokal lain di <code>ps</code>, simpan referensi <code>pt://Vault/Item/field</code> di file env atau templat dan biarkan <code>plaintext run</code> atau <code>plaintext inject</code> menyelesaikannya saat dijalankan.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Diuji pada 2026-12-24 dengan Plaintext v0.1.16 di Linux x86_64 (biner musl statis <code>plaintext-server</code> dan <code>plaintext</code>, checksum diverifikasi) pada server lokal berisi brankas <code>Deploy</code> dengan satu info masuk (<code>Prod DB</code>: nama pengguna, kata sandi, kolom tersembunyi kustom <code>API Token</code>, dan <code>totp</code> 6 digit langsung), diakses oleh dua agen: <code>ci-runner</code> (<code>Deploy:use</code>) dan <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">pemeriksaan</th><th scope="col">terukur (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 ref, /bin/true)</th><td>22.9 ms median (5 uji)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>62.4 ms / 52.6 ms median</td></tr>
+<tr><th scope="row">Penyamaran keluaran non-TTY</th><td>68.2 ms (5 pengodean, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (keluaran persis)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms median (mode 0600)</td></tr>
+<tr><th scope="row">inject stdin ke stdout</th><td>15.9 ms (cocok persis)</td></tr>
+<tr><th scope="row">read dengan agen :use / :see</th><td>12.4 ms (keluar 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> menyelesaikan keempat referensi baik dari variabel lingkungan inline (median 62.4 ms dengan Python) maupun dari <code>--env-file app.env</code> (median 52.6 ms dengan Python, median 22.9 ms dengan <code>/bin/true</code>), meneruskan variabel biasa seperti <code>APP_ENV=staging</code> tanpa perubahan sambil menghapus <code>PLAINTEXT_AGENT_KEY</code> dari lingkungan anak dan menjaga rahasia mentah tetap di luar <code>/proc/self/cmdline</code>. Kapan pun stdout atau stderr bukan terminal (pipe, file, log CI, atau shell agen), <code>plaintext run</code> mengganti setiap rahasia terurai minimal 4 karakter dengan <code>[secret]</code>: dalam pengujian, bentuk teks biasa, base64, HTTP Basic (<code>username:password</code>), percent-encoded, JSON-escaped, dan stderr semuanya tercetak sebagai <code>[secret]</code> tanpa satu pun byte mentah bocor, sementara <code>--no-masking</code> mempertahankan keluaran persis untuk aliran biner atau dump basis data.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> merender keempat placeholder <code>{{ pt://… }}</code> (119 byte) dan menulis file secara atomik lewat file sementara bermode <code>0600</code> dalam median 45.9 ms dari lima uji, serta mengalirkan stdin ke stdout dalam 15.9 ms. Batas peran terjaga pada <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) ditolak dalam 12.4 ms dengan kode keluar 1 karena boleh memakai rahasia tanpa melihatnya, sedangkan <code>audit-reader</code> (<code>Deploy:see</code>) mencetak rahasia dalam 16.7 ms. <code>plaintext vault audit Deploy</code> dan <code>plaintext agent activity</code> mencatat setiap panggilan <code>plaintext run</code>, <code>plaintext inject</code>, dan <code>plaintext read</code> yang berhasil menurut agen dan item (pengulangan dalam satu menit hanya muncul sekali). Tidak dijalankan dalam uji ini: pengabaian penyamaran di TTY interaktif, retensi stdout proses latar belakang, serta keychain OS macOS atau Windows (penyiapan pemilik di Linux memakai <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Penyamaran mencegah ketidaksengajaan dan bukan tembok: perintah bisa mengubah rahasia sebelum mencetaknya, dan <code>plaintext inject</code> menuliskan nilainya apa adanya, bahkan untuk agen yang hanya boleh memakainya. Batas sebenarnya adalah brankas mana yang bisa dibuka agen, jadi <a href="/id/docs/agents/">beri setiap agen hanya brankas yang dibutuhkannya</a>.</p>
 
 <h2 id="secrets">Menjauhkan rahasia dari argumen</h2>
 <p><code>--password</code>, <code>--totp</code>, dan <code>--concealed LABEL</code> tanpa nilai akan meminta rahasianya, atau, jika stdin disalurkan lewat pipe, membaca satu baris untuk masing-masing sesuai urutan itu, karena pengguna lain di komputer tersebut bisa melihat argumen sebuah perintah.</p>

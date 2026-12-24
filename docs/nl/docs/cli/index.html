@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoordmanager voor de opdrachtregel", "item": "https://getplaintext.org/nl/docs/cli/"}], "inLanguage": "nl"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Geheimen injecteren in opdrachten en sjablonen met de Plaintext-CLI", "description": "Voer opdrachten uit met pt://-omgevingsvervanging, genereer 0600-configuratiebestanden uit sjablonen, maskeer niet-TTY-uitvoer en dwing see-versus-use-rollen af, getest op 2026-12-24 met Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/nl/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Naar de inhoud</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; opdrachtregel</p>
     <h1 data-calm>Een wachtwoordmanager voor de opdrachtregel: voor je terminal, scripts en CI</h1>
-    <p data-calm>De opdrachtregel doet alles, van een account aanmaken en kluizen delen tot agents en importeren, en bewaart je geheime sleutel en sessie in de sleutelhanger van het besturingssysteem. Scripts en CI-taken krijgen een eigen agentsleutel in plaats van je sessie.</p>
+    <p data-calm>De opdrachtregel van Plaintext injecteert geheimen vanuit <code>pt://</code>-verwijzingen in opdrachten en configuratiesjablonen zonder ruwe waarden in je shellgeschiedenis of procesargumenten te zetten, en bewaart je geheime sleutel en sessie in de sleutelhanger van het besturingssysteem. Getest op 2026-12-24 met Plaintext v0.1.16 loste <code>plaintext run --env-file</code> vier verwijzingen op in een mediaan van 22.9 ms, en schreef <code>plaintext inject</code> een <code>0600</code>-configuratiebestand in een mediaan van 45.9 ms.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>Op een server of in CI voer je het uit met een <a href="/nl/docs/agents/">agentsleutel</a> en <code>--approve never</code>. Het biedt dan alleen de sleutels aan uit de kluizen waarin die agent geheimen mag gebruiken, en elke handtekening verschijnt in de activiteit van de agent.</p>
+
+<h2 id="run-inject">Geheimen injecteren in opdrachten en sjablonen</h2>
+<p>In plaats van ruwe wachtwoorden naar je shellgeschiedenis te exporteren of als argumenten mee te geven die andere lokale gebruikers in <code>ps</code> zien, zet je <code>pt://Vault/Item/field</code>-verwijzingen in een env-bestand of sjabloon en laat je <code>plaintext run</code> of <code>plaintext inject</code> ze tijdens het uitvoeren oplossen.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Getest op 2026-12-24 met Plaintext v0.1.16 op Linux x86_64 (statische musl-binaries <code>plaintext-server</code> en <code>plaintext</code>, controlesommen geverifieerd) op een lokale server met een <code>Deploy</code>-kluis en één login (<code>Prod DB</code>: gebruikersnaam, wachtwoord, aangepast verborgen veld <code>API Token</code> en live 6-cijferige <code>totp</code>), benaderd door twee agents: <code>ci-runner</code> (<code>Deploy:use</code>) en <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">controle</th><th scope="col">gemeten (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 refs, /bin/true)</th><td>22.9 ms mediaan (5 runs)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>62.4 ms / 52.6 ms mediaan</td></tr>
+<tr><th scope="row">Uitvoermaskering buiten TTY</th><td>68.2 ms (5 coderingen, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (exacte uitvoer)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms mediaan (modus 0600)</td></tr>
+<tr><th scope="row">inject stdin naar stdout</th><td>15.9 ms (exacte overeenkomst)</td></tr>
+<tr><th scope="row">read met :use- / :see-agent</th><td>12.4 ms (exit 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> loste alle vier verwijzingen op vanuit zowel inline omgevingsvariabelen (mediaan 62.4 ms met Python) als <code>--env-file app.env</code> (mediaan 52.6 ms met Python, mediaan 22.9 ms met <code>/bin/true</code>), gaf gewone variabelen zoals <code>APP_ENV=staging</code> ongewijzigd door, verwijderde <code>PLAINTEXT_AGENT_KEY</code> uit de kindomgeving en hield ruwe geheimen uit <code>/proc/self/cmdline</code>. Zodra stdout of stderr geen terminal is (een pipe, bestand, CI-log of agent-shell), vervangt <code>plaintext run</code> elk opgelost geheim van minstens 4 tekens door <code>[secret]</code>: in de test werden platte tekst, base64, HTTP Basic (<code>username:password</code>), procentgecodeerde, JSON-geëscapete en stderr-uitvoer allemaal afgedrukt als <code>[secret]</code> zonder dat er één ruwe byte lekte, terwijl <code>--no-masking</code> de exacte uitvoer behield voor binaire stromen of databasedumps.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> vulde alle vier <code>{{ pt://… }}</code>-placeholders in (119 bytes) en schreef het bestand atomair via een tijdelijk bestand met modus <code>0600</code> in een mediaan van 45.9 ms over vijf runs, en stuurde stdin door naar stdout in 15.9 ms. De rolgrenzen hielden stand bij <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) werd in 12.4 ms geweigerd met exitcode 1 omdat hij geheimen mag gebruiken zonder ze te zien, terwijl <code>audit-reader</code> (<code>Deploy:see</code>) het geheim in 16.7 ms afdrukte. <code>plaintext vault audit Deploy</code> en <code>plaintext agent activity</code> legden elke geslaagde aanroep van <code>plaintext run</code>, <code>plaintext inject</code> en <code>plaintext read</code> vast per agent en item (herhalingen binnen een minuut verschijnen één keer). Niet uitgevoerd in deze test: overslaan van maskering op een interactieve TTY, het openhouden van stdout door achtergrondprocessen en sleutelhangers op macOS of Windows (de eigenaarsopzet op Linux gebruikte <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Maskering voorkomt ongelukjes en is geen muur: een opdracht kan een geheim veranderen voordat ze het afdrukt, en <code>plaintext inject</code> schrijft de waarden ongewijzigd weg, zelfs voor een agent die ze alleen mag gebruiken. De echte grens is welke kluizen een agent kan openen, dus <a href="/nl/docs/agents/">geef elke agent alleen de kluizen die hij nodig heeft</a>.</p>
 
 <h2 id="secrets">Geheimen buiten de argumenten houden</h2>
 <p><code>--password</code>, <code>--totp</code> en <code>--concealed LABEL</code> zonder waarde vragen om het geheim, of lezen, als stdin via een pipe binnenkomt, elk één regel in die volgorde, want andere gebruikers van de computer kunnen de argumenten van een commando zien.</p>

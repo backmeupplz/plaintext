@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Command-line password manager", "item": "https://getplaintext.org/docs/cli/"}], "inLanguage": "en"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Inject secrets into commands and templates with the Plaintext CLI", "description": "Run commands with pt:// environment substitution, render 0600 config files from templates, mask non-TTY output and enforce see-vs-use roles, tested on 2026-12-24 with Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -98,7 +101,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; command line</p>
     <h1 data-calm>A command-line password manager for your terminal, scripts and CI</h1>
-    <p data-calm>The command line covers everything from signing up and sharing vaults to agents and imports, and keeps your Secret Key and session in the operating system's keychain. Scripts and CI jobs get an agent key of their own instead of your session.</p>
+    <p data-calm>Plaintext's command line injects secrets into commands and config templates from <code>pt://</code> references without putting raw values in shell history or process arguments, and keeps your Secret Key and session in the operating system's keychain. Tested on 2026-12-24 with Plaintext v0.1.16, <code>plaintext run --env-file</code> resolved four references in 22.9 ms median, and <code>plaintext inject</code> rendered a <code>0600</code> config file in 45.9 ms median.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -191,6 +194,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>On a server or in CI, run it with an <a href="/docs/agents/">agent key</a> and <code>--approve never</code>. It then offers only the keys in the vaults where that agent may use secrets, and each signature shows up in the agent's activity.</p>
+
+<h2 id="run-inject">Injecting secrets into commands and templates</h2>
+<p>Instead of exporting raw passwords into your shell history or passing them as command arguments that other local users can see in <code>ps</code>, keep <code>pt://Vault/Item/field</code> references in an env file or a template and let <code>plaintext run</code> or <code>plaintext inject</code> resolve them at run time.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Tested on 2026-12-24 with Plaintext v0.1.16 on Linux x86_64 (static musl binaries <code>plaintext-server</code> and <code>plaintext</code>, checksums verified) against a local server holding a <code>Deploy</code> vault with one login (<code>Prod DB</code>: username, password, custom concealed <code>API Token</code> and live 6-digit <code>totp</code>), accessed by two agents: <code>ci-runner</code> (<code>Deploy:use</code>) and <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">check</th><th scope="col">measured (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 refs, /bin/true)</th><td>22.9 ms median (5 runs)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>62.4 ms / 52.6 ms median</td></tr>
+<tr><th scope="row">Non-TTY output masking</th><td>68.2 ms (5 encodings, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (exact output)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms median (mode 0600)</td></tr>
+<tr><th scope="row">inject stdin to stdout</th><td>15.9 ms (exact match)</td></tr>
+<tr><th scope="row">read with :use / :see agent</th><td>12.4 ms (exit 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> resolved all four references both from inline environment variables (62.4 ms median with Python) and from <code>--env-file app.env</code> (52.6 ms median with Python, 22.9 ms median with <code>/bin/true</code>), passing plain variables like <code>APP_ENV=staging</code> through unchanged while stripping <code>PLAINTEXT_AGENT_KEY</code> from the child environment and keeping raw secrets out of <code>/proc/self/cmdline</code>. Whenever stdout or stderr is not a terminal (a pipe, file, CI log or agent shell), <code>plaintext run</code> replaces every resolved secret of at least 4 characters with <code>[secret]</code>: in the test, plain, base64, HTTP Basic (<code>username:password</code>), percent-encoded, JSON-escaped and stderr occurrences all printed as <code>[secret]</code> with zero raw bytes leaked, while <code>--no-masking</code> preserved exact output for binary streams or database dumps.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> rendered all four <code>{{ pt://… }}</code> placeholders (119 bytes) and wrote the file atomically through a temporary file with mode <code>0600</code> in 45.9 ms median across five runs, and piped stdin to stdout in 15.9 ms. Role boundaries held on <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) was refused in 12.4 ms with exit code 1 because it may use secrets without seeing them, while <code>audit-reader</code> (<code>Deploy:see</code>) printed the secret in 16.7 ms. <code>plaintext vault audit Deploy</code> and <code>plaintext agent activity</code> recorded each successful <code>plaintext run</code>, <code>plaintext inject</code> and <code>plaintext read</code> call by agent and item (repeats within a minute show once). Not run in this test: interactive TTY masking bypass, background-process stdout retention and macOS or Windows OS keychains (owner setup on Linux used <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Masking prevents accidents and isn't a wall: a command can change a secret before printing it, and <code>plaintext inject</code> writes out the values as they are, even for an agent that may only use them. The real boundary is which vaults an agent can open, so <a href="/docs/agents/">give each agent only the vaults it needs</a>.</p>
 
 <h2 id="secrets">Keeping secrets out of arguments</h2>
 <p><code>--password</code>, <code>--totp</code> and <code>--concealed LABEL</code> without a value ask for the secret, or, when stdin is piped, read one line each in that order, because other users of the computer can see a command's arguments.</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "命令列密碼管理工具", "item": "https://getplaintext.org/zh-hant/docs/cli/"}], "inLanguage": "zh-Hant"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "使用 Plaintext CLI 將機密注入指令與範本", "description": "使用 pt:// 環境變數替換執行指令、從範本產生 0600 設定檔、遮蔽非 TTY 輸出並落實 see 與 use 角色限制，已於 2026-12-24 使用 Plaintext v0.1.16 實測。", "dateModified": "2026-12-24", "url": "https://getplaintext.org/zh-hant/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">跳至主要內容</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 命令列</p>
     <h1 data-calm>適用於終端機、指令碼和 CI 的命令列密碼管理工具</h1>
-    <p data-calm>命令列從註冊、分享保險庫到代理程式和匯入，無所不包，並會把你的秘密金鑰和工作階段保存在作業系統的鑰匙圈中。指令碼和 CI 工作會使用它們自己的代理程式金鑰，而不是你的工作階段。</p>
+    <p data-calm>Plaintext 命令列透過 <code>pt://</code> 參照將機密注入指令與設定範本，不會把原始值留在 shell 歷史記錄或程序參數中，並將你的秘密金鑰與工作階段保存在作業系統鑰匙圈裡。於 2026-12-24 以 Plaintext v0.1.16 實測，<code>plaintext run --env-file</code> 解析四個參照的中位數耗時為 22.9 ms，而 <code>plaintext inject</code> 產生 <code>0600</code> 權限設定檔的中位數耗時為 45.9 ms。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>在伺服器上或 CI 中，請搭配<a href="/zh-hant/docs/agents/">代理程式金鑰</a>和 <code>--approve never</code> 執行。這樣，它只會提供該代理程式可以使用機密資料的那些保險庫中的金鑰，而且每次簽章都會顯示在該代理程式的活動中。</p>
+
+<h2 id="run-inject">將機密注入指令與範本</h2>
+<p>與其把原始密碼匯出到 shell 歷史記錄，或當成其他本機使用者在 <code>ps</code> 中看得到的指令參數傳入，不如在 env 檔案或範本裡保留 <code>pt://Vault/Item/field</code> 參照，讓 <code>plaintext run</code> 或 <code>plaintext inject</code> 在執行時解析。</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>於 2026-12-24 在 Linux x86_64 上以 Plaintext v0.1.16（靜態 musl 執行檔 <code>plaintext-server</code> 與 <code>plaintext</code>，已驗證雜湊值）連線本機伺服器實測；伺服器內的 <code>Deploy</code> 保險庫包含一筆登入資料（<code>Prod DB</code>：使用者名稱、密碼、自訂隱藏欄位 <code>API Token</code> 與即時 6 位數 <code>totp</code>），由兩個代理程式存取：<code>ci-runner</code>（<code>Deploy:use</code>）與 <code>audit-reader</code>（<code>Deploy:see</code>）。</p>
+<table>
+<thead><tr><th scope="col">測試項目</th><th scope="col">實測數值 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file（4 個參照，/bin/true）</th><td>中位數 22.9 ms（5 次執行）</td></tr>
+<tr><th scope="row">run 行內 / --env-file（Python）</th><td>中位數 62.4 ms / 52.6 ms</td></tr>
+<tr><th scope="row">非 TTY 輸出遮蔽</th><td>68.2 ms（5 種編碼，stderr）</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms（原樣輸出）</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>中位數 45.9 ms（權限 0600）</td></tr>
+<tr><th scope="row">inject stdin 至 stdout</th><td>15.9 ms（完全相符）</td></tr>
+<tr><th scope="row">:use / :see 代理程式執行 read</th><td>12.4 ms（退出碼 1）/ 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> 無論是從行內環境變數（搭配 Python 中位數 62.4 ms）還是從 <code>--env-file app.env</code>（搭配 Python 中位數 52.6 ms、搭配 <code>/bin/true</code> 中位數 22.9 ms）都完整解析了四個參照，原樣傳遞 <code>APP_ENV=staging</code> 等一般變數，同時自子程序環境中移除 <code>PLAINTEXT_AGENT_KEY</code>，並讓原始機密不進入 <code>/proc/self/cmdline</code>。只要 stdout 或 stderr 不是終端機（管線、檔案、CI 記錄或代理程式 shell），<code>plaintext run</code> 就會將每個長度至少 4 個字元的已解析機密替換為 <code>[secret]</code>：實測中明文、base64、HTTP Basic（<code>username:password</code>）、百分比編碼、JSON 跳脫以及 stderr 輸出全數顯示為 <code>[secret]</code>，零原始位元組外洩；而 <code>--no-masking</code> 可為二進位串流或資料庫傾印保留精確輸出。</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> 填入了全部四個 <code>{{ pt://… }}</code> 預留位置（119 位元組），五次執行中位數 45.9 ms，並透過權限 <code>0600</code> 的暫存檔原子寫入目標檔案；stdin 至 stdout 管線耗時 15.9 ms。<code>plaintext read</code> 確實守住角色邊界：<code>ci-runner</code>（<code>Deploy:use</code>）因只能使用而不能檢視機密，在 12.4 ms 內以退出碼 1 遭拒；<code>audit-reader</code>（<code>Deploy:see</code>）則在 16.7 ms 內印出機密。<code>plaintext vault audit Deploy</code> 與 <code>plaintext agent activity</code> 依代理程式與項目記錄了每次成功的 <code>plaintext run</code>、<code>plaintext inject</code> 與 <code>plaintext read</code> 呼叫（一分鐘內的重複呼叫只顯示一次）。本次未實測項目：互動式 TTY 不遮蔽行為、背景程序維持 stdout 開啟，以及 macOS 或 Windows 系統鑰匙圈（Linux 擁有者設定使用 <code>PLAINTEXT_KEYCHAIN=file</code>）。</p>
+<p>遮蔽能防止意外，但不是一道牆：指令可以在列印之前改變機密的形式，而 <code>plaintext inject</code> 會原樣寫出這些值，即使代理程式只有使用權限也一樣。真正的邊界在於代理程式能開啟哪些保險庫，所以<a href="/zh-hant/docs/agents/">只給每個代理程式它需要的保險庫</a>。</p>
 
 <h2 id="secrets">不把機密放進參數</h2>
 <p>不帶值的 <code>--password</code>、<code>--totp</code> 和 <code>--concealed LABEL</code> 會要求你輸入機密；若 stdin 是管線輸入，則會依序各讀取一行，因為電腦上的其他使用者可以看到指令的參數。</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Lösenordshanterare för kommandoraden", "item": "https://getplaintext.org/sv/docs/cli/"}], "inLanguage": "sv"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Injicera hemligheter i kommandon och mallar med Plaintext CLI", "description": "Kör kommandon med pt://-miljöersättning, rendera 0600-konfigurationsfiler från mallar, maskera utdata utanför TTY och upprätthåll see- och use-roller, testat 2026-12-24 med Plaintext v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/sv/docs/cli/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "sv"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Hoppa till innehållet</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; kommandorad</p>
     <h1 data-calm>En lösenordshanterare för kommandoraden: för din terminal, skript och CI</h1>
-    <p data-calm>Kommandoraden täcker allt från registrering och delning av valv till agenter och import, och förvarar din hemliga nyckel och din session i operativsystemets nyckelring. Skript och CI-jobb får en egen agentnyckel i stället för din session.</p>
+    <p data-calm>Plaintexts kommandorad injicerar hemligheter i kommandon och konfigurationsmallar från <code>pt://</code>-referenser utan att lägga råvärden i skalhistoriken eller processargumenten, och förvarar din hemliga nyckel och din session i operativsystemets nyckelring. Testat 2026-12-24 med Plaintext v0.1.16 löste <code>plaintext run --env-file</code> fyra referenser på 22.9 ms i median, och <code>plaintext inject</code> skrev en <code>0600</code>-konfigurationsfil på 45.9 ms i median.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
     <ol>
@@ -188,6 +191,37 @@ plaintext import 1pux ~/Downloads/export.1pux    <span class="c"># also: bitward
 plaintext ssh-agent GitHub "Home server"    <span class="c"># only these items' keys</span>
 plaintext ssh-agent --approve once          <span class="c"># ask once per key instead of every time</span></code></pre>
 <p>På en server eller i CI kör du det med en <a href="/sv/docs/agents/">agentnyckel</a> och <code>--approve never</code>. Då erbjuder det bara nycklarna i de valv där agenten får använda hemligheter, och varje signatur syns i agentens aktivitet.</p>
+
+<h2 id="run-inject">Injicera hemligheter i kommandon och mallar</h2>
+<p>I stället för att exportera råa lösenord till skalhistoriken eller skicka dem som kommandoargument som andra lokala användare ser i <code>ps</code>, lägger du <code>pt://Vault/Item/field</code>-referenser i en env-fil eller mall och låter <code>plaintext run</code> eller <code>plaintext inject</code> lösa dem vid körning.</p>
+<pre><code><span class="c"># app.env (safe to commit: pt:// references, no secret values)</span>
+APP_ENV=staging
+DB_USER=pt://Deploy/Prod DB/username
+DB_PASS="pt://Deploy/Prod DB/password"
+API_TOKEN="pt://Deploy/Prod DB/API Token"
+MFA_CODE=pt://Deploy/Prod DB/totp
+
+<span class="c"># run a command with resolved env vars and masked non-TTY output</span>
+plaintext run --env-file app.env -- ./deploy
+
+<span class="c"># render {{ pt://… }} placeholders atomically into a 0600 file</span>
+plaintext inject -i config.tpl -o config.yml</code></pre>
+<p>Testat 2026-12-24 med Plaintext v0.1.16 på Linux x86_64 (statiska musl-binärer <code>plaintext-server</code> och <code>plaintext</code>, kontrollsummor verifierade) mot en lokal server med ett <code>Deploy</code>-valv och en inloggning (<code>Prod DB</code>: användarnamn, lösenord, anpassat dolt fält <code>API Token</code> och aktiv 6-siffrig <code>totp</code>), åtkommet av två agenter: <code>ci-runner</code> (<code>Deploy:use</code>) och <code>audit-reader</code> (<code>Deploy:see</code>).</p>
+<table>
+<thead><tr><th scope="col">kontroll</th><th scope="col">uppmätt (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">run --env-file (4 ref., /bin/true)</th><td>22.9 ms median (5 körningar)</td></tr>
+<tr><th scope="row">run inline / --env-file (Python)</th><td>62.4 ms / 52.6 ms median</td></tr>
+<tr><th scope="row">Maskering av utdata utanför TTY</th><td>68.2 ms (5 kodningar, stderr)</td></tr>
+<tr><th scope="row">run --no-masking</th><td>27.9 ms (exakt utdata)</td></tr>
+<tr><th scope="row">inject -i tpl -o file</th><td>45.9 ms median (läge 0600)</td></tr>
+<tr><th scope="row">inject stdin till stdout</th><td>15.9 ms (exakt träff)</td></tr>
+<tr><th scope="row">read med :use- / :see-agent</th><td>12.4 ms (exit 1) / 16.7 ms</td></tr>
+</tbody>
+</table>
+<p><code>plaintext run</code> löste alla fyra referenser både från inline-miljövariabler (62.4 ms median med Python) och från <code>--env-file app.env</code> (52.6 ms median med Python, 22.9 ms median med <code>/bin/true</code>), skickade vanliga variabler som <code>APP_ENV=staging</code> vidare oförändrade, tog bort <code>PLAINTEXT_AGENT_KEY</code> från barnmiljön och höll råa hemligheter borta från <code>/proc/self/cmdline</code>. När stdout eller stderr inte är en terminal (pipe, fil, CI-logg eller agentskal) ersätter <code>plaintext run</code> varje löst hemlighet på minst 4 tecken med <code>[secret]</code>: i testet skrevs klartext, base64, HTTP Basic (<code>username:password</code>), procentkodad, JSON-escapad och stderr-utdata ut som <code>[secret]</code> utan att en enda rå byte läckte, medan <code>--no-masking</code> behöll exakt utdata för binära strömmar eller databasdumpar.</p>
+<p><code>plaintext inject -i config.tpl -o config.yml</code> fyllde alla fyra <code>{{ pt://… }}</code>-platshållare (119 byte) och skrev filen atomärt via en temporär fil med läge <code>0600</code> på 45.9 ms i median över fem körningar, och skickade stdin till stdout på 15.9 ms. Rollgränserna höll vid <code>plaintext read</code>: <code>ci-runner</code> (<code>Deploy:use</code>) nekades på 12.4 ms med slutkod 1 eftersom den får använda hemligheter utan att se dem, medan <code>audit-reader</code> (<code>Deploy:see</code>) skrev ut hemligheten på 16.7 ms. <code>plaintext vault audit Deploy</code> och <code>plaintext agent activity</code> loggade varje lyckat anrop till <code>plaintext run</code>, <code>plaintext inject</code> och <code>plaintext read</code> per agent och objekt (upprepningar inom en minut visas en gång). Ej kört i detta test: kringgående av maskering i interaktiv TTY, kvarhållen stdout för bakgrundsprocesser samt nyckelringar i macOS eller Windows (ägarkonfigurationen på Linux använde <code>PLAINTEXT_KEYCHAIN=file</code>).</p>
+<p>Maskeringen förhindrar olyckor och är ingen mur: ett kommando kan ändra en hemlighet innan det skriver ut den, och <code>plaintext inject</code> skriver ut värdena som de är, även för en agent som bara får använda dem. Den verkliga gränsen är vilka valv en agent kan öppna, så <a href="/sv/docs/agents/">ge varje agent bara de valv den behöver</a>.</p>
 
 <h2 id="secrets">Håll hemligheter borta från argumenten</h2>
 <p><code>--password</code>, <code>--totp</code> och <code>--concealed LABEL</code> utan värde frågar efter hemligheten, eller läser, när stdin kommer från en pipe, en rad var i den ordningen, eftersom andra användare på datorn kan se ett kommandos argument.</p>
