@@ -74,6 +74,11 @@ Each search is typed a letter at a time and taken back, three times, then the li
   - the three-column layout and the menus;
   - the shortcuts: ⌘N new item, ⌘F find, ⌘C copy password, ⇧⌘C copy username, ⌥⌘C copy the one-time code, ⌘E edit, ⌘S save in the editor and ⌃⌘L lock;
   - unlocking with Touch ID.
+- **Mac, opening a newer version over an older one** (two builds of `VERSION=… apple/release.sh --direct`; Debug builds never ask), in a VM, since they share the installed app's data:
+  - with the older one in Applications running, its window open or closed: open the newer one from another folder, then replace the one in Applications and open it. Each asks *Restart Plaintext to update?*; *Restart* leaves only the newer one running, *Not now* only the older one, in front;
+  - with the editor open in the older one, *Restart* leaves it there and the question says why; right after a Save, with the server stopped or slow, the older one still quits once it is saved, and a second *Restart* meanwhile (or during an import) loses nothing;
+  - with 0.1.17 or earlier running, it asks to quit that one, and opens by itself once it's gone;
+  - open the same version from another folder: the running one comes forward.
 - **Mac Quick Access and the menu bar** (Settings → Quick Access):
   - in another app press ⇧⌘Space (or the menu bar icon → Quick Access): the search opens over that app, which stays in front. Type to search, ↑↓ to pick, ⌘C, ⇧⌘C and ⌥⌘C copy, ⌘O opens the item, Escape or a click elsewhere closes it;
   - Return in a login form types the username, Tab and password, and ⌘Return the one-time code, without pressing Return there. The first time, macOS asks for Accessibility access and nothing is typed; after allowing Plaintext under System Settings → Privacy & Security → Accessibility, Return types. Opened over Plaintext itself, Return copies the password;

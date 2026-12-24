@@ -8,7 +8,7 @@ import AppKit
 
 @main
 struct PlaintextMain: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     #if os(macOS)
     @AppStorage(Prefs.keepRunning) private var keepRunning = true
     #endif
@@ -22,7 +22,11 @@ struct PlaintextMain: App {
         setLanguage(code: appLanguage)
         #if os(macOS)
         LanguageSection.matchDirection()
+        #if !DEBUG
+        Upgrade.start() // before the model opens the vaults (a Debug build runs beside the installed app)
         #endif
+        #endif
+        _model = State(initialValue: AppModel())
         #if DEBUG && os(macOS)
         ShotDriver.start()
         #endif
@@ -502,6 +506,9 @@ struct AppCommands: Commands {
             #endif
         }
         #if os(macOS)
+        CommandGroup(replacing: .appTermination) {
+            Button("Quit Plaintext") { MacDelegate.quit() }.keyboardShortcut("q")
+        }
         // ⌘C copies the selected item's password unless text is being edited.
         CommandGroup(replacing: .pasteboard) {
             Button("Cut") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }.keyboardShortcut("x")

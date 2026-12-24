@@ -387,7 +387,7 @@ final class Bridge: ObservableObject {
         if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) {
             w.makeKeyAndOrderFront(nil)
         } else {
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+            Upgrade.openSelf()
         }
     }
 

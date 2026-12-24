@@ -329,8 +329,9 @@ struct NoCapture: NSViewRepresentable {
         w.sharingType = .none
     }
 
-    /// Every window as the setting says.
+    /// Every window as the setting says. (None yet while the app starts, when a change of settings may come before `NSApp`.)
     @MainActor static func apply() {
+        guard let NSApp else { return }
         let hide = UserDefaults.standard.bool(forKey: Prefs.hideOnShare)
         for w in NSApp.windows { w.sharingType = hide || always.contains(w) ? .none : .readOnly }
     }

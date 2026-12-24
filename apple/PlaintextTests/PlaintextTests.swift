@@ -20,6 +20,24 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(Set(Bundle.main.localizations).intersection(languages.map(\.code)).count, languages.count)
     }
 
+    #if os(macOS)
+    /// Which running Plaintext a newer one offers to restart (Upgrade.swift).
+    func testUpgrade() {
+        XCTAssertTrue(Upgrade.newer("0.1.18", than: "0.1.17"))
+        XCTAssertTrue(Upgrade.newer("0.1.10", than: "0.1.9"), "by number, not by text")
+        XCTAssertTrue(Upgrade.newer("0.2.0", than: "0.1.99"))
+        XCTAssertFalse(Upgrade.newer("0.1.18", than: "0.1.18"))
+        XCTAssertFalse(Upgrade.newer("0.1.9", than: "0.1.18"))
+        for earlier in [true, false] {
+            XCTAssertEqual(Upgrade.move(mine: "0.1.19", its: nil, earlier: earlier), .ask, "from before it told its version")
+            XCTAssertEqual(Upgrade.move(mine: "0.1.19", its: "0.1.18", earlier: earlier), .ask)
+            XCTAssertEqual(Upgrade.move(mine: "0.1.18", its: "0.1.19", earlier: earlier), .forward)
+        }
+        XCTAssertEqual(Upgrade.move(mine: "0.1.18", its: "0.1.18", earlier: true), .forward)
+        XCTAssertEqual(Upgrade.move(mine: "0.1.18", its: "0.1.18", earlier: false), .ignore, "or both would go")
+    }
+    #endif
+
     /// When the App Store's rating dialog may come up (UI.md "Rating"); Android's RatingPromptTest says the same.
     @MainActor func testRatingPrompt() {
         let day = 86_400.0, now = 1000 * day

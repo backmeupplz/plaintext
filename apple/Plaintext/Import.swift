@@ -561,23 +561,49 @@ private struct ImportRunView: View {
 }
 
 #if os(macOS)
-/// Quitting the Mac app (or logging out) while a file imports says so first, and offers to stop it, as on Linux.
+/// Quitting the Mac app (or logging out) while a file imports says so first, and offers to stop it, as on Linux; opening
+/// it again may find a newer version in its place.
 final class MacDelegate: NSObject, NSApplicationDelegate {
     @MainActor static weak var model: AppModel?
 
+    /// Opened again while it runs: SwiftUI brings a window forward, and a newer version now in this one's place offers
+    /// to restart into it.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        #if !DEBUG
+        MainActor.assumeIsolated { Upgrade.openNewer() }
+        #endif
+        return true
+    }
+
+    /// `applicationShouldTerminate` waits for a Save, or asks about an import. AppKit takes another `terminate` meanwhile
+    /// as the go-ahead, which would lose either.
+    @MainActor private static var deciding = false
+
+    /// Quits, unless that's being decided already. Not from inside a block of the main queue, which the wait for a Save
+    /// needs: nothing would run any more.
+    @MainActor static func quit() {
+        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { if !deciding { NSApp.terminate(nil) } } }
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
+            Self.deciding = true
             // A Save not kept on this Mac yet: quitting waits for it, as for a sign-out, and stays if it was refused
             // (its editor is open again with what was typed).
             if let model = Self.model, model.savingHere > 0 {
                 let refused = model.savesRefused
                 Task { @MainActor in
                     while model.savingHere > 0 { try? await Task.sleep(for: .milliseconds(50)) }
-                    NSApp.reply(toApplicationShouldTerminate: model.savesRefused == refused && !Self.importing())
+                    let quits = model.savesRefused == refused && !Self.importing()
+                    // Once AppKit's wait is over (it runs in another mode): until then a `terminate` is still the go-ahead.
+                    RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { Self.deciding = false } }
+                    NSApp.reply(toApplicationShouldTerminate: quits)
                 }
                 return .terminateLater
             }
-            return Self.importing() ? .terminateCancel : .terminateNow
+            let importing = Self.importing()
+            Self.deciding = false
+            return importing ? .terminateCancel : .terminateNow
         }
     }
 

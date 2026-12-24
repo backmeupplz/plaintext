@@ -437,7 +437,7 @@ enum MainWindow {
                 QuickAccess.shared?.hide()
                 let d = UserDefaults.standard
                 if !d.bool(forKey: Prefs.keepRunning) {
-                    DispatchQueue.main.async { NSApp.terminate(nil) }
+                    MacDelegate.quit()
                 } else if d.bool(forKey: Prefs.lockOnClose) || d.integer(forKey: Prefs.autoLockMinutes) == 0 {
                     // "Immediately" locks here too, as leaving the app does.
                     model.lock()
@@ -455,7 +455,7 @@ enum MainWindow {
             openNew(id: "main")
         } else {
             // A reopen event makes one when no window is open.
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+            Upgrade.openSelf()
         }
     }
 
@@ -482,7 +482,7 @@ struct MenuBarMenu: View {
         Button("Quick Access") { QuickAccess.shared?.show() }
         Button("Lock") { model.lock() }.disabled(model.locked)
         Divider()
-        Button("Quit Plaintext") { NSApp.terminate(nil) }
+        Button("Quit Plaintext") { MacDelegate.quit() }
     }
 }
 
