@@ -11,6 +11,8 @@ descriptions, the landing page's data-* labels) and the JSON-LD names are keys t
     python3 tools/site.py missing L  # the keys language L lacks (JSON)
     python3 tools/site.py merge L F  # check the translations in JSON file F and add them to L's memory
     python3 tools/site.py gen        # write docs/<lang>/, the language links on the English pages and the sitemap
+                                     # (with the day each page last changed, from git: run it before you commit,
+                                     # after an edit to privacy or terms too)
     python3 tools/site.py check      # CI: every language has every key, each keeps its placeholders, code and
                                      # numbers, and the generated pages are up to date
 
@@ -22,7 +24,9 @@ import html
 import json
 import pathlib
 import re
+import subprocess
 import sys
+from datetime import date, datetime, timezone
 
 root = pathlib.Path(__file__).resolve().parent.parent
 docs = root / "docs"
@@ -449,7 +453,28 @@ def alternates(url):
     return [("en", ORIGIN + url)] + [(c, f"{ORIGIN}/{f}{url}") for f, c, *_ in LANGS] + [("x-default", ORIGIN + url)]
 
 
-def sitemap():
+def changed():
+    """The day (UTC) each page, by address, last changed: today if it isn't committed as it is, else its last commit's,
+    or "unknown" when a shallow clone doesn't reach that commit."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout
+    shallow, days = git("rev-parse", "--is-shallow-repository").strip() == "true", {}
+    for commit in git("log", "--format=%x00%ct %P", "--name-only", "--no-renames", "--", "docs").split("\0")[1:]:
+        head, *paths = commit.split("\n")
+        at, *parents = head.split()
+        # A shallow clone's oldest commit seems to add every file, so its date says nothing about them.
+        day = "unknown" if shallow and not parents else datetime.fromtimestamp(int(at), timezone.utc).date().isoformat()
+        for path in filter(None, paths):
+            days.setdefault(path, day)
+    today = datetime.now(timezone.utc).date().isoformat()
+    for path in (git("diff", "--name-only", "--no-renames", "HEAD", "--", "docs")
+                 + git("ls-files", "--others", "--exclude-standard", "--", "docs")).splitlines():
+        days[path] = today
+    return {f"{ORIGIN}/{p[len('docs/'): -len('index.html')]}": day for p, day in days.items() if p.endswith("/index.html")}
+
+
+def sitemap(days):
+    """The sitemap, each page with the day it last changed (days: address to ISO date)."""
     urls = []  # (address, its alternates)
     for path in pages():
         alt = alternates("/" + path[: -len("index.html")])
@@ -459,12 +484,12 @@ def sitemap():
         urls += [(u, alt) for c, u in alt]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
-            + "".join(f"  <url><loc>{u}</loc>" + "".join(f'\n    <xhtml:link rel="alternate" hreflang="{c}" href="{a}"/>' for c, a in alt)
+            + "".join(f"  <url><loc>{u}</loc>\n    <lastmod>{days.get(u)}</lastmod>" + "".join(f'\n    <xhtml:link rel="alternate" hreflang="{c}" href="{a}"/>' for c, a in alt)
                       + "\n  </url>\n" for u, alt in urls) + "</urlset>\n")
 
 
 def outputs():
-    """Every generated file and its content."""
+    """Every generated page and its content."""
     files = {}
     memo = {f: load(f) for f, *_ in LANGS}
     for path in pages():
@@ -472,7 +497,6 @@ def outputs():
         files[path] = translate(page, "en", lambda k: k)
         for f, *_ in LANGS:
             files[f"{f}/{path}"] = translate(page, f, lambda k, m=memo[f]: m.get(k, k))
-    files["sitemap.xml"] = sitemap()
     return files
 
 
@@ -505,11 +529,14 @@ def main():
         save(d, {**load(d), **data})
         print(f"merged {len(data)} into {d}")
     elif cmd == "gen":
+        if "<lastmod>unknown<" in sitemap(changed()):  # before anything is written
+            sys.exit("the sitemap needs each page's last change: run git fetch --unshallow, then gen again")
         for path, text in outputs().items():
             p = docs / path
             p.parent.mkdir(parents=True, exist_ok=True)
             if not p.exists() or p.read_text() != text:
                 p.write_text(text)
+        (docs / "sitemap.xml").write_text(sitemap(changed()))  # last, so the pages just written count as changed today
     elif cmd == "check":
         bad = []
         for d in folders:
@@ -538,6 +565,12 @@ def main():
                     parse(text)
                 except SystemExit as e:
                     bad.append(f"docs/{path} doesn't parse: {e}")
+        # Its dates are gen's, from git history: CI's checkout has none, and a squash merge can move them a day.
+        have = (docs / "sitemap.xml").read_text()
+        today = datetime.now(timezone.utc).date()
+        days = {u: d for u, d in re.findall(r"<loc>(.*?)</loc>\n    <lastmod>(\d{4}-\d\d-\d\d)</lastmod>", have) if date.fromisoformat(d) <= today}
+        if len(days) != have.count("<url>") or have != sitemap(days):
+            bad.append("docs/sitemap.xml is out of date: run python3 tools/site.py gen")
         for line in bad[:200]:
             print(line)
         if bad:
