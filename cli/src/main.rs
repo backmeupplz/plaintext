@@ -489,7 +489,7 @@ enum Cmd {
         #[arg(short, long)]
         output: Option<String>,
     },
-    /// Import from 1Password (.1pux), Bitwarden (.json), Credential Exchange (CXF .json) or CSV
+    /// Import from 1Password (.1pux), Bitwarden (.json or .zip), Credential Exchange (CXF .json) or CSV
     Import {
         #[arg(value_parser = ["1pux", "bitwarden", "cxf", "csv"])]
         format: String,
@@ -1669,6 +1669,9 @@ fn show(item: &Item, vault: &str, related: &[(Hex, &Item)]) {
     }
     if let Some(n) = item.extra.get("cxf_credentials").and_then(|v| v.as_array()).map(Vec::len) {
         row("not imported", &format!("{n} from Credential Exchange that couldn't be read (see `plaintext get ITEM --json`)"));
+    }
+    if item.extra.contains_key("bitwarden_item") {
+        row("not imported", "its details, of a kind from Bitwarden that Plaintext doesn't know (see `plaintext get ITEM --json`)");
     }
     for p in &item.password_history {
         // An import may not say when (Bitwarden's history has no date Plaintext keeps).
@@ -2871,8 +2874,8 @@ fn run(cli: Cli) -> Res<()> {
                 let what = match (format == "cxf", unread == 1) {
                     (true, true) => "1 credential couldn't be imported: an attachment, whose contents don't come along, or a passkey or other kind Plaintext can't read.".to_string(),
                     (true, false) => format!("{unread} credentials couldn't be imported: attachments, whose contents don't come along, or passkeys and other kinds Plaintext can't read."),
-                    (false, true) => "1 passkey couldn't be read.".to_string(),
-                    (false, false) => format!("{unread} passkeys couldn't be read."),
+                    (false, true) => "1 passkey or item couldn't be read.".to_string(),
+                    (false, false) => format!("{unread} passkeys or items couldn't be read."),
                 };
                 say!("{what} {} kept as it was in its item's data (see `plaintext get ITEM --json`).", if unread == 1 { "It's" } else { "Each is" });
             }

@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Comptes bancaires</string>
     <string name="t_6d83c93a905b">Nom de la banque</string>
     <string name="t_8e2f412438af">Date de naissance</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Compromis</string>
     <string name="t_32f11636b4c3">Sites compromis</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, autres)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Import impossible</string>
     <string name="t_f25ad10c21e7">Import impossible : aucune colonne de mot de passe ou de notes dans l’en-tête.</string>
+    <string name="t_c332b61e461e">Import impossible : data.json dépasse 256 Mo.</string>
     <string name="t_e67cb07460d4">Import impossible : export.data dépasse 256 Mo.</string>
+    <string name="t_90ca8eb9ac5f">Import impossible : aucun data.json dans le fichier .zip.</string>
     <string name="t_0312897387bb">Import impossible : aucun export.data dans le fichier .1pux.</string>
     <string name="t_2faf8f01b6eb">Import impossible : les pièces jointes dépassent 512 Mo au total ; importez-les en plusieurs exports plus petits.</string>
     <string name="t_06d29676f9b8">Import impossible : l’export ne contient aucun coffre.</string>

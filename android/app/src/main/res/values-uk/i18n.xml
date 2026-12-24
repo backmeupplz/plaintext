@@ -103,7 +103,7 @@
     <string name="t_fc040e0aa92c">Банківські рахунки</string>
     <string name="t_6d83c93a905b">Назва банку</string>
     <string name="t_8e2f412438af">Дата народження</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Скомпрометовані</string>
     <string name="t_32f11636b4c3">Сайти з витоками</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari та інші)</string>
@@ -175,7 +175,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Не вдалося імпортувати</string>
     <string name="t_f25ad10c21e7">Не вдалося імпортувати: у заголовку не знайдено стовпця з паролем чи нотатками.</string>
+    <string name="t_c332b61e461e">Не вдалося імпортувати: data.json більший за 256 МБ.</string>
     <string name="t_e67cb07460d4">Не вдалося імпортувати: export.data більший за 256 МБ.</string>
+    <string name="t_90ca8eb9ac5f">Не вдалося імпортувати: у файлі .zip немає data.json.</string>
     <string name="t_0312897387bb">Не вдалося імпортувати: у файлі .1pux немає export.data.</string>
     <string name="t_2faf8f01b6eb">Не вдалося імпортувати: вкладення разом перевищують 512 МБ; імпортуйте їх кількома меншими експортами.</string>
     <string name="t_06d29676f9b8">Не вдалося імпортувати: в експорті немає сейфів.</string>

@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">bạn đang dùng</th><th scope="col">hãy xuất</th><th scope="col">chọn trong Plaintext</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, chứa mọi thứ trừ khóa truy cập</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden hoặc Vaultwarden</th><td>.json, không mã hóa</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass hoặc KeePassXC</th><td>CSV</td><td>tùy chọn bắt đầu bằng CSV</td></tr>
+<tr><th scope="row">Bitwarden hoặc Vaultwarden</th><td>.zip, hoặc .json không mã hóa</td><td>tùy chọn bắt đầu bằng Bitwarden</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass hoặc KeePassXC</th><td>CSV</td><td>tùy chọn bắt đầu bằng CSV</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox hoặc Safari</th><td>CSV</td><td>tùy chọn bắt đầu bằng CSV</td></tr>
 <tr><th scope="row">một ứng dụng trên iPhone, iPad, Mac hoặc Android có hỗ trợ Credential Exchange</th><td>không cần tệp, vì ứng dụng đó chuyển thẳng các mục sang, <a href="#exchange">kể cả khóa truy cập</a></td><td>không cần chọn gì</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Từ Bitwarden hoặc Vaultwarden</h2>
 <ol>
 <li>Trong ứng dụng web, mở <em>Cài đặt</em>, rồi <em>Xuất</em>. Trong tiện ích mở rộng trình duyệt, phần này nằm ở <em>Cài đặt</em>, <em>Tùy chọn kho</em>, <em>Xuất</em>.</li>
-<li>Chọn định dạng <em>.json</em> và xác nhận bằng mật khẩu chính của bạn. Plaintext không đọc được tệp .json đã mã hóa hay tệp .zip có tệp đính kèm, và sẽ báo cho bạn biết mà không nhập gì cả.</li>
-<li>Trong Plaintext, bắt đầu nhập từ Cài đặt, chọn <em>Bitwarden (.json)</em>, chọn tệp và kho sẽ chứa các mục, rồi nhập.</li>
+<li>Chọn định dạng <em>.zip</em> nếu các mục của bạn có tệp đính kèm, còn không thì chọn <em>.json</em>, rồi xác nhận bằng mật khẩu chính của bạn. Plaintext không đọc được tệp .json đã mã hóa, và sẽ báo cho bạn biết mà không nhập gì cả.</li>
+<li>Trong Plaintext, bắt đầu nhập từ Cài đặt, chọn tùy chọn bắt đầu bằng <em>Bitwarden</em>, chọn tệp và kho sẽ chứa các mục, rồi nhập.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">Những gì được chuyển sang và những gì không</h3>
 <ul>
-<li><strong>Được chuyển sang:</strong> thông tin đăng nhập với mọi trang web của chúng, mã dùng một lần, khóa truy cập, trường tùy chỉnh, mật khẩu trước đây, ghi chú và mục ưa thích, cùng với thẻ thanh toán, danh tính, ghi chú bảo mật và khóa SSH. Thư mục trở thành thẻ gắn cho mục.</li>
-<li><strong>Không được chuyển sang:</strong> tệp đính kèm, vì tệp .json không chứa chúng, nên hãy tải chúng xuống và tự thêm vào các mục tương ứng. Thùng rác và các Send cũng không có trong tệp, và các mục của tổ chức cũng vậy, vì quản trị viên của tổ chức phải xuất riêng. Plaintext cũng bỏ qua cài đặt “Độ phù hợp” (match detection) của từng trang web và yêu cầu nhập lại mật khẩu chính, vì vậy hãy kiểm tra những thông tin đăng nhập mà bạn đã đặt các tùy chọn đó.</li>
-<li><strong>Tài khoản ngân hàng, hộ chiếu và giấy phép lái xe,</strong> là những loại mục mới hơn trong Bitwarden, được nhập thành ghi chú không có các chi tiết riêng của loại đó, chẳng hạn số tài khoản hoặc số hộ chiếu, vì vậy hãy tự sao chép các chi tiết ấy.</li>
-<li><strong>Các mục đã lưu trữ</strong> được nhập thành mục bình thường, vì vậy hãy lưu trữ lại chúng trong Plaintext.</li>
-<li><strong>CSV là phương án thứ hai kém hơn hẳn.</strong> Tệp CSV từ kho thử nghiệm của chúng tôi chỉ chứa 4 trong 7 mục, không có thẻ thanh toán, danh tính, khóa SSH hay khóa truy cập nào, và hai trang web của một thông tin đăng nhập bị dính vào nhau thành một địa chỉ, khiến trang thứ hai bị mất.</li>
+<li><strong>Được chuyển sang:</strong> thông tin đăng nhập với mọi trang web của chúng, mã dùng một lần, khóa truy cập, trường tùy chỉnh, mật khẩu trước đây, ghi chú và mục ưa thích, cùng với thẻ thanh toán, danh tính, tài khoản ngân hàng, hộ chiếu, giấy phép lái xe, ghi chú bảo mật và khóa SSH. Thư mục trở thành thẻ gắn cho mục, và các mục đã lưu trữ vẫn ở trạng thái lưu trữ.</li>
+<li><strong>Tệp đính kèm</strong> được chuyển sang khi bạn dùng tệp .zip, mỗi tệp đi cùng mục của nó. Khi có nhiều mục trùng tên, tệp .zip có thể không cho biết tệp đính kèm thuộc về mục nào, và khi đó Plaintext thêm tệp đính kèm thành một tài liệu mang tên đó.</li>
+<li><strong>Tệp đính kèm lớn</strong> làm dừng toàn bộ quá trình nhập khi vượt quá cùng các giới hạn như <a href="#1password-what">trong tệp từ 1Password</a>. Tệp .json không chứa tệp đính kèm nào, nên trong mọi trường hợp đều dùng được.</li>
+<li><strong>Không được chuyển sang:</strong> thùng rác và các Send, vì chúng không có trong tệp, và các mục của tổ chức, vì quản trị viên của tổ chức phải xuất riêng. Plaintext cũng bỏ qua cài đặt “Độ phù hợp” (match detection) của từng trang web và yêu cầu nhập lại mật khẩu chính, vì vậy hãy kiểm tra những thông tin đăng nhập mà bạn đã đặt các tùy chọn đó.</li>
+<li><strong>CSV là phương án thứ hai kém hơn hẳn.</strong> Tệp CSV từ kho thử nghiệm của chúng tôi chỉ chứa 4 trong 7 mục, không có thẻ thanh toán, danh tính, khóa SSH hay khóa truy cập nào.</li>
+<li><strong>Các ứng dụng và công cụ dòng lệnh từ phiên bản 0.1.15 trở về trước</strong> không đọc được tệp .zip. Chúng cũng bỏ qua các chi tiết của tài khoản ngân hàng, hộ chiếu và giấy phép lái xe, và nhập các mục đã lưu trữ thành mục bình thường. Nếu bạn có bất kỳ thứ nào trong số đó, hãy nhập trong ứng dụng web; trên máy chủ của riêng bạn, ứng dụng web cũng phải mới hơn 0.1.15.</li>
 </ul>
 
 <h2 id="csv">Từ LastPass, Chrome hoặc ứng dụng khác bằng tệp CSV</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">Những gì được chuyển sang và những gì không</h3>
 <ul>
-<li><strong>Được chuyển sang:</strong> tên, tên người dùng, mật khẩu, trang web và ghi chú của mỗi hàng, cùng với mã dùng một lần, thư mục hoặc thẻ và dấu ưa thích nếu tệp có cột cho chúng. Plaintext dựa vào tên cột ở hàng đầu tiên, vì vậy hãy giữ nguyên hàng đó. Plaintext bỏ qua cột nó không nhận ra mà không báo cho bạn, vì vậy hãy so sánh vài mục với ứng dụng cũ trước khi xóa bất cứ thứ gì.</li>
+<li><strong>Được chuyển sang:</strong> tên, tên người dùng, mật khẩu, trang web và ghi chú của mỗi hàng, cùng với mã dùng một lần, thư mục hoặc thẻ, dấu ưa thích và trạng thái lưu trữ nếu tệp có cột cho chúng. Plaintext dựa vào tên cột ở hàng đầu tiên, vì vậy hãy giữ nguyên hàng đó. Tệp của Keeper không có hàng như vậy, và Plaintext vẫn đọc được tệp đó. Nội dung trong cột mà Plaintext không nhận ra trở thành một trường của mục tương ứng, đặt theo tên cột.</li>
 <li><strong>Không được chuyển sang:</strong> khóa truy cập, tệp đính kèm và mật khẩu trước đây, vì tệp CSV không có chỗ cho chúng. LastPass cũng không đưa mã dùng một lần vào tệp, vì vậy hãy thiết lập lại mã trên từng trang web trước khi bạn đóng tài khoản.</li>
-<li><strong>Thẻ thanh toán, tài khoản ngân hàng và các mục tương tự của LastPass</strong> được nhập thành ghi chú bảo mật, với các trường trở thành những dòng văn bản và kèm địa chỉ giữ chỗ của LastPass <code>http://sn</code>, bạn có thể xóa địa chỉ này. Thư mục của LastPass trở thành thẻ gắn cho mục.</li>
-<li><strong>Ký tự đặc biệt từ LastPass</strong> cần được xem lại trước khi bạn nhập. Tệp của LastPass đôi khi có <code>&amp;amp;</code>, <code>&amp;lt;</code> hoặc <code>&amp;gt;</code> ở chỗ mật khẩu có &amp;, &lt; hoặc &gt;, và Plaintext lấy nguyên nội dung tệp, vì vậy hãy sửa những chỗ đó trong tệp trước.</li>
-<li><strong>Thông tin đăng nhập của Chrome</strong> được đặt tên theo trang web, chẳng hạn github.com. Mật khẩu mà Chrome lưu cho ứng dụng Android cũng được chuyển sang, nhưng với địa chỉ bắt đầu bằng <code>android://</code>, và Plaintext không điền thông tin đăng nhập cho loại địa chỉ này, vì vậy hãy thêm trang web của ứng dụng vào những mục bạn dùng.</li>
+<li><strong>Bản xuất của Dashlane</strong> là một tệp .zip chứa nhiều tệp CSV, vì vậy hãy giải nén rồi nhập <code>credentials.csv</code> để lấy thông tin đăng nhập, <code>securenotes.csv</code> để lấy ghi chú và <code>payments.csv</code> để lấy thẻ thanh toán, được nhập thành ghi chú bảo mật với các chi tiết nằm trong trường ẩn. Plaintext không đọc được giấy tờ tùy thân và thông tin cá nhân từ các tệp khác, vì vậy hãy tự sao chép chúng.</li>
+<li><strong>Thẻ thanh toán, tài khoản ngân hàng và các mục tương tự của LastPass</strong> được nhập thành ghi chú bảo mật, với các trường trở thành những dòng văn bản. Thư mục của LastPass trở thành thẻ gắn cho mục.</li>
+<li><strong>Ký tự đặc biệt từ LastPass</strong> được sửa lại cho đúng. Đôi khi LastPass ghi toàn bộ tệp với <code>&amp;amp;</code>, <code>&amp;lt;</code> và <code>&amp;gt;</code> thay cho &amp;, &lt; và &gt;, và Plaintext chuyển chúng về như cũ. Nếu bạn thấy một trong những chuỗi này trong mật khẩu sau khi nhập, hãy tự sửa lại.</li>
+<li><strong>Thông tin đăng nhập của Chrome</strong> được đặt tên theo trang web, chẳng hạn github.com. Mật khẩu mà Chrome lưu cho ứng dụng Android cũng được chuyển sang, và Plaintext trên Android điền chúng trong chính các ứng dụng đó.</li>
+<li><strong>Các ứng dụng và công cụ dòng lệnh từ phiên bản 0.1.15 trở về trước</strong> bỏ qua cột chúng không nhận ra mà không báo cho bạn, và vì thế bỏ qua cả mã dùng một lần của Dashlane. Chúng cũng từ chối tệp của Keeper, nối các trang web của một thông tin đăng nhập Bitwarden dính vào nhau thành một địa chỉ và nhập các mục đã lưu trữ thành mục bình thường. Ký tự đặc biệt của LastPass được giữ nguyên như trong tệp, ghi chú của LastPass bị gắn địa chỉ <code>http://sn</code>, và mật khẩu mà Chrome lưu cho ứng dụng Android không được điền. Hãy nhập những tệp này trong ứng dụng web; trên máy chủ của riêng bạn, ứng dụng web cũng phải mới hơn 0.1.15.</li>
 </ul>
 
 <h2 id="exchange">Từ ứng dụng khác trên điện thoại, kèm khóa truy cập</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>Nếu bạn đã nhập một tệp từ cùng ứng dụng đó, các mục của nó sẽ được nhập thêm lần thứ hai, vì vậy hãy gộp hoặc xóa các bản sao sau đó.</p>
 
 <h2 id="tested">Những gì chúng tôi đã kiểm thử</h2>
-<p>Chúng tôi đã chạy mọi tệp dưới đây qua công cụ dòng lệnh của Plaintext v0.1.13 trên máy Mac và qua ứng dụng web tại thời điểm 2026-12-23, và cả hai đều nhập cùng số mục. Các tệp Bitwarden đến từ công cụ dòng lệnh 2026.11.2 của chính Bitwarden và một kho thử nghiệm trên Vaultwarden. Những tệp còn lại do chúng tôi tự tạo theo định dạng xuất của từng ứng dụng, với thông tin đăng nhập mẫu bên trong.</p>
+<p>Chúng tôi đã chạy mọi tệp dưới đây, trừ ba tệp cuối, qua công cụ dòng lệnh của Plaintext v0.1.13 trên máy Mac và qua ứng dụng web tại thời điểm 2026-12-23, và cả hai đều nhập cùng số mục. Các tệp Bitwarden, trừ tệp .zip, đến từ công cụ dòng lệnh 2026.11.2 của chính Bitwarden và một kho thử nghiệm trên Vaultwarden. Những tệp còn lại do chúng tôi tự tạo theo định dạng xuất của từng ứng dụng, với thông tin đăng nhập mẫu bên trong.</p>
+<p>Sau đó trong cùng ngày, chúng tôi đã thay đổi cách Plaintext đọc một số tệp trong số này, rồi chạy ba tệp cuối trong bảng và tệp .csv của 1Password qua ứng dụng web mới và một công cụ dòng lệnh được dựng từ cùng mã nguồn. Phiên bản 0.1.13 từ chối tệp .zip của Bitwarden và tệp của Keeper, đồng thời nhập thông tin đăng nhập đã lưu trữ thành mục bình thường.</p>
 <table>
 <thead><tr><th scope="col">tệp</th><th scope="col">có trong tệp</th><th scope="col">đã nhập</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, cùng kho đó</th><td>4 mục</td><td>4 mục</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 thông tin đăng nhập, 2 ghi chú</td><td>3 thông tin đăng nhập, 2 ghi chú</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 thông tin đăng nhập</td><td>4 thông tin đăng nhập</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 thông tin đăng nhập, một đã lưu trữ</td><td>2 thông tin đăng nhập, không mục nào ở trạng thái lưu trữ</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 thông tin đăng nhập, một đã lưu trữ</td><td>2 thông tin đăng nhập, một đã lưu trữ</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>mỗi tệp 1 thông tin đăng nhập</td><td>mỗi tệp 1 thông tin đăng nhập</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 mục, một mục có khóa truy cập</td><td>6 mục và khóa truy cập</td></tr>
-<tr><th scope="row">Bitwarden .zip và .json đã mã hóa</th><td>cùng 7 mục đó</td><td>không nhập gì, có báo lỗi</td></tr>
+<tr><th scope="row">Bitwarden .json đã mã hóa</th><td>cùng 7 mục đó</td><td>không nhập gì, có báo lỗi</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 mục, một mục đã lưu trữ, và 2 tệp đính kèm</td><td>4 mục, một mục đã lưu trữ, và 2 tệp đính kèm</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 thông tin đăng nhập, một có mã dùng một lần</td><td>2 thông tin đăng nhập, một có mã dùng một lần</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 thông tin đăng nhập</td><td>3 thông tin đăng nhập</td></tr>
 </tbody>
 </table>
 <p>Không chạy trong lần kiểm thử này: việc xuất dữ liệu trong chính 1Password, LastPass và các trình duyệt, việc nhập trong ứng dụng điện thoại và máy tính, tệp từ KeePass và KeePassXC, và việc chuyển trực tiếp các mục từ ứng dụng khác mà không qua tệp.</p>

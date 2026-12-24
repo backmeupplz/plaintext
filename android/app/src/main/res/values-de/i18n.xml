@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Bankkonten</string>
     <string name="t_6d83c93a905b">Name der Bank</string>
     <string name="t_8e2f412438af">Geburtsdatum</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Kompromittiert</string>
     <string name="t_32f11636b4c3">Websites mit Datenleck</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, andere)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Import nicht möglich</string>
     <string name="t_f25ad10c21e7">Import nicht möglich: In der Kopfzeile wurde keine Spalte für Passwort oder Notizen gefunden.</string>
+    <string name="t_c332b61e461e">Import nicht möglich: data.json ist größer als 256 MB.</string>
     <string name="t_e67cb07460d4">Import nicht möglich: export.data ist größer als 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Import nicht möglich: Die .zip-Datei enthält kein data.json.</string>
     <string name="t_0312897387bb">Import nicht möglich: Die .1pux-Datei enthält kein export.data.</string>
     <string name="t_2faf8f01b6eb">Import nicht möglich: Die Anhänge sind zusammen größer als 512 MB. Importiere sie in kleineren Exporten.</string>
     <string name="t_06d29676f9b8">Import nicht möglich: Der Export enthält keine Tresore.</string>

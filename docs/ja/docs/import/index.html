@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">使っているアプリ</th><th scope="col">エクスポートするもの</th><th scope="col">Plaintextで選ぶもの</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX（パスキー以外のすべてが入ります）</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">BitwardenまたはVaultwarden</th><td>.json（暗号化なし）</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass、KeePass、KeePassXC</th><td>CSV</td><td>CSVで始まる項目</td></tr>
+<tr><th scope="row">BitwardenまたはVaultwarden</th><td>.zip、または.json（暗号化なし）</td><td>Bitwardenで始まる項目</td></tr>
+<tr><th scope="row">LastPass、Dashlane、Keeper、KeePass、KeePassXC</th><td>CSV</td><td>CSVで始まる項目</td></tr>
 <tr><th scope="row">Chrome、Edge、Firefox、Safari</th><td>CSV</td><td>CSVで始まる項目</td></tr>
 <tr><th scope="row">Credential Exchangeに対応したiPhone、iPad、Mac、Androidのアプリ</th><td>ファイルは不要（アプリがアイテムを直接渡し、<a href="#exchange">パスキーも含まれます</a>）</td><td>選ぶものはありません</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">BitwardenまたはVaultwardenから</h2>
 <ol>
 <li>ウェブアプリでは、「<em>設定</em>」を開き、「<em>エクスポート</em>」を選びます。ブラウザ拡張機能では、「<em>設定</em>」、「<em>保管庫オプション</em>」、「<em>エクスポート</em>」の順に進みます。</li>
-<li>形式に「<em>.json</em>」を選び、マスターパスワードで確認します。Plaintextは、暗号化された.jsonと、添付ファイル入りの.zipを読み込めません。その場合は、何もインポートせずにそのことを知らせます。</li>
-<li>Plaintextの設定からインポートを始め、「<em>Bitwarden (.json)</em>」を選び、ファイルと取り込み先の保管庫を選んでインポートします。</li>
+<li>アイテムに添付ファイルがある場合は形式に「<em>.zip</em>」を、ない場合は「<em>.json</em>」を選び、マスターパスワードで確認します。Plaintextは暗号化された.jsonを読み込めません。その場合は、何もインポートせずにそのことを知らせます。</li>
+<li>Plaintextの設定からインポートを始め、「<em>Bitwarden</em>」で始まる項目を選び、ファイルと取り込み先の保管庫を選んでインポートします。</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">引き継がれるものと引き継がれないもの</h3>
 <ul>
-<li><strong>引き継がれるもの：</strong>ログイン（すべてのウェブサイトを含む）、ワンタイムコード、パスキー、カスタムフィールド、以前のパスワード、メモ、お気に入り、さらにカード、個人情報、セキュアメモ、SSHキー。フォルダーはタグになります。</li>
-<li><strong>引き継がれないもの：</strong>添付ファイル。.jsonには含まれないため、ダウンロードして、それぞれのアイテムに手動で追加してください。ごみ箱の中身とSendもファイルには入りません。組織のアイテムも入らないため、組織の管理者が別にエクスポートします。また、ウェブサイトごとの一致検出の設定と、マスターパスワードの再要求の設定も、Plaintextでは失われます。これらを設定していたログインを確認してください。</li>
-<li><strong>銀行口座、パスポート、運転免許証</strong>は、Bitwardenで新しく加わったアイテムの種類で、口座番号やパスポート番号など、その種類に固有の詳細が抜けたメモとして取り込まれます。抜けた詳細は手動でコピーしてください。</li>
-<li><strong>アーカイブしたアイテム</strong>は通常のアイテムとして取り込まれるため、Plaintextでもう一度アーカイブしてください。</li>
-<li><strong>CSVは、ほかに方法がないときだけにしてください。</strong>テスト用保管庫のCSVには、7件のアイテムのうち4件しか入っておらず、カード、個人情報、SSHキー、パスキーはありませんでした。さらに、1つのログインにある2つのウェブサイトが1つのアドレスにつながってしまい、2つ目のサイトが失われます。</li>
+<li><strong>引き継がれるもの：</strong>ログイン（すべてのウェブサイトを含む）、ワンタイムコード、パスキー、カスタムフィールド、以前のパスワード、メモ、お気に入り、さらにカード、個人情報、銀行口座、パスポート、運転免許証、セキュアメモ、SSHキー。フォルダーはタグになり、アーカイブしたアイテムはアーカイブされたままです。</li>
+<li><strong>添付ファイル</strong>は、.zipを使えば、それぞれのアイテムに付いたまま引き継がれます。同じ名前のアイテムが複数あると、添付ファイルがどのアイテムのものか、ファイルからはわからないことがあります。その場合、Plaintextは添付ファイルをその名前のドキュメントとして追加します。</li>
+<li><strong>大きな添付ファイル</strong>があると、インポート全体が中止されます。上限は<a href="#1password-what">1Passwordのファイルの場合</a>と同じです。.jsonには添付ファイルが入っていないため、どの場合でも使えます。</li>
+<li><strong>引き継がれないもの：</strong>ファイルに入らないごみ箱の中身とSend、そして組織のアイテム。組織のアイテムは、組織の管理者が別にエクスポートします。また、ウェブサイトごとの一致検出の設定と、マスターパスワードの再要求の設定も、Plaintextでは失われます。これらを設定していたログインを確認してください。</li>
+<li><strong>CSVは、ほかに方法がないときだけにしてください。</strong>テスト用保管庫のCSVには、7件のアイテムのうち4件しか入っておらず、カード、個人情報、SSHキー、パスキーはありませんでした。</li>
+<li><strong>バージョン0.1.15までのアプリとコマンドライン</strong>は、.zipを読み込めません。また、銀行口座、パスポート、運転免許証の詳細は抜け落ち、アーカイブしたアイテムは通常のアイテムとして取り込まれます。これらのいずれかがある場合は、ウェブアプリでインポートしてください。自分のサーバーのウェブアプリも、0.1.15より新しいものである必要があります。</li>
 </ul>
 
 <h2 id="csv">LastPass、Chromeなど、CSVファイルを使うアプリから</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">引き継がれるものと引き継がれないもの</h3>
 <ul>
-<li><strong>引き継がれるもの：</strong>各行の名前、ユーザー名、パスワード、ウェブサイト、メモ。ファイルに対応する列があれば、ワンタイムコード、フォルダーまたはタグ、お気に入りの印も引き継がれます。Plaintextは1行目の列名で判断するため、その行は残しておいてください。知らない列は何も知らせずに飛ばすので、何かを削除する前に、いくつかのアイテムを以前のアプリと見比べてください。</li>
+<li><strong>引き継がれるもの：</strong>各行の名前、ユーザー名、パスワード、ウェブサイト、メモ。ファイルに対応する列があれば、ワンタイムコード、フォルダーまたはタグ、お気に入りの印、アーカイブの状態も引き継がれます。Plaintextは1行目の列名で判断するため、その行は残しておいてください。Keeperのファイルにはこの行がありませんが、Plaintextはそのまま読み込めます。Plaintextが知らない列の内容は、そのアイテムのフィールドになり、列の名前が付きます。</li>
 <li><strong>引き継がれないもの：</strong>パスキー、添付ファイル、以前のパスワード。CSVファイルにはこれらを入れる場所がありません。LastPassのファイルにはワンタイムコードも含まれないため、アカウントを閉じる前に、サイトごとに設定し直してください。</li>
-<li><strong>LastPassのカード、銀行口座などのアイテム</strong>は、セキュアメモとして取り込まれます。フィールドはテキストの行になり、LastPassの仮のアドレス<code>http://sn</code>も入りますが、これは削除してかまいません。フォルダーはタグになります。</li>
-<li><strong>LastPassの特殊文字</strong>は、インポートする前に確認が必要です。LastPassのファイルでは、パスワードの&amp;、&lt;、&gt;が<code>&amp;amp;</code>、<code>&amp;lt;</code>、<code>&amp;gt;</code>になっていることがあります。Plaintextはファイルをそのまま取り込むため、先にファイルの中で直してください。</li>
-<li><strong>Chromeのログイン</strong>には、github.comのようにサイトの名前が付きます。ChromeがAndroidアプリ用に保存したパスワードも引き継がれますが、アドレスは<code>android://</code>で始まり、Plaintextはそこには入力しません。使っているものには、アプリのウェブサイトを追加してください。</li>
+<li><strong>Dashlaneのエクスポートファイル</strong>は、複数のCSVファイルが入った.zipです。展開して、ログインは<code>credentials.csv</code>を、メモは<code>securenotes.csv</code>を、カードは<code>payments.csv</code>をインポートしてください。カードはセキュアメモとして取り込まれ、詳細は非表示フィールドに入ります。Plaintextは、ほかのファイルにある身分証や個人情報を読み込めないため、それらは手動でコピーしてください。</li>
+<li><strong>LastPassのカード、銀行口座などのアイテム</strong>は、セキュアメモとして取り込まれ、フィールドはテキストの行になります。フォルダーはタグになります。</li>
+<li><strong>LastPassの特殊文字</strong>は、正しい文字に直されます。LastPassは、ファイル全体で&amp;、&lt;、&gt;の代わりに<code>&amp;amp;</code>、<code>&amp;lt;</code>、<code>&amp;gt;</code>と書き出すことがあり、Plaintextはこれを元に戻します。インポート後のパスワードにこれらが残っていたら、手動で直してください。</li>
+<li><strong>Chromeのログイン</strong>には、github.comのようにサイトの名前が付きます。ChromeがAndroidアプリ用に保存したパスワードも引き継がれ、Android版のPlaintextが同じアプリで入力します。</li>
+<li><strong>バージョン0.1.15までのアプリとコマンドライン</strong>は、知らない列を何も知らせずに飛ばすため、Dashlaneのワンタイムコードも取り込まれません。また、Keeperのファイルを受け付けず、Bitwardenのログインにある複数のウェブサイトを1つのアドレスにつなげてしまい、アーカイブしたアイテムを通常のアイテムとして取り込みます。LastPassの特殊文字はそのまま残り、LastPassのメモにはアドレス<code>http://sn</code>が付き、ChromeがAndroidアプリ用に保存したパスワードは入力されません。これらのファイルは、代わりにウェブアプリでインポートしてください。自分のサーバーのウェブアプリも、0.1.15より新しいものである必要があります。</li>
 </ul>
 
 <h2 id="exchange">スマートフォンのほかのアプリから、パスキーも一緒に</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>同じアプリのファイルをすでにインポートしている場合は、アイテムがもう一度取り込まれて重複します。あとで重複したものを統合するか、削除してください。</p>
 
 <h2 id="tested">検証した内容</h2>
-<p>以下のすべてのファイルを、Mac上のPlaintext v0.1.13のコマンドラインと、2026-12-23時点のウェブアプリの両方で試し、どちらでも同じ数のアイテムがインポートされました。Bitwardenのファイルは、Bitwarden公式のコマンドライン2026.11.2と、Vaultwarden上のテスト用保管庫で作成したものです。それ以外は、各アプリのエクスポート形式に合わせて、デモ用のログインを入れて自分たちで作成しました。</p>
+<p>以下のファイルのうち最後の3つを除くすべてを、Mac上のPlaintext v0.1.13のコマンドラインと、2026-12-23時点のウェブアプリの両方で試し、どちらでも同じ数のアイテムがインポートされました。Bitwardenのファイルは、.zipを除き、Bitwarden公式のコマンドライン2026.11.2と、Vaultwarden上のテスト用保管庫で作成したものです。それ以外は、各アプリのエクスポート形式に合わせて、デモ用のログインを入れて自分たちで作成しました。</p>
+<p>同じ日のその後、Plaintextがこれらのファイルの一部を読み込む方法を変更し、表の最後の3つと1Passwordの.csvを、新しいウェブアプリと、同じコードからビルドしたコマンドラインで試しました。バージョン0.1.13は、Bitwardenの.zipとKeeperのファイルを受け付けず、アーカイブしたログインを通常のログインとして取り込みます。</p>
 <table>
 <thead><tr><th scope="col">ファイル</th><th scope="col">ファイルの中身</th><th scope="col">インポート結果</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv、同じ保管庫</th><td>アイテム4件</td><td>アイテム4件</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>ログイン3件、メモ2件</td><td>ログイン3件、メモ2件</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>ログイン4件</td><td>ログイン4件</td></tr>
-<tr><th scope="row">1Password .csv</th><td>ログイン2件、うち1件はアーカイブ済み</td><td>ログイン2件、どちらもアーカイブなし</td></tr>
+<tr><th scope="row">1Password .csv</th><td>ログイン2件、うち1件はアーカイブ済み</td><td>ログイン2件、うち1件はアーカイブ済み</td></tr>
 <tr><th scope="row">Firefox .csv、Safari .csv</th><td>ログイン各1件</td><td>ログイン各1件</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>アイテム6件、うち1件はパスキー付き</td><td>アイテム6件とパスキー</td></tr>
-<tr><th scope="row">Bitwarden .zipと暗号化された.json</th><td>同じアイテム7件</td><td>なし（エラーを表示）</td></tr>
+<tr><th scope="row">Bitwardenの暗号化された.json</th><td>同じアイテム7件</td><td>なし（エラーを表示）</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>アイテム4件（うち1件はアーカイブ済み）、添付ファイル2件</td><td>アイテム4件（うち1件はアーカイブ済み）、添付ファイル2件</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>ログイン2件、うち1件はワンタイムコード付き</td><td>ログイン2件、うち1件はワンタイムコード付き</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>ログイン3件</td><td>ログイン3件</td></tr>
 </tbody>
 </table>
 <p>今回の検証では未実施：1Password、LastPass、各ブラウザでのエクスポート、スマートフォンアプリとデスクトップアプリでのインポート、KeePassとKeePassXCのファイル、ファイルを介さない他のアプリからの直接の移行。</p>

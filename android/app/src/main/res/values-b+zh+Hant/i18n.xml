@@ -100,7 +100,7 @@
     <string name="t_fc040e0aa92c">銀行帳戶</string>
     <string name="t_6d83c93a905b">銀行名稱</string>
     <string name="t_8e2f412438af">出生日期</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">已外洩</string>
     <string name="t_32f11636b4c3">發生過資料外洩的網站</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safari 等）</string>
@@ -166,7 +166,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">無法匯入</string>
     <string name="t_f25ad10c21e7">無法匯入：標頭中找不到密碼欄或備註欄。</string>
+    <string name="t_c332b61e461e">無法匯入：data.json 超過 256 MB。</string>
     <string name="t_e67cb07460d4">無法匯入：export.data 超過 256 MB。</string>
+    <string name="t_90ca8eb9ac5f">無法匯入：.zip 檔案中沒有 data.json。</string>
     <string name="t_0312897387bb">無法匯入：.1pux 檔案中沒有 export.data。</string>
     <string name="t_2faf8f01b6eb">無法匯入：附件總大小超過 512 MB；請分成較小的匯出檔案匯入。</string>
     <string name="t_06d29676f9b8">無法匯入：匯出檔案中沒有保險庫。</string>

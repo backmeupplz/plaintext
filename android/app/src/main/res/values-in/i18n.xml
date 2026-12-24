@@ -100,7 +100,7 @@
     <string name="t_fc040e0aa92c">Rekening Bank</string>
     <string name="t_6d83c93a905b">Nama bank</string>
     <string name="t_8e2f412438af">Tanggal lahir</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bocor</string>
     <string name="t_32f11636b4c3">Situs yang bocor</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, dan lainnya)</string>
@@ -166,7 +166,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Tidak dapat mengimpor</string>
     <string name="t_f25ad10c21e7">Tidak dapat mengimpor: tidak ditemukan kolom kata sandi atau catatan di header.</string>
+    <string name="t_c332b61e461e">Tidak dapat mengimpor: data.json lebih dari 256 MB.</string>
     <string name="t_e67cb07460d4">Tidak dapat mengimpor: export.data lebih dari 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Tidak dapat mengimpor: tidak ada data.json di file .zip.</string>
     <string name="t_0312897387bb">Tidak dapat mengimpor: tidak ada export.data di file .1pux.</string>
     <string name="t_2faf8f01b6eb">Tidak dapat mengimpor: total lampiran lebih dari 512 MB; impor dalam beberapa ekspor yang lebih kecil.</string>
     <string name="t_06d29676f9b8">Tidak dapat mengimpor: ekspor ini tidak berisi brankas.</string>

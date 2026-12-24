@@ -13782,133 +13782,133 @@
         }
       }
     },
-    "Bitwarden (.json)": {
+    "Bitwarden (.json, .zip)": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitwarden (.json)"
+            "value": "Bitwarden (.json, .zip)"
           }
         }
       }
@@ -24995,6 +24995,137 @@
         }
       }
     },
+    "Couldn't import: data.json is larger than 256 MB.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الاستيراد: حجم data.json أكبر من 256 MB."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import nicht möglich: data.json ist größer als 256 MB."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo importar: data.json supera los 256 MB."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import impossible : data.json dépasse 256 Mo."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इंपोर्ट नहीं हो सका: data.json 256 MB से बड़ी है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat mengimpor: data.json lebih dari 256 MB."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile importare: data.json supera 256 MB."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めませんでした：data.jsonが256 MBを超えています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오지 못했어요: data.json가 256MB보다 커요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importeren lukte niet: data.json is groter dan 256 MB."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zaimportować: data.json ma ponad 256 MB."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar: data.json tem mais de 256 MB."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar: data.json tem mais de 256 MB."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось импортировать: data.json больше 256 МБ."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att importera: data.json är större än 256 MB."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำเข้าไม่ได้: data.json ใหญ่กว่า 256 MB"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılamadı: data.json 256 MB’tan büyük."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося імпортувати: data.json більший за 256 МБ."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không nhập được: data.json lớn hơn 256 MB."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法导入：data.json 超过 256 MB。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法匯入：data.json 超過 256 MB。"
+          }
+        }
+      }
+    },
     "Couldn't import: export.data is larger than 256 MB.": {
       "extractionState": "manual",
       "localizations": {
@@ -25122,6 +25253,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法匯入：export.data 超過 256 MB。"
+          }
+        }
+      }
+    },
+    "Couldn't import: no data.json in the .zip file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الاستيراد: لا يوجد data.json في ملف ‎.zip."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import nicht möglich: Die .zip-Datei enthält kein data.json."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo importar: no hay data.json en el archivo .zip."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import impossible : aucun data.json dans le fichier .zip."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इंपोर्ट नहीं हो सका: .zip फ़ाइल में data.json नहीं है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat mengimpor: tidak ada data.json di file .zip."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile importare: nessun data.json nel file .zip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込めませんでした：.zipファイルにdata.jsonがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오지 못했어요: .zip 파일에 data.json가 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importeren lukte niet: geen data.json in het .zip-bestand."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zaimportować: w pliku .zip nie ma data.json."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar: não há data.json no arquivo .zip."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar: não há data.json no ficheiro .zip."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось импортировать: в файле .zip нет data.json."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att importera: det finns ingen data.json i .zip-filen."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำเข้าไม่ได้: ไม่มี data.json ในไฟล์ .zip"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılamadı: .zip dosyasında data.json yok."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося імпортувати: у файлі .zip немає data.json."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không nhập được: không có data.json trong tệp .zip."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法导入：.zip 文件中没有 data.json。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法匯入：.zip 檔案中沒有 data.json。"
           }
         }
       }

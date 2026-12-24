@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">쓰고 있는 앱</th><th scope="col">내보낼 형식</th><th scope="col">Plaintext에서 선택할 것</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, 패스키를 뺀 모든 것이 들어 있음</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden 또는 Vaultwarden</th><td>.json, 암호화 없이</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass 또는 KeePassXC</th><td>CSV</td><td>CSV로 시작하는 옵션</td></tr>
+<tr><th scope="row">Bitwarden 또는 Vaultwarden</th><td>.zip 또는 암호화하지 않은 .json</td><td>Bitwarden으로 시작하는 옵션</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass 또는 KeePassXC</th><td>CSV</td><td>CSV로 시작하는 옵션</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox 또는 Safari</th><td>CSV</td><td>CSV로 시작하는 옵션</td></tr>
 <tr><th scope="row">Credential Exchange를 지원하는 iPhone, iPad, Mac 또는 Android 앱</th><td>파일 없음. 앱이 <a href="#exchange">패스키까지 포함해</a> 항목을 바로 넘겨줌</td><td>선택할 것 없음</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Bitwarden이나 Vaultwarden에서 옮기기</h2>
 <ol>
 <li>웹 앱에서는 <em>설정</em>을 연 다음 <em>내보내기</em>를 여세요. 브라우저 확장 프로그램에서는 <em>설정</em>, <em>보관함 설정</em>, <em>내보내기</em>에 있어요.</li>
-<li>형식으로 <em>.json</em>을 선택하고 마스터 비밀번호로 확인하세요. Plaintext는 암호화된 .json이나 첨부 파일이 든 .zip을 읽을 수 없으며, 그럴 때는 아무것도 가져오지 않고 읽을 수 없다고 알려 줘요.</li>
-<li>Plaintext의 설정에서 가져오기를 시작하고, <em>Bitwarden (.json)</em>을 고른 다음, 파일과 항목을 넣을 보관함을 선택하고 가져오세요.</li>
+<li>항목에 첨부 파일이 있으면 형식으로 <em>.zip</em>을, 없으면 <em>.json</em>을 선택하고 마스터 비밀번호로 확인하세요. Plaintext는 암호화된 .json을 읽을 수 없으며, 그럴 때는 아무것도 가져오지 않고 읽을 수 없다고 알려 줘요.</li>
+<li>Plaintext의 설정에서 가져오기를 시작하고, <em>Bitwarden</em>으로 시작하는 옵션을 고른 다음, 파일과 항목을 넣을 보관함을 선택하고 가져오세요.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">옮겨지는 것과 옮겨지지 않는 것</h3>
 <ul>
-<li><strong>옮겨지는 것:</strong> 모든 웹사이트가 포함된 로그인 정보, 일회용 코드, 패스키, 사용자 지정 필드, 이전 비밀번호, 메모, 즐겨찾기, 그리고 카드, 신원 정보, 보안 메모, SSH 키예요. 폴더는 태그가 돼요.</li>
-<li><strong>옮겨지지 않는 것:</strong> 첨부 파일은 .json에 들어가지 않으니, 따로 다운로드해서 해당 항목에 직접 추가하세요. 휴지통과 Send도 파일에 없고, 관리자가 따로 내보내야 하는 조직의 항목도 없어요. Plaintext는 웹사이트별 일치 감지 설정과 마스터 비밀번호 확인 설정도 가져오지 않으니, 그런 설정을 해 둔 로그인 정보를 확인하세요.</li>
-<li><strong>은행 계좌, 여권, 운전면허증</strong>은 Bitwarden에 새로 생긴 항목 종류로, 계좌 번호나 여권 번호처럼 그 종류에만 있는 세부 정보가 빠진 메모로 들어와요. 그러니 빠진 정보는 직접 복사해 옮기세요.</li>
-<li><strong>아카이브된 항목</strong>은 일반 항목으로 들어오니, Plaintext에서 다시 아카이브하세요.</li>
-<li><strong>CSV는 그다지 좋지 않은 차선책이에요.</strong> 테스트용 보관함에서 내보낸 CSV에는 항목 7개 중 4개만 들어 있었고 카드, 신원 정보, SSH 키, 패스키는 없었어요. 게다가 한 로그인 정보의 웹사이트 두 개가 주소 하나로 붙어 버려서 두 번째 사이트를 잃게 돼요.</li>
+<li><strong>옮겨지는 것:</strong> 모든 웹사이트가 포함된 로그인 정보, 일회용 코드, 패스키, 사용자 지정 필드, 이전 비밀번호, 메모, 즐겨찾기, 그리고 카드, 신원 정보, 은행 계좌, 여권, 운전면허증, 보안 메모, SSH 키예요. 폴더는 태그가 되고, 아카이브된 항목은 아카이브된 상태로 남아요.</li>
+<li><strong>첨부 파일</strong>은 .zip으로 내보내면 각각 해당 항목과 함께 옮겨져요. 이름이 같은 항목이 여러 개이면 첨부 파일이 어느 항목의 것인지 파일에 나와 있지 않을 수 있어요. 그럴 때 Plaintext는 첨부 파일을 그 이름의 문서로 추가해요.</li>
+<li><strong>큰 첨부 파일</strong>이 있으면 가져오기 전체가 중단되며, 한도는 <a href="#1password-what">1Password 파일의 경우</a>와 같아요. .json에는 첨부 파일이 들어 있지 않으니 어떤 경우에도 쓸 수 있어요.</li>
+<li><strong>옮겨지지 않는 것:</strong> 파일에 들어 있지 않은 휴지통과 Send, 그리고 관리자가 따로 내보내야 하는 조직의 항목이에요. Plaintext는 웹사이트별 일치 감지 설정과 마스터 비밀번호 확인 설정도 가져오지 않으니, 그런 설정을 해 둔 로그인 정보를 확인하세요.</li>
+<li><strong>CSV는 그다지 좋지 않은 차선책이에요.</strong> 테스트용 보관함에서 내보낸 CSV에는 항목 7개 중 4개만 들어 있었고 카드, 신원 정보, SSH 키, 패스키는 없었어요.</li>
+<li><strong>0.1.15 버전까지의 앱과 명령줄</strong>은 .zip을 읽을 수 없어요. 은행 계좌, 여권, 운전면허증의 세부 정보도 빠뜨리고, 아카이브된 항목은 일반 항목으로 가져와요. 이 중 하나라도 있다면 웹 앱에서 가져오세요. 내 서버의 웹 앱도 0.1.15보다 새로운 버전이어야 해요.</li>
 </ul>
 
 <h2 id="csv">LastPass, Chrome 등 다른 앱에서 CSV 파일로 옮기기</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">옮겨지는 것과 옮겨지지 않는 것</h3>
 <ul>
-<li><strong>옮겨지는 것:</strong> 각 행의 이름, 사용자 이름, 비밀번호, 웹사이트, 메모와, 파일에 해당 열이 있으면 일회용 코드, 폴더나 태그, 즐겨찾기 표시예요. Plaintext는 첫 행의 이름을 보고 열을 구분하니 그 행을 지우지 마세요. 모르는 열은 따로 알리지 않고 건너뛰므로, 무엇이든 삭제하기 전에 항목 몇 개를 기존 앱과 비교하세요.</li>
+<li><strong>옮겨지는 것:</strong> 각 행의 이름, 사용자 이름, 비밀번호, 웹사이트, 메모와, 파일에 해당 열이 있으면 일회용 코드, 폴더나 태그, 즐겨찾기 표시, 아카이브 상태예요. Plaintext는 첫 행의 이름을 보고 열을 구분하니 그 행을 지우지 마세요. Keeper의 파일에는 그런 행이 없지만, Plaintext는 그 행 없이도 읽어요. Plaintext가 모르는 열의 내용은 해당 항목의 필드가 되고, 열 이름이 필드 이름이 돼요.</li>
 <li><strong>옮겨지지 않는 것:</strong> 패스키, 첨부 파일, 이전 비밀번호예요. CSV 파일에는 이런 정보를 담을 자리가 없어요. LastPass는 일회용 코드도 파일에서 빼니, 계정을 해지하기 전에 사이트마다 일회용 코드를 다시 설정하세요.</li>
-<li><strong>LastPass의 카드, 은행 계좌 등의 항목</strong>은 보안 메모로 들어와요. 필드는 여러 줄의 텍스트가 되고 LastPass의 자리 표시용 주소 <code>http://sn</code>이 함께 들어오는데, 이 주소는 삭제해도 돼요. 폴더는 태그가 돼요.</li>
-<li><strong>LastPass의 특수 문자</strong>는 가져오기 전에 살펴봐야 해요. 비밀번호에 &amp;, &lt;, &gt;가 있는 자리에 파일에는 <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>가 들어 있을 때가 있어요. Plaintext는 파일을 있는 그대로 가져오니, 먼저 파일에서 그 부분을 고치세요.</li>
-<li><strong>Chrome의 로그인 정보</strong>는 github.com처럼 사이트 이름으로 저장돼요. Chrome이 Android 앱용으로 저장한 비밀번호도 옮겨지지만, <code>android://</code>로 시작하는 주소가 붙어 있고 Plaintext는 이런 주소에는 채우지 않아요. 그러니 쓰는 항목에는 그 앱의 웹사이트를 추가하세요.</li>
+<li><strong>Dashlane의 내보내기 파일</strong>은 CSV 파일 여러 개가 든 .zip이에요. 압축을 풀고 로그인 정보는 <code>credentials.csv</code>를, 메모는 <code>securenotes.csv</code>를, 카드는 <code>payments.csv</code>를 가져오세요. 카드는 보안 메모로 들어오고, 세부 정보는 숨겨진 필드에 들어가요. Plaintext는 나머지 파일에 든 신분증과 개인 정보를 읽을 수 없으니, 직접 복사해 옮기세요.</li>
+<li><strong>LastPass의 카드, 은행 계좌 등의 항목</strong>은 보안 메모로 들어오고, 필드는 여러 줄의 텍스트가 돼요. 폴더는 태그가 돼요.</li>
+<li><strong>LastPass의 특수 문자</strong>는 바르게 고쳐져요. LastPass는 가끔 파일 전체에서 &amp;, &lt;, &gt; 대신 <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>를 쓰는데, Plaintext가 이를 원래 문자로 되돌려요. 가져온 뒤 비밀번호에 이런 표기가 보이면 직접 고치세요.</li>
+<li><strong>Chrome의 로그인 정보</strong>는 github.com처럼 사이트 이름으로 저장돼요. Chrome이 Android 앱용으로 저장한 비밀번호도 옮겨지며, Android의 Plaintext가 같은 앱에서 채워 줘요.</li>
+<li><strong>0.1.15 버전까지의 앱과 명령줄</strong>은 모르는 열을 따로 알리지 않고 건너뛰어서 Dashlane의 일회용 코드도 함께 빠져요. Keeper의 파일도 거부하고, Bitwarden 로그인 정보의 여러 웹사이트를 주소 하나로 붙여 버리며, 아카이브된 항목은 일반 항목으로 가져와요. LastPass의 특수 문자는 있는 그대로 남고, LastPass의 메모에는 <code>http://sn</code> 주소가 붙으며, Chrome이 Android 앱용으로 저장한 비밀번호는 채워지지 않아요. 이런 파일은 대신 웹 앱에서 가져오세요. 내 서버의 웹 앱도 0.1.15보다 새로운 버전이어야 해요.</li>
 </ul>
 
 <h2 id="exchange">휴대폰의 다른 앱에서 패스키까지 옮기기</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>같은 앱의 파일을 이미 가져왔다면 그 항목이 한 번 더 들어오니, 나중에 중복된 항목을 병합하거나 삭제하세요.</p>
 
 <h2 id="tested">테스트한 내용</h2>
-<p>아래의 모든 파일을 Mac에서 Plaintext v0.1.13의 명령줄로, 그리고 2026-12-23 당시의 웹 앱으로 가져왔고, 두 방법 모두 같은 수의 항목을 가져왔어요. Bitwarden 파일은 Bitwarden의 자체 명령줄 2026.11.2와 Vaultwarden의 테스트용 보관함에서 나온 것이에요. 나머지는 각 앱의 내보내기 형식에 맞춰 데모 로그인 정보를 넣어 직접 만들었어요.</p>
+<p>마지막 세 개를 뺀 아래의 모든 파일을 Mac에서 Plaintext v0.1.13의 명령줄로, 그리고 2026-12-23 당시의 웹 앱으로 가져왔고, 두 방법 모두 같은 수의 항목을 가져왔어요. Bitwarden 파일은 .zip을 빼고 모두 Bitwarden의 자체 명령줄 2026.11.2와 Vaultwarden의 테스트용 보관함에서 나온 것이에요. 나머지는 각 앱의 내보내기 형식에 맞춰 데모 로그인 정보를 넣어 직접 만들었어요.</p>
+<p>같은 날 나중에 Plaintext가 이 파일 중 일부를 읽는 방식을 바꾸고, 표의 마지막 세 파일과 1Password .csv를 새 웹 앱과 같은 코드로 빌드한 명령줄로 가져와 봤어요. 0.1.13 버전은 Bitwarden .zip과 Keeper의 파일을 거부하고, 아카이브된 로그인 정보를 일반 로그인 정보로 가져와요.</p>
 <table>
 <thead><tr><th scope="col">파일</th><th scope="col">파일에 든 것</th><th scope="col">가져온 것</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, 같은 보관함</th><td>항목 4개</td><td>항목 4개</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>로그인 정보 3개, 메모 2개</td><td>로그인 정보 3개, 메모 2개</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>로그인 정보 4개</td><td>로그인 정보 4개</td></tr>
-<tr><th scope="row">1Password .csv</th><td>로그인 정보 2개, 그중 하나는 아카이브됨</td><td>로그인 정보 2개, 둘 다 아카이브되지 않음</td></tr>
+<tr><th scope="row">1Password .csv</th><td>로그인 정보 2개, 그중 하나는 아카이브됨</td><td>로그인 정보 2개, 그중 하나는 아카이브됨</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>각각 로그인 정보 1개</td><td>각각 로그인 정보 1개</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>항목 6개, 그중 하나에 패스키</td><td>항목 6개와 패스키</td></tr>
-<tr><th scope="row">Bitwarden .zip과 암호화된 .json</th><td>같은 항목 7개</td><td>오류가 표시되고 아무것도 가져오지 않음</td></tr>
+<tr><th scope="row">Bitwarden의 암호화된 .json</th><td>같은 항목 7개</td><td>오류가 표시되고 아무것도 가져오지 않음</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>항목 4개, 그중 하나는 아카이브됨, 첨부 파일 2개</td><td>항목 4개, 그중 하나는 아카이브됨, 첨부 파일 2개</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>로그인 정보 2개, 그중 하나에 일회용 코드</td><td>로그인 정보 2개, 그중 하나에 일회용 코드</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>로그인 정보 3개</td><td>로그인 정보 3개</td></tr>
 </tbody>
 </table>
 <p>이번 테스트에서 실행하지 않은 항목: 1Password, LastPass, 브라우저 자체에서 내보내기, 휴대폰 앱과 데스크톱 앱에서 가져오기, KeePass와 KeePassXC의 파일, 파일 없이 다른 앱에서 항목을 바로 옮기기.</p>

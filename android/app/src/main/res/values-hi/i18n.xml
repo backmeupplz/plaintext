@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">बैंक खाते</string>
     <string name="t_6d83c93a905b">बैंक का नाम</string>
     <string name="t_8e2f412438af">जन्म तिथि</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">लीक हुए</string>
     <string name="t_32f11636b4c3">लीक हुई साइटें</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, अन्य)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">इंपोर्ट नहीं हो सका</string>
     <string name="t_f25ad10c21e7">इंपोर्ट नहीं हो सका: हेडर में पासवर्ड या नोट का कॉलम नहीं मिला।</string>
+    <string name="t_c332b61e461e">इंपोर्ट नहीं हो सका: data.json 256 MB से बड़ी है।</string>
     <string name="t_e67cb07460d4">इंपोर्ट नहीं हो सका: export.data 256 MB से बड़ी है।</string>
+    <string name="t_90ca8eb9ac5f">इंपोर्ट नहीं हो सका: .zip फ़ाइल में data.json नहीं है।</string>
     <string name="t_0312897387bb">इंपोर्ट नहीं हो सका: .1pux फ़ाइल में export.data नहीं है।</string>
     <string name="t_2faf8f01b6eb">इंपोर्ट नहीं हो सका: अटैचमेंट मिलाकर 512 MB से ज़्यादा हैं; इन्हें छोटे-छोटे एक्सपोर्ट में इंपोर्ट करें।</string>
     <string name="t_06d29676f9b8">इंपोर्ट नहीं हो सका: एक्सपोर्ट में कोई वॉल्ट नहीं है।</string>

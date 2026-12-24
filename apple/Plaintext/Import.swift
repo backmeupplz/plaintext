@@ -269,7 +269,7 @@ extension AppModel {
     }
 }
 
-/// 1Password (.1pux), Bitwarden (.json), CSV or Credential Exchange files, parsed by the Rust importers: the format (and
+/// 1Password (.1pux), Bitwarden (.json, .zip), CSV or Credential Exchange files, parsed by the Rust importers: the format (and
 /// account), then the file, what's in it and where it goes, then the import itself.
 struct ImportView: View {
     /// The vault in view where Import was pressed (the item list), where Into starts.
@@ -325,7 +325,7 @@ struct ImportView: View {
             Section {
                 Picker("From", selection: $format) {
                     Text("1Password (.1pux)").tag(ImportFormat.onePux)
-                    Text("Bitwarden (.json)").tag(ImportFormat.bitwarden)
+                    Text("Bitwarden (.json, .zip)").tag(ImportFormat.bitwarden)
                     Text("CSV (Chrome, Firefox, Safari, others)").tag(ImportFormat.csv)
                     Text("Credential Exchange (.json)").tag(ImportFormat.cxf)
                 }

@@ -103,7 +103,7 @@
     <string name="t_fc040e0aa92c">Konta bankowe</string>
     <string name="t_6d83c93a905b">Nazwa banku</string>
     <string name="t_8e2f412438af">Data urodzenia</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Z wycieku</string>
     <string name="t_32f11636b4c3">Strony z wyciekiem danych</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari i inne)</string>
@@ -175,7 +175,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Nie udało się zaimportować</string>
     <string name="t_f25ad10c21e7">Nie udało się zaimportować: w nagłówku nie ma kolumny z hasłem ani z notatkami.</string>
+    <string name="t_c332b61e461e">Nie udało się zaimportować: data.json ma ponad 256 MB.</string>
     <string name="t_e67cb07460d4">Nie udało się zaimportować: export.data ma ponad 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Nie udało się zaimportować: w pliku .zip nie ma data.json.</string>
     <string name="t_0312897387bb">Nie udało się zaimportować: w pliku .1pux nie ma export.data.</string>
     <string name="t_2faf8f01b6eb">Nie udało się zaimportować: załączniki mają łącznie ponad 512 MB; zaimportuj je w mniejszych eksportach.</string>
     <string name="t_06d29676f9b8">Nie udało się zaimportować: eksport nie zawiera żadnych sejfów.</string>

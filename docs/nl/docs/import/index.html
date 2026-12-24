@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">je gebruikt</th><th scope="col">exporteer dit</th><th scope="col">kies dit in Plaintext</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, dat alles bevat behalve toegangssleutels</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden of Vaultwarden</th><td>.json, zonder versleuteling</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass of KeePassXC</th><td>CSV</td><td>de optie die begint met CSV</td></tr>
+<tr><th scope="row">Bitwarden of Vaultwarden</th><td>.zip, of .json zonder versleuteling</td><td>de optie die begint met Bitwarden</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass of KeePassXC</th><td>CSV</td><td>de optie die begint met CSV</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox of Safari</th><td>CSV</td><td>de optie die begint met CSV</td></tr>
 <tr><th scope="row">een app voor iPhone, iPad, Mac of Android die Credential Exchange aanbiedt</th><td>geen bestand, want de app geeft zijn items rechtstreeks door, <a href="#exchange">inclusief toegangssleutels</a></td><td>niets te kiezen</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Uit Bitwarden of Vaultwarden</h2>
 <ol>
 <li>Open in de webapp <em>Instellingen</em> en dan <em>Exporteren</em>. In de browserextensie vind je het onder <em>Instellingen</em>, <em>Kluis-instellingen</em>, <em>Exporteren</em>.</li>
-<li>Kies <em>.json</em> als indeling en bevestig met je hoofdwachtwoord. Plaintext kan de versleutelde .json en de .zip met bijlagen niet lezen, en meldt dat zonder iets te importeren.</li>
-<li>Start in Plaintext het importeren vanuit Instellingen, kies <em>Bitwarden (.json)</em>, kies het bestand en de kluis waar het in moet, en importeer.</li>
+<li>Kies <em>.zip</em> als indeling als je items bijlagen hebben, en anders <em>.json</em>, en bevestig met je hoofdwachtwoord. Plaintext kan de versleutelde .json niet lezen, en meldt dat zonder iets te importeren.</li>
+<li>Start in Plaintext het importeren vanuit Instellingen, kies de optie die begint met <em>Bitwarden</em>, kies het bestand en de kluis waar het in moet, en importeer.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">Wat er meekomt en wat er achterblijft</h3>
 <ul>
-<li><strong>Komt mee:</strong> logins met al hun websites, eenmalige codes, toegangssleutels, aangepaste velden, eerdere wachtwoorden, notities en favorieten, en ook kaarten, identiteiten, beveiligde notities en SSH-sleutels. Mappen worden tags.</li>
-<li><strong>Blijft achter:</strong> bijlagen, die in de .json ontbreken, dus download die en voeg ze met de hand toe aan hun items. De prullenbak en Sends zitten ook niet in het bestand, en de items van een organisatie evenmin, want die exporteert de beheerder daarvan apart. Plaintext laat ook van elke website de instelling voor overeenkomstdetectie vallen, en het opnieuw vragen van het hoofdwachtwoord, dus controleer de logins waarbij je die had ingesteld.</li>
-<li><strong>Bankrekeningen, paspoorten en rijbewijzen,</strong> nieuwere soorten items in Bitwarden, komen binnen als notities zonder de gegevens die bij die soort horen, zoals het rekening- of paspoortnummer, dus neem die met de hand over.</li>
-<li><strong>Gearchiveerde items</strong> komen binnen als gewone items, dus archiveer ze opnieuw in Plaintext.</li>
-<li><strong>De CSV is een slechte tweede keus.</strong> Die uit onze testkluis bevatte maar 4 van de 7 items, zonder kaart, identiteit of SSH-sleutel en zonder toegangssleutel, en de twee websites van een login liepen in elkaar over tot één adres, waardoor de tweede site verloren gaat.</li>
+<li><strong>Komt mee:</strong> logins met al hun websites, eenmalige codes, toegangssleutels, aangepaste velden, eerdere wachtwoorden, notities en favorieten, en ook kaarten, identiteiten, bankrekeningen, paspoorten, rijbewijzen, beveiligde notities en SSH-sleutels. Mappen worden tags, en gearchiveerde items blijven gearchiveerd.</li>
+<li><strong>Bijlagen</strong> komen mee in de .zip, elk bij het eigen item. Als meerdere items dezelfde naam hebben, staat er soms niet in het bestand bij welk item een bijlage hoort, en dan voegt Plaintext de bijlage toe als document met die naam.</li>
+<li><strong>Grote bijlagen</strong> stoppen de hele import, boven dezelfde limieten als <a href="#1password-what">in een bestand uit 1Password</a>. In de .json zitten geen bijlagen, dus die werkt in elk geval.</li>
+<li><strong>Blijft achter:</strong> de prullenbak en Sends, die niet in het bestand zitten, en de items van een organisatie, die de beheerder daarvan apart exporteert. Plaintext laat ook van elke website de instelling voor overeenkomstdetectie vallen, en het opnieuw vragen van het hoofdwachtwoord, dus controleer de logins waarbij je die had ingesteld.</li>
+<li><strong>De CSV is een slechte tweede keus.</strong> Die uit onze testkluis bevatte maar 4 van de 7 items, zonder kaart, identiteit of SSH-sleutel en zonder toegangssleutel.</li>
+<li><strong>De apps en de opdrachtregel tot en met versie 0.1.15</strong> kunnen de .zip niet lezen. Ze laten ook de gegevens van bankrekeningen, paspoorten en rijbewijzen weg, en importeren gearchiveerde items als gewone items. Heb je iets daarvan, importeer dan in de webapp, die op je eigen server ook nieuwer moet zijn dan 0.1.15.</li>
 </ul>
 
 <h2 id="csv">Uit LastPass, Chrome of een andere app met een CSV-bestand</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">Wat er meekomt en wat er achterblijft</h3>
 <ul>
-<li><strong>Komt mee:</strong> van elke rij de naam, gebruikersnaam, het wachtwoord, de website en de notities, plus de eenmalige code, de map of tags en de favorietmarkering als het bestand daar kolommen voor heeft. Plaintext gaat uit van de namen in de eerste rij, dus laat die rij staan. Een kolom die het niet kent, slaat het over zonder dat te melden, dus vergelijk een paar items met de oude app voordat je iets verwijdert.</li>
+<li><strong>Komt mee:</strong> van elke rij de naam, gebruikersnaam, het wachtwoord, de website en de notities, plus de eenmalige code, de map of tags, de favorietmarkering en of het item gearchiveerd is, als het bestand daar kolommen voor heeft. Plaintext gaat uit van de namen in de eerste rij, dus laat die rij staan. Het bestand van Keeper heeft zo’n rij niet, en Plaintext leest het ook zonder. Wat in een kolom staat die Plaintext niet kent, wordt een veld van het item, met de naam van de kolom.</li>
 <li><strong>Blijft achter:</strong> toegangssleutels, bijlagen en eerdere wachtwoorden, omdat een CSV-bestand daar geen plaats voor heeft. LastPass laat ook eenmalige codes uit zijn bestand weg, dus stel die op elke site opnieuw in voordat je het account sluit.</li>
-<li><strong>Kaarten, bankrekeningen en vergelijkbare items uit LastPass</strong> komen binnen als beveiligde notities, met hun velden als regels tekst en het adres <code>http://sn</code> dat LastPass als opvulling gebruikt en dat je kunt verwijderen. De mappen worden tags.</li>
-<li><strong>Speciale tekens uit LastPass</strong> moet je even nakijken voordat je importeert. In het bestand staat soms <code>&amp;amp;</code>, <code>&amp;lt;</code> of <code>&amp;gt;</code> waar een wachtwoord &amp;, &lt; of &gt; heeft, en Plaintext neemt het bestand over zoals het is, dus verbeter die eerst in het bestand.</li>
-<li><strong>Logins uit Chrome</strong> krijgen de naam van hun site, zoals github.com. Wachtwoorden die Chrome voor Android-apps heeft opgeslagen, komen ook mee, maar met een adres dat begint met <code>android://</code> en dat Plaintext niet invult, dus voeg de website van de app toe aan de logins die je gebruikt.</li>
+<li><strong>De export van Dashlane</strong> is een .zip met meerdere CSV-bestanden erin, dus pak die uit en importeer <code>credentials.csv</code> voor je logins, <code>securenotes.csv</code> voor je notities en <code>payments.csv</code> voor je kaarten, die binnenkomen als beveiligde notities met hun gegevens in verborgen velden. Plaintext kan de identiteitsbewijzen en persoonlijke gegevens uit de andere bestanden niet lezen, dus neem die met de hand over.</li>
+<li><strong>Kaarten, bankrekeningen en vergelijkbare items uit LastPass</strong> komen binnen als beveiligde notities, met hun velden als regels tekst. De mappen worden tags.</li>
+<li><strong>Speciale tekens uit LastPass</strong> worden hersteld. LastPass schrijft soms het hele bestand met <code>&amp;amp;</code>, <code>&amp;lt;</code> en <code>&amp;gt;</code> in plaats van &amp;, &lt; en &gt;, en Plaintext zet die weer terug. Zie je na het importeren zo’n code in een wachtwoord, verbeter die dan met de hand.</li>
+<li><strong>Logins uit Chrome</strong> krijgen de naam van hun site, zoals github.com. Wachtwoorden die Chrome voor Android-apps heeft opgeslagen, komen ook mee, en Plaintext op Android vult ze in dezelfde apps in.</li>
+<li><strong>De apps en de opdrachtregel tot en met versie 0.1.15</strong> slaan een kolom die ze niet kennen over zonder dat te melden, en daarmee ook de eenmalige codes van Dashlane. Ze weigeren ook het bestand van Keeper, plakken de websites van een Bitwarden-login aan elkaar tot één adres en importeren gearchiveerde items als gewone items. Speciale tekens uit LastPass blijven zoals ze zijn, de notities eruit krijgen het adres <code>http://sn</code>, en de wachtwoorden die Chrome voor Android-apps heeft opgeslagen, worden niet ingevuld. Importeer deze bestanden in plaats daarvan in de webapp, die op je eigen server ook nieuwer moet zijn dan 0.1.15.</li>
 </ul>
 
 <h2 id="exchange">Uit een andere app op je telefoon, met toegangssleutels</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>Heb je al een bestand uit dezelfde app geïmporteerd, dan komen de items een tweede keer binnen, dus voeg de kopieën daarna samen of verwijder ze.</p>
 
 <h2 id="tested">Wat we hebben getest</h2>
-<p>We hebben elk bestand hieronder geïmporteerd via de opdrachtregel van Plaintext v0.1.13 op een Mac en via de webapp zoals die op 2026-12-23 was, en beide importeerden hetzelfde aantal items. De Bitwarden-bestanden kwamen uit de eigen opdrachtregel van Bitwarden, versie 2026.11.2, en een testkluis op Vaultwarden. De andere hebben we zelf gemaakt in de exportindeling van elke app, met demologins erin.</p>
+<p>We hebben elk bestand hieronder, behalve de laatste drie, geïmporteerd via de opdrachtregel van Plaintext v0.1.13 op een Mac en via de webapp zoals die op 2026-12-23 was, en beide importeerden hetzelfde aantal items. De Bitwarden-bestanden, behalve de .zip, kwamen uit de eigen opdrachtregel van Bitwarden, versie 2026.11.2, en een testkluis op Vaultwarden. De andere hebben we zelf gemaakt in de exportindeling van elke app, met demologins erin.</p>
+<p>Later die dag hebben we veranderd hoe Plaintext sommige van deze bestanden leest, en hebben we de laatste drie in de tabel en de .csv van 1Password geïmporteerd via de nieuwe webapp en een opdrachtregel die van dezelfde code is gebouwd. Versie 0.1.13 weigert de .zip van Bitwarden en het bestand van Keeper, en importeert de gearchiveerde login als een gewone login.</p>
 <table>
 <thead><tr><th scope="col">bestand</th><th scope="col">in het bestand</th><th scope="col">geïmporteerd</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, dezelfde kluis</th><td>4 items</td><td>4 items</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 logins, 2 notities</td><td>3 logins, 2 notities</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 logins</td><td>4 logins</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 logins, één gearchiveerd</td><td>2 logins, geen van beide gearchiveerd</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 logins, één gearchiveerd</td><td>2 logins, één gearchiveerd</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>elk 1 login</td><td>elk 1 login</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 items, één met een toegangssleutel</td><td>6 items en de toegangssleutel</td></tr>
-<tr><th scope="row">Bitwarden .zip en versleutelde .json</th><td>dezelfde 7 items</td><td>niets, met een foutmelding</td></tr>
+<tr><th scope="row">Bitwarden .json, versleuteld</th><td>dezelfde 7 items</td><td>niets, met een foutmelding</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 items, één gearchiveerd, en 2 bijlagen</td><td>4 items, één gearchiveerd, en 2 bijlagen</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 logins, één met een eenmalige code</td><td>2 logins, één met een eenmalige code</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 logins</td><td>3 logins</td></tr>
 </tbody>
 </table>
 <p>Niet uitgevoerd in deze test: de exports in 1Password, LastPass en de browsers zelf, importeren in de telefoon- en desktopapps, bestanden uit KeePass en KeePassXC, en items rechtstreeks overzetten uit een andere app zonder bestand ertussen.</p>

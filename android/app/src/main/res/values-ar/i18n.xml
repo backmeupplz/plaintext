@@ -105,7 +105,7 @@
     <string name="t_fc040e0aa92c">الحسابات البنكية</string>
     <string name="t_6d83c93a905b">اسم البنك</string>
     <string name="t_8e2f412438af">تاريخ الميلاد</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">مسرّبة</string>
     <string name="t_32f11636b4c3">مواقع تعرّضت لتسريب</string>
     <string name="t_c562731191ed">CSV (Chrome وFirefox وSafari وغيرها)</string>
@@ -181,7 +181,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">تعذّر الاستيراد</string>
     <string name="t_f25ad10c21e7">تعذّر الاستيراد: لم يُعثر على عمود لكلمة المرور أو الملاحظات في سطر العناوين.</string>
+    <string name="t_c332b61e461e">تعذّر الاستيراد: حجم data.json أكبر من 256 MB.</string>
     <string name="t_e67cb07460d4">تعذّر الاستيراد: حجم export.data أكبر من 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">تعذّر الاستيراد: لا يوجد data.json في ملف ‎.zip.</string>
     <string name="t_0312897387bb">تعذّر الاستيراد: لا يوجد export.data في ملف ‎.1pux.</string>
     <string name="t_2faf8f01b6eb">تعذّر الاستيراد: يتجاوز مجموع المرفقات 512 MB؛ استوردها في عمليات تصدير أصغر.</string>
     <string name="t_06d29676f9b8">تعذّر الاستيراد: لا يحتوي التصدير على أي خزنة.</string>

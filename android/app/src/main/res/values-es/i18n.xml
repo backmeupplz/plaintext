@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Cuentas bancarias</string>
     <string name="t_6d83c93a905b">Nombre del banco</string>
     <string name="t_8e2f412438af">Fecha de nacimiento</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Filtradas</string>
     <string name="t_32f11636b4c3">Sitios con filtraciones</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari y otros)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">No se pudo importar</string>
     <string name="t_f25ad10c21e7">No se pudo importar: no se encontró una columna de contraseña ni de notas en el encabezado.</string>
+    <string name="t_c332b61e461e">No se pudo importar: data.json supera los 256 MB.</string>
     <string name="t_e67cb07460d4">No se pudo importar: export.data supera los 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">No se pudo importar: no hay data.json en el archivo .zip.</string>
     <string name="t_0312897387bb">No se pudo importar: no hay export.data en el archivo .1pux.</string>
     <string name="t_2faf8f01b6eb">No se pudo importar: los archivos adjuntos suman más de 512 MB; impórtalos en exportaciones más pequeñas.</string>
     <string name="t_06d29676f9b8">No se pudo importar: la exportación no tiene bóvedas.</string>

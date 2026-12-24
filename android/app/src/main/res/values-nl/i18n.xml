@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Bankrekeningen</string>
     <string name="t_6d83c93a905b">Naam bank</string>
     <string name="t_8e2f412438af">Geboortedatum</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Gelekt</string>
     <string name="t_32f11636b4c3">Sites met een datalek</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, andere)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Importeren lukte niet</string>
     <string name="t_f25ad10c21e7">Importeren lukte niet: geen kolom voor wachtwoord of notities gevonden in de koprij.</string>
+    <string name="t_c332b61e461e">Importeren lukte niet: data.json is groter dan 256 MB.</string>
     <string name="t_e67cb07460d4">Importeren lukte niet: export.data is groter dan 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Importeren lukte niet: geen data.json in het .zip-bestand.</string>
     <string name="t_0312897387bb">Importeren lukte niet: geen export.data in het .1pux-bestand.</string>
     <string name="t_2faf8f01b6eb">Importeren lukte niet: de bijlagen zijn samen groter dan 512 MB; importeer ze in kleinere exports.</string>
     <string name="t_06d29676f9b8">Importeren lukte niet: de export bevat geen kluizen.</string>

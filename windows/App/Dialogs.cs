@@ -284,7 +284,7 @@ static class Dialogs
     }
 
     static readonly (ImportFormat Format, string Name)[] Formats =
-        [(ImportFormat.OnePux, "1Password (.1pux)"), (ImportFormat.Bitwarden, "Bitwarden (.json)"), (ImportFormat.Csv, L("CSV (Chrome, Edge, Firefox, Safari, others)")),
+        [(ImportFormat.OnePux, "1Password (.1pux)"), (ImportFormat.Bitwarden, "Bitwarden (.json, .zip)"), (ImportFormat.Csv, L("CSV (Chrome, Edge, Firefox, Safari, others)")),
             (ImportFormat.Cxf, L("Credential Exchange (.json)"))];
 
 

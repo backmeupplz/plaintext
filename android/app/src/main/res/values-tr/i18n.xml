@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Banka Hesapları</string>
     <string name="t_6d83c93a905b">Banka adı</string>
     <string name="t_8e2f412438af">Doğum tarihi</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Sızdırılmış</string>
     <string name="t_32f11636b4c3">Veri sızıntısı yaşayan siteler</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari ve diğerleri)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">İçe aktarılamadı</string>
     <string name="t_f25ad10c21e7">İçe aktarılamadı: başlık satırında parola veya not sütunu bulunamadı.</string>
+    <string name="t_c332b61e461e">İçe aktarılamadı: data.json 256 MB’tan büyük.</string>
     <string name="t_e67cb07460d4">İçe aktarılamadı: export.data 256 MB’tan büyük.</string>
+    <string name="t_90ca8eb9ac5f">İçe aktarılamadı: .zip dosyasında data.json yok.</string>
     <string name="t_0312897387bb">İçe aktarılamadı: .1pux dosyasında export.data yok.</string>
     <string name="t_2faf8f01b6eb">İçe aktarılamadı: ekler toplamda 512 MB’ı aşıyor; bunları daha küçük dışa aktarmalarla içe aktarın.</string>
     <string name="t_06d29676f9b8">İçe aktarılamadı: dışa aktarmada hiç kasa yok.</string>

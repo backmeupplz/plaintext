@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Bankkonton</string>
     <string name="t_6d83c93a905b">Bankens namn</string>
     <string name="t_8e2f412438af">Födelsedatum</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Läckta</string>
     <string name="t_32f11636b4c3">Webbplatser med dataläckor</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, andra)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Det gick inte att importera</string>
     <string name="t_f25ad10c21e7">Det gick inte att importera: hittade ingen kolumn för lösenord eller anteckningar i rubrikraden.</string>
+    <string name="t_c332b61e461e">Det gick inte att importera: data.json är större än 256 MB.</string>
     <string name="t_e67cb07460d4">Det gick inte att importera: export.data är större än 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Det gick inte att importera: det finns ingen data.json i .zip-filen.</string>
     <string name="t_0312897387bb">Det gick inte att importera: det finns ingen export.data i .1pux-filen.</string>
     <string name="t_2faf8f01b6eb">Det gick inte att importera: bilagorna är tillsammans större än 512 MB; importera dem i mindre exporter.</string>
     <string name="t_06d29676f9b8">Det gick inte att importera: exporten innehåller inga valv.</string>

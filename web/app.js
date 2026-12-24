@@ -6230,7 +6230,7 @@ async function drawAudit(box, v) {
 const FORMATS = [
   // No `accept` for .1pux: iOS greys out files of a type it doesn't know.
   ['1pux', '1Password (.1pux)', ''],
-  ['bitwarden', 'Bitwarden (.json)', '.json,application/json'],
+  ['bitwarden', 'Bitwarden (.json, .zip)', '.json,application/json,.zip,application/zip'],
   ['csv', t('CSV (Chrome, Firefox, Safari, KeePass, others)'), '.csv,text/csv'],
   ['cxf', t('Credential Exchange (.json)'), '.json,application/json'],
 ]
@@ -6379,7 +6379,7 @@ async function importSheet() {
         ]
     body.replaceChildren(
       el('p', { class: 'import-total' }, t('{counts} in {file}', { counts: partCounts(total.items, total.attachments, total.bytes), file: f.name })),
-      ...where,
+      ...where.filter(Boolean),
       err,
       el('div', { class: 'actions' }, go, cancel()),
     )

@@ -100,7 +100,7 @@
     <string name="t_fc040e0aa92c">銀行口座</string>
     <string name="t_6d83c93a905b">銀行名</string>
     <string name="t_8e2f412438af">生年月日</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">漏洩</string>
     <string name="t_32f11636b4c3">情報漏洩のあったサイト</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safariなど）</string>
@@ -166,7 +166,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">読み込めませんでした</string>
     <string name="t_f25ad10c21e7">読み込めませんでした：ヘッダーにパスワードまたはメモの列が見つかりません。</string>
+    <string name="t_c332b61e461e">読み込めませんでした：data.jsonが256 MBを超えています。</string>
     <string name="t_e67cb07460d4">読み込めませんでした：export.dataが256 MBを超えています。</string>
+    <string name="t_90ca8eb9ac5f">読み込めませんでした：.zipファイルにdata.jsonがありません。</string>
     <string name="t_0312897387bb">読み込めませんでした：.1puxファイルにexport.dataがありません。</string>
     <string name="t_2faf8f01b6eb">読み込めませんでした：添付ファイルの合計が512 MBを超えています。小さく分けて書き出したファイルで読み込んでください。</string>
     <string name="t_06d29676f9b8">読み込めませんでした：書き出したファイルに保管庫がありません。</string>

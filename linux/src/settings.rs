@@ -1818,7 +1818,7 @@ fn change_password(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, k: &Known,
 
 const FORMATS: [(ImportFormat, &str); 4] = [
     (ImportFormat::OnePux, /* i18n */ "1Password (.1pux)"),
-    (ImportFormat::Bitwarden, /* i18n */ "Bitwarden (.json)"),
+    (ImportFormat::Bitwarden, /* i18n */ "Bitwarden (.json, .zip)"),
     (ImportFormat::Csv, /* i18n */ "CSV (KeePass, browsers)"),
     (ImportFormat::Cxf, /* i18n */ "Credential Exchange (.json)"),
 ];

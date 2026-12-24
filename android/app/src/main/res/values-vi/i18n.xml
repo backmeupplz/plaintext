@@ -100,7 +100,7 @@
     <string name="t_fc040e0aa92c">Tài khoản ngân hàng</string>
     <string name="t_6d83c93a905b">Tên ngân hàng</string>
     <string name="t_8e2f412438af">Ngày sinh</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bị lộ</string>
     <string name="t_32f11636b4c3">Trang web bị rò rỉ</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, khác)</string>
@@ -166,7 +166,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Không nhập được</string>
     <string name="t_f25ad10c21e7">Không nhập được: không tìm thấy cột mật khẩu hoặc ghi chú trong dòng tiêu đề.</string>
+    <string name="t_c332b61e461e">Không nhập được: data.json lớn hơn 256 MB.</string>
     <string name="t_e67cb07460d4">Không nhập được: export.data lớn hơn 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Không nhập được: không có data.json trong tệp .zip.</string>
     <string name="t_0312897387bb">Không nhập được: không có export.data trong tệp .1pux.</string>
     <string name="t_2faf8f01b6eb">Không nhập được: tổng dung lượng tệp đính kèm vượt quá 512 MB; hãy nhập chúng qua các bản xuất nhỏ hơn.</string>
     <string name="t_06d29676f9b8">Không nhập được: bản xuất không có kho nào.</string>

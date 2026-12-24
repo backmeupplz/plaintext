@@ -276,7 +276,7 @@ class ImportFlow {
 /** The vaults of [account] that take items, in the model's order. */
 private fun Model.writable(account: String): List<VaultInfo> = vaults.filter { it.accountId == account && it.role != null && it.role != Role.READER }
 
-/** 1Password (.1pux), Bitwarden (.json), CSV or Credential Exchange, parsed by the Rust importers, or straight from another app through Credential Exchange. */
+/** 1Password (.1pux), Bitwarden (.json, .zip), CSV or Credential Exchange, parsed by the Rust importers, or straight from another app through Credential Exchange. */
 @Composable
 fun ImportScreen() {
     val model = LocalContext.current.model
@@ -381,7 +381,7 @@ private fun ImportChoose(flow: ImportFlow) {
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(t("From"), color = P.muted, style = MaterialTheme.typography.labelLarge)
             Group {
-                ChoiceRow(t("Format"), flow.format.ordinal, listOf(0 to t("1Password (.1pux)"), 1 to t("Bitwarden (.json)"), 2 to t("CSV (Chrome, Firefox, Safari, others)"), 3 to t("Credential Exchange (.json)"))) { flow.format = ImportFormat.entries[it] }
+                ChoiceRow(t("Format"), flow.format.ordinal, listOf(0 to t("1Password (.1pux)"), 1 to t("Bitwarden (.json, .zip)"), 2 to t("CSV (Chrome, Firefox, Safari, others)"), 3 to t("Credential Exchange (.json)"))) { flow.format = ImportFormat.entries[it] }
                 if (model.accounts.size > 1) {
                     ChoiceRow(t("Account"), model.accounts.indexOfFirst { it.id == account }, model.accounts.mapIndexed { i, a -> i to accountLabel(a.server, a.username) }) { flow.account = model.accounts[it].id }
                 }

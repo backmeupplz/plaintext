@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">vous utilisez</th><th scope="col">exportez ceci</th><th scope="col">choisissez ceci dans Plaintext</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, qui contient tout sauf les clés d’accès</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden ou Vaultwarden</th><td>.json, sans chiffrement</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass ou KeePassXC</th><td>CSV</td><td>l’option qui commence par CSV</td></tr>
+<tr><th scope="row">Bitwarden ou Vaultwarden</th><td>.zip, ou .json sans chiffrement</td><td>l’option qui commence par Bitwarden</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass ou KeePassXC</th><td>CSV</td><td>l’option qui commence par CSV</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox ou Safari</th><td>CSV</td><td>l’option qui commence par CSV</td></tr>
 <tr><th scope="row">une app iPhone, iPad, Mac ou Android qui propose Credential Exchange</th><td>aucun fichier, car l’app transmet ses éléments directement, <a href="#exchange">clés d’accès comprises</a></td><td>rien à choisir</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Depuis Bitwarden ou Vaultwarden</h2>
 <ol>
 <li>Dans l’app web, ouvrez <em>Paramètres</em>, puis <em>Export</em>. Dans l’extension de navigateur, c’est sous <em>Paramètres</em>, <em>Options du coffre</em>, <em>Export</em>.</li>
-<li>Choisissez le format <em>.json</em> et confirmez avec votre mot de passe principal. Plaintext ne peut pas lire le .json chiffré ni le .zip avec pièces jointes, et vous le signale sans rien importer.</li>
-<li>Dans Plaintext, lancez l’importation depuis les Paramètres, sélectionnez <em>Bitwarden (.json)</em>, choisissez le fichier et le coffre de destination, puis importez.</li>
+<li>Choisissez le format <em>.zip</em> si vos éléments ont des pièces jointes, sinon <em>.json</em>, et confirmez avec votre mot de passe principal. Plaintext ne peut pas lire le .json chiffré, et vous le signale sans rien importer.</li>
+<li>Dans Plaintext, lancez l’importation depuis les Paramètres, sélectionnez l’option qui commence par <em>Bitwarden</em>, choisissez le fichier et le coffre de destination, puis importez.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">Ce qui est repris et ce qui ne l’est pas</h3>
 <ul>
-<li><strong>Repris :</strong> les identifiants avec tous leurs sites web, les codes à usage unique, les clés d’accès, les champs personnalisés, les anciens mots de passe, les notes et les favoris, ainsi que les cartes, les identités, les notes sécurisées et les clés SSH. Les dossiers deviennent des étiquettes.</li>
-<li><strong>Non repris :</strong> les pièces jointes, que le .json n’inclut pas ; téléchargez-les donc et ajoutez-les à la main à leurs éléments. La corbeille et les Sends ne sont pas non plus dans le fichier, pas plus que les éléments d’une organisation, que son administrateur exporte séparément. Plaintext abandonne aussi le réglage de détection de correspondance de chaque site web et la demande de ressaisie du mot de passe principal ; vérifiez donc les identifiants pour lesquels vous les aviez configurés.</li>
-<li><strong>Les comptes bancaires, passeports et permis de conduire,</strong> qui sont des types d’éléments plus récents dans Bitwarden, arrivent sous forme de notes sans les informations propres à ce type, comme le numéro de compte ou de passeport ; recopiez donc ces informations à la main.</li>
-<li><strong>Les éléments archivés</strong> arrivent comme des éléments ordinaires ; archivez-les donc à nouveau dans Plaintext.</li>
-<li><strong>Le CSV est un second choix médiocre.</strong> Celui de notre coffre de test ne contenait que 4 de ses 7 éléments, sans aucune carte, identité, clé SSH ni clé d’accès, et les deux sites web d’un identifiant étaient collés en une seule adresse, ce qui fait perdre le second site.</li>
+<li><strong>Repris :</strong> les identifiants avec tous leurs sites web, les codes à usage unique, les clés d’accès, les champs personnalisés, les anciens mots de passe, les notes et les favoris, ainsi que les cartes, les identités, les comptes bancaires, les passeports, les permis de conduire, les notes sécurisées et les clés SSH. Les dossiers deviennent des étiquettes, et les éléments archivés restent archivés.</li>
+<li><strong>Les pièces jointes</strong> sont reprises avec le .zip, chacune avec son élément. Quand plusieurs éléments portent le même nom, le fichier n’indique pas toujours auquel appartient une pièce jointe, et Plaintext ajoute alors celle-ci comme un document portant ce nom.</li>
+<li><strong>Les pièces jointes volumineuses</strong> arrêtent toute l’importation au-delà des mêmes limites que <a href="#1password-what">dans un fichier de 1Password</a>. Le .json ne contient pas de pièces jointes ; il fonctionne donc dans tous les cas.</li>
+<li><strong>Non repris :</strong> la corbeille et les Sends, qui ne sont pas dans le fichier, et les éléments d’une organisation, que son administrateur exporte séparément. Plaintext abandonne aussi le réglage de détection de correspondance de chaque site web et la demande de ressaisie du mot de passe principal ; vérifiez donc les identifiants pour lesquels vous les aviez configurés.</li>
+<li><strong>Le CSV est un second choix médiocre.</strong> Celui de notre coffre de test ne contenait que 4 de ses 7 éléments, sans aucune carte, identité, clé SSH ni clé d’accès.</li>
+<li><strong>Les apps et la ligne de commande jusqu’à la version 0.1.15 incluse</strong> ne peuvent pas lire le .zip. Elles omettent aussi les informations des comptes bancaires, des passeports et des permis de conduire, et importent les éléments archivés comme des éléments ordinaires. Si vous avez l’un de ces cas, importez dans l’app web, qui doit elle aussi être plus récente que la version 0.1.15 sur votre propre serveur.</li>
 </ul>
 
 <h2 id="csv">Depuis LastPass, Chrome ou une autre app avec un fichier CSV</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">Ce qui est repris et ce qui ne l’est pas</h3>
 <ul>
-<li><strong>Repris :</strong> le nom, le nom d’utilisateur, le mot de passe, le site web et les notes de chaque ligne, ainsi que son code à usage unique, son dossier ou ses étiquettes et sa marque de favori quand le fichier a des colonnes pour cela. Plaintext se fie aux noms de la première ligne ; laissez donc cette ligne en place. Il ignore les colonnes qu’il ne connaît pas sans vous le dire ; comparez donc quelques éléments avec l’ancienne app avant de supprimer quoi que ce soit.</li>
+<li><strong>Repris :</strong> le nom, le nom d’utilisateur, le mot de passe, le site web et les notes de chaque ligne, ainsi que son code à usage unique, son dossier ou ses étiquettes, sa marque de favori et son état archivé quand le fichier a des colonnes pour cela. Plaintext se fie aux noms de la première ligne ; laissez donc cette ligne en place. Le fichier de Keeper n’a pas de ligne de ce type, et Plaintext le lit sans elle. Le contenu d’une colonne que Plaintext ne connaît pas devient un champ de l’élément, qui porte le nom de la colonne.</li>
 <li><strong>Non repris :</strong> les clés d’accès, les pièces jointes et les anciens mots de passe, car un fichier CSV n’a pas de place pour eux. LastPass n’inclut pas non plus les codes à usage unique dans son fichier ; configurez-les donc à nouveau sur chaque site avant de fermer le compte.</li>
-<li><strong>Les cartes, comptes bancaires et éléments similaires de LastPass</strong> arrivent comme notes sécurisées, avec leurs champs en lignes de texte et l’adresse fictive de LastPass <code>http://sn</code>, que vous pouvez supprimer. Ses dossiers deviennent des étiquettes.</li>
-<li><strong>Les caractères spéciaux de LastPass</strong> sont à vérifier avant l’importation. Son fichier contient parfois <code>&amp;amp;</code>, <code>&amp;lt;</code> ou <code>&amp;gt;</code> là où un mot de passe contient &amp;, &lt; ou &gt;, et Plaintext prend le fichier tel quel ; corrigez-les donc d’abord dans le fichier.</li>
-<li><strong>Les identifiants de Chrome</strong> portent le nom de leur site, comme github.com. Les mots de passe que Chrome a enregistrés pour des apps Android sont repris aussi, mais avec une adresse qui commence par <code>android://</code> et que Plaintext ne remplit pas ; ajoutez donc le site web de l’app à ceux que vous utilisez.</li>
+<li><strong>L’export de Dashlane</strong> est un .zip qui contient plusieurs fichiers CSV ; décompressez-le donc et importez <code>credentials.csv</code> pour vos identifiants, <code>securenotes.csv</code> pour vos notes et <code>payments.csv</code> pour vos cartes, qui arrivent comme notes sécurisées avec leurs informations dans des champs masqués. Plaintext ne peut pas lire les pièces d’identité ni les informations personnelles des autres fichiers ; recopiez-les donc à la main.</li>
+<li><strong>Les cartes, comptes bancaires et éléments similaires de LastPass</strong> arrivent comme notes sécurisées, avec leurs champs en lignes de texte. Ses dossiers deviennent des étiquettes.</li>
+<li><strong>Les caractères spéciaux de LastPass</strong> sont rétablis. LastPass écrit parfois tout le fichier avec <code>&amp;amp;</code>, <code>&amp;lt;</code> et <code>&amp;gt;</code> à la place de &amp;, &lt; et &gt;, et Plaintext les reconvertit. Si vous voyez l’une de ces suites de caractères dans un mot de passe après l’importation, corrigez-la à la main.</li>
+<li><strong>Les identifiants de Chrome</strong> portent le nom de leur site, comme github.com. Les mots de passe que Chrome a enregistrés pour des apps Android sont repris aussi, et Plaintext sur Android les remplit dans ces mêmes apps.</li>
+<li><strong>Les apps et la ligne de commande jusqu’à la version 0.1.15 incluse</strong> ignorent sans vous le dire les colonnes qu’elles ne connaissent pas, et avec elles les codes à usage unique de Dashlane. Elles refusent aussi le fichier de Keeper, collent les sites web d’un identifiant Bitwarden en une seule adresse et importent les éléments archivés comme des éléments ordinaires. Les caractères spéciaux de LastPass restent tels quels, ses notes reçoivent l’adresse <code>http://sn</code>, et les mots de passe que Chrome a enregistrés pour des apps Android ne sont pas remplis. Importez plutôt ces fichiers dans l’app web, qui doit elle aussi être plus récente que la version 0.1.15 sur votre propre serveur.</li>
 </ul>
 
 <h2 id="exchange">Depuis une autre app sur votre téléphone, avec les clés d’accès</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>Si vous avez déjà importé un fichier de la même app, ses éléments arrivent une seconde fois ; fusionnez ou supprimez donc les copies ensuite.</p>
 
 <h2 id="tested">Ce que nous avons testé</h2>
-<p>Nous avons passé chacun des fichiers ci-dessous dans la ligne de commande de Plaintext v0.1.13 sur un Mac et dans l’app web telle qu’elle était le 2026-12-23, et les deux ont importé le même nombre d’éléments. Les fichiers Bitwarden venaient de la propre ligne de commande de Bitwarden 2026.11.2 et d’un coffre de test sur Vaultwarden. Nous avons créé les autres nous-mêmes au format d’export de chaque app, avec des identifiants de démonstration.</p>
+<p>Nous avons passé chacun des fichiers ci-dessous, sauf les trois derniers, dans la ligne de commande de Plaintext v0.1.13 sur un Mac et dans l’app web telle qu’elle était le 2026-12-23, et les deux ont importé le même nombre d’éléments. Les fichiers Bitwarden, sauf le .zip, venaient de la propre ligne de commande de Bitwarden 2026.11.2 et d’un coffre de test sur Vaultwarden. Nous avons créé les autres nous-mêmes au format d’export de chaque app, avec des identifiants de démonstration.</p>
+<p>Plus tard ce jour-là, nous avons changé la façon dont Plaintext lit certains de ces fichiers, et nous avons passé les trois derniers du tableau et le 1Password .csv dans la nouvelle app web et dans une ligne de commande compilée à partir du même code. La version 0.1.13 refuse le Bitwarden .zip et le fichier de Keeper, et elle importe l’identifiant archivé comme un identifiant ordinaire.</p>
 <table>
 <thead><tr><th scope="col">fichier</th><th scope="col">dans le fichier</th><th scope="col">importé</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, même coffre</th><td>4 éléments</td><td>4 éléments</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 identifiants, 2 notes</td><td>3 identifiants, 2 notes</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 identifiants</td><td>4 identifiants</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 identifiants, dont un archivé</td><td>2 identifiants, aucun archivé</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 identifiants, dont un archivé</td><td>2 identifiants, dont un archivé</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>1 identifiant chacun</td><td>1 identifiant chacun</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 éléments, dont un avec une clé d’accès</td><td>6 éléments et la clé d’accès</td></tr>
-<tr><th scope="row">Bitwarden .zip et .json chiffré</th><td>les 7 mêmes éléments</td><td>rien, avec une erreur</td></tr>
+<tr><th scope="row">Bitwarden .json chiffré</th><td>les 7 mêmes éléments</td><td>rien, avec une erreur</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 éléments, dont un archivé, et 2 pièces jointes</td><td>4 éléments, dont un archivé, et 2 pièces jointes</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 identifiants, dont un avec un code à usage unique</td><td>2 identifiants, dont un avec un code à usage unique</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 identifiants</td><td>3 identifiants</td></tr>
 </tbody>
 </table>
 <p>Non exécuté dans ce test : les exports dans 1Password, LastPass et les navigateurs eux-mêmes, l’importation dans les apps pour téléphone et ordinateur, les fichiers de KeePass et de KeePassXC, et le transfert direct d’éléments depuis une autre app, sans fichier intermédiaire.</p>

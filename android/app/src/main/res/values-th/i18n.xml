@@ -100,7 +100,7 @@
     <string name="t_fc040e0aa92c">บัญชีธนาคาร</string>
     <string name="t_6d83c93a905b">ชื่อธนาคาร</string>
     <string name="t_8e2f412438af">วันเกิด</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">รั่วไหล</string>
     <string name="t_32f11636b4c3">เว็บไซต์ที่ข้อมูลรั่วไหล</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari และอื่นๆ)</string>
@@ -166,7 +166,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">นำเข้าไม่ได้</string>
     <string name="t_f25ad10c21e7">นำเข้าไม่ได้: ไม่พบคอลัมน์รหัสผ่านหรือโน้ตในส่วนหัว</string>
+    <string name="t_c332b61e461e">นำเข้าไม่ได้: data.json ใหญ่กว่า 256 MB</string>
     <string name="t_e67cb07460d4">นำเข้าไม่ได้: export.data ใหญ่กว่า 256 MB</string>
+    <string name="t_90ca8eb9ac5f">นำเข้าไม่ได้: ไม่มี data.json ในไฟล์ .zip</string>
     <string name="t_0312897387bb">นำเข้าไม่ได้: ไม่มี export.data ในไฟล์ .1pux</string>
     <string name="t_2faf8f01b6eb">นำเข้าไม่ได้: ไฟล์แนบรวมกันเกิน 512 MB ให้นำเข้าโดยแบ่งส่งออกเป็นไฟล์ที่เล็กลง</string>
     <string name="t_06d29676f9b8">นำเข้าไม่ได้: ไฟล์ส่งออกไม่มีตู้นิรภัย</string>

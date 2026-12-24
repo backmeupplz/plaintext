@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">yang Anda pakai</th><th scope="col">ekspor ini</th><th scope="col">pilih ini di Plaintext</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, yang memuat semuanya kecuali kunci sandi</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden atau Vaultwarden</th><td>.json, tanpa enkripsi</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass, atau KeePassXC</th><td>CSV</td><td>opsi yang diawali CSV</td></tr>
+<tr><th scope="row">Bitwarden atau Vaultwarden</th><td>.zip, atau .json tanpa enkripsi</td><td>opsi yang diawali Bitwarden</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass, atau KeePassXC</th><td>CSV</td><td>opsi yang diawali CSV</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox, atau Safari</th><td>CSV</td><td>opsi yang diawali CSV</td></tr>
 <tr><th scope="row">aplikasi iPhone, iPad, Mac, atau Android yang menawarkan Credential Exchange</th><td>tanpa file, karena aplikasinya langsung menyerahkan itemnya, <a href="#exchange">termasuk kunci sandi</a></td><td>tidak ada yang perlu dipilih</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Dari Bitwarden atau Vaultwarden</h2>
 <ol>
 <li>Di aplikasi web, buka <em>Setelan</em>, lalu <em>Export</em>. Di ekstensi browser, letaknya di <em>Setelan</em>, <em>Pilihan brankas</em>, <em>Ekspor</em>.</li>
-<li>Pilih <em>.json</em> sebagai format dan konfirmasi dengan kata sandi utama Anda. Plaintext tidak dapat membaca .json yang terenkripsi atau .zip berisi lampiran, dan akan memberi tahu Anda tanpa mengimpor apa pun.</li>
-<li>Di Plaintext, mulai impor dari Pengaturan, pilih <em>Bitwarden (.json)</em>, pilih file dan brankas tujuannya, lalu impor.</li>
+<li>Pilih <em>.zip</em> sebagai format jika item Anda memiliki lampiran, atau <em>.json</em> jika tidak, dan konfirmasi dengan kata sandi utama Anda. Plaintext tidak dapat membaca .json yang terenkripsi, dan akan memberi tahu Anda tanpa mengimpor apa pun.</li>
+<li>Di Plaintext, mulai impor dari Pengaturan, pilih opsi yang diawali <em>Bitwarden</em>, pilih file dan brankas tujuannya, lalu impor.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">Apa yang ikut pindah dan apa yang tidak</h3>
 <ul>
-<li><strong>Ikut pindah:</strong> info masuk dengan semua situs webnya, kode sekali pakai, kunci sandi, kolom kustom, kata sandi sebelumnya, catatan, dan favorit, serta kartu, identitas, catatan aman, dan kunci SSH. Folder menjadi tag.</li>
-<li><strong>Tidak ikut pindah:</strong> lampiran, yang tidak disertakan dalam .json, jadi unduh lampiran itu dan tambahkan ke itemnya secara manual. Isi tempat sampah dan Send juga tidak ada di file itu, begitu pula item milik organisasi, yang diekspor terpisah oleh adminnya. Plaintext juga tidak membawa pengaturan deteksi kecocokan setiap situs web dan permintaan kata sandi utama, jadi periksa info masuk yang Anda beri pengaturan itu.</li>
-<li><strong>Rekening bank, paspor, dan surat izin mengemudi (SIM),</strong> yaitu jenis item yang lebih baru di Bitwarden, masuk sebagai catatan tanpa detail khusus jenis itu, seperti nomor rekening atau nomor paspor, jadi salin detail tersebut secara manual.</li>
-<li><strong>Item yang diarsipkan</strong> masuk sebagai item biasa, jadi arsipkan lagi di Plaintext.</li>
-<li><strong>CSV adalah pilihan kedua yang buruk.</strong> CSV dari brankas uji kami hanya memuat 4 dari 7 itemnya, tanpa kartu, identitas, kunci SSH, maupun kunci sandi, dan dua situs web milik satu info masuk menyatu menjadi satu alamat, sehingga situs kedua hilang.</li>
+<li><strong>Ikut pindah:</strong> info masuk dengan semua situs webnya, kode sekali pakai, kunci sandi, kolom kustom, kata sandi sebelumnya, catatan, dan favorit, serta kartu, identitas, rekening bank, paspor, surat izin mengemudi (SIM), catatan aman, dan kunci SSH. Folder menjadi tag, dan item yang diarsipkan tetap diarsipkan.</li>
+<li><strong>Lampiran</strong> ikut pindah dalam .zip, masing-masing bersama itemnya. Jika beberapa item bernama sama, file itu mungkin tidak menyebutkan item mana yang memiliki suatu lampiran, dan Plaintext lalu menambahkan lampiran itu sebagai dokumen dengan nama tersebut.</li>
+<li><strong>Lampiran besar</strong> menghentikan seluruh impor, dengan batas yang sama seperti <a href="#1password-what">pada file dari 1Password</a>. File .json tidak berisi lampiran, jadi file itu selalu bisa dipakai.</li>
+<li><strong>Tidak ikut pindah:</strong> isi tempat sampah dan Send, yang tidak ada di file itu, serta item milik organisasi, yang diekspor terpisah oleh adminnya. Plaintext juga tidak membawa pengaturan deteksi kecocokan setiap situs web dan permintaan kata sandi utama, jadi periksa info masuk yang Anda beri pengaturan itu.</li>
+<li><strong>CSV adalah pilihan kedua yang buruk.</strong> CSV dari brankas uji kami hanya memuat 4 dari 7 itemnya, tanpa kartu, identitas, kunci SSH, maupun kunci sandi.</li>
+<li><strong>Aplikasi perangkat dan baris perintah hingga versi 0.1.15</strong> tidak dapat membaca .zip. Keduanya juga tidak membawa detail rekening bank, paspor, dan surat izin mengemudi (SIM), dan memasukkan item yang diarsipkan sebagai item biasa. Jika Anda memiliki salah satunya, impor di aplikasi web, yang di server Anda sendiri juga harus lebih baru dari 0.1.15.</li>
 </ul>
 
 <h2 id="csv">Dari LastPass, Chrome, atau aplikasi lain dengan file CSV</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">Apa yang ikut pindah dan apa yang tidak</h3>
 <ul>
-<li><strong>Ikut pindah:</strong> nama, nama pengguna, kata sandi, situs web, dan catatan dari setiap baris, ditambah kode sekali pakai, folder atau tag, dan tanda favoritnya jika file itu memiliki lajur untuk itu. Plaintext mengenali lajur dari nama di baris pertama, jadi biarkan baris itu tetap ada. Lajur yang tidak dikenal dilewati tanpa pemberitahuan, jadi bandingkan beberapa item dengan aplikasi lama sebelum Anda menghapus apa pun.</li>
+<li><strong>Ikut pindah:</strong> nama, nama pengguna, kata sandi, situs web, dan catatan dari setiap baris, ditambah kode sekali pakai, folder atau tag, tanda favorit, dan status arsipnya jika file itu memiliki lajur untuk itu. Plaintext mengenali lajur dari nama di baris pertama, jadi biarkan baris itu tetap ada. File Keeper tidak memiliki baris seperti itu, dan Plaintext membacanya tanpa baris tersebut. Isi lajur yang tidak dikenal Plaintext menjadi kolom pada itemnya, dengan nama lajur itu.</li>
 <li><strong>Tidak ikut pindah:</strong> kunci sandi, lampiran, dan kata sandi sebelumnya, karena file CSV tidak punya tempat untuk itu. LastPass juga tidak menyertakan kode sekali pakai dalam filenya, jadi siapkan lagi kode itu di setiap situs sebelum Anda menutup akunnya.</li>
-<li><strong>Kartu, rekening bank, dan item serupa dari LastPass</strong> masuk sebagai catatan aman, dengan kolomnya menjadi baris teks dan alamat placeholder dari LastPass <code>http://sn</code>, yang boleh Anda hapus. Foldernya menjadi tag.</li>
-<li><strong>Karakter khusus dari LastPass</strong> perlu diperiksa sebelum Anda mengimpor. Filenya kadang berisi <code>&amp;amp;</code>, <code>&amp;lt;</code>, atau <code>&amp;gt;</code> padahal kata sandinya berisi &amp;, &lt;, atau &gt;, dan Plaintext mengambil isi file apa adanya, jadi perbaiki dulu di dalam file itu.</li>
-<li><strong>Info masuk dari Chrome</strong> dinamai menurut situsnya, seperti github.com. Kata sandi yang disimpan Chrome untuk aplikasi Android juga ikut pindah, tetapi dengan alamat yang diawali <code>android://</code>, dan Plaintext tidak mengisi info masuk untuk alamat seperti itu, jadi tambahkan situs web aplikasinya ke info masuk yang Anda pakai.</li>
+<li><strong>Hasil ekspor Dashlane</strong> adalah .zip berisi beberapa file CSV, jadi ekstrak dulu, lalu impor <code>credentials.csv</code> untuk info masuk Anda, <code>securenotes.csv</code> untuk catatan Anda, dan <code>payments.csv</code> untuk kartu Anda, yang masuk sebagai catatan aman dengan detailnya di kolom tersembunyi. Plaintext tidak dapat membaca dokumen identitas dan data pribadi dari file lainnya, jadi salin itu secara manual.</li>
+<li><strong>Kartu, rekening bank, dan item serupa dari LastPass</strong> masuk sebagai catatan aman, dengan kolomnya menjadi baris teks. Foldernya menjadi tag.</li>
+<li><strong>Karakter khusus dari LastPass</strong> diperbaiki. LastPass kadang menulis seluruh file dengan <code>&amp;amp;</code>, <code>&amp;lt;</code>, dan <code>&amp;gt;</code> sebagai pengganti &amp;, &lt;, dan &gt;, dan Plaintext mengembalikannya seperti semula. Jika Anda melihat salah satunya dalam kata sandi setelah impor, perbaiki secara manual.</li>
+<li><strong>Info masuk dari Chrome</strong> dinamai menurut situsnya, seperti github.com. Kata sandi yang disimpan Chrome untuk aplikasi Android juga ikut pindah, dan Plaintext di Android mengisinya di aplikasi yang sama.</li>
+<li><strong>Aplikasi perangkat dan baris perintah hingga versi 0.1.15</strong> melewati lajur yang tidak dikenal tanpa pemberitahuan, termasuk kode sekali pakai dari Dashlane. Keduanya juga menolak file Keeper, menyatukan situs-situs web dari satu info masuk Bitwarden menjadi satu alamat, dan memasukkan item yang diarsipkan sebagai item biasa. Karakter khusus dari LastPass dibiarkan apa adanya, catatannya mendapat alamat <code>http://sn</code>, dan kata sandi yang disimpan Chrome untuk aplikasi Android tidak terisi. Impor file-file ini di aplikasi web saja, yang di server Anda sendiri juga harus lebih baru dari 0.1.15.</li>
 </ul>
 
 <h2 id="exchange">Dari aplikasi lain di ponsel Anda, beserta kunci sandi</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>Jika Anda sudah pernah mengimpor file dari aplikasi yang sama, itemnya akan masuk untuk kedua kalinya, jadi gabungkan atau hapus salinannya sesudah itu.</p>
 
 <h2 id="tested">Apa yang kami uji</h2>
-<p>Kami menjalankan setiap file di bawah ini lewat baris perintah Plaintext v0.1.13 di Mac dan lewat aplikasi web sebagaimana adanya pada 2026-12-23, dan keduanya mengimpor jumlah item yang sama. File Bitwarden berasal dari baris perintah milik Bitwarden sendiri versi 2026.11.2 dan sebuah brankas uji di Vaultwarden. File lainnya kami buat sendiri dalam format ekspor setiap aplikasi, dengan info masuk demo di dalamnya.</p>
+<p>Kami menjalankan setiap file di bawah ini, kecuali tiga yang terakhir, lewat baris perintah Plaintext v0.1.13 di Mac dan lewat aplikasi web sebagaimana adanya pada 2026-12-23, dan keduanya mengimpor jumlah item yang sama. File Bitwarden, kecuali yang .zip, berasal dari baris perintah milik Bitwarden sendiri versi 2026.11.2 dan sebuah brankas uji di Vaultwarden. File lainnya kami buat sendiri dalam format ekspor setiap aplikasi, dengan info masuk demo di dalamnya.</p>
+<p>Pada hari yang sama, kami kemudian mengubah cara Plaintext membaca sebagian file ini, lalu menjalankan tiga file terakhir dalam tabel dan 1Password .csv lewat aplikasi web yang baru dan baris perintah yang dibuat dari kode yang sama. Versi 0.1.13 menolak Bitwarden .zip dan file Keeper, dan memasukkan info masuk yang diarsipkan sebagai info masuk biasa.</p>
 <table>
 <thead><tr><th scope="col">file</th><th scope="col">isi file</th><th scope="col">diimpor</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, brankas yang sama</th><td>4 item</td><td>4 item</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 info masuk, 2 catatan</td><td>3 info masuk, 2 catatan</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 info masuk</td><td>4 info masuk</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 info masuk, satu diarsipkan</td><td>2 info masuk, keduanya tidak diarsipkan</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 info masuk, satu diarsipkan</td><td>2 info masuk, satu diarsipkan</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>masing-masing 1 info masuk</td><td>masing-masing 1 info masuk</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 item, satu dengan kunci sandi</td><td>6 item dan kunci sandinya</td></tr>
-<tr><th scope="row">Bitwarden .zip dan .json terenkripsi</th><td>7 item yang sama</td><td>tidak ada, dengan pesan kesalahan</td></tr>
+<tr><th scope="row">Bitwarden .json terenkripsi</th><td>7 item yang sama</td><td>tidak ada, dengan pesan kesalahan</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 item, satu diarsipkan, dan 2 lampiran</td><td>4 item, satu diarsipkan, dan 2 lampiran</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 info masuk, satu dengan kode sekali pakai</td><td>2 info masuk, satu dengan kode sekali pakai</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 info masuk</td><td>3 info masuk</td></tr>
 </tbody>
 </table>
 <p>Tidak dijalankan dalam pengujian ini: ekspor di 1Password, LastPass, dan browser itu sendiri, impor di aplikasi ponsel dan desktop, file dari KeePass dan KeePassXC, serta memindahkan item langsung dari aplikasi lain tanpa file perantara.</p>

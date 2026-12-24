@@ -1080,6 +1080,11 @@ try {
   await imp.getByText("Couldn't import that file: not JSON").waitFor()
   check(await imp.getByRole('button', { name: 'Choose file…' }).isEnabled(), 'a file it can’t read is refused, and the sheet stays')
   await imp.getByRole('button', { name: 'Cancel' }).click()
+  // Bitwarden's zip: its attachments come along. Without vaults in it, the summary asks only Into.
+  await importFile('bitwarden', { name: 'bw.zip', mimeType: 'application/zip', buffer: zip({ 'data.json': Buffer.from('{"encrypted":false,"items":[{"type":2,"name":"Scan"}]}'), 'attachments/Scan/scan.txt': Buffer.from('scan') }) })
+  await imp.getByText('1 item, 1 attachment (1 KB) in bw.zip').waitFor()
+  check(!/null|false/.test(await imp.innerText()), 'a Bitwarden zip is read with its attachments, and nothing stray is shown')
+  await imp.getByRole('button', { name: 'Cancel' }).click()
   // A CSV from Shared's own Import, so Into starts on Shared, while the server can't be reached: kept here, said
   // so, and sent with the next sync.
   const onServer = () => +sql('SELECT count(*) FROM items').toString()

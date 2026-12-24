@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">你使用的是</th><th scope="col">匯出這個</th><th scope="col">在 Plaintext 中選擇</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX，包含密碼金鑰以外的所有內容</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden 或 Vaultwarden</th><td>.json，不加密</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass、KeePass 或 KeePassXC</th><td>CSV</td><td>以 CSV 開頭的選項</td></tr>
+<tr><th scope="row">Bitwarden 或 Vaultwarden</th><td>.zip，或不加密的 .json</td><td>以 Bitwarden 開頭的選項</td></tr>
+<tr><th scope="row">LastPass、Dashlane、Keeper、KeePass 或 KeePassXC</th><td>CSV</td><td>以 CSV 開頭的選項</td></tr>
 <tr><th scope="row">Chrome、Edge、Firefox 或 Safari</th><td>CSV</td><td>以 CSV 開頭的選項</td></tr>
 <tr><th scope="row">支援 Credential Exchange 的 iPhone、iPad、Mac 或 Android 應用程式</th><td>不需要檔案，應用程式會直接移交其中的項目，<a href="#exchange">包括密碼金鑰</a></td><td>不需要選擇</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">從 Bitwarden 或 Vaultwarden 轉移</h2>
 <ol>
 <li>在網頁版應用程式中，打開「<em>設定</em>」，然後選擇「<em>匯出</em>」。在瀏覽器擴充功能中，依序進入「<em>設定</em>」、「<em>密碼庫選項</em>」、「<em>匯出</em>」。</li>
-<li>選擇「<em>.json</em>」作為格式，並用你的主密碼確認。Plaintext 無法讀取加密的 .json，也無法讀取含有附件的 .zip；遇到這類檔案時，它會明確告訴你，而且不會匯入任何內容。</li>
-<li>在 Plaintext 中，從「設定」開始匯入，選擇「<em>Bitwarden (.json)</em>」，選擇檔案和要匯入到的保險庫，然後匯入。</li>
+<li>如果你的項目有附件，請選擇「<em>.zip</em>」作為格式，否則選擇「<em>.json</em>」，並用你的主密碼確認。Plaintext 無法讀取加密的 .json；遇到這類檔案時，它會明確告訴你，而且不會匯入任何內容。</li>
+<li>在 Plaintext 中，從「設定」開始匯入，選擇以「<em>Bitwarden</em>」開頭的選項，選擇檔案和要匯入到的保險庫，然後匯入。</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">哪些會轉移過來，哪些不會</h3>
 <ul>
-<li><strong>會轉移過來：</strong>登入資料及其所有網站、一次性驗證碼、密碼金鑰、自訂欄位、先前的密碼、備註和我的最愛，以及支付卡、身分資料、安全筆記和 SSH 金鑰。資料夾會變成標籤。</li>
-<li><strong>不會轉移過來：</strong>附件，.json 檔案不包含它們，所以請自行下載附件，再手動加入對應的項目中。垃圾桶中的內容和 Send 也不在檔案裡，組織的項目同樣不在其中，需要由組織的管理員另外匯出。Plaintext 也會捨棄每個網站的相符偵測設定和重新詢問主密碼的設定，所以請檢查你曾設定過這些選項的登入資料。</li>
-<li><strong>銀行帳戶、護照和駕照</strong>是 Bitwarden 中較新的項目類型，匯入後會變成筆記，但不包含該類型特有的詳細資料，例如銀行帳號或護照號碼，所以請手動複製這些資料。</li>
-<li><strong>已封存的項目</strong>會以一般項目匯入，所以請在 Plaintext 中重新封存。</li>
-<li><strong>CSV 只是下策。</strong>從我們的測試保險庫匯出的 CSV 只包含 7 個項目中的 4 個，沒有支付卡、身分資料或 SSH 金鑰，也沒有密碼金鑰；而且某筆登入資料的兩個網站被接成了一個網址，第二個網站因此遺失。</li>
+<li><strong>會轉移過來：</strong>登入資料及其所有網站、一次性驗證碼、密碼金鑰、自訂欄位、先前的密碼、備註和我的最愛，以及支付卡、身分資料、銀行帳戶、護照、駕照、安全筆記和 SSH 金鑰。資料夾會變成標籤，已封存的項目會維持封存狀態。</li>
+<li><strong>附件</strong>會隨 .zip 一起轉移過來，並歸到各自的項目中。如果有多個項目同名，檔案中可能沒有說明某個附件屬於哪一個，這時 Plaintext 會把該附件新增為一份使用該名稱的文件。</li>
+<li><strong>較大的附件</strong>會讓整個匯入中止，限制與<a href="#1password-what">來自 1Password 的檔案</a>相同。.json 中沒有附件，所以在任何情況下都可以使用。</li>
+<li><strong>不會轉移過來：</strong>垃圾桶中的內容和 Send，它們不在檔案裡；以及組織的項目，需要由組織的管理員另外匯出。Plaintext 也會捨棄每個網站的相符偵測設定和重新詢問主密碼的設定，所以請檢查你曾設定過這些選項的登入資料。</li>
+<li><strong>CSV 只是下策。</strong>從我們的測試保險庫匯出的 CSV 只包含 7 個項目中的 4 個，沒有支付卡、身分資料或 SSH 金鑰，也沒有密碼金鑰。</li>
+<li><strong>0.1.15 及更早版本的應用程式和命令列</strong>無法讀取 .zip。它們也會遺漏銀行帳戶、護照和駕照的詳細資料，並把已封存的項目當成一般項目匯入。如果你有其中任何一種，請在網頁版應用程式中匯入；如果使用你自己的伺服器，其網頁版應用程式也必須高於 0.1.15 版。</li>
 </ul>
 
 <h2 id="csv">從 LastPass、Chrome 或其他使用 CSV 檔案的應用程式轉移</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">哪些會轉移過來，哪些不會</h3>
 <ul>
-<li><strong>會轉移過來：</strong>每一列的名稱、使用者名稱、密碼、網站和備註；如果檔案中有對應的欄，還包括一次性驗證碼、資料夾或標籤，以及我的最愛標記。Plaintext 會依照第一列中的欄位名稱來辨識，所以請保留這一列。遇到不認得的欄，它會直接略過，不會告訴你，所以在刪除任何內容之前，請先和舊的應用程式對照檢查幾個項目。</li>
+<li><strong>會轉移過來：</strong>每一列的名稱、使用者名稱、密碼、網站和備註；如果檔案中有對應的欄，還包括一次性驗證碼、資料夾或標籤、我的最愛標記和封存狀態。Plaintext 會依照第一列中的欄位名稱來辨識，所以請保留這一列。Keeper 的檔案沒有這樣一列，Plaintext 照樣能讀取。如果某一欄是 Plaintext 不認得的，其中的內容會成為對應項目的一個欄位，並以該欄的名稱命名。</li>
 <li><strong>不會轉移過來：</strong>密碼金鑰、附件和先前的密碼，因為 CSV 檔案中沒有存放它們的地方。LastPass 也不會把一次性驗證碼放進檔案，所以請在關閉帳號之前，先在每個網站上重新設定一次性驗證碼。</li>
-<li><strong>LastPass 的支付卡、銀行帳戶和類似項目</strong>會匯入成安全筆記，其中的欄位會變成一行行文字，並帶有 LastPass 的預留網址 <code>http://sn</code>，你可以把它刪除。LastPass 的資料夾會變成標籤。</li>
-<li><strong>LastPass 中的特殊字元</strong>需要在匯入之前檢查。如果密碼中有 &amp;、&lt; 或 &gt;，LastPass 的檔案有時會寫成 <code>&amp;amp;</code>、<code>&amp;lt;</code> 或 <code>&amp;gt;</code>，而 Plaintext 會原封不動地讀取檔案，所以請先在檔案中改正這些字元。</li>
-<li><strong>Chrome 的登入資料</strong>會以網站命名，例如 github.com。Chrome 為 Android 應用程式儲存的密碼也會轉移過來，但它們的網址以 <code>android://</code> 開頭，Plaintext 不會為這類網址填入，所以請為你有在用的那些登入資料加上該應用程式的網站。</li>
+<li><strong>Dashlane 的匯出檔案</strong>是一個 .zip，裡面有多個 CSV 檔案，所以請先解壓縮，再匯入 <code>credentials.csv</code> 以取得登入資料，匯入 <code>securenotes.csv</code> 以取得筆記，匯入 <code>payments.csv</code> 以取得支付卡。支付卡會匯入成安全筆記，其詳細資料存放在隱藏欄位中。Plaintext 無法讀取其他檔案中的證件和個人資料，所以請手動複製這些資料。</li>
+<li><strong>LastPass 的支付卡、銀行帳戶和類似項目</strong>會匯入成安全筆記，其中的欄位會變成一行行文字。LastPass 的資料夾會變成標籤。</li>
+<li><strong>LastPass 中的特殊字元</strong>會被改正。LastPass 有時會在整個檔案中用 <code>&amp;amp;</code>、<code>&amp;lt;</code> 和 <code>&amp;gt;</code> 代替 &amp;、&lt; 和 &gt;，Plaintext 會把它們還原。如果匯入後你在某個密碼中看到其中之一，請手動改正。</li>
+<li><strong>Chrome 的登入資料</strong>會以網站命名，例如 github.com。Chrome 為 Android 應用程式儲存的密碼也會轉移過來，Android 上的 Plaintext 會在同樣的應用程式中填入它們。</li>
+<li><strong>0.1.15 及更早版本的應用程式和命令列</strong>遇到不認得的欄會直接略過，不會告訴你，Dashlane 的一次性驗證碼也會因此遺失。它們也會拒絕 Keeper 的檔案，把一筆 Bitwarden 登入資料的多個網站接成一個網址，並把已封存的項目當成一般項目匯入。LastPass 的特殊字元會原封不動地保留，LastPass 的筆記會帶上網址 <code>http://sn</code>，而 Chrome 為 Android 應用程式儲存的密碼不會被填入。所以請改在網頁版應用程式中匯入這些檔案；如果使用你自己的伺服器，其網頁版應用程式也必須高於 0.1.15 版。</li>
 </ul>
 
 <h2 id="exchange">從手機上的其他應用程式轉移，連同密碼金鑰</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>如果你已經匯入過來自同一個應用程式的檔案，這些項目會再次匯入，所以請在之後合併或刪除重複的副本。</p>
 
 <h2 id="tested">我們測試了什麼</h2>
-<p>下面的每個檔案，我們都在 Mac 上用 Plaintext v0.1.13 的命令列以及 2026-12-23 當天的網頁版應用程式各測試了一遍，兩者匯入的項目數量相同。Bitwarden 檔案由 Bitwarden 官方命令列 2026.11.2 從 Vaultwarden 上的測試保險庫匯出。其他檔案由我們按照各應用程式的匯出格式自行製作，其中包含示範用的登入資料。</p>
+<p>除了最後三個，下面的每個檔案我們都在 Mac 上用 Plaintext v0.1.13 的命令列以及 2026-12-23 當天的網頁版應用程式各測試了一遍，兩者匯入的項目數量相同。除了 .zip，Bitwarden 檔案由 Bitwarden 官方命令列 2026.11.2 從 Vaultwarden 上的測試保險庫匯出。其他檔案由我們按照各應用程式的匯出格式自行製作，其中包含示範用的登入資料。</p>
+<p>當天稍晚，我們更改了 Plaintext 讀取其中一些檔案的方式，並用新的網頁版應用程式和由相同程式碼建置的命令列測試了表格中的最後三個檔案以及 1Password .csv。0.1.13 版會拒絕 Bitwarden .zip 和 Keeper 的檔案，並把已封存的登入資料當成一般登入資料匯入。</p>
 <table>
 <thead><tr><th scope="col">檔案</th><th scope="col">檔案內容</th><th scope="col">匯入結果</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv，同一個保險庫</th><td>4 個項目</td><td>4 個項目</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 筆登入資料，2 則筆記</td><td>3 筆登入資料，2 則筆記</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 筆登入資料</td><td>4 筆登入資料</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 筆登入資料，其中一筆已封存</td><td>2 筆登入資料，都沒有封存</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 筆登入資料，其中一筆已封存</td><td>2 筆登入資料，其中一筆已封存</td></tr>
 <tr><th scope="row">Firefox .csv、Safari .csv</th><td>各 1 筆登入資料</td><td>各 1 筆登入資料</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 個項目，其中一個有密碼金鑰</td><td>6 個項目和密碼金鑰</td></tr>
-<tr><th scope="row">Bitwarden .zip 和加密的 .json</th><td>同樣的 7 個項目</td><td>沒有匯入任何內容，並顯示錯誤</td></tr>
+<tr><th scope="row">Bitwarden 加密的 .json</th><td>同樣的 7 個項目</td><td>沒有匯入任何內容，並顯示錯誤</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 個項目，其中一個已封存，以及 2 個附件</td><td>4 個項目，其中一個已封存，以及 2 個附件</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 筆登入資料，其中一筆有一次性驗證碼</td><td>2 筆登入資料，其中一筆有一次性驗證碼</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 筆登入資料</td><td>3 筆登入資料</td></tr>
 </tbody>
 </table>
 <p>本次測試未執行項目：在 1Password、LastPass 和各瀏覽器中執行的匯出，在手機和桌面應用程式中執行的匯入，來自 KeePass 和 KeePassXC 的檔案，以及不經過檔案、從其他應用程式直接轉移項目。</p>

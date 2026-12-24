@@ -119,8 +119,8 @@
 <thead><tr><th scope="col">du använder</th><th scope="col">exportera det här</th><th scope="col">välj det här i Plaintext</th></tr></thead>
 <tbody>
 <tr><th scope="row">1Password</th><td>1PUX, som innehåller allt utom lösennycklar</td><td>1Password (.1pux)</td></tr>
-<tr><th scope="row">Bitwarden eller Vaultwarden</th><td>.json, utan kryptering</td><td>Bitwarden (.json)</td></tr>
-<tr><th scope="row">LastPass, KeePass eller KeePassXC</th><td>CSV</td><td>alternativet som börjar med CSV</td></tr>
+<tr><th scope="row">Bitwarden eller Vaultwarden</th><td>.zip, eller .json utan kryptering</td><td>alternativet som börjar med Bitwarden</td></tr>
+<tr><th scope="row">LastPass, Dashlane, Keeper, KeePass eller KeePassXC</th><td>CSV</td><td>alternativet som börjar med CSV</td></tr>
 <tr><th scope="row">Chrome, Edge, Firefox eller Safari</th><td>CSV</td><td>alternativet som börjar med CSV</td></tr>
 <tr><th scope="row">en app för iPhone, iPad, Mac eller Android som erbjuder Credential Exchange</th><td>ingen fil, eftersom appen lämnar över sina objekt direkt, <a href="#exchange">även lösennycklar</a></td><td>inget att välja</td></tr>
 </tbody>
@@ -149,17 +149,18 @@ plaintext import 1pux export.1pux</code></pre>
 <h2 id="bitwarden">Från Bitwarden eller Vaultwarden</h2>
 <ol>
 <li>I webbappen öppnar du <em>Inställningar</em> och sedan <em>Export</em>. I webbläsartillägget finns det under <em>Inställningar</em>, <em>Alternativ för valv</em>, <em>Export</em>.</li>
-<li>Välj <em>.json</em> som format och bekräfta med ditt huvudlösenord. Plaintext kan inte läsa den krypterade .json-filen eller .zip-filen med bilagor, och säger till om det utan att importera något.</li>
-<li>Starta importen från Inställningar i Plaintext, välj <em>Bitwarden (.json)</em>, välj filen och valvet den ska hamna i, och importera.</li>
+<li>Välj <em>.zip</em> som format om dina objekt har bilagor, annars <em>.json</em>, och bekräfta med ditt huvudlösenord. Plaintext kan inte läsa den krypterade .json-filen, och säger till om det utan att importera något.</li>
+<li>Starta importen från Inställningar i Plaintext, välj alternativet som börjar med <em>Bitwarden</em>, välj filen och valvet den ska hamna i, och importera.</li>
 </ol>
 <pre><code>plaintext import bitwarden bitwarden_export.json</code></pre>
 <h3 id="bitwarden-what">Vad som följer med och vad som blir kvar</h3>
 <ul>
-<li><strong>Följer med:</strong> inloggningar med alla sina webbplatser, engångskoder, lösennycklar, anpassade fält, tidigare lösenord, anteckningar och favoriter, och även kort, identiteter, säkra anteckningar och SSH-nycklar. Mappar blir taggar.</li>
-<li><strong>Blir kvar:</strong> bilagor, som inte finns med i .json-filen, så ladda ned dem och lägg till dem i sina objekt för hand. Papperskorgen och Sends finns inte heller i filen, och inte heller en organisations objekt, som dess administratör exporterar separat. Plaintext tar också bort varje webbplats inställning för matchning och kravet på att ange huvudlösenordet igen, så kontrollera de inloggningar där du hade ställt in det.</li>
-<li><strong>Bankkonton, pass och körkort,</strong> som är nyare typer av objekt i Bitwarden, kommer in som anteckningar utan de uppgifter som hör till den typen, till exempel konto- eller passnumret, så kopiera dem för hand.</li>
-<li><strong>Arkiverade objekt</strong> kommer in som vanliga objekt, så arkivera dem igen i Plaintext.</li>
-<li><strong>CSV-filen är ett dåligt andrahandsval.</strong> Den från vårt testvalv innehöll bara 4 av valvets 7 objekt, utan kort, identitet eller SSH-nyckel och utan lösennyckel, och en inloggnings två webbplatser flöt ihop till en enda adress, så att den andra webbplatsen går förlorad.</li>
+<li><strong>Följer med:</strong> inloggningar med alla sina webbplatser, engångskoder, lösennycklar, anpassade fält, tidigare lösenord, anteckningar och favoriter, och även kort, identiteter, bankkonton, pass, körkort, säkra anteckningar och SSH-nycklar. Mappar blir taggar, och arkiverade objekt förblir arkiverade.</li>
+<li><strong>Bilagor</strong> följer med i .zip-filen, var och en med sitt objekt. När flera objekt har samma namn framgår det ibland inte av filen vilket av dem en bilaga hör till, och då lägger Plaintext till bilagan som ett dokument med det namnet.</li>
+<li><strong>Stora bilagor</strong> stoppar hela importen, med samma gränser som <a href="#1password-what">i en fil från 1Password</a>. Det finns inga bilagor i .json-filen, så den fungerar i vilket fall som helst.</li>
+<li><strong>Blir kvar:</strong> papperskorgen och Sends, som inte finns i filen, och en organisations objekt, som dess administratör exporterar separat. Plaintext tar också bort varje webbplats inställning för matchning och kravet på att ange huvudlösenordet igen, så kontrollera de inloggningar där du hade ställt in det.</li>
+<li><strong>CSV-filen är ett dåligt andrahandsval.</strong> Den från vårt testvalv innehöll bara 4 av valvets 7 objekt, utan kort, identitet eller SSH-nyckel och utan lösennyckel.</li>
+<li><strong>Apparna och kommandoraden till och med version 0.1.15</strong> kan inte läsa .zip-filen. De utelämnar också uppgifterna i bankkonton, pass och körkort, och tar in arkiverade objekt som vanliga objekt. Om du har något av detta ska du importera i webbappen, som på din egen server också måste vara nyare än 0.1.15.</li>
 </ul>
 
 <h2 id="csv">Från LastPass, Chrome eller en annan app med en CSV-fil</h2>
@@ -170,11 +171,13 @@ plaintext import 1pux export.1pux</code></pre>
 <pre><code>plaintext import csv passwords.csv --vault Personal</code></pre>
 <h3 id="csv-what">Vad som följer med och vad som blir kvar</h3>
 <ul>
-<li><strong>Följer med:</strong> varje rads namn, användarnamn, lösenord, webbplats och anteckningar, plus engångskod, mapp eller taggar och favoritmarkering när filen har kolumner för dem. Plaintext går efter namnen på första raden, så låt den raden vara kvar. En kolumn som Plaintext inte känner till hoppas över utan att du får veta det, så jämför några objekt med den gamla appen innan du raderar något.</li>
+<li><strong>Följer med:</strong> varje rads namn, användarnamn, lösenord, webbplats och anteckningar, plus engångskod, mapp eller taggar, favoritmarkering och uppgiften om att objektet är arkiverat när filen har kolumner för dem. Plaintext går efter namnen på första raden, så låt den raden vara kvar. Keepers fil har ingen sådan rad, och Plaintext läser den ändå. Innehållet i en kolumn som Plaintext inte känner till blir ett fält i objektet, med kolumnens namn.</li>
 <li><strong>Blir kvar:</strong> lösennycklar, bilagor och tidigare lösenord, eftersom en CSV-fil inte har någon plats för dem. LastPass utelämnar också engångskoder ur sin fil, så ställ in dem på nytt på varje webbplats innan du avslutar kontot.</li>
-<li><strong>Kort, bankkonton och liknande objekt från LastPass</strong> kommer in som säkra anteckningar, med sina fält som textrader och platshållaradressen <code>http://sn</code> från LastPass, som du kan radera. Mapparna blir taggar.</li>
-<li><strong>Specialtecken från LastPass</strong> behöver ses över innan du importerar. I filen står det ibland <code>&amp;amp;</code>, <code>&amp;lt;</code> eller <code>&amp;gt;</code> där ett lösenord har &amp;, &lt; eller &gt;, och Plaintext tar filen som den är, så rätta dem i filen först.</li>
-<li><strong>Chromes inloggningar</strong> får namn efter sin webbplats, till exempel github.com. Lösenord som Chrome har sparat för Android-appar följer också med, men med en adress som börjar med <code>android://</code>, som Plaintext inte fyller i, så lägg till appens webbplats i dem du använder.</li>
+<li><strong>Exporten från Dashlane</strong> är en .zip-fil med flera CSV-filer i, så packa upp den och importera <code>credentials.csv</code> för dina inloggningar, <code>securenotes.csv</code> för dina anteckningar och <code>payments.csv</code> för dina kort, som kommer in som säkra anteckningar med uppgifterna i dolda fält. Plaintext kan inte läsa id-handlingar och personuppgifter från de andra filerna, så kopiera dem för hand.</li>
+<li><strong>Kort, bankkonton och liknande objekt från LastPass</strong> kommer in som säkra anteckningar, med sina fält som textrader. Mapparna blir taggar.</li>
+<li><strong>Specialtecken från LastPass</strong> rättas till. LastPass skriver ibland hela filen med <code>&amp;amp;</code>, <code>&amp;lt;</code> och <code>&amp;gt;</code> i stället för &amp;, &lt; och &gt;, och Plaintext gör om dem till rätt tecken igen. Om du ser något av dem i ett lösenord efter importen rättar du det för hand.</li>
+<li><strong>Chromes inloggningar</strong> får namn efter sin webbplats, till exempel github.com. Lösenord som Chrome har sparat för Android-appar följer också med, och Plaintext på Android fyller i dem i samma appar.</li>
+<li><strong>Apparna och kommandoraden till och med version 0.1.15</strong> hoppar över en kolumn de inte känner till utan att du får veta det, och med den Dashlanes engångskoder. De nekar också Keepers fil, slår ihop webbplatserna i en Bitwarden-inloggning till en enda adress och tar in arkiverade objekt som vanliga objekt. Specialtecknen från LastPass förblir som de är, anteckningarna därifrån får adressen <code>http://sn</code>, och lösenorden som Chrome har sparat för Android-appar fylls inte i. Importera de här filerna i webbappen i stället, som på din egen server också måste vara nyare än 0.1.15.</li>
 </ul>
 
 <h2 id="exchange">Från en annan app i mobilen, med lösennycklar</h2>
@@ -187,7 +190,8 @@ plaintext import 1pux export.1pux</code></pre>
 <p>Om du redan har importerat en fil från samma app kommer dess objekt in en andra gång, så slå ihop eller radera kopiorna efteråt.</p>
 
 <h2 id="tested">Vad vi testade</h2>
-<p>Vi körde varje fil nedan genom kommandoraden i Plaintext v0.1.13 på en Mac och genom webbappen som den var 2026-12-23, och båda importerade lika många objekt. Bitwarden-filerna kom från Bitwardens egen kommandorad 2026.11.2 och ett testvalv på Vaultwarden. De andra gjorde vi själva i varje apps exportformat, med demoinloggningar i.</p>
+<p>Vi körde varje fil nedan utom de tre sista genom kommandoraden i Plaintext v0.1.13 på en Mac och genom webbappen som den var 2026-12-23, och båda importerade lika många objekt. Bitwarden-filerna, utom .zip-filen, kom från Bitwardens egen kommandorad 2026.11.2 och ett testvalv på Vaultwarden. De andra gjorde vi själva i varje apps exportformat, med demoinloggningar i.</p>
+<p>Senare samma dag ändrade vi hur Plaintext läser en del av de här filerna, och körde de tre sista i tabellen och 1Password .csv genom den nya webbappen och en kommandorad byggd från samma kod. Version 0.1.13 nekar Bitwardens .zip-fil och Keepers fil, och tar in den arkiverade inloggningen som en vanlig inloggning.</p>
 <table>
 <thead><tr><th scope="col">fil</th><th scope="col">i filen</th><th scope="col">importerat</th></tr></thead>
 <tbody>
@@ -196,10 +200,13 @@ plaintext import 1pux export.1pux</code></pre>
 <tr><th scope="row">Bitwarden .csv, samma valv</th><td>4 objekt</td><td>4 objekt</td></tr>
 <tr><th scope="row">LastPass .csv</th><td>3 inloggningar, 2 anteckningar</td><td>3 inloggningar, 2 anteckningar</td></tr>
 <tr><th scope="row">Chrome .csv</th><td>4 inloggningar</td><td>4 inloggningar</td></tr>
-<tr><th scope="row">1Password .csv</th><td>2 inloggningar, en arkiverad</td><td>2 inloggningar, ingen arkiverad</td></tr>
+<tr><th scope="row">1Password .csv</th><td>2 inloggningar, en arkiverad</td><td>2 inloggningar, en arkiverad</td></tr>
 <tr><th scope="row">Firefox .csv, Safari .csv</th><td>1 inloggning vardera</td><td>1 inloggning vardera</td></tr>
 <tr><th scope="row">Credential Exchange .json</th><td>6 objekt, ett med en lösennyckel</td><td>6 objekt och lösennyckeln</td></tr>
-<tr><th scope="row">Bitwarden .zip och krypterad .json</th><td>samma 7 objekt</td><td>inget, med ett felmeddelande</td></tr>
+<tr><th scope="row">Bitwarden krypterad .json</th><td>samma 7 objekt</td><td>inget, med ett felmeddelande</td></tr>
+<tr><th scope="row">Bitwarden .zip</th><td>4 objekt, ett arkiverat, och 2 bilagor</td><td>4 objekt, ett arkiverat, och 2 bilagor</td></tr>
+<tr><th scope="row">Dashlane .csv</th><td>2 inloggningar, en med engångskod</td><td>2 inloggningar, en med engångskod</td></tr>
+<tr><th scope="row">Keeper .csv</th><td>3 inloggningar</td><td>3 inloggningar</td></tr>
 </tbody>
 </table>
 <p>Inte kört i det här testet: exporten i 1Password, LastPass och själva webbläsarna, importen i mobil- och datorapparna, filer från KeePass och KeePassXC, och att flytta objekt direkt från en annan app utan en fil emellan.</p>

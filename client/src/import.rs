@@ -1,7 +1,7 @@
-//! Importers for 1Password (.1pux), Bitwarden/Vaultwarden (unencrypted .json),
-//! Credential Exchange (FIDO CXF, which the apps receive from other apps) and CSV
-//! (1Password, Bitwarden, Chrome, Firefox, Safari, generic), plus a Bitwarden JSON
-//! exporter. Pure parsing on the device: nothing here touches the network.
+//! Importers for 1Password (.1pux), Bitwarden/Vaultwarden (unencrypted .json, or the
+//! .zip with attachments), Credential Exchange (FIDO CXF, which the apps receive from
+//! other apps) and CSV (1Password, Bitwarden, Chrome, Firefox, Safari, LastPass, Dashlane,
+//! Keeper, KeePass, generic), plus a Bitwarden JSON exporter. Pure parsing on the device: nothing here touches the network.
 //!
 //! 1Password's .1pux and CSV exports carry no passkeys (support.1password.com/export:
 //! it moves them only through Credential Exchange on iOS and Android), so passkeys
@@ -24,12 +24,13 @@ pub struct Imported {
     pub items: Vec<(Item, Vec<Attachment>, Hex)>,
 }
 
-/// How many credentials an import couldn't read: CXF's and Bitwarden's
-/// passkeys, kept as they were in their items' `extra`, where the apps don't show them.
+/// How many credentials an import couldn't read: CXF's, Bitwarden's passkeys and its
+/// items of a type we don't know, kept as they were in their items' `extra`, where the
+/// apps don't show them.
 pub fn unread(v: &[Imported]) -> usize {
     v.iter()
         .flat_map(|v| &v.items)
-        .filter_map(|(i, ..)| i.extra.get("cxf_credentials").or_else(|| i.extra.get("bitwarden_passkeys")))
+        .filter_map(|(i, ..)| i.extra.get("cxf_credentials").or_else(|| i.extra.get("bitwarden_passkeys")).or_else(|| i.extra.get("bitwarden_item")))
         .filter_map(|x| x.as_array().map(Vec::len))
         .sum()
 }
@@ -90,6 +91,13 @@ fn s(v: &Value, k: &str) -> String {
 
 fn field(label: &str, kind: &str, value: impl Into<String>) -> Field {
     Field { label: label.into(), kind: kind.into(), value: value.into(), ..Default::default() }
+}
+
+/// A label from the file, unless `Item::field` takes it for one of the item's own
+/// (`password`, …), which would hide the field: that one becomes `other password`.
+fn own_label(l: &str) -> String {
+    let lower = l.to_lowercase();
+    if ["title", "username", "password", "notes", "url", "totp", "otp"].contains(&lower.as_str()) { format!("other {lower}") } else { l.into() }
 }
 
 // ---------- 1Password 1PUX ----------
@@ -228,6 +236,20 @@ const MAX_ATTACHMENT: u64 = 64_000_000;
 // (small in tests, so the cap is cheap to exercise)
 const MAX_ATTACHMENTS_TOTAL: u64 = if cfg!(test) { 8 << 20 } else { 512 << 20 };
 
+/// An attachment out of an export's zip, capped, as the `total` of them all is.
+fn zip_attachment(f: impl Read, name: &str, total: &mut u64) -> Result<Attachment, ImportError> {
+    let mut bytes = Vec::new();
+    f.take(MAX_ATTACHMENT + 1).read_to_end(&mut bytes).map_err(|e| err(e.to_string()))?;
+    if bytes.len() as u64 > MAX_ATTACHMENT {
+        return Err(err(format!("{name} is larger than 64 MB, the most an attachment can be")));
+    }
+    *total += bytes.len() as u64;
+    if *total > MAX_ATTACHMENTS_TOTAL {
+        return Err(err("the attachments add up to more than 512 MB; import them in smaller exports"));
+    }
+    Ok((safe_file_name(name), bytes))
+}
+
 /// A 1Password export (.1pux: a zip with export.data and files/).
 pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes)).map_err(|e| err(format!("not a .1pux file ({e})")))?;
@@ -245,19 +267,10 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
     let mut files: BTreeMap<String, (String, Vec<u8>)> = BTreeMap::new();
     let mut total = 0u64;
     for i in 0..zip.len() {
-        let mut f = zip.by_index(i).map_err(|e| err(e.to_string()))?;
+        let f = zip.by_index(i).map_err(|e| err(e.to_string()))?;
         let Some(name) = f.name().ok().and_then(|n| n.strip_prefix("files/").map(String::from)) else { continue };
         if let Some((doc_id, file_name)) = name.split_once("__") {
-            let mut bytes = Vec::new();
-            (&mut f).take(MAX_ATTACHMENT + 1).read_to_end(&mut bytes).map_err(|e| err(e.to_string()))?;
-            if bytes.len() as u64 > MAX_ATTACHMENT {
-                return Err(err(format!("{file_name} is larger than 64 MB, the most an attachment can be")));
-            }
-            total += bytes.len() as u64;
-            if total > MAX_ATTACHMENTS_TOTAL {
-                return Err(err("the attachments add up to more than 512 MB; import them in smaller exports"));
-            }
-            files.insert(doc_id.to_string(), (safe_file_name(file_name.trim_start_matches('_')), bytes));
+            files.insert(doc_id.to_string(), zip_attachment(f, file_name.trim_start_matches('_'), &mut total)?);
         }
     }
     let mut out = Vec::new();
@@ -305,20 +318,95 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
 
 // ---------- Bitwarden JSON ----------
 
-/// A Bitwarden/Vaultwarden unencrypted JSON export. Folders become tags.
+/// A Bitwarden/Vaultwarden export: the unencrypted JSON, or the zip that holds it
+/// with the attachments.
 pub fn bitwarden(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
+    if bytes.starts_with(b"PK\x03\x04") { bitwarden_zip(bytes) } else { bitwarden_json(bytes) }
+}
+
+/// Bitwarden's zip: `data.json`, the JSON export, which doesn't mention attachments, and
+/// each item's in `attachments/<its name>/`. Of items with one name, the second with
+/// attachments gets `<its name>_1`, and so on. Where that doesn't say whose they are,
+/// they come in as a document of their own rather than on the wrong item.
+fn bitwarden_zip(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| err(format!("not a .zip file ({e})")))?;
+    let mut data = Vec::new();
+    zip.by_name("data.json")
+        .map_err(|_| err("no data.json in the .zip file"))?
+        .take(MAX_EXPORT_DATA + 1)
+        .read_to_end(&mut data)
+        .map_err(|e| err(e.to_string()))?;
+    if data.len() as u64 > MAX_EXPORT_DATA {
+        return Err(err("data.json is larger than 256 MB"));
+    }
+    let mut out = bitwarden_json(&data)?;
+    let items = &mut out[0].items;
+    // Folders are listed on their own too, so one whose attachments Bitwarden couldn't download still counts.
+    let mut folders: BTreeMap<String, Vec<Attachment>> = BTreeMap::new();
+    let mut total = 0u64;
+    for i in 0..zip.len() {
+        let f = zip.by_index(i).map_err(|e| err(e.to_string()))?;
+        let Some(path) = f.name().ok().and_then(|n| n.strip_prefix("attachments/").map(String::from)).filter(|p| !p.is_empty()) else { continue };
+        let (folder, name) = path.split_once('/').unwrap_or(("", &path));
+        let files = folders.entry(folder.into()).or_default();
+        if !name.is_empty() && !name.ends_with('/') {
+            files.push(zip_attachment(f, name, &mut total)?);
+        }
+    }
+    let mut titles: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, (it, ..)) in items.iter().enumerate() {
+        titles.entry(bitwarden_folder(&it.title)).or_default().push(i);
+    }
+    // The item each folder belongs to, or None where it could be another's.
+    let mut owners: BTreeMap<String, Option<usize>> = BTreeMap::new();
+    for (title, of) in &titles {
+        let nth = |n: usize| if n == 0 { title.clone() } else { format!("{title}_{n}") };
+        let found = (0..of.len()).take_while(|n| folders.contains_key(&nth(*n))).count();
+        // As many folders as items of that name: one each, in the file's order. One more is an item's that Bitwarden
+        // left out of data.json (a kind its organization doesn't allow), and it could be any of them.
+        let more = nth(of.len());
+        let sure = found == of.len() && (1..found).all(|n| !titles.contains_key(&nth(n))) && (titles.contains_key(&more) || !folders.contains_key(&more));
+        for (n, i) in of.iter().enumerate().take(found) {
+            owners.entry(nth(n)).and_modify(|o| *o = None).or_insert(sure.then_some(*i));
+        }
+    }
+    for (folder, files) in folders.into_iter().filter(|(_, f)| !f.is_empty()) {
+        match owners.get(&folder) {
+            Some(Some(i)) => items[*i].1.extend(files),
+            _ => items.push((Item { kind: "document".into(), title: folder, ..Default::default() }, files, new_item_id())),
+        }
+    }
+    Ok(out)
+}
+
+/// The folder Bitwarden's zip puts the attachments of an item called `title` in.
+fn bitwarden_folder(title: &str) -> String {
+    let mut out = String::new();
+    for c in title.chars().map(|c| if "/\\><:\"|?*".contains(c) { '_' } else { c }) {
+        if c != '_' || !out.ends_with('_') {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A Bitwarden/Vaultwarden unencrypted JSON export. Folders become tags.
+fn bitwarden_json(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
     let v: Value = serde_json::from_slice(bytes).map_err(|e| err(format!("not JSON ({e})")))?;
     if v.get("encrypted").and_then(Value::as_bool) == Some(true) {
         return Err(err("this is an encrypted Bitwarden export; export again as unencrypted JSON"));
     }
     let folders: BTreeMap<String, String> =
         v.get("folders").and_then(Value::as_array).into_iter().flatten().map(|f| (s(f, "id"), s(f, "name"))).collect();
+    // Passports and driver's licenses have one name field in Plaintext.
+    let full_name = |x: &Value, parts: &[&str]| json!({"name": parts.iter().map(|k| s(x, k)).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")});
     let mut items = Vec::new();
     for b in v.get("items").and_then(Value::as_array).into_iter().flatten() {
         let mut it = Item {
             title: s(b, "name"),
             notes: s(b, "notes"),
             favorite: b.get("favorite").and_then(Value::as_bool).unwrap_or(false),
+            archived: !s(b, "archivedDate").is_empty(),
             created: iso_ms(&s(b, "creationDate")).unwrap_or_default(),
             updated: iso_ms(&s(b, "revisionDate")).unwrap_or_default(),
             ..Default::default()
@@ -388,7 +476,46 @@ pub fn bitwarden(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                 put("public key", "text", k, "publicKey");
                 put("fingerprint", "text", k, "keyFingerprint");
             }
-            _ => it.kind = "note".into(),
+            6 => {
+                let a = &b["bankAccount"];
+                it.kind = "bank".into();
+                for (label, kind, key) in [
+                    ("bank name", "text", "bankName"), ("name on account", "text", "nameOnAccount"), ("type", "menu", "accountType"),
+                    ("routing number", "text", "routingNumber"), ("branch number", "text", "branchNumber"), ("account number", "concealed", "accountNumber"),
+                    ("SWIFT", "text", "swiftCode"), ("IBAN", "concealed", "iban"), ("PIN", "concealed", "pin"), ("branch phone", "phone", "bankContactPhone"),
+                ] {
+                    put(label, kind, a, key);
+                }
+            }
+            7 => {
+                let d = &b["driversLicense"];
+                it.kind = "driver_license".into();
+                put("full name", "text", &full_name(d, &["firstName", "middleName", "lastName"]), "name");
+                for (label, kind, key) in [
+                    ("number", "text", "licenseNumber"), ("license class", "text", "licenseClass"), ("state", "text", "issuingState"), ("country", "text", "issuingCountry"),
+                    ("issuing authority", "text", "issuingAuthority"), ("date of birth", "date", "dateOfBirth"), ("issued on", "date", "issueDate"), ("expiry date", "date", "expirationDate"),
+                ] {
+                    put(label, kind, d, key);
+                }
+            }
+            8 => {
+                let p = &b["passport"];
+                it.kind = "passport".into();
+                put("full name", "text", &full_name(p, &["givenName", "surname"]), "name");
+                for (label, kind, key) in [
+                    ("number", "text", "passportNumber"), ("type", "text", "passportType"),
+                    ("issuing country", "text", "issuingCountry"), ("nationality", "text", "nationality"), ("national ID number", "concealed", "nationalIdentificationNumber"),
+                    ("date of birth", "date", "dateOfBirth"), ("place of birth", "text", "birthPlace"), ("sex", "text", "sex"),
+                    ("issuing authority", "text", "issuingAuthority"), ("issued on", "date", "issueDate"), ("expiry date", "date", "expirationDate"),
+                ] {
+                    put(label, kind, p, key);
+                }
+            }
+            // A type from a later version: its details are kept as they were and counted (`unread`).
+            _ => {
+                it.kind = "note".into();
+                it.extra.insert("bitwarden_item".into(), json!([b]));
+            }
         }
         for f in b.get("fields").and_then(Value::as_array).into_iter().flatten() {
             let kind = match f.get("type").and_then(Value::as_u64) {
@@ -514,11 +641,7 @@ fn cxf_field(x: &Value, label: &str) -> Option<Field> {
         "boolean" => "boolean",
         _ => "text",
     };
-    // A label `Item::field` takes for one of the item's own (`password`, …) would hide this field.
-    let own = match s(x, "label") {
-        l if ["title", "username", "password", "notes", "url", "totp", "otp"].contains(&l.to_lowercase().as_str()) => format!("other {}", l.to_lowercase()),
-        l => l,
-    };
+    let own = own_label(&s(x, "label"));
     Some(field(if own.is_empty() { label } else { &own }, kind, value))
 }
 
@@ -863,9 +986,128 @@ fn csv_rows(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
-/// A CSV export from 1Password, Bitwarden, Chrome, Firefox, Safari, KeePass,
-/// KeePassXC or anything with recognizable headers (title/name, username,
-/// password, url, notes, totp).
+/// Whether `p` starts like an address: with a scheme, or with a host (a domain, an IPv4
+/// address, `localhost`, or any name with a port).
+fn is_address(p: &str) -> bool {
+    let p = p.trim();
+    if let Some((scheme, _)) = p.split_once("://") {
+        return !scheme.is_empty() && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c));
+    }
+    let host = p.split(['/', '?', '#']).next().unwrap_or_default();
+    let (host, port) = match host.rsplit_once(':') {
+        Some((h, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => (h, true),
+        _ => (host, false),
+    };
+    if host.is_empty() || !host.chars().all(|c| c.is_alphanumeric() || "-._".contains(c)) {
+        return false;
+    }
+    // `a,b.html` is a page of the address before it, not a site.
+    let tld = |t: &str| t.starts_with("xn--") || (t.chars().count() > 1 && t.chars().all(char::is_alphabetic) && !["html", "htm", "php", "asp", "aspx", "jsp", "pdf", "jpg", "png"].contains(&t));
+    let domain = host.rsplit_once('.').is_some_and(|(name, t)| !name.is_empty() && tld(t));
+    port || domain || host == "localhost" || host.parse::<std::net::Ipv4Addr>().is_ok()
+}
+
+/// Bitwarden's `login_uri`: an item's addresses joined with commas, which an address may
+/// hold itself. What follows a comma is the next one when it starts like one.
+fn bitwarden_uris(cell: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for piece in cell.split(',') {
+        match out.last_mut() {
+            Some(last) if !is_address(piece) => {
+                last.push(',');
+                last.push_str(piece);
+            }
+            _ => out.push(piece.trim().into()),
+        }
+    }
+    out.retain(|u| !u.is_empty());
+    out
+}
+
+const HTML: [(&str, &str); 3] = [("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")];
+
+/// Whether LastPass wrote the file as HTML does, with `&amp;`, `&lt;` and `&gt;` for `&`,
+/// `<` and `>`, which its browser extension did for years. One that has any of them as it
+/// is wasn't written that way, so what looks like HTML in it is somebody's password.
+fn is_html(text: &str) -> bool {
+    let rest = HTML.iter().fold(text.to_string(), |t, (html, _)| t.replace(html, ""));
+    rest.len() < text.len() && !rest.contains(['&', '<', '>'])
+}
+
+/// The package in the address Chrome saves an Android app's password under,
+/// `android://<hash>@<package>/`.
+fn android_package(url: &str) -> Option<&str> {
+    url.strip_prefix("android://")?.split_once('@')?.1.split('/').next().filter(|p| !p.is_empty())
+}
+
+/// A password as the file has it: spaces around one are part of it.
+fn secret(cell: Option<&String>) -> String {
+    cell.filter(|c| !c.trim().is_empty()).cloned().unwrap_or_default()
+}
+
+/// Milliseconds from a CSV's date: ISO 8601, or Unix seconds or milliseconds.
+fn csv_ms(v: &str) -> u64 {
+    iso_ms(v).or_else(|| v.parse::<u64>().ok().map(|n| if n < 100_000_000_000 { n * 1000 } else { n })).unwrap_or_default()
+}
+
+/// Keeper's CSV, which has no header: folder, title, login, password, website, notes and
+/// shared folder, then a label and a value per custom field, so an odd number of cells.
+/// Enpass's has none either, but a title and then a label and a value per field, with a
+/// `*` before the secret ones, and mSecure's has `<label>|<number>|<value>`: read as
+/// Keeper's, their passwords would end up as tags.
+fn is_keeper(rows: &[Vec<String>]) -> bool {
+    let secret_label = |c: &String| c.strip_prefix('*').is_some_and(|l| l.starts_with(char::is_alphabetic));
+    let coded = |c: &String| c.split('|').nth(1).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    let others = rows.iter().filter(|r| r.iter().skip(1).step_by(2).any(secret_label) || r.iter().any(coded)).count();
+    let site = |c: &str| is_address(c) || (c.contains('/') && !c.contains('|') && !c.trim().contains(char::is_whitespace));
+    let sites: Vec<&str> = rows.iter().filter_map(|r| r.get(4)).map(String::as_str).filter(|c| !c.trim().is_empty()).collect();
+    rows.iter().all(|r| r.len() >= 7 && r.len() % 2 == 1)
+        && others * 2 < rows.len()
+        // A header we don't know has a name there, where the rows under it may have addresses.
+        && rows.first().is_some_and(|r| r[4].trim().is_empty() || site(&r[4]))
+        && sites.iter().filter(|c| site(c)).count() * 2 >= sites.len()
+}
+
+fn keeper(rows: &[Vec<String>]) -> Vec<Imported> {
+    let items = rows.iter().map(|r| {
+        let get = |i: usize| r.get(i).map(|c| c.trim().to_string()).unwrap_or_default();
+        let mut it = Item { title: get(1), username: get(2), password: secret(r.get(3)), notes: get(5), ..Default::default() };
+        it.kind = if it.username.is_empty() && it.password.is_empty() { "note".into() } else { "login".into() };
+        it.urls.extend(Some(get(4)).filter(|u| !u.is_empty()));
+        for folder in [get(0), get(6)].map(|f| f.replace('\\', "/")) {
+            if !folder.is_empty() && !it.tags.contains(&folder) {
+                it.tags.push(folder);
+            }
+        }
+        let mut fields = Vec::new();
+        for pair in r.get(7..).unwrap_or_default().chunks(2) {
+            let (label, value) = match pair {
+                [l, v] => (l.trim(), v.trim()),
+                _ => ("", pair[0].trim()),
+            };
+            if value.is_empty() {
+                continue;
+            }
+            let otp = label == "TFC:Keeper" || value.starts_with("otpauth://");
+            if otp && it.totp.is_empty() {
+                it.totp = value.into();
+            } else {
+                let label = if label.is_empty() { "field".into() } else { own_label(label) };
+                fields.push(field(&label, if otp { "otp" } else { "concealed" }, value));
+            }
+        }
+        if !fields.is_empty() {
+            it.sections.push(Section { title: String::new(), fields });
+        }
+        (it, vec![], new_item_id())
+    });
+    vec![Imported { name: String::new(), items: items.collect() }]
+}
+
+/// A CSV export from 1Password, Bitwarden, Chrome, Firefox, Safari, LastPass, Dashlane,
+/// Keeper, KeePass, KeePassXC or anything with recognizable headers (title/name,
+/// username, password, url, notes, totp). What's in any other column becomes a field of
+/// its item, concealed, since the CSV doesn't say which are secret.
 pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
     let rows = csv_rows(text);
     let (header, body) = rows.split_first().ok_or_else(|| err("the file is empty"))?;
@@ -873,12 +1115,14 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
     let col = |names: &[&str]| names.iter().find_map(|n| h.iter().position(|c| c == n));
     // KeePass 2's own CSV says Account, Login Name, Web Site and Comments.
     let title = col(&["title", "name", "account"]);
+    // Dashlane's cards often have only the holder's name.
+    let holder = col(&["account_name"]);
     let user = col(&["username", "login_username", "user", "login", "email", "login_name"]);
-    let pass = col(&["password", "login_password"]);
-    let url = col(&["url", "login_uri", "website", "uri", "origin_url", "web_site"]);
+    let pass = col(&["password", "login_password", "pwd"]);
+    let url = col(&["url", "login_uri", "website", "uri", "origin_url", "web_site", "website_address"]);
     let notes = col(&["notes", "note", "extra", "comment", "comments"]);
-    let totp = col(&["otpauth", "totp", "login_totp", "otp", "otp_auth"]);
-    let tags = col(&["tags", "folder", "grouping"]);
+    let totp = col(&["otpauth", "totp", "login_totp", "otp", "otp_auth", "otpurl", "otpsecret"]);
+    let tags = col(&["tags", "folder", "grouping", "category", "collections"]);
     // KeePassXC's Group is the path from the database's root group ("Root/Work/Email"), whatever it's called:
     // what's below the root is the tag, so entries in the root itself get none.
     let group = col(&["group"]);
@@ -886,23 +1130,60 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
     // are secret, so they all come in concealed.
     let custom = col(&["fields"]);
     let fav = col(&["favorite", "fav"]);
-    if pass.is_none() && notes.is_none() {
+    let archived = col(&["archived", "archiveddate"]);
+    let created = col(&["created", "timecreated", "createtime"]);
+    let updated = col(&["last_modified", "timepasswordchanged", "modifytime"]);
+    let used = [title, user, pass, url, notes, totp, tags, group, custom, fav, archived, created, updated];
+    // A cell of an item called Password isn't a header: one has two names we know, or it isn't Keeper's.
+    let found = pass.is_some() || notes.is_some();
+    if !(found && used.iter().flatten().filter(|i| **i < 7).count() > 1) && is_keeper(&rows) {
+        return Ok(keeper(&rows));
+    }
+    if !found {
         return Err(err("couldn't find a password or notes column in the header"));
     }
-    let get = |r: &Vec<String>, i: Option<usize>| i.and_then(|i| r.get(i)).map(|s| s.trim().to_string()).unwrap_or_default();
+    // LastPass's own: nothing else calls them these.
+    let lastpass = h.iter().any(|c| c == "grouping") && h.iter().any(|c| c == "extra");
+    let html = lastpass && is_html(text);
+    let plain = |cell: String| if html { HTML.iter().fold(cell, |c, (html, is)| c.replace(html, is)) } else { cell };
+    let bitwarden = url.is_some_and(|i| h[i] == "login_uri");
+    // Typed by hand with a space after each comma, which then belongs to no password.
+    let spaced = header.len() > 1 && header[1..].iter().all(|c| c.starts_with(' '));
+    let get = |r: &Vec<String>, i: Option<usize>| plain(i.and_then(|i| r.get(i)).map(|s| s.trim().to_string()).unwrap_or_default());
+    let yes = |v: String| !matches!(v.to_lowercase().as_str(), "" | "0" | "false" | "no");
     let mut items = Vec::new();
     for r in body {
+        let mut title_v = get(r, title);
         let url_v = get(r, url);
+        // What LastPass writes for a secure note.
+        let mut urls = if url_v.is_empty() || (lastpass && url_v == "http://sn") { vec![] } else if bitwarden { bitwarden_uris(&url_v) } else { vec![url_v] };
+        for u in &mut urls {
+            if let Some(app) = android_package(u).map(String::from) {
+                // Chrome names it after the address, hash and all.
+                if title_v.contains(&format!("@{app}")) {
+                    title_v.clear();
+                }
+                *u = format!("androidapp://{app}");
+            }
+        }
+        let mut tags_v = get(r, tags);
+        if lastpass {
+            tags_v = if tags_v == "(none)" { String::new() } else { tags_v.replace('\\', "/") };
+        }
         let mut it = Item {
             kind: if get(r, pass).is_empty() && get(r, user).is_empty() { "note".into() } else { "login".into() },
-            title: get(r, title),
+            title: title_v,
             username: get(r, user),
-            password: get(r, pass),
+            password: if spaced { get(r, pass) } else { plain(secret(pass.and_then(|i| r.get(i)))) },
             notes: get(r, notes),
             totp: get(r, totp),
             favorite: matches!(get(r, fav).to_lowercase().as_str(), "1" | "true" | "yes"),
-            urls: if url_v.is_empty() { vec![] } else { vec![url_v.clone()] },
-            tags: get(r, tags).split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
+            // Bitwarden's is a date, 1Password's true or false.
+            archived: yes(get(r, archived)),
+            created: csv_ms(&get(r, created)),
+            updated: csv_ms(&get(r, updated)),
+            urls,
+            tags: tags_v.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
             ..Default::default()
         };
         if let Some((_, g)) = get(r, group).split_once('/')
@@ -912,9 +1193,13 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
             it.tags.push(g.trim().to_string());
         }
         if it.title.is_empty() {
-            it.title = url_v.split("//").nth(1).unwrap_or(&url_v).split('/').next().unwrap_or_default().to_string();
+            it.title = get(r, holder);
         }
-        let fields: Vec<Field> = get(r, custom)
+        if it.title.is_empty() {
+            let url_v = it.urls.first().map_or("", String::as_str);
+            it.title = url_v.split("//").nth(1).unwrap_or(url_v).split('/').next().unwrap_or_default().to_string();
+        }
+        let mut fields: Vec<Field> = get(r, custom)
             .lines()
             .filter(|l| !l.trim().is_empty())
             .map(|l| {
@@ -922,6 +1207,20 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
                 field(k.trim(), "concealed", v.trim().to_string())
             })
             .collect();
+        for i in (0..r.len()).filter(|i| !used.contains(&Some(*i))) {
+            let (name, value) = (h.get(i).map_or("", String::as_str), get(r, Some(i)));
+            let kind = match name {
+                // The exporter's own bookkeeping.
+                "reprompt" | "icon" | "guid" | "httprealm" | "formactionorigin" | "timelastused" => continue,
+                "type" if ["login", "note", "password"].contains(&value.as_str()) => continue,
+                "username2" | "username3" => "text",
+                "email" => "email",
+                _ => "concealed",
+            };
+            if !value.is_empty() {
+                fields.push(field(&if name.is_empty() { "field".into() } else { own_label(header[i].trim()) }, kind, value));
+            }
+        }
         if !fields.is_empty() {
             it.sections.push(Section { title: String::new(), fields });
         }
@@ -973,6 +1272,171 @@ pub(crate) mod tests {
         assert_eq!((it.title.as_str(), it.username.as_str(), it.password.as_str()), ("Mail", "me@example.com", "s3cret"));
         assert_eq!(it.urls, ["https://mail.example"]);
         assert_eq!(it.notes, "a note");
+    }
+
+    #[test]
+    fn csv_from_bitwarden() {
+        let t = "folder,favorite,type,name,notes,fields,reprompt,archivedDate,login_uri,login_username,login_password,login_totp\n\
+                 ,,login,Two sites,,,0,2026-01-02T03:04:05.000Z,\"https://a.example/x,y?q=1,2,https://b.example,c.example/login,android://h@com.d/,192.168.1.1:8006,localhost/a,b.html, b c\",me,pw,\n\
+                 ,,note,Kept,hello,,0,,,,,\n";
+        let items = &csv(t).unwrap()[0].items;
+        assert_eq!(items[0].0.urls, ["https://a.example/x,y?q=1,2", "https://b.example", "c.example/login", "androidapp://com.d", "192.168.1.1:8006", "localhost/a,b.html, b c"], "a comma in an address stays in it");
+        assert!(items[0].0.archived && !items[1].0.archived);
+        assert!(items.iter().all(|(i, ..)| i.sections.is_empty()), "nothing of its own bookkeeping");
+        assert_eq!((items[1].0.kind.as_str(), items[1].0.urls.len()), ("note", 0));
+        let op = "Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\nA,,me,pw,,false,true,,\nB,,me,pw,,false,false,,\n";
+        assert_eq!(csv(op).unwrap()[0].items.iter().map(|(i, ..)| i.archived).collect::<Vec<_>>(), [true, false]);
+    }
+
+    /// The header and the first row are a real export's (Proton Pass's importer test data).
+    #[test]
+    fn csv_from_dashlane() {
+        let t = "username,username2,username3,title,password,note,url,category,otpUrl\n\
+                 john,john2,,With a code,pass,,,Finance,otpauth://totp/?secret=RL3FRZ5V3EBM7T4ZMGJWGO43MQSTTMIT&algorithm=SHA1&digits=6&period=30&lock=false\n";
+        let it = &csv(t).unwrap()[0].items[0].0;
+        assert_eq!((it.username.as_str(), it.field("username2"), it.tags[0].as_str()), ("john", Some("john2"), "Finance"));
+        assert_eq!((it.sections[0].fields.len(), it.sections[0].fields[0].kind.as_str()), (1, "text"));
+        assert!(plaintext_core::tools::totp(&it.totp, 59).is_some(), "core computes the code");
+        let card = csv("type,account_name,account_holder,cc_number,code,expiration_month,expiration_year,routing_number,account_number,country,issuing_bank,note,name\npayment_card,JOHN DOE,,4111111111111111,100,03,2023,,,US,,,\n").unwrap();
+        let card = &card[0].items[0].0;
+        assert_eq!((card.kind.as_str(), card.title.as_str(), card.field("cc_number")), ("note", "JOHN DOE", Some("4111111111111111")));
+        assert!(card.sections[0].fields.iter().all(|f| f.kind == "concealed"));
+        let old = csv(&t.replace("otpUrl", "otpSecret")).unwrap();
+        assert!(old[0].items[0].0.totp.starts_with("otpauth://"));
+    }
+
+    #[test]
+    fn csv_keeps_columns_it_doesnt_know() {
+        let t = "Name,Password,Email,Username,PIN Code,Title,Icon,,Password\nn,pw,a@b.example,me,1234,Bank,7,loose,second,past the header\n";
+        let it = &csv(t).unwrap()[0].items[0].0;
+        assert_eq!((it.title.as_str(), it.username.as_str(), it.password.as_str()), ("Bank", "me", "pw"));
+        let fields: Vec<_> = it.sections[0].fields.iter().map(|f| (f.label.as_str(), f.kind.as_str(), f.value.as_str())).collect();
+        assert_eq!(fields, [("Name", "concealed", "n"), ("Email", "email", "a@b.example"), ("PIN Code", "concealed", "1234"), ("field", "concealed", "loose"), ("other password", "concealed", "second"), ("field", "concealed", "past the header")]);
+        let ff = "\"url\",\"username\",\"password\",\"httpRealm\",\"formActionOrigin\",\"guid\",\"timeCreated\",\"timeLastUsed\",\"timePasswordChanged\"\n\"https://a.example\",\"me\",\"pw\",,\"https://a.example\",\"{29b6}\",\"1679064121003\",\"1683045281725\",\"1679064140519\"\n";
+        let it = &csv(ff).unwrap()[0].items[0].0;
+        assert_eq!((it.sections.len(), it.created, it.updated), (0, 1_679_064_121_003, 1_679_064_140_519));
+    }
+
+    /// Rows as Keeper writes them (Bitwarden's importer test data).
+    #[test]
+    fn csv_from_keeper() {
+        let t = r#""","Plain","john@example.com","pw","","These are some notes.",""
+"Foo\Baz","Bar 2","john2@example.com","pw2","https://another.example.com/","","","Account ID","23456","TFC:Keeper","otpauth://totp/Amazon:me@company.com?secret=JBSWY3DPEHPK3PXP&issuer=Amazon&algorithm=SHA1&digits=6&period=30","Password","other one"
+"","Passport","","","","","Shared\Ids","Passport Number","1234567890","Empty",""
+"#;
+        let v = csv(t).unwrap();
+        let items: Vec<&Item> = v[0].items.iter().map(|(i, ..)| i).collect();
+        assert_eq!((items[0].title.as_str(), items[0].username.as_str(), items[0].password.as_str(), items[0].notes.as_str()), ("Plain", "john@example.com", "pw", "These are some notes."), "the first row is an item");
+        assert!(items[0].tags.is_empty() && items[0].urls.is_empty() && items[0].sections.is_empty());
+        assert_eq!((items[1].tags[0].as_str(), items[1].urls[0].as_str(), items[1].field("Account ID")), ("Foo/Baz", "https://another.example.com/", Some("23456")));
+        assert!(plaintext_core::tools::totp(&items[1].totp, 59).is_some());
+        assert_eq!((items[1].password.as_str(), items[1].field("other password")), ("pw2", Some("other one")));
+        assert_eq!((items[2].kind.as_str(), items[2].tags[0].as_str(), items[2].field("Passport Number"), items[2].sections[0].fields.len()), ("note", "Shared/Ids", Some("1234567890"), 1));
+        assert!(csv("a,b,c,d,e,f,g\n1,2,3,4,5,6,7\n").is_err(), "another file whose header says nothing isn't Keeper's");
+        assert!(csv("Site,Label,User,Secret,Link,Memo,X\nA,B,me,pw,https://a.example,,\n").is_err(), "nor one with addresses under it");
+        // Whatever the first row holds: an address on the network, or a name a header has.
+        let first = csv("Work,Password,admin, pw ,intranet/login,,\n,Mail,me,pw2,https://b.example,,\n").unwrap();
+        assert_eq!((first[0].items.len(), first[0].items[0].0.title.as_str(), first[0].items[0].0.password.as_str()), (2, "Password", " pw "));
+        assert_eq!(csv("Title,Username,Password,Notes,E.mail,Url,Tags\nA,me,pw,,a@b.example,https://a.example,\n").unwrap()[0].items[0].0.password, "pw");
+    }
+
+    /// Enpass's and mSecure's CSVs have no header either (Bitwarden's importer test data).
+    #[test]
+    fn csv_not_keepers() {
+        for t in [
+            "Amazon,Username,bob,E-mail,,*Password,hunter2,Website,https://www.amazon.com,One-time code,\n",
+            "Booking,Username,,E-mail,rwilson@gmail.example,*Password,MyPassWordHere,Website,https://account.booking.com\nVisa,Cardholder,John Doe,*Number,,Type,Visa\n",
+            "SomeSite,Username,someuser,*Password,somepass,One-time code,TOTP_SEED_VALUE\n",
+            "Amazon,Username,bob,E-mail,,*Password,hunter2,Website,https://www.amazon.com\nMe,First name,Bob,Last name,,Phone,555,Fax,\n",
+            "Bank|1,Login,,,Website|2|https://bank.com/login,Username|7|bob,Password|8|hunter2\n",
+            "Bank|1,Login,,,,Username|7|bob,Password|8|hunter2\n",
+            "Bitwarden|810974637,Login,,,Website|2|bitwarden.com,Username|7|bitwarden user,Password|8|bitpassword\n",
+        ] {
+            assert!(csv(t).is_err(), "{t}");
+        }
+    }
+
+    #[test]
+    fn csv_from_lastpass() {
+        let t = "url,username,password,totp,extra,name,grouping,fav\n\
+                 https://a.example/?a=1&amp;b=2,me, a&amp;b&lt;c&gt;&amp;lt; ,,,A,Work\\Ops,1\n\
+                 http://sn,,,,R&amp;D,A note,(none),0\n";
+        let items = &csv(t).unwrap()[0].items;
+        let (a, n) = (&items[0].0, &items[1].0);
+        assert_eq!((a.password.as_str(), a.urls[0].as_str(), a.tags[0].as_str(), a.favorite), (" a&b<c>&lt; ", "https://a.example/?a=1&b=2", "Work/Ops", true));
+        assert_eq!((n.kind.as_str(), n.title.as_str(), n.notes.as_str(), n.urls.len(), n.tags.len()), ("note", "A note", "R&D", 0, 0));
+        let raw = csv("url,username,password,totp,extra,name,grouping,fav\nhttps://a.example/?a=1&b=2,me,x&lt;y,,,A,,0\n").unwrap();
+        assert_eq!(raw[0].items[0].0.password, "x&lt;y", "the file has a & as it is, so it isn't written as HTML");
+        assert_eq!(csv("name,url,username,password\nx,http://sn,me,a&amp;b\n").unwrap()[0].items[0].0.password, "a&amp;b", "only LastPass's");
+        assert_eq!(csv("Title, Username, Password\nA, me, pw\n").unwrap()[0].items[0].0.password, "pw", "spaces after every comma");
+    }
+
+    #[test]
+    fn csv_android_apps_from_chrome() {
+        let t = "name,url,username,password,note\n,android://N2H9Mnd-_w==@com.xyz.app/,me,pw,\nN2H9Mnd-_w==@com.xyz.app,android://N2H9Mnd-_w==@com.xyz.app/,me,pw,\nMy app,android://N2H9Mnd-_w==@com.xyz.app,me,pw,\nodd,android://com.xyz.app,me,pw,\n";
+        let got: Vec<_> = csv(t).unwrap()[0].items.iter().map(|(i, ..)| (i.title.clone(), i.urls[0].clone())).collect();
+        let want = [("com.xyz.app", "androidapp://com.xyz.app"), ("com.xyz.app", "androidapp://com.xyz.app"), ("My app", "androidapp://com.xyz.app"), ("odd", "android://com.xyz.app")];
+        assert_eq!(got, want.map(|(a, b)| (a.to_string(), b.to_string())));
+    }
+
+    /// Bitwarden's own templates for its newer kinds of item, and one from a later version.
+    #[test]
+    fn bitwarden_newer_items() {
+        let json = r#"{"encrypted":false,"items":[
+          {"type":6,"name":"Acme","archivedDate":"2026-01-02T03:04:05.000Z","notes":"n","bankAccount":{"bankName":"Acme Bank","nameOnAccount":"John Doe","accountType":"checking","accountNumber":"000123456789","routingNumber":"000000000","branchNumber":"000","pin":"1234","swiftCode":"ACMEUS33","iban":"GB00ACME12345600000001","bankContactPhone":"1-800-123-4567"}},
+          {"type":7,"name":"License","archivedDate":null,"driversLicense":{"firstName":"Jane","middleName":"A.","lastName":"Smith","dateOfBirth":"1990-01-15","licenseNumber":"D12345678","issuingCountry":"US","issuingState":"CA","issueDate":"2020-06-01","expirationDate":"2028-06-01","issuingAuthority":"California DMV","licenseClass":"C"}},
+          {"type":8,"name":"Passport","passport":{"surname":"Smith","givenName":"Jane","dateOfBirth":"1990-01-15","sex":"F","birthPlace":"Los Angeles, CA","nationality":"USA","issuingCountry":"US","passportNumber":"A12345678","passportType":"P","nationalIdentificationNumber":"123-45-6789","issuingAuthority":"U.S. Department of State","issueDate":"2020-06-01","expirationDate":"2030-06-01"}},
+          {"type":9,"name":"Later","spaceship":{"key":"secret"}}]}"#;
+        let v = bitwarden(json.as_bytes()).unwrap();
+        let items: Vec<&Item> = v[0].items.iter().map(|(i, ..)| i).collect();
+        assert_eq!(items.iter().map(|i| i.kind.as_str()).collect::<Vec<_>>(), ["bank", "driver_license", "passport", "note"]);
+        assert_eq!(items.iter().map(|i| i.archived).collect::<Vec<_>>(), [true, false, false, false]);
+        assert_eq!((items[0].field("account number"), items[0].field("IBAN"), items[0].sections[0].fields.len()), (Some("000123456789"), Some("GB00ACME12345600000001"), 10));
+        assert_eq!((items[1].field("full name"), items[1].field("number"), items[1].sections[0].fields.len()), (Some("Jane A. Smith"), Some("D12345678"), 9));
+        assert_eq!((items[2].field("full name"), items[2].field("expiry date"), items[2].sections[0].fields.len()), (Some("Jane Smith"), Some("2030-06-01"), 12));
+        assert_eq!((unread(&v), items[3].extra["bitwarden_item"][0]["spaceship"]["key"].as_str()), (1, Some("secret")), "kept, and counted");
+        assert!(items[3].shareable().extra.is_empty(), "never in share links");
+    }
+
+    #[test]
+    fn bitwarden_zip_with_attachments() {
+        let zip = |titles: &[&str], files: &[&str]| {
+            let mut buf = std::io::Cursor::new(Vec::new());
+            let mut z = zip::ZipWriter::new(&mut buf);
+            let o = zip::write::SimpleFileOptions::default();
+            let items: Vec<Value> = titles.iter().map(|t| json!({"type": 2, "name": t})).collect();
+            z.start_file("data.json", o).unwrap();
+            z.write_all(json!({"encrypted": false, "items": items}).to_string().as_bytes()).unwrap();
+            z.add_directory("attachments/", o).unwrap();
+            for f in files {
+                if f.ends_with('/') {
+                    z.add_directory(format!("attachments/{f}"), o).unwrap();
+                } else {
+                    z.start_file(format!("attachments/{f}"), o).unwrap();
+                    z.write_all(f.as_bytes()).unwrap();
+                }
+            }
+            z.finish().unwrap();
+            buf.into_inner()
+        };
+        // Each item as its title, kind and files.
+        let read = |titles: &[&str], files: &[&str]| -> Vec<(String, String, Vec<String>)> {
+            let v = Format::Bitwarden.parse(&zip(titles, files)).unwrap();
+            v[0].items.iter().map(|(i, f, _)| (i.title.clone(), i.kind.clone(), f.iter().map(|(n, b)| format!("{n}={}", String::from_utf8_lossy(b))).collect())).collect()
+        };
+        let row = |t: &str, k: &str, f: &[&str]| (t.to_string(), k.to_string(), f.iter().map(|f| f.to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            read(&["A: \"b\"", "Plain", ""], &["A_ _b_/", "A_ _b_/x.txt", "A_ _b_/y.txt", "/z.txt"]),
+            [row("A: \"b\"", "note", &["x.txt=A_ _b_/x.txt", "y.txt=A_ _b_/y.txt"]), row("Plain", "note", &[]), row("", "note", &["z.txt=/z.txt"])]
+        );
+        assert_eq!(read(&["X", "X"], &["X/a", "X_1/b"]), [row("X", "note", &["a=X/a"]), row("X", "note", &["b=X_1/b"])], "both have some: in order");
+        assert_eq!(read(&["X", "X"], &["X/", "X_1/b"])[1], row("X", "note", &["b=X_1/b"]), "the first's couldn't be downloaded");
+        assert_eq!(read(&["X", "X"], &["X/a"])[2], row("X", "document", &["a=X/a"]), "either's, so neither");
+        assert_eq!(read(&["X"], &["X/a", "X_1/b"])[1..], [row("X", "document", &["a=X/a"]), row("X_1", "document", &["b=X_1/b"])], "one of them is an item that isn't in the file");
+        assert_eq!(read(&["X", "X_1"], &["X/a", "X_1/", "X_1/b", "X_1/dir.d/"]), [row("X", "note", &["a=X/a"]), row("X_1", "note", &["b=X_1/b"])]);
+        assert_eq!(read(&["X", "X", "X_1"], &["X/a", "X_1/b"])[3..], [row("X", "document", &["a=X/a"]), row("X_1", "document", &["b=X_1/b"])]);
+        assert_eq!(read(&["Y"], &["Gone/a"])[1], row("Gone", "document", &["a=Gone/a"]), "never lost");
+        assert_eq!(bitwarden(&onepux_zip("{}")).err().unwrap().0, "no data.json in the .zip file");
     }
 
     #[test]

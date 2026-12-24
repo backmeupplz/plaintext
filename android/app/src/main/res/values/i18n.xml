@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Bank Accounts</string>
     <string name="t_6d83c93a905b">Bank name</string>
     <string name="t_8e2f412438af">Birth date</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Breached</string>
     <string name="t_32f11636b4c3">Breached sites</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, others)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Couldn\'t import</string>
     <string name="t_f25ad10c21e7">Couldn\'t import: couldn\'t find a password or notes column in the header.</string>
+    <string name="t_c332b61e461e">Couldn\'t import: data.json is larger than 256 MB.</string>
     <string name="t_e67cb07460d4">Couldn\'t import: export.data is larger than 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Couldn\'t import: no data.json in the .zip file.</string>
     <string name="t_0312897387bb">Couldn\'t import: no export.data in the .1pux file.</string>
     <string name="t_2faf8f01b6eb">Couldn\'t import: the attachments add up to more than 512 MB; import them in smaller exports.</string>
     <string name="t_06d29676f9b8">Couldn\'t import: the export has no vaults.</string>

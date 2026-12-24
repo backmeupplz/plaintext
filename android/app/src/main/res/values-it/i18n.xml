@@ -101,7 +101,7 @@
     <string name="t_fc040e0aa92c">Conti bancari</string>
     <string name="t_6d83c93a905b">Nome della banca</string>
     <string name="t_8e2f412438af">Data di nascita</string>
-    <string name="t_00def9ca4704">Bitwarden (.json)</string>
+    <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Compromesse</string>
     <string name="t_32f11636b4c3">Siti violati</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, altri)</string>
@@ -169,7 +169,9 @@
     </plurals>
     <string name="t_d9491ccd0d17">Impossibile importare</string>
     <string name="t_f25ad10c21e7">Impossibile importare: nell’intestazione non c’è una colonna per password o note.</string>
+    <string name="t_c332b61e461e">Impossibile importare: data.json supera 256 MB.</string>
     <string name="t_e67cb07460d4">Impossibile importare: export.data supera 256 MB.</string>
+    <string name="t_90ca8eb9ac5f">Impossibile importare: nessun data.json nel file .zip.</string>
     <string name="t_0312897387bb">Impossibile importare: nessun export.data nel file .1pux.</string>
     <string name="t_2faf8f01b6eb">Impossibile importare: gli allegati superano in totale 512 MB; importali con esportazioni più piccole.</string>
     <string name="t_06d29676f9b8">Impossibile importare: l’esportazione non contiene casseforti.</string>
