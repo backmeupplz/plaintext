@@ -4600,7 +4600,8 @@ function settingsPage() {
     el('h3', {}, t('Keyboard')),
     el('button', { type: 'button', onclick: shortcutsSheet }, icon('keyboard'), t('Keyboard Shortcuts')),
     el('h3', {}, t('About')),
-    versions.length > 0 && el('dl', { class: 'keys versions' }, versions.flat()),
+    // The extension's own version first; the web app has none.
+    (EXTENSION || versions.length > 0) && el('dl', { class: 'keys versions' }, EXTENSION && [el('dt', {}, t('Version')), el('dd', {}, chrome.runtime.getManifest().version)], versions.flat()),
     el(
       'p',
       { class: 'note' },

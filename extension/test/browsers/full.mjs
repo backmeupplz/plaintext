@@ -394,6 +394,7 @@ try {
   await vcdp.send('WebAuthn.enable')
   await vcdp.send('WebAuthn.addVirtualAuthenticator', { options: KEY })
   await screens.goto(`${EXT}/setup.html`)
+  check((await screens.locator('#version').textContent()) === (await sw.evaluate(() => chrome.runtime.getManifest().version)), 'the settings page shows the extension’s version')
   await screens.locator('.accounts li:first-child .add-key').click()
   await screens.locator('#key-name-0').fill('Blue')
   await screens.locator('#key-pw-0').fill(PASSWORD)

@@ -34,6 +34,7 @@ mod templates;
 mod tray;
 mod ui;
 mod unlock;
+mod upgrade;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -52,7 +53,9 @@ fn main() -> glib::ExitCode {
     unsafe { libc::setrlimit(libc::RLIMIT_CORE, &libc::rlimit { rlim_cur: 0, rlim_max: 0 }) };
     l10n::init(&store::chosen_language());
     plaintext_ffi::set_language(l10n::language().into());
+    upgrade::offer();
     let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
+    app.add_action(&upgrade::version_action());
     // For a key bound in the desktop's own settings where its portal can't add one (shortcut.rs): handed to the
     // Plaintext that runs, or, with none running, this one starts as usual.
     app.add_main_option("quick-access", glib::Char::from(b'q'), glib::OptionFlags::NONE, glib::OptionArg::None, t("Open Quick Access in the running Plaintext"), None);
@@ -347,14 +350,7 @@ fn build(app: &adw::Application) -> Rc<Model> {
                     }
                     tray::Action::QuickAccess => q.show(token),
                     tray::Action::Lock => m.lock(),
-                    tray::Action::Quit => {
-                        qt.set(true);
-                        w.close();
-                        // A dialog took the close instead (libadwaita closes it): nothing is quitting.
-                        if w.is_visible() {
-                            qt.set(false);
-                        }
-                    }
+                    tray::Action::Quit => quit_window(&w, &qt),
                 }
             };
             *t.borrow_mut() = tray::start(on, move || native::app_unlocked(&m2)).await;
@@ -608,6 +604,21 @@ fn watch_input(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     w.add_controller(lock);
 }
 
+/// Quit was chosen: close for real, not to the tray.
+fn quit_window(w: &adw::ApplicationWindow, quitting: &std::cell::Cell<bool>) {
+    // Settings and About have nothing to lose, and would take the close.
+    for _ in 0..16 {
+        let Some(d) = w.visible_dialog().filter(|d| d.is::<adw::PreferencesDialog>() || d.is::<adw::AboutDialog>()) else { break };
+        d.force_close();
+    }
+    quitting.set(true);
+    w.close();
+    // A dialog took the close instead (libadwaita closes it), or Plaintext asked first: nothing is quitting.
+    if w.is_visible() {
+        quitting.set(false);
+    }
+}
+
 fn close_dialogs(w: &adw::ApplicationWindow) {
     // The shortcuts window is a window of its own, over the unlock screen otherwise.
     if let Some(h) = w.help_overlay() {
@@ -814,14 +825,7 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     action("about", &[], Box::new(move || about(&w, &m)));
     let quit = gio::SimpleAction::new("quit", None);
     let (w, q) = (window.clone(), quitting.clone());
-    quit.connect_activate(move |_, _| {
-        q.set(true);
-        w.close();
-        // A dialog took the close instead (libadwaita closes it), or Plaintext asked first: nothing is quitting.
-        if w.is_visible() {
-            q.set(false);
-        }
-    });
+    quit.connect_activate(move |_, _| quit_window(&w, &q));
     app.add_action(&quit);
     app.set_accels_for_action("app.quit", &["<Control>q"]);
     // Ctrl+?: every shortcut above, and the list's own.

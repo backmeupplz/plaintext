@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id)
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
 /** The accounts' servers, for *Send feedback*'s "Plaintext Cloud or self-hosted" line. */
 let servers = []
+$('version').textContent = chrome.runtime.getManifest().version
 $('feedback').onclick = () =>
   sendFeedback({ platform: 'Extension', version: chrome.runtime.getManifest().version, servers }, (text, action) =>
     $('feedback-note').replaceChildren(text, ' ', action ? el('button', { type: 'button', class: 'link', onclick: action.run }, action.label) : ''),
