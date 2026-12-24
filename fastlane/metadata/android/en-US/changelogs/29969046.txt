@@ -1,0 +1,1 @@
+Nothing new on Android: this release improves the browser extension, the web app and the Linux app.
