@@ -1125,6 +1125,7 @@
  "Off": "Kapalı",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Kapalıyken Plaintext, boşta kalma süresine veya ekran kilidine kadar menü çubuğunda kilidi açık kalır, böylece tarayıcınız doldurmaya devam eder.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Kapalıyken Plaintext, boşta kalma süresine veya Windows kilitlenene kadar bildirim alanında kilidi açık kalır, böylece tarayıcınız doldurmaya devam eder.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Kapalıyken Plaintext, boşta kalma süresine veya Windows kilitlenene kadar bildirim alanında kilidi açık kalır.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Kapalıyken Plaintext, boşta kalma süresine veya ekran kilidine kadar sistem tepsisinde kilidi açık kalır, böylece Hızlı Erişim sormadan açılır.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Kapalıyken Plaintext, boşta kalma süresine veya ekran kilidine kadar sistem tepsisinde kilidi açık kalır, böylece tarayıcınız doldurmaya devam eder.",
  "Offer your logins in login fields": "Giriş alanlarında giriş bilgilerinizi öner",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext, bu bilgisayardaki Plaintext uygulamasının kasalarından doldurur; uygulama bu tarayıcının kilidi açılmadan önce size sorar. Tarayıcıda hiçbir parola veya anahtar tutulmaz.",
  "Plaintext fills logins, cards and identities.": "Plaintext giriş bilgilerini, kartları ve kimlikleri doldurur.",
  "Plaintext fills only web pages (http and https).": "Plaintext yalnızca web sayfalarını (http ve https) doldurur.",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store’dan yüklenen Plaintext, tarayıcı uzantısına bağlanmaz. Uzantı kendi başına çalışır: orada aynı hesapla oturum açın.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext, geçiş anahtarlarınızı uygulamalara ve tarayıcılara sunuyor. Kapatmak için sistem ayarlarında “Şifreler, geçiş anahtarları ve hesaplar” seçeneğini arayın.",
  "Plaintext imported {n} items before it locked.": {
   "one": "Plaintext kilitlenmeden önce {n} öğe içe aktardı.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Plaintext doldurmadan önce sayfa değişti. Tekrar deneyin.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Paylaşılan bağlantıları açan sayfa. Kendi kopyanızı barındırıyorsanız adresini buraya girin; onu asla kasa sunucunuzda barındırmayın.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "{name} hesabının parolası Plaintext kilitlenmeden hemen önce değişti. Yeni parolayla kilidi açın.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI, kilidi bu uygulama üzerinden açabilir: plaintext pair komutunu çalıştırın. Plaintext her kilit açışında size sorar.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "Bu snap’teki plaintext CLI, kilidi bu uygulama üzerinden açabilir: plaintext pair komutunu çalıştırın. Plaintext her kilit açışında size sorar. Tarayıcılar bir snap içindeki uygulamaya ulaşamaz, bu yüzden Plaintext uzantısı için Plaintext’in diğer Linux paketlerinden biri gerekir.",
  "The recovery codes you have now stop working, and the new ones show once.": "Şu anki kurtarma kodlarınız çalışmayı bırakır ve yenileri yalnızca bir kez gösterilir.",
  "The security key couldn't be asked.": "Güvenlik anahtarına sorulamadı.",

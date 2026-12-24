@@ -946,7 +946,8 @@ sealed class HomeScreen : IScreen
     void BuildSetup()
     {
         var shown = model.Query.Length == 0 && model.Filter is Filter.All or Filter.Vault or Filter.Kind or Filter.Tag;
-        var paired = MainWindow.Instance.Pipe?.Clients.Paired.Any(p => !p.Cli) ?? false;
+        // The Store build can't connect a browser, so its card has no such step.
+        var paired = Native.StoreBuild || (MainWindow.Instance.Pipe?.Clients.Paired.Any(p => !p.Cli) ?? false);
         var (import, browser) = shown ? Model.SetupSteps(model.Store, model.Total, paired, offerImport: model.Items.Length > 0) : (false, false);
         // Over Nearby's items: how rough the position is, when that's why something farther away is listed, and another look.
         if (model.Filter is Filter.Nearby && model.Items.Length > 0)

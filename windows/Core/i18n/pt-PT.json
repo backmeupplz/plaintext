@@ -636,6 +636,7 @@
 "Occupation": "Profissão",
 "Off": "Desativado",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou até o Windows bloquear, por isso o seu navegador continua a preencher.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou até o Windows bloquear.",
 "Oldest version kept": "Versão mais antiga conservada",
 "On": "Ativado",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Num telemóvel ou tablet com sessão iniciada nesta conta, abra as Definições, escolha a conta e depois Adicionar um dispositivo → Digitalizar um código no novo dispositivo. A sua palavra-passe fica aqui: vai escrevê-la a seguir.",
@@ -728,6 +729,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "O Plaintext não conseguiu guardar as definições. Verifique se o disco tem espaço livre e tente novamente.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Não foi possível iniciar o Plaintext: {error}\n\nSe uma ferramenta de cópia de segurança, sincronização ou antivírus estiver a usar os ficheiros do Plaintext em {folder}, aguarde um momento e volte a iniciar o Plaintext.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "O Plaintext não conseguiu guardar uma credencial desta conta no cofre da conta. Guarde o kit como habitualmente; pode adicionar a credencial mais tarde.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "O Plaintext da Microsoft Store não se liga à extensão do navegador. A extensão funciona sozinha: inicie sessão nela com a mesma conta.",
 "Plaintext imported {n} items before it locked.": {
 "one": "O Plaintext importou {n} item antes de bloquear.",
 "other": "O Plaintext importou {n} itens antes de bloquear."
@@ -1016,6 +1018,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Os novos códigos de recuperação de {name} ainda não foram guardados. Abra Definições → {username} para os ver.",
 "The numbers match": "Os números coincidem",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "A página que abre as ligações partilhadas. Se alojar a sua própria cópia, introduza aqui o endereço; nunca a aloje no servidor dos seus cofres.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "A CLI plaintext pode desbloquear através desta aplicação: execute plaintext pair. O Plaintext pede-lhe confirmação sempre que desbloqueia.",
 "The recovery codes you have now stop working, and the new ones show once.": "Os códigos de recuperação que tem agora deixam de funcionar, e os novos são mostrados uma única vez.",
 "The security key didn't say which of its logins answered. Try again.": "A chave de segurança não indicou qual das suas credenciais respondeu. Tente novamente.",
 "The security key didn't work. Try again, or try another key.": "A chave de segurança não funcionou. Tente novamente, ou experimente outra chave de segurança.",

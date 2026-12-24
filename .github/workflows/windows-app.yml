@@ -95,6 +95,8 @@ jobs:
             if (-not (Test-Path "windows\dist\Plaintext\$f")) { throw "$f is missing from windows\dist\Plaintext" }
           }
           Get-FileHash windows\dist\plaintext-windows-x64.zip
+          # The Store's manifest, made from that one: the script stops if anything of the refused capability is left.
+          windows\store\manifest.ps1 windows\dist\Plaintext BorodutchLabs.PlaintextPasswords "CN=Test" "Borodutch Labs" "Plaintext Passwords"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: windows/dist/plaintext-windows-x64.zip

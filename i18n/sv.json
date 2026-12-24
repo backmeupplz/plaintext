@@ -1125,6 +1125,7 @@
  "Off": "Av",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Av: Plaintext förblir upplåst i menyraden tills inaktivitetstiden har gått eller skärmen låses, så din webbläsare fortsätter att fylla i.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Av: Plaintext förblir upplåst i meddelandefältet tills inaktivitetstiden har gått eller Windows låses, så din webbläsare fortsätter att fylla i.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Av: Plaintext förblir upplåst i meddelandefältet tills inaktivitetstiden har gått eller Windows låses.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Av: Plaintext förblir upplåst i systemfältet tills inaktivitetstiden har gått eller skärmen låses, så Snabbåtkomst öppnas utan fråga.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Av: Plaintext förblir upplåst i systemfältet tills inaktivitetstiden har gått eller skärmen låses, så din webbläsare fortsätter att fylla i.",
  "Offer your logins in login fields": "Erbjud dina inloggningar i inloggningsfält",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext fyller i från valven i Plaintext-appen på den här datorn, som frågar dig innan webbläsaren låses upp. Inget lösenord och ingen nyckel sparas i webbläsaren.",
  "Plaintext fills logins, cards and identities.": "Plaintext fyller i inloggningar, kort och identiteter.",
  "Plaintext fills only web pages (http and https).": "Plaintext fyller bara i webbsidor (http och https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext från Microsoft Store ansluter inte till webbläsartillägget. Tillägget fungerar på egen hand: logga in där med samma konto.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext ger dina lösennycklar till appar och webbläsare. Om du vill stänga av det letar du efter Lösenord, lösennycklar och konton i systeminställningarna.",
  "Plaintext imported {n} items before it locked.": {
   "one": "Plaintext importerade {n} objekt innan det låstes.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Sidan ändrades innan Plaintext hann fylla i den. Försök igen.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Sidan som öppnar delade länkar. Om du hostar en egen kopia anger du dess adress här; hosta den aldrig på din valvserver.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Lösenordet för {name} ändrades precis innan Plaintext låstes. Lås upp med det nya.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext-CLI:n kan låsa upp via den här appen: kör plaintext pair. Plaintext frågar dig varje gång den låser upp.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "plaintext-CLI:n i det här snap-paketet kan låsa upp via den här appen: kör plaintext pair. Plaintext frågar dig varje gång den låser upp. Webbläsare kan inte nå en app i ett snap-paket, så Plaintext-tillägget kräver ett av Plaintexts andra Linux-paket.",
  "The recovery codes you have now stop working, and the new ones show once.": "De återställningskoder du har nu slutar fungera, och de nya visas en gång.",
  "The security key couldn't be asked.": "Det gick inte att fråga säkerhetsnyckeln.",

@@ -84,7 +84,7 @@ the logo to it; the short description stays the English one. The English listing
 
 ## Microsoft Store
 
-The Windows app's first submission is in certification (since 2026-12-20). Its listing is in `windows/store/listing/`, one file per language,
+The Windows app's submissions, and what Microsoft refused, are in windows/store/README.md. Its listing is in `windows/store/listing/`, one file per language,
 and `python3 tools/store/msstore.py <folder>` turns them into a folder that Partner Center's Import listings takes in
 one go (windows/store/README.md has the rest of the submission). The MSIX declares English and the same 21 languages (check.py makes sure), so Partner
 Center shows a listing for each of them as soon as the package is uploaded.

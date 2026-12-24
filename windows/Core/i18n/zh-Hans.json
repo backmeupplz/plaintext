@@ -622,6 +622,7 @@
 "Occupation": "职业",
 "Off": "已关闭",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "此项关闭时，Plaintext 会在通知区域中保持解锁，直到达到闲置时间或 Windows 锁定，因此你的浏览器可以继续填充。",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "此项关闭时，Plaintext 会在通知区域中保持解锁，直到达到闲置时间或 Windows 锁定。",
 "Oldest version kept": "保留的最早版本",
 "On": "开启",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "在已登录此账户的手机或平板上，打开“设置”，选择该账户，然后点“添加设备”→“在新设备上扫描码”。密码不会离开这里：你接下来会在此输入它。",
@@ -713,6 +714,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext 无法保存设置。请检查磁盘是否有可用空间，然后重试。",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext 无法启动：{error}\n\n如果有备份、同步或杀毒工具正在使用 Plaintext 在 {folder} 中的文件，请稍等片刻，然后重新启动 Plaintext。",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext 未能在你的账户保险库中保存此账户的登录信息。请照常保存工具包；你可以稍后自行添加这条登录信息。",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "来自 Microsoft Store 的 Plaintext 不会连接到浏览器扩展。扩展可以独立使用：请在扩展中用同一账户登录。",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext 在锁定前已导入 {n} 个项目。"
 },
@@ -995,6 +997,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "{name} 的新恢复码尚未保存。请打开“设置”→{username} 查看。",
 "The numbers match": "数字一致",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "用于打开共享链接的页面。如果你自行托管一份副本，请在这里填写它的地址；切勿将它托管在你的保险库服务器上。",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI 可以通过此应用解锁：运行 plaintext pair。每次解锁时 Plaintext 都会询问你。",
 "The recovery codes you have now stop working, and the new ones show once.": "你现有的恢复码将失效，新的恢复码只显示一次。",
 "The security key didn't say which of its logins answered. Try again.": "安全密钥没有说明是其中哪个登录凭据作出了响应。请重试。",
 "The security key didn't work. Try again, or try another key.": "安全密钥不起作用。请重试，或换一个安全密钥再试。",

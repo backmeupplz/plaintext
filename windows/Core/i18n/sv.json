@@ -636,6 +636,7 @@
 "Occupation": "Yrke",
 "Off": "Av",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Av: Plaintext förblir upplåst i meddelandefältet tills inaktivitetstiden har gått eller Windows låses, så din webbläsare fortsätter att fylla i.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Av: Plaintext förblir upplåst i meddelandefältet tills inaktivitetstiden har gått eller Windows låses.",
 "Oldest version kept": "Äldsta sparade versionen",
 "On": "På",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Öppna Inställningar på en telefon eller surfplatta som är inloggad på kontot, välj kontot och sedan Lägg till en enhet → Skanna en kod på den nya enheten. Ditt lösenord stannar här: du anger det i nästa steg.",
@@ -728,6 +729,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext kunde inte spara sina inställningar. Kontrollera att det finns ledigt utrymme på disken och försök sedan igen.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext kunde inte starta: {error}\n\nOm ett verktyg för säkerhetskopiering, synkronisering eller virusskydd använder Plaintexts filer i {folder} väntar du en stund och startar Plaintext igen.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext kunde inte spara en inloggning för det här kontot i ditt kontovalv. Spara kitet som vanligt; du kan lägga till inloggningen själv senare.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext från Microsoft Store ansluter inte till webbläsartillägget. Tillägget fungerar på egen hand: logga in där med samma konto.",
 "Plaintext imported {n} items before it locked.": {
 "one": "Plaintext importerade {n} objekt innan det låstes.",
 "other": "Plaintext importerade {n} objekt innan det låstes."
@@ -1016,6 +1018,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "De nya återställningskoderna för {name} har inte sparats än. Öppna Inställningar → {username} för att se dem.",
 "The numbers match": "Siffrorna stämmer",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Sidan som öppnar delade länkar. Om du hostar en egen kopia anger du dess adress här; hosta den aldrig på din valvserver.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext-CLI:n kan låsa upp via den här appen: kör plaintext pair. Plaintext frågar dig varje gång den låser upp.",
 "The recovery codes you have now stop working, and the new ones show once.": "De återställningskoder du har nu slutar fungera, och de nya visas en gång.",
 "The security key didn't say which of its logins answered. Try again.": "Säkerhetsnyckeln angav inte vilken av sina inloggningar som svarade. Försök igen.",
 "The security key didn't work. Try again, or try another key.": "Säkerhetsnyckeln fungerade inte. Försök igen eller försök med en annan säkerhetsnyckel.",

@@ -1167,6 +1167,7 @@
  "Off": "Вимкнено",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Якщо вимкнено, Plaintext залишається розблокованим на смузі меню до завершення часу бездіяльності або блокування екрана, тож браузер і далі заповнює дані.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Якщо вимкнено, Plaintext залишається розблокованим в області сповіщень до завершення часу бездіяльності або блокування Windows, тож браузер і далі заповнює дані.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Якщо вимкнено, Plaintext залишається розблокованим в області сповіщень до завершення часу бездіяльності або блокування Windows.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Якщо вимкнено, Plaintext залишається розблокованим у треї до завершення часу бездіяльності або блокування екрана, тож «Швидкий доступ» відкривається без запиту.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Якщо вимкнено, Plaintext залишається розблокованим у треї до завершення часу бездіяльності або блокування екрана, тож браузер і далі заповнює дані.",
  "Offer your logins in login fields": "Пропонувати логіни в полях входу",
@@ -1381,6 +1382,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext заповнює із сейфів застосунку Plaintext на цьому комп’ютері, який питає вас, перш ніж цей браузер розблокується. У браузері не зберігається ні пароль, ні ключ.",
  "Plaintext fills logins, cards and identities.": "Plaintext заповнює логіни, картки та особисті дані.",
  "Plaintext fills only web pages (http and https).": "Plaintext заповнює лише вебсторінки (http і https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext із Microsoft Store не під’єднується до розширення для браузера. Розширення працює саме по собі: увійдіть у ньому в той самий обліковий запис.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext надає ваші ключі доступу застосункам і браузерам. Щоб вимкнути це, знайдіть «Паролі, ключі доступу й облікові записи» в системних налаштуваннях.",
  "Plaintext imported {n} items before it locked.": {
   "few": "Plaintext імпортував {n} записи, перш ніж заблокуватися.",
@@ -2034,6 +2036,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Сторінка змінилася, перш ніж Plaintext встиг її заповнити. Спробуйте ще раз.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Сторінка, яка відкриває посилання для доступу. Якщо ви розміщуєте власну копію, вкажіть тут її адресу. Ніколи не розміщуйте її на сервері своїх сейфів.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Пароль для {name} змінився незадовго до блокування Plaintext. Розблокуйте новим паролем.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext може розблоковуватися через цей застосунок: виконайте plaintext pair. Plaintext щоразу питатиме вас під час розблокування.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "CLI plaintext у цьому snap-пакеті може розблоковуватися через цей застосунок: виконайте plaintext pair. Plaintext щоразу питатиме вас під час розблокування. Браузери не мають доступу до застосунку всередині snap-пакета, тож для розширення Plaintext потрібен один з інших пакетів Plaintext для Linux.",
  "The recovery codes you have now stop working, and the new ones show once.": "Поточні коди відновлення перестануть працювати, а нові буде показано один раз.",
  "The security key couldn't be asked.": "Не вдалося надіслати запит ключу безпеки.",

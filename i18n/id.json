@@ -1104,6 +1104,7 @@
  "Off": "Nonaktif",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Jika nonaktif, Plaintext tetap tidak terkunci di bar menu sampai batas waktu tidak dipakai atau layar dikunci, jadi browser Anda tetap dapat mengisi.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Jika nonaktif, Plaintext tetap tidak terkunci di area pemberitahuan sampai batas waktu tidak dipakai atau Windows terkunci, jadi browser Anda tetap dapat mengisi.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Jika nonaktif, Plaintext tetap tidak terkunci di area pemberitahuan sampai batas waktu tidak dipakai atau Windows terkunci.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Jika nonaktif, Plaintext tetap tidak terkunci di baki sistem sampai batas waktu tidak dipakai atau layar dikunci, jadi Akses Cepat terbuka tanpa permintaan.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Jika nonaktif, Plaintext tetap tidak terkunci di baki sistem sampai batas waktu tidak dipakai atau layar dikunci, jadi browser Anda tetap dapat mengisi.",
  "Offer your logins in login fields": "Tawarkan info masuk Anda di kolom masuk",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext mengisi dari brankas aplikasi Plaintext di komputer ini, yang akan bertanya kepada Anda sebelum browser ini membuka kunci. Tidak ada kata sandi atau kunci yang disimpan di browser.",
  "Plaintext fills logins, cards and identities.": "Plaintext mengisi info masuk, kartu, dan identitas.",
  "Plaintext fills only web pages (http and https).": "Plaintext hanya mengisi halaman web (http dan https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext dari Microsoft Store tidak terhubung ke ekstensi browser. Ekstensi itu berfungsi sendiri: masuk di sana dengan akun yang sama.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext memberikan kunci sandi Anda ke aplikasi dan browser. Untuk menonaktifkannya, cari Kata sandi, kunci sandi, dan akun di pengaturan sistem.",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintext mengimpor {n} item sebelum terkunci."
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Halaman berubah sebelum Plaintext sempat mengisinya. Coba lagi.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Halaman yang membuka tautan berbagi. Jika Anda meng-host salinan sendiri, masukkan alamatnya di sini; jangan pernah meng-host-nya di server brankas Anda.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Kata sandi untuk {name} diubah tepat sebelum Plaintext terkunci. Buka kunci dengan kata sandi yang baru.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext dapat membuka kunci melalui aplikasi ini: jalankan plaintext pair. Plaintext bertanya kepada Anda setiap kali membuka kunci.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "CLI plaintext di snap ini dapat membuka kunci melalui aplikasi ini: jalankan plaintext pair. Plaintext bertanya kepada Anda setiap kali membuka kunci. Browser tidak dapat menjangkau aplikasi di dalam snap, jadi ekstensi Plaintext memerlukan salah satu paket Linux Plaintext lainnya.",
  "The recovery codes you have now stop working, and the new ones show once.": "Kode pemulihan yang Anda miliki sekarang tidak akan berfungsi lagi, dan kode baru hanya ditampilkan sekali.",
  "The security key couldn't be asked.": "Tidak dapat meminta kunci keamanan.",

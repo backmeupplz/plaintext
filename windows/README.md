@@ -32,6 +32,9 @@ Windows Hello key and then with DPAPI), `data\` (each account's encrypted copy o
 with "lock immediately" set). Plaintext opens only documents, pictures and media that way; save other files instead. Secret Keys are sealed with DPAPI, which opens them only
 for your Windows user on this PC. Deleting the folder signs this PC out of every account.
 
+The Microsoft Store's build differs: its data is in its own package and goes when it's uninstalled, and it doesn't
+connect to the browser extension (store/README.md).
+
 ## Quick Access and Auto-Type
 
 Ctrl+Shift+Space in any app, or Plaintext's icon in the notification area, opens Quick Access above that app.

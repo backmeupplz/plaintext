@@ -1125,6 +1125,7 @@
  "Off": "Aus",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Wenn aus, bleibt Plaintext in der Menüleiste entsperrt, bis die Inaktivitätszeit abläuft oder der Bildschirm gesperrt wird, sodass dein Browser weiter ausfüllt.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Wenn aus, bleibt Plaintext im Infobereich entsperrt, bis die Inaktivitätszeit abläuft oder Windows gesperrt wird, sodass dein Browser weiter ausfüllt.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Wenn aus, bleibt Plaintext im Infobereich entsperrt, bis die Inaktivitätszeit abläuft oder Windows gesperrt wird.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Wenn aus, bleibt Plaintext im Infobereich entsperrt, bis die Inaktivitätszeit abläuft oder der Bildschirm gesperrt wird, sodass sich der Schnellzugriff ohne Nachfrage öffnet.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Wenn aus, bleibt Plaintext im Infobereich entsperrt, bis die Inaktivitätszeit abläuft oder der Bildschirm gesperrt wird, sodass dein Browser weiter ausfüllt.",
  "Offer your logins in login fields": "Logins in Anmeldefeldern anbieten",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext füllt aus den Tresoren der Plaintext-App auf diesem Computer aus, die dich fragt, bevor dieser Browser entsperrt wird. Im Browser wird kein Passwort und kein Schlüssel aufbewahrt.",
  "Plaintext fills logins, cards and identities.": "Plaintext füllt Logins, Karten und Identitäten aus.",
  "Plaintext fills only web pages (http and https).": "Plaintext füllt nur Webseiten aus (http und https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext aus dem Microsoft Store verbindet sich nicht mit der Browsererweiterung. Die Erweiterung funktioniert eigenständig: Melde dich dort mit demselben Konto an.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext stellt deine Passkeys Apps und Browsern bereit. Um das auszuschalten, suche in den Systemeinstellungen nach „Passwörter, Passkeys und Konten“.",
  "Plaintext imported {n} items before it locked.": {
   "one": "Plaintext hat {n} Eintrag importiert, bevor es gesperrt wurde.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Die Seite hat sich geändert, bevor Plaintext sie ausfüllen konnte. Versuch es noch einmal.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Die Seite, die geteilte Links öffnet. Wenn du eine eigene Kopie hostest, trag hier ihre Adresse ein; hoste sie nie auf deinem Tresor-Server.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Das Passwort für {name} wurde kurz vor dem Sperren von Plaintext geändert. Entsperre mit dem neuen.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "Die plaintext-CLI kann über diese App entsperren: Führe plaintext pair aus. Plaintext fragt dich bei jedem Entsperren.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "Die plaintext-CLI in diesem Snap kann über diese App entsperren: Führe plaintext pair aus. Plaintext fragt dich bei jedem Entsperren. Browser erreichen keine App in einem Snap, deshalb braucht die Plaintext-Erweiterung eines der anderen Linux-Pakete von Plaintext.",
  "The recovery codes you have now stop working, and the new ones show once.": "Deine bisherigen Wiederherstellungscodes funktionieren dann nicht mehr, und die neuen werden einmal angezeigt.",
  "The security key couldn't be asked.": "Der Sicherheitsschlüssel konnte nicht abgefragt werden.",

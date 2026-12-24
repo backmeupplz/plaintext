@@ -1104,6 +1104,7 @@
  "Off": "Đã tắt",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Khi tắt, Plaintext vẫn mở khóa trên thanh menu cho đến hết thời gian không hoạt động hoặc khi khóa màn hình, nên trình duyệt của bạn vẫn tiếp tục điền.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Khi tắt, Plaintext vẫn mở khóa trong vùng thông báo cho đến hết thời gian không hoạt động hoặc khi Windows khóa, nên trình duyệt của bạn vẫn tiếp tục điền.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Khi tắt, Plaintext vẫn mở khóa trong vùng thông báo cho đến hết thời gian không hoạt động hoặc khi Windows khóa.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Khi tắt, Plaintext vẫn mở khóa trong khay hệ thống cho đến hết thời gian không hoạt động hoặc khi khóa màn hình, nên Truy cập nhanh mở ra mà không cần hỏi.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Khi tắt, Plaintext vẫn mở khóa trong khay hệ thống cho đến hết thời gian không hoạt động hoặc khi khóa màn hình, nên trình duyệt của bạn vẫn tiếp tục điền.",
  "Offer your logins in login fields": "Đề xuất thông tin đăng nhập trong trường đăng nhập",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext điền từ kho của ứng dụng Plaintext trên máy tính này, ứng dụng sẽ hỏi bạn trước khi trình duyệt này mở khóa. Không có mật khẩu hay khóa nào được lưu trong trình duyệt.",
  "Plaintext fills logins, cards and identities.": "Plaintext điền thông tin đăng nhập, thẻ thanh toán và danh tính.",
  "Plaintext fills only web pages (http and https).": "Plaintext chỉ điền trên trang web (http và https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext từ Microsoft Store không kết nối với tiện ích trình duyệt. Tiện ích hoạt động độc lập: hãy đăng nhập ở đó bằng cùng tài khoản.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext cung cấp khóa truy cập của bạn cho ứng dụng và trình duyệt. Để tắt, hãy tìm Mật khẩu, khóa truy cập và tài khoản trong phần cài đặt hệ thống.",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintext đã nhập {n} mục trước khi bị khóa."
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Trang đã thay đổi trước khi Plaintext kịp điền. Hãy thử lại.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Trang mở các liên kết được chia sẻ. Nếu bạn tự lưu trữ bản sao riêng, hãy nhập địa chỉ của nó ở đây; đừng bao giờ lưu trữ nó trên máy chủ kho của bạn.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Mật khẩu của {name} đã được đổi ngay trước khi Plaintext khóa. Hãy mở khóa bằng mật khẩu mới.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext có thể mở khóa qua ứng dụng này: hãy chạy plaintext pair. Plaintext sẽ hỏi bạn mỗi lần CLI mở khóa.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "CLI plaintext trong bản snap này có thể mở khóa qua ứng dụng này: hãy chạy plaintext pair. Plaintext sẽ hỏi bạn mỗi lần CLI mở khóa. Trình duyệt không kết nối được với ứng dụng bên trong snap, nên tiện ích Plaintext cần một trong các gói Linux khác của Plaintext.",
  "The recovery codes you have now stop working, and the new ones show once.": "Các mã khôi phục bạn đang có sẽ ngừng hoạt động, và mã mới chỉ hiện một lần.",
  "The security key couldn't be asked.": "Không hỏi được khóa bảo mật.",

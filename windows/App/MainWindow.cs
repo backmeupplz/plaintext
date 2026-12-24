@@ -48,10 +48,11 @@ sealed class MainWindow : Window
 
     /// <summary>
     /// Where the data lives: PLAINTEXT_HOME moves it (a second profile, a test run); by default it's in the user's local,
-    /// unroamed app data.
+    /// unroamed app data. The Store build has it in its package's folder, said by its real path, which other apps can open
+    /// attachments at: in LocalCache, as Windows backs LocalState up to the cloud.
     /// </summary>
     public static readonly string DataDir = Path.GetFullPath(Environment.GetEnvironmentVariable("PLAINTEXT_HOME") is { Length: > 0 } home ? home
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plaintext"));
+        : Path.Combine(Native.StoreBuild ? Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plaintext"));
 
     /// <summary>Bring the window to the front, restored if it was minimized (Plaintext started again, say).</summary>
     public void Raise()

@@ -636,6 +636,7 @@
 "Occupation": "Meslek",
 "Off": "Kapalı",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Kapalıyken Plaintext, boşta kalma süresine veya Windows kilitlenene kadar bildirim alanında kilidi açık kalır, böylece tarayıcınız doldurmaya devam eder.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Kapalıyken Plaintext, boşta kalma süresine veya Windows kilitlenene kadar bildirim alanında kilidi açık kalır.",
 "Oldest version kept": "Saklanan en eski sürüm",
 "On": "Açık",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Bu hesapta oturum açılmış bir telefon veya tablette Ayarlar’ı açın, hesabı seçin, ardından Cihaz ekle → Yeni cihazdaki kodu tara’ya dokunun. Parolanız burada kalır: bir sonraki adımda onu gireceksiniz.",
@@ -728,6 +729,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext ayarlarını kaydedemedi. Diskte boş alan olduğunu kontrol edip tekrar deneyin.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext başlatılamadı: {error}\n\nBir yedekleme, eşzamanlama veya virüsten koruma aracı Plaintext’in {folder} içindeki dosyalarını kullanıyorsa biraz bekleyip Plaintext’i yeniden başlatın.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext, bu hesap için hesap kasanıza bir giriş bilgisi kaydedemedi. Kiti her zamanki gibi kaydedin; giriş bilgisini daha sonra kendiniz ekleyebilirsiniz.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store’dan yüklenen Plaintext, tarayıcı uzantısına bağlanmaz. Uzantı kendi başına çalışır: orada aynı hesapla oturum açın.",
 "Plaintext imported {n} items before it locked.": {
 "one": "Plaintext kilitlenmeden önce {n} öğe içe aktardı.",
 "other": "Plaintext kilitlenmeden önce {n} öğe içe aktardı."
@@ -1016,6 +1018,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "{name} hesabının yeni kurtarma kodları henüz kaydedilmedi. Görmek için Ayarlar → {username} bölümünü açın.",
 "The numbers match": "Sayılar eşleşiyor",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Paylaşılan bağlantıları açan sayfa. Kendi kopyanızı barındırıyorsanız adresini buraya girin; onu asla kasa sunucunuzda barındırmayın.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI, kilidi bu uygulama üzerinden açabilir: plaintext pair komutunu çalıştırın. Plaintext her kilit açışında size sorar.",
 "The recovery codes you have now stop working, and the new ones show once.": "Şu anki kurtarma kodlarınız çalışmayı bırakır ve yenileri yalnızca bir kez gösterilir.",
 "The security key didn't say which of its logins answered. Try again.": "Güvenlik anahtarı, oturum açma kimlik bilgilerinden hangisinin yanıt verdiğini bildirmedi. Tekrar deneyin.",
 "The security key didn't work. Try again, or try another key.": "Güvenlik anahtarı çalışmadı. Tekrar deneyin ya da başka bir güvenlik anahtarı deneyin.",

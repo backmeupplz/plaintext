@@ -636,6 +636,7 @@
 "Occupation": "पेशा",
 "Off": "बंद",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या Windows लॉक होने तक सूचना क्षेत्र में अनलॉक रहता है, ताकि आपका ब्राउज़र भरता रहे।",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या Windows लॉक होने तक सूचना क्षेत्र में अनलॉक रहता है।",
 "Oldest version kept": "रखा गया सबसे पुराना वर्शन",
 "On": "चालू",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "जिस फ़ोन या टैबलेट पर इस खाते से साइन इन है, उस पर सेटिंग खोलें, खाता चुनें, फिर डिवाइस जोड़ें → नए डिवाइस पर कोड स्कैन करें। आपका पासवर्ड यहीं रहता है: आप उसे आगे लिखेंगे।",
@@ -728,6 +729,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext अपनी सेटिंग सेव नहीं कर सका। जांचें कि डिस्क में खाली जगह है, फिर से कोशिश करें।",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext शुरू नहीं हो सका: {error}\n\nअगर कोई बैकअप, सिंक या एंटीवायरस टूल {folder} में Plaintext की फ़ाइलें इस्तेमाल कर रहा है, तो थोड़ा इंतज़ार करें और Plaintext दोबारा शुरू करें।",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext आपके खाता वॉल्ट में इस खाते का लॉगिन सेव नहीं कर सका। किट को हमेशा की तरह सेव करें; लॉगिन आप बाद में खुद जोड़ सकते हैं।",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store वाला Plaintext ब्राउज़र एक्सटेंशन से कनेक्ट नहीं होता। एक्सटेंशन अपने-आप काम करता है: उसमें उसी खाते से साइन इन करें।",
 "Plaintext imported {n} items before it locked.": {
 "one": "लॉक होने से पहले Plaintext ने {n} आइटम इंपोर्ट किया।",
 "other": "लॉक होने से पहले Plaintext ने {n} आइटम इंपोर्ट किए।"
@@ -1016,6 +1018,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "{name} के नए रिकवरी कोड अभी सेव नहीं हुए हैं। उन्हें देखने के लिए सेटिंग → {username} खोलें।",
 "The numbers match": "नंबर मेल खाते हैं",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "वह पेज जो शेयर किए गए लिंक खोलता है। अगर आप इसकी अपनी कॉपी होस्ट करते हैं, तो उसका पता यहां लिखें; इसे कभी भी अपने वॉल्ट सर्वर पर होस्ट न करें।",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI इस ऐप के ज़रिए अनलॉक कर सकता है: plaintext pair चलाएं। हर बार अनलॉक होने पर Plaintext आपसे पूछता है।",
 "The recovery codes you have now stop working, and the new ones show once.": "आपके अभी के रिकवरी कोड काम करना बंद कर देंगे, और नए कोड सिर्फ़ एक बार दिखेंगे।",
 "The security key didn't say which of its logins answered. Try again.": "सुरक्षा कुंजी ने नहीं बताया कि उसके किस लॉगिन ने जवाब दिया। फिर से कोशिश करें।",
 "The security key didn't work. Try again, or try another key.": "सुरक्षा कुंजी काम नहीं आई। फिर से कोशिश करें, या कोई दूसरी सुरक्षा कुंजी आज़माएं।",

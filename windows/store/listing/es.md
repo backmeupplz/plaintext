@@ -8,7 +8,7 @@ Plaintext es un gestor de contraseñas de código abierto que guarda tus credenc
 
 La app de Windows reúne tus bóvedas y todo lo que contienen. Puedes buscar y editar elementos, generar contraseñas seguras, guardar códigos de un solo uso, adjuntar archivos, compartir una bóveda con tu familia o con un equipo y enviar un solo elemento a otra persona mediante un enlace que no necesita cuenta. Watchtower te señala las contraseñas débiles, reutilizadas y filtradas.
 
-Desbloqueas con tu contraseña o con Windows Hello, y Plaintext se vuelve a bloquear solo cuando te alejas. La extensión de Plaintext para el navegador puede desbloquearse a través de la app, así que el navegador nunca necesita tu contraseña.
+Desbloqueas con tu contraseña o con Windows Hello, y Plaintext se vuelve a bloquear solo cuando te alejas.
 
 Tu cuenta empieza con una contraseña y una clave secreta que nunca sale de tus dispositivos, lo que significa que nadie más que tú puede abrir tus bóvedas, ni siquiera quienes gestionan el servidor. La misma cuenta funciona en todas las demás apps de Plaintext, en la app web y desde la línea de comandos.
 

@@ -8,7 +8,7 @@ Plaintext to menedżer haseł o otwartym kodzie, który przechowuje Twoje dane l
 
 Aplikacja na Windows przechowuje Twoje sejfy i wszystko, co się w nich znajduje. Możesz w niej wyszukiwać i edytować elementy, generować silne hasła, trzymać kody jednorazowe, dołączać pliki, udostępniać sejf rodzinie lub zespołowi oraz wysyłać pojedynczy element innej osobie przez link, który nie wymaga konta. Watchtower wskazuje słabe i powtórzone hasła oraz hasła z wycieków.
 
-Odblokowujesz ją hasłem albo przez Windows Hello, a gdy odchodzisz od komputera, Plaintext sam blokuje się ponownie. Rozszerzenie Plaintext do przeglądarki potrafi odblokować się przez aplikację, więc przeglądarka nigdy nie potrzebuje Twojego hasła.
+Odblokowujesz ją hasłem albo przez Windows Hello, a gdy odchodzisz od komputera, Plaintext sam blokuje się ponownie.
 
 Twoje konto zaczyna się od hasła i tajnego klucza, który nigdy nie opuszcza Twoich urządzeń, a to oznacza, że nikt poza Tobą nie może otworzyć Twoich sejfów, nawet osoby, które prowadzą serwer. To samo konto działa w każdej innej aplikacji Plaintext, w aplikacji webowej i w wierszu poleceń.
 

@@ -1125,6 +1125,7 @@
  "Off": "बंद",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या स्क्रीन लॉक होने तक मेनू बार में अनलॉक रहता है, ताकि आपका ब्राउज़र भरता रहे।",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या Windows लॉक होने तक सूचना क्षेत्र में अनलॉक रहता है, ताकि आपका ब्राउज़र भरता रहे।",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या Windows लॉक होने तक सूचना क्षेत्र में अनलॉक रहता है।",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या स्क्रीन लॉक होने तक ट्रे में अनलॉक रहता है, ताकि Quick Access बिना प्रॉम्प्ट के खुले।",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "यह सेटिंग बंद हो, तो Plaintext निष्क्रिय समय पूरा होने या स्क्रीन लॉक होने तक ट्रे में अनलॉक रहता है, ताकि आपका ब्राउज़र भरता रहे।",
  "Offer your logins in login fields": "लॉगिन फ़ील्ड में आपके लॉगिन सुझाएं",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext इस कंप्यूटर पर Plaintext ऐप के वॉल्ट से भरता है, जो यह ब्राउज़र अनलॉक होने से पहले आपसे पूछता है। ब्राउज़र में कोई पासवर्ड या कुंजी नहीं रखी जाती।",
  "Plaintext fills logins, cards and identities.": "Plaintext लॉगिन, कार्ड और पहचान भरता है।",
  "Plaintext fills only web pages (http and https).": "Plaintext सिर्फ़ वेब पेज (http और https) भरता है।",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store वाला Plaintext ब्राउज़र एक्सटेंशन से कनेक्ट नहीं होता। एक्सटेंशन अपने-आप काम करता है: उसमें उसी खाते से साइन इन करें।",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext आपकी पासकी ऐप और ब्राउज़र को देता है। इसे बंद करने के लिए, सिस्टम सेटिंग में पासवर्ड, पासकी और खाते ढूंढें।",
  "Plaintext imported {n} items before it locked.": {
   "one": "लॉक होने से पहले Plaintext ने {n} आइटम इंपोर्ट किया।",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Plaintext के भरने से पहले पेज बदल गया। फिर से कोशिश करें।",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "वह पेज जो शेयर किए गए लिंक खोलता है। अगर आप इसकी अपनी कॉपी होस्ट करते हैं, तो उसका पता यहां लिखें; इसे कभी भी अपने वॉल्ट सर्वर पर होस्ट न करें।",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Plaintext लॉक होने से ठीक पहले {name} का पासवर्ड बदल गया। नए पासवर्ड से अनलॉक करें।",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI इस ऐप के ज़रिए अनलॉक कर सकता है: plaintext pair चलाएं। हर बार अनलॉक होने पर Plaintext आपसे पूछता है।",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "इस snap में plaintext CLI इस ऐप के ज़रिए अनलॉक कर सकता है: plaintext pair चलाएं। हर बार अनलॉक होने पर Plaintext आपसे पूछता है। ब्राउज़र snap के अंदर के ऐप तक नहीं पहुंच सकते, इसलिए Plaintext एक्सटेंशन के लिए Plaintext का कोई दूसरा Linux पैकेज चाहिए।",
  "The recovery codes you have now stop working, and the new ones show once.": "आपके अभी के रिकवरी कोड काम करना बंद कर देंगे, और नए कोड सिर्फ़ एक बार दिखेंगे।",
  "The security key couldn't be asked.": "सुरक्षा कुंजी से पूछा नहीं जा सका।",

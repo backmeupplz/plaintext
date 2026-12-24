@@ -152,10 +152,36 @@ static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBox(IntPtr h, string text, string caption, uint type);
 
     /// <summary>
-    /// Keep Plaintext out of Windows Error Reporting for this user (by its file name, as WER matches it): a crash report can carry the process's memory, unlocked
-    /// vaults and keys included, to Microsoft or a dump folder.
+    /// The Microsoft Store's package (windows/store/manifest.ps1): its manifest lacks the capability to write outside the
+    /// package, so what it writes to HKCU and AppData stays inside and no browser can find the app.
     /// </summary>
-    [DllImport("wer.dll", CharSet = CharSet.Unicode)] public static extern int WerAddExcludedApplication(string exe, bool allUsers);
+    public static readonly bool StoreBuild = Passkeys.Packaged() && !File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppxManifest.xml")).Contains("Name=\"unvirtualizedResources\"");
+
+    /// <summary>
+    /// Keep Plaintext out of Windows Error Reporting: a crash report can carry the process's memory, unlocked vaults and
+    /// keys included, to Microsoft or a dump folder. By its file name for this user, as WER matches it. That list is in
+    /// HKCU, so in the Store build it does nothing, and the process's error mode says it instead: with it a crash ends
+    /// the app with no report (checked on Windows 11 with exceptions, access violations, stack overflows, heap corruption
+    /// and fail-fasts). Something that starts up with the app puts back the mode it found, for every thread, so it's said
+    /// again every two seconds. A crash in between is reported, but without the heap.
+    /// </summary>
+    public static void NoCrashReports()
+    {
+        if (!StoreBuild)
+        {
+            try { WerAddExcludedApplication(Path.GetFileName(Environment.ProcessPath!), false); } catch (Exception) { /* reported as before */ }
+            return;
+        }
+        WerSetFlags(1); // WER_FAULT_REPORTING_FLAG_NOHEAP
+        errorMode = new(_ => SetErrorMode(GetErrorMode() | 2), null, 0, 2000); // SEM_NOGPFAULTERRORBOX
+    }
+
+    static System.Threading.Timer? errorMode; // kept: a collected timer stops
+
+    [DllImport("wer.dll", CharSet = CharSet.Unicode)] static extern int WerAddExcludedApplication(string exe, bool allUsers);
+    [DllImport("kernel32.dll")] static extern int WerSetFlags(uint flags);
+    [DllImport("kernel32.dll")] static extern uint GetErrorMode();
+    [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
     public const uint MB_ICONERROR = 0x10;
     /// <summary>MB_RTLREADING | MB_RIGHT in Arabic.</summary>
     public static uint MessageBoxRtl => L10n.Rtl ? 0x100000u | 0x80000u : 0;

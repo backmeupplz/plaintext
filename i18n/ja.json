@@ -1104,6 +1104,7 @@
  "Off": "オフ",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "オフの場合、Plaintextは無操作時間が経過するか画面がロックされるまで、ロック解除されたままメニューバーに残るため、ブラウザで引き続き入力できます。",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "オフの場合、Plaintextは無操作時間が経過するかWindowsがロックされるまで、ロック解除されたまま通知領域に残るため、ブラウザで引き続き入力できます。",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "オフの場合、Plaintextは無操作時間が経過するかWindowsがロックされるまで、ロック解除されたまま通知領域に残ります。",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "オフの場合、Plaintextは無操作時間が経過するか画面がロックされるまで、ロック解除されたままシステムトレイに残るため、クイックアクセスを確認なしで開けます。",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "オフの場合、Plaintextは無操作時間が経過するか画面がロックされるまで、ロック解除されたままシステムトレイに残るため、ブラウザで引き続き入力できます。",
  "Offer your logins in login fields": "ログインのフィールドでログインを提案",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintextは、このコンピューターのPlaintextアプリの保管庫から入力します。このブラウザでロックを解除する前に、アプリが確認を求めます。パスワードやキーはブラウザに保存されません。",
  "Plaintext fills logins, cards and identities.": "Plaintextが入力できるのは、ログイン、カード、個人情報です。",
  "Plaintext fills only web pages (http and https).": "Plaintextが入力できるのはウェブページ（httpとhttps）だけです。",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store版のPlaintextは、ブラウザ拡張機能に接続しません。拡張機能は単独で使えます。同じアカウントで拡張機能にサインインしてください。",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintextがアプリやブラウザにパスキーを提供しています。オフにするには、システム設定で「パスワード、パスキー、アカウント」を探してください。",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintextはロックされる前に{n}件のアイテムを読み込みました。"
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Plaintextが入力する前にページが変わりました。もう一度お試しください。",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "共有リンクを開くページです。自分でコピーをホストする場合は、そのアドレスをここに入力してください。保管庫のサーバーでは絶対にホストしないでください。",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Plaintextがロックされる直前に{name}のパスワードが変更されました。新しいパスワードでロックを解除してください。",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLIは、このアプリを通じてロックを解除できます。plaintext pairを実行してください。ロックを解除するたびにPlaintextが確認します。",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "このsnapに含まれるplaintext CLIは、このアプリを通じてロックを解除できます。plaintext pairを実行してください。ロックを解除するたびにPlaintextが確認します。ブラウザはsnap内のアプリにアクセスできないため、Plaintext拡張機能を使うにはPlaintextのほかのLinux向けパッケージが必要です。",
  "The recovery codes you have now stop working, and the new ones show once.": "今あるリカバリーコードは使えなくなり、新しいコードは一度だけ表示されます。",
  "The security key couldn't be asked.": "セキュリティキーに確認できませんでした。",

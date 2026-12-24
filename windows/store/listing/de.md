@@ -8,7 +8,7 @@ Plaintext ist ein Open-Source-Passwortmanager, der deine Logins, Passkeys, Notiz
 
 Die Windows-App enthält deine Tresore und alles, was darin ist. Du kannst Einträge durchsuchen und bearbeiten, starke Passwörter generieren, Einmalcodes aufbewahren, Dateien anhängen, einen Tresor mit deiner Familie oder einem Team teilen und einen einzelnen Eintrag über einen Link an jemanden schicken, der dafür kein Konto braucht. Watchtower weist dich auf schwache, mehrfach verwendete und kompromittierte Passwörter hin.
 
-Du entsperrst mit deinem Passwort oder mit Windows Hello, und Plaintext sperrt sich wieder, wenn du dich vom Computer entfernst. Die Browsererweiterung von Plaintext kann sich über die App entsperren, sodass der Browser dein Passwort nie braucht.
+Du entsperrst mit deinem Passwort oder mit Windows Hello, und Plaintext sperrt sich wieder, wenn du dich vom Computer entfernst.
 
 Dein Konto beginnt mit einem Passwort und einem Geheimschlüssel, der deine Geräte nie verlässt. Deshalb kann niemand außer dir deine Tresore öffnen, nicht einmal die Leute, die den Server betreiben. Dasselbe Konto funktioniert in jeder anderen Plaintext-App, in der Web-App und über die Kommandozeile.
 

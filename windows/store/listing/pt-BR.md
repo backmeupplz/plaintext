@@ -8,7 +8,7 @@ O Plaintext é um gerenciador de senhas de código aberto que guarda seus logins
 
 O app para Windows reúne seus cofres e tudo o que eles contêm. Você pode pesquisar e editar itens, gerar senhas fortes, guardar códigos de uso único, anexar arquivos, compartilhar um cofre com a família ou com uma equipe e enviar um único item para alguém por um link que não exige conta. O Watchtower aponta senhas fracas, reutilizadas e vazadas.
 
-Você desbloqueia com sua senha ou com o Windows Hello, e o Plaintext se bloqueia sozinho de novo quando você se afasta. A extensão do Plaintext para navegadores pode desbloquear pelo app, então o navegador nunca precisa da sua senha.
+Você desbloqueia com sua senha ou com o Windows Hello, e o Plaintext se bloqueia sozinho de novo quando você se afasta.
 
 Sua conta começa com uma senha e uma chave secreta que nunca sai dos seus dispositivos, o que significa que ninguém além de você consegue abrir seus cofres, nem mesmo as pessoas que operam o servidor. A mesma conta funciona em todos os outros apps do Plaintext, no app web e na linha de comando.
 

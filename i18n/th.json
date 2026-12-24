@@ -1104,6 +1104,7 @@
  "Off": "ปิดอยู่",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในแถบเมนูจนกว่าจะถึงเวลาไม่มีการใช้งานหรือล็อกหน้าจอ เบราว์เซอร์ของคุณจึงป้อนข้อมูลต่อได้",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในพื้นที่แจ้งเตือนจนกว่าจะถึงเวลาไม่มีการใช้งานหรือ Windows ล็อก เบราว์เซอร์ของคุณจึงป้อนข้อมูลต่อได้",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในพื้นที่แจ้งเตือนจนกว่าจะถึงเวลาไม่มีการใช้งานหรือ Windows ล็อก",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในถาดระบบจนกว่าจะถึงเวลาไม่มีการใช้งานหรือล็อกหน้าจอ “เข้าถึงด่วน” จึงเปิดได้โดยไม่ต้องถาม",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในถาดระบบจนกว่าจะถึงเวลาไม่มีการใช้งานหรือล็อกหน้าจอ เบราว์เซอร์ของคุณจึงป้อนข้อมูลต่อได้",
  "Offer your logins in login fields": "เสนอข้อมูลเข้าสู่ระบบในช่องลงชื่อเข้าใช้",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext ป้อนจากตู้นิรภัยของแอป Plaintext ในคอมพิวเตอร์เครื่องนี้ ซึ่งจะถามคุณก่อนที่เบราว์เซอร์นี้จะปลดล็อก ไม่มีรหัสผ่านหรือคีย์ใดถูกเก็บไว้ในเบราว์เซอร์",
  "Plaintext fills logins, cards and identities.": "Plaintext ป้อนข้อมูลเข้าสู่ระบบ บัตร และข้อมูลประจำตัว",
  "Plaintext fills only web pages (http and https).": "Plaintext ป้อนได้เฉพาะในหน้าเว็บ (http และ https)",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext จาก Microsoft Store ไม่เชื่อมต่อกับส่วนขยายเบราว์เซอร์ ส่วนขยายทำงานได้ด้วยตัวเอง ลงชื่อเข้าใช้ในส่วนขยายด้วยบัญชีเดียวกัน",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext ให้พาสคีย์ของคุณแก่แอปและเบราว์เซอร์ หากต้องการปิด ให้ค้นหา “รหัสผ่าน พาสคีย์ และบัญชี” ในการตั้งค่าระบบ",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintext นำเข้า {n} รายการก่อนที่จะล็อก"
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "หน้าเว็บเปลี่ยนไปก่อนที่ Plaintext จะป้อนได้ ลองอีกครั้ง",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "หน้าที่เปิดลิงก์ที่แชร์ หากคุณโฮสต์สำเนาของคุณเอง ให้ใส่ที่อยู่ไว้ที่นี่ อย่าโฮสต์หน้านี้บนเซิร์ฟเวอร์ตู้นิรภัยของคุณเด็ดขาด",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "รหัสผ่านของ {name} เปลี่ยนไปก่อนที่ Plaintext จะล็อกไม่นาน ปลดล็อกด้วยรหัสผ่านใหม่",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI ปลดล็อกผ่านแอปนี้ได้ ให้รัน plaintext pair แล้ว Plaintext จะถามคุณทุกครั้งที่ปลดล็อก",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "plaintext CLI ใน snap นี้ปลดล็อกผ่านแอปนี้ได้ ให้รัน plaintext pair แล้ว Plaintext จะถามคุณทุกครั้งที่ปลดล็อก เบราว์เซอร์เข้าถึงแอปภายใน snap ไม่ได้ ส่วนขยาย Plaintext จึงต้องใช้แพ็กเกจ Linux อื่นของ Plaintext",
  "The recovery codes you have now stop working, and the new ones show once.": "รหัสกู้คืนที่คุณมีอยู่ตอนนี้จะใช้ไม่ได้ และรหัสใหม่จะแสดงเพียงครั้งเดียว",
  "The security key couldn't be asked.": "ขอคีย์ความปลอดภัยไม่ได้",

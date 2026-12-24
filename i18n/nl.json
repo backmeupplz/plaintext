@@ -1125,6 +1125,7 @@
  "Off": "Uit",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Staat dit uit, dan blijft Plaintext ontgrendeld in de menubalk tot de inactiviteitstijd verstrijkt of het scherm wordt vergrendeld, zodat je browser blijft invullen.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of Windows wordt vergrendeld, zodat je browser blijft invullen.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of Windows wordt vergrendeld.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of het scherm wordt vergrendeld, zodat Snelle toegang opent zonder te vragen.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of het scherm wordt vergrendeld, zodat je browser blijft invullen.",
  "Offer your logins in login fields": "Je logins aanbieden in inlogvelden",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext vult in vanuit de kluizen van de Plaintext-app op deze computer, die het je vraagt voordat deze browser ontgrendelt. Er wordt geen wachtwoord of sleutel in de browser bewaard.",
  "Plaintext fills logins, cards and identities.": "Plaintext vult logins, kaarten en identiteiten in.",
  "Plaintext fills only web pages (http and https).": "Plaintext vult alleen webpagina’s in (http en https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext uit de Microsoft Store maakt geen verbinding met de browserextensie. De extensie werkt op zichzelf: log daar in met hetzelfde account.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext geeft je toegangssleutels aan apps en browsers. Om dit uit te zetten, zoek je naar Wachtwoorden, toegangssleutels en accounts in de systeeminstellingen.",
  "Plaintext imported {n} items before it locked.": {
   "one": "Plaintext heeft {n} item geïmporteerd voordat het werd vergrendeld.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "De pagina veranderde voordat Plaintext hem kon invullen. Probeer het opnieuw.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "De pagina die gedeelde links opent. Host je je eigen kopie, vul dan hier het adres ervan in; host hem nooit op je kluisserver.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Het wachtwoord voor {name} is gewijzigd vlak voordat Plaintext vergrendelde. Ontgrendel met het nieuwe.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "De plaintext-CLI kan via deze app ontgrendelen: voer plaintext pair uit. Plaintext vraagt het je elke keer dat hij ontgrendelt.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "De plaintext-CLI in deze snap kan via deze app ontgrendelen: voer plaintext pair uit. Plaintext vraagt het je elke keer dat hij ontgrendelt. Browsers kunnen een app in een snap niet bereiken, dus de Plaintext-extensie heeft een van de andere Linux-pakketten van Plaintext nodig.",
  "The recovery codes you have now stop working, and the new ones show once.": "De herstelcodes die je nu hebt, werken dan niet meer, en de nieuwe worden één keer getoond.",
  "The security key couldn't be asked.": "De beveiligingssleutel kon niet worden aangesproken.",

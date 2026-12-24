@@ -170,10 +170,16 @@ sealed class SettingsPage
         col.Children.Add(Switch(L("Keep Plaintext in the notification area when its window closes"), s.KeepInTray, on => { s.KeepInTray = on; lockOnClose.IsEnabled = on; }));
         // It means nothing when closing quits, so it follows the switch above.
         col.Children.Add(lockOnClose = Switch(L("Lock when the window closes"), s.LockOnClose, on => s.LockOnClose = on, enabled: s.KeepInTray));
-        col.Children.Add(Muted(L("Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling."), 12));
+        col.Children.Add(Muted(Native.StoreBuild ? L("Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.")
+            : L("Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling."), 12));
 
         col.Children.Add(Label(L("Browsers and the CLI")).Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
-        col.Children.Add(Muted(L("The Plaintext extension in Chrome, Edge or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks."), 12));
+        if (Native.StoreBuild)
+        {
+            col.Children.Add(Muted(L("Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account."), 12));
+            col.Children.Add(Muted(L("The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks."), 12));
+        }
+        else col.Children.Add(Muted(L("The Plaintext extension in Chrome, Edge or Firefox can fill from your vaults through this app, and the plaintext CLI can unlock through it. Pair the extension in its settings, or run plaintext pair. Plaintext asks you each time one of them unlocks."), 12));
         var clients = MainWindow.Instance.Pipe.Clients;
         foreach (var p in clients.Paired)
             col.Children.Add(Spread(Col(0, T(p.Name, 15), Muted(Lf("Paired {date}", ("date", Text.Day((ulong)p.Added))), 12)).Also(c => c.VerticalAlignment = VerticalAlignment.Center),

@@ -622,6 +622,7 @@
 "Occupation": "อาชีพ",
 "Off": "ปิดอยู่",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในพื้นที่แจ้งเตือนจนกว่าจะถึงเวลาไม่มีการใช้งานหรือ Windows ล็อก เบราว์เซอร์ของคุณจึงป้อนข้อมูลต่อได้",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "หากปิดไว้ Plaintext จะปลดล็อกอยู่ในพื้นที่แจ้งเตือนจนกว่าจะถึงเวลาไม่มีการใช้งานหรือ Windows ล็อก",
 "Oldest version kept": "เวอร์ชันเก่าสุดที่เก็บไว้",
 "On": "เปิด",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "บนโทรศัพท์หรือแท็บเล็ตที่ลงชื่อเข้าใช้บัญชีนี้อยู่ ให้เปิด “การตั้งค่า” เลือกบัญชี แล้วเลือก “เพิ่มอุปกรณ์” → “สแกนรหัสบนอุปกรณ์ใหม่” รหัสผ่านของคุณจะอยู่ที่นี่ คุณจะพิมพ์รหัสผ่านในขั้นต่อไป",
@@ -713,6 +714,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext บันทึกการตั้งค่าไม่ได้ ตรวจสอบว่าดิสก์มีพื้นที่ว่าง แล้วลองอีกครั้ง",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext เริ่มทำงานไม่ได้: {error}\n\nหากเครื่องมือสำรองข้อมูล ซิงค์ หรือป้องกันไวรัสกำลังใช้ไฟล์ของ Plaintext ใน {folder} ให้รอสักครู่แล้วเริ่ม Plaintext อีกครั้ง",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext บันทึกข้อมูลเข้าสู่ระบบของบัญชีนี้ในตู้นิรภัยบัญชีไม่ได้ บันทึกชุดฉุกเฉินตามปกติ แล้วค่อยเพิ่มข้อมูลเข้าสู่ระบบเองภายหลัง",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext จาก Microsoft Store ไม่เชื่อมต่อกับส่วนขยายเบราว์เซอร์ ส่วนขยายทำงานได้ด้วยตัวเอง ลงชื่อเข้าใช้ในส่วนขยายด้วยบัญชีเดียวกัน",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext นำเข้า {n} รายการก่อนที่จะล็อก"
 },
@@ -995,6 +997,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "ยังไม่ได้บันทึกรหัสกู้คืนใหม่ของ {name} เปิด “การตั้งค่า” → {username} เพื่อดูรหัส",
 "The numbers match": "ตัวเลขตรงกัน",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "หน้าที่เปิดลิงก์ที่แชร์ หากคุณโฮสต์สำเนาของคุณเอง ให้ใส่ที่อยู่ไว้ที่นี่ อย่าโฮสต์หน้านี้บนเซิร์ฟเวอร์ตู้นิรภัยของคุณเด็ดขาด",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI ปลดล็อกผ่านแอปนี้ได้ ให้รัน plaintext pair แล้ว Plaintext จะถามคุณทุกครั้งที่ปลดล็อก",
 "The recovery codes you have now stop working, and the new ones show once.": "รหัสกู้คืนที่คุณมีอยู่ตอนนี้จะใช้ไม่ได้ และรหัสใหม่จะแสดงเพียงครั้งเดียว",
 "The security key didn't say which of its logins answered. Try again.": "คีย์ความปลอดภัยไม่ได้ระบุว่าข้อมูลรับรองใดของคีย์ที่ตอบกลับ ลองอีกครั้ง",
 "The security key didn't work. Try again, or try another key.": "คีย์ความปลอดภัยใช้งานไม่ได้ ลองอีกครั้ง หรือลองคีย์ความปลอดภัยอื่น",

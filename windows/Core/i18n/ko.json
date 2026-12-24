@@ -622,6 +622,7 @@
 "Occupation": "직업",
 "Off": "꺼짐",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "끄면 잠금 대기 시간이 지나거나 Windows가 잠길 때까지 Plaintext가 알림 영역에서 잠금 해제된 상태로 남아, 브라우저가 계속 채울 수 있어요.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "끄면 잠금 대기 시간이 지나거나 Windows가 잠길 때까지 Plaintext가 알림 영역에서 잠금 해제된 상태로 남아요.",
 "Oldest version kept": "남아 있는 가장 오래된 버전",
 "On": "켬",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "이 계정에 로그인된 휴대폰이나 태블릿에서 설정을 열고 계정을 고른 다음 기기 추가 → 새 기기의 코드 스캔을 선택하세요. 비밀번호는 여기 남아 있어요. 다음 단계에서 입력하게 돼요.",
@@ -713,6 +714,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext 설정을 저장하지 못했어요. 디스크에 여유 공간이 있는지 확인한 다음 다시 시도하세요.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext를 시작하지 못했어요: {error}\n\n백업, 동기화 또는 백신 프로그램이 {folder}에 있는 Plaintext 파일을 사용 중이라면 잠시 기다린 후 Plaintext를 다시 시작하세요.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext가 이 계정의 로그인 정보를 계정 보관함에 저장하지 못했어요. 키트는 평소처럼 저장하세요. 로그인 정보는 나중에 직접 추가할 수 있어요.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store에서 설치한 Plaintext는 브라우저 확장 프로그램에 연결되지 않아요. 확장 프로그램은 따로 작동해요. 확장 프로그램에서 같은 계정으로 로그인하세요.",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext가 잠기기 전에 항목 {n}개를 가져왔어요."
 },
@@ -995,6 +997,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "{name}의 새 복구 코드가 아직 저장되지 않았어요. 설정 → {username}을(를) 열어 확인하세요.",
 "The numbers match": "숫자가 일치해요",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "공유 링크를 여는 페이지예요. 직접 사본을 호스팅한다면 여기에 주소를 넣으세요. 보관함 서버에는 절대 호스팅하지 마세요.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI는 이 앱을 통해 잠금 해제할 수 있어요. plaintext pair를 실행하세요. 잠금 해제할 때마다 Plaintext가 확인을 요청해요.",
 "The recovery codes you have now stop working, and the new ones show once.": "지금 가진 복구 코드는 더 이상 작동하지 않고, 새 코드는 한 번만 표시돼요.",
 "The security key didn't say which of its logins answered. Try again.": "보안 키가 어떤 로그인 정보로 응답했는지 알려 주지 않았어요. 다시 시도하세요.",
 "The security key didn't work. Try again, or try another key.": "보안 키가 작동하지 않았어요. 다시 시도하거나 다른 보안 키를 사용해 보세요.",

@@ -22,7 +22,8 @@
          Chrome, Edge and Firefox look; and the list of programs Windows sends no crash reports for (App.xaml.cs calls
          WerAddExcludedApplication), which would do nothing in a copy of its own. Windows 11 goes by these lists and
          keeps every other new AppData file and HKCU write inside the package, so a new place others must see goes here
-         too. Windows 10 doesn't know them and has only the desktop6 switches, which let every write out. -->
+         too. Windows 10 doesn't know them and has only the desktop6 switches, which let every write out. The Microsoft Store refuses the capability these need, so store/manifest.ps1 takes
+         them out of its package. -->
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
     <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
     <virtualization:FileSystemWriteVirtualization>

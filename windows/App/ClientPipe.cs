@@ -42,7 +42,7 @@ sealed class ClientPipe : IClientPrompts
     public static ClientPipe Start(MainWindow window)
     {
         var pipe = new ClientPipe(window);
-        try { Register(); }
+        try { if (!Native.StoreBuild) Register(); }
         catch (Exception) { /* a locked file or a policy-locked key: the extension then just doesn't find the host */ }
         _ = Task.Run(() => Serve($"{HostName}-{WindowsIdentity.GetCurrent().User!.Value}", pipe.Talk));
         return pipe;
@@ -270,6 +270,7 @@ sealed class ClientPipe : IClientPrompts
     /// <summary>
     /// The host and its two manifests in %LOCALAPPDATA%\Plaintext\native, where every browser may run it (an MSIX's own
     /// folder may not be), and the browsers' registry keys for this user pointing at them. Written only when they'd change.
+    /// Not in the Store build, whose keys no browser would see.
     /// </summary>
     static void Register()
     {

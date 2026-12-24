@@ -8,7 +8,7 @@ Plaintext; giriş bilgilerinizi, geçiş anahtarlarınızı, notlarınızı ve d
 
 Windows uygulaması kasalarınızı ve içlerindeki her şeyi barındırır. Öğeleri arayıp düzenleyebilir, güçlü parolalar oluşturabilir, tek kullanımlık kodlarınızı saklayabilir, dosya ekleyebilir, bir kasayı ailenizle ya da bir ekiple paylaşabilir ve tek bir öğeyi hesap gerektirmeyen bir bağlantıyla birine gönderebilirsiniz. Watchtower zayıf, tekrar kullanılan ve sızdırılmış parolaları size gösterir.
 
-Kilidi parolanızla ya da Windows Hello ile açarsınız ve bilgisayarınızın başından ayrıldığınızda Plaintext kendini yeniden kilitler. Plaintext tarayıcı uzantısı kilidi uygulama üzerinden açabilir; böylece tarayıcının parolanıza hiçbir zaman ihtiyacı olmaz.
+Kilidi parolanızla ya da Windows Hello ile açarsınız ve bilgisayarınızın başından ayrıldığınızda Plaintext kendini yeniden kilitler.
 
 Hesabınız bir parola ve cihazlarınızdan hiçbir zaman çıkmayan bir gizli anahtarla başlar. Bu da kasalarınızı sizden başka kimsenin, sunucuyu çalıştıran kişilerin bile açamayacağı anlamına gelir. Aynı hesap diğer tüm Plaintext uygulamalarında, web uygulamasında ve komut satırında da çalışır.
 

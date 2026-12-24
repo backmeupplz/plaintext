@@ -664,6 +664,7 @@
 "Occupation": "Род занятий",
 "Off": "Отключен",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Если выключено, Plaintext остается разблокированным в области уведомлений до истечения времени бездействия или блокировки Windows, поэтому браузер продолжает заполнять данные.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Если выключено, Plaintext остается разблокированным в области уведомлений до истечения времени бездействия или блокировки Windows.",
 "Oldest version kept": "Самая ранняя сохраненная версия",
 "On": "Включен",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "На телефоне или планшете, где выполнен вход в этот аккаунт, откройте «Настройки», выберите аккаунт, затем «Добавить устройство» → «Отсканировать код на новом устройстве». Пароль остается здесь: вы введете его следующим шагом.",
@@ -758,6 +759,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext не удалось сохранить настройки. Проверьте, есть ли на диске свободное место, и повторите попытку.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Не удалось запустить Plaintext: {error}\n\nЕсли программа резервного копирования, синхронизации или антивирус использует файлы Plaintext в {folder}, подождите немного и снова запустите Plaintext.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext не удалось сохранить логин этого аккаунта в сейфе аккаунта. Сохраните набор как обычно, а логин можно добавить вручную позже.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext из Microsoft Store не подключается к расширению для браузера. Расширение работает само по себе: войдите в нем в тот же аккаунт.",
 "Plaintext imported {n} items before it locked.": {
 "few": "До блокировки Plaintext импортировал {n} записи.",
 "many": "До блокировки Plaintext импортировал {n} записей.",
@@ -1058,6 +1060,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Новые коды восстановления для {name} еще не сохранены. Откройте «Настройки» → {username}, чтобы их увидеть.",
 "The numbers match": "Числа совпадают",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Страница, которая открывает ссылки для доступа. Если вы размещаете собственную копию, укажите здесь ее адрес; никогда не размещайте ее на сервере сейфов.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext может выполнять разблокировку через это приложение: выполните plaintext pair. Plaintext будет спрашивать вас при каждой разблокировке.",
 "The recovery codes you have now stop working, and the new ones show once.": "Текущие коды восстановления перестанут работать, а новые будут показаны один раз.",
 "The security key didn't say which of its logins answered. Try again.": "Ключ безопасности не сообщил, какой из его логинов ответил. Повторите попытку.",
 "The security key didn't work. Try again, or try another key.": "Ключ безопасности не сработал. Повторите попытку или попробуйте другой ключ безопасности.",

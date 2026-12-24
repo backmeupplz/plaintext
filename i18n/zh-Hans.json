@@ -1104,6 +1104,7 @@
  "Off": "已关闭",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "此项关闭时，Plaintext 会在菜单栏中保持解锁，直到达到闲置时间或锁屏，因此你的浏览器可以继续填充。",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "此项关闭时，Plaintext 会在通知区域中保持解锁，直到达到闲置时间或 Windows 锁定，因此你的浏览器可以继续填充。",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "此项关闭时，Plaintext 会在通知区域中保持解锁，直到达到闲置时间或 Windows 锁定。",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "此项关闭时，Plaintext 会在托盘中保持解锁，直到达到闲置时间或锁屏，因此快速访问打开时不会显示提示。",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "此项关闭时，Plaintext 会在托盘中保持解锁，直到达到闲置时间或锁屏，因此你的浏览器可以继续填充。",
  "Offer your logins in login fields": "在登录字段中提供你的登录信息",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext 会从这台电脑上 Plaintext 应用的保险库中填充，此浏览器解锁前，应用会先征求你的同意。浏览器中不会保存任何密码或密钥。",
  "Plaintext fills logins, cards and identities.": "Plaintext 可以填充登录信息、支付卡和身份信息。",
  "Plaintext fills only web pages (http and https).": "Plaintext 只能填充网页（http 和 https）。",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "来自 Microsoft Store 的 Plaintext 不会连接到浏览器扩展。扩展可以独立使用：请在扩展中用同一账户登录。",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext 会向应用和浏览器提供你的通行密钥。要关闭此功能，请在系统设置中查找“密码、通行密钥和账号”。",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintext 在锁定前已导入 {n} 个项目。"
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "页面在 Plaintext 填充前发生了变化。请重试。",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "用于打开共享链接的页面。如果你自行托管一份副本，请在这里填写它的地址；切勿将它托管在你的保险库服务器上。",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "{name} 的密码在 Plaintext 锁定前刚刚更改。请用新密码解锁。",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI 可以通过此应用解锁：运行 plaintext pair。每次解锁时 Plaintext 都会询问你。",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "此 snap 中的 plaintext CLI 可以通过此应用解锁：运行 plaintext pair。每次解锁时 Plaintext 都会询问你。浏览器无法访问 snap 内的应用，因此 Plaintext 扩展需要 Plaintext 的其他某个 Linux 软件包。",
  "The recovery codes you have now stop working, and the new ones show once.": "你现有的恢复码将失效，新的恢复码只显示一次。",
  "The security key couldn't be asked.": "无法向安全密钥发出请求。",

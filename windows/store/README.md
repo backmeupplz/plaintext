@@ -22,16 +22,44 @@ The package is built on a Windows PC as windows/README.md describes:
     powershell -ExecutionPolicy Bypass -File windows\build.ps1 -StoreName BorodutchLabs.PlaintextPasswords -StorePublisher "CN=0309E2C7-78C9-4669-A1C6-F6B3ADA0E3EA" -StorePublisherName "Borodutch Labs" -StoreDisplayName "Plaintext Passwords"
 
 That writes `windows/dist/plaintext-windows-x64-store.msix`, unsigned, as version `<Plaintext.csproj Version>.0`.
-Each submission needs a higher version than the last, so the Store follows the releases. A release's app folder can
-also be packed as it is: unzip `plaintext-windows-<version>.zip`, set those four values and the version in its
-AppxManifest.xml, and run the SDK's `makeappx pack /h SHA256 /d <folder> /p <file>.msix`. That is how Submission 1, the
-first, was made from the 0.1.11 zip. Certification refused it on 2026-12-23 for one reason, policy 10.6.3: the
-`unvirtualizedResources` capability. It was sent again that day with 0.1.13 and a new justification (below). The manifest
-in the 0.1.13 zip still has the old switches only, so the package got the virtualization elements of
-`App/AppxManifest.xml` as well.
+Each submission needs a higher version than the last, so the Store follows the releases. A release (0.1.17 or later:
+the app has to know this build) can also be repacked as it is: unzip `plaintext-windows-<version>.zip`, run the script
+`build.ps1` uses on its folder, and pack that with the SDK's `makeappx`:
 
-The Store build has an identity of its own, so it is a different app from the test MSIX signed with `CN=Plaintext`.
-Both keep their data in the same `%LOCALAPPDATA%\Plaintext`, which the manifest leaves unvirtualized.
+    powershell -ExecutionPolicy Bypass -File windows\store\manifest.ps1 Plaintext BorodutchLabs.PlaintextPasswords "CN=0309E2C7-78C9-4669-A1C6-F6B3ADA0E3EA" "Borodutch Labs" "Plaintext Passwords"
+    makeappx pack /h SHA256 /d Plaintext /p plaintext-store.msix
+
+`manifest.ps1` sets the identity, names and version, and takes out the `unvirtualizedResources` capability and the
+virtualization elements that come with it.
+
+## What the Store build can't do
+
+Microsoft refused `unvirtualizedResources` under policy 10.6.3 twice: Submission 1 (0.1.11) on 2026-12-23, and 0.1.13
+with narrower lists and a longer justification on 2026-12-24 ("You may want to remove the restricted capability and
+resubmit"). So the Store build goes without it, and Windows keeps what it writes to HKCU and AppData inside its
+package. The app knows it's this build by its own manifest (`Native.StoreBuild`). The test MSIX and the portable zip
+keep the capability and work as before.
+
+- **It doesn't connect to the browser extension.** Chrome, Edge and Firefox find a native-messaging host only in the
+  real HKCU. The app registers none, Settings → Browsers and the CLI says so, and Getting started has no browser step.
+  The extension works on its own, signed in to the same account. The CLI still pairs, since it talks to the app's pipe.
+- **Its data goes when it's uninstalled**, Secret Keys included, so signing in again takes the Emergency Kit or another
+  device. It's in `%LOCALAPPDATA%\Packages\BorodutchLabs.PlaintextPasswords_w7hmb7z1pensp\LocalCache\Plaintext` (not in
+  LocalState, which Windows backs up to the cloud), so it isn't shared with the portable zip or the test MSIX.
+  Updates keep it.
+- **Crash reports** can't be turned off through WER's list in HKCU, so the app sets its error mode
+  (`SEM_NOGPFAULTERRORBOX`) every two seconds, as something that starts with it sets it back once. On Windows 11
+  (26300) an unlocked app then left no report and no dump after unhandled exceptions, access violations, stack
+  overflow, heap corruption, `abort` and `Environment.FailFast`, where each left both without it. What stays
+  uncovered: a crash in the seconds before the mode is set, mostly right after starting, is still reported, with the
+  threads' stacks (`WerSetFlags` asks for no heap); the .NET runtime may still write an exception's type, message and
+  stack trace to the Application event log; and nothing here stops a dump someone takes on purpose (Task Manager, a
+  debugger).
+
+Checked with an installed, signed package of this build under a test identity on 2026-12-24: opening attachments in
+Notepad and Photos and their deletion on lock, saving an attachment, the kit's PDF and an export, an update that kept
+the account, Quick Access, Auto-Type, the notification-area icon, a `plaintext://` link, `plaintext pair`, the SSH
+agent, and adding Plaintext to Windows' passkey providers and Windows starting it as one.
 
 ## Listing
 
@@ -70,23 +98,11 @@ payments without the Store's commerce system.
 
 ## Submission options
 
-- **Restricted capabilities:** each needs its own justification of at most 500 characters.
-  - `runFullTrust`: "Plaintext Passwords is a WinUI 3 desktop password manager packaged as MSIX, so it runs full trust like
-    other packaged desktop apps. It registers a native-messaging host so the Plaintext browser extension in Chrome,
-    Edge and Firefox can unlock through it, shares its data folder with the portable build, types passwords into
-    other apps with Auto-Type, and shows a notification-area icon with a global shortcut for Quick Access."
-  - `unvirtualizedResources`: "On Windows 11 this package unvirtualizes only one folder and four HKCU keys, not
-    all of AppData and HKCU. Without admin rights an app can register with Chrome, Edge and Firefox only in
-    HKCU\Software\...\NativeMessagingHosts\com.borodutch.plaintext. Virtualized, browsers can't see it and can't
-    pair with the app. %LOCALAPPDATA%\Plaintext holds the host they run and the encrypted vaults. The 4th key stops our
-    crash reports, which can hold passwords. Contact: support@borodutch.com, getplaintext.org"
-
-    Checked on Windows 11 on 2026-12-23: with virtualization left on, such keys can't be seen outside the package,
-    and with the lists only the listed keys and folder can. If Microsoft refuses again, the way left is a Store build without the
-    capability and without the virtualization elements in the manifest. That one can't pair with browsers, needs
-    another way to keep its memory out of crash reports, and keeps its data in the package: not shared with the portable
-    zip, and deleted with the app, vaults and Secret Keys included. Check there too that other apps can still open
-    attachments (`Plaintext\open`).
+- **Restricted capabilities:** one is left, with a justification of at most 500 characters.
+  - `runFullTrust`: "Plaintext Passwords is a WinUI 3 desktop password manager packaged as MSIX, so it runs full
+    trust like other packaged desktop apps. It types passwords into other apps with Auto-Type at the user's request,
+    shows a notification-area icon with a global shortcut for Quick Access, answers its own command-line tool and
+    ssh over named pipes, and is a Windows passkey provider through a COM server. It needs no administrator rights."
 - **Device capabilities:** webcam, to scan the Emergency Kit's QR code or another device's when signing in, and
   location, to list the items saved near the person (Nearby) and to save where they are on an item. The position is
   asked for only while either is used, is compared with the items on the PC, and leaves the PC only inside an item the person puts it in and
@@ -96,5 +112,5 @@ payments without the Store's commerce system.
   then Not now on the Windows Hello prompt) and three credentials, Username, Secret Key and Password. They are the
   extension's reviewer account, `extreview` (extension/store/README.md says where its details are kept), whose trial
   ends on 2026-12-23; after that it can still sign in and show its items, but can't save. The notes tell testers to
-  create an account of their own for that. Since the second submission they also explain `unvirtualizedResources` at
-  length (the field takes 6,000 characters): what is listed, why, and how to see it with `reg query`.
+  create an account of their own for that. The notes must not explain
+  `unvirtualizedResources` any more, as they did for the second submission: the package has no such capability.

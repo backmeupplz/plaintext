@@ -8,7 +8,7 @@ Plaintext is an open-source password manager that keeps your logins, passkeys, n
 
 The Windows app holds your vaults and everything in them. You can search and edit items, generate strong passwords, keep one-time codes, attach files, share a vault with family or a team, and send a single item to someone through a link that needs no account. Watchtower points out weak, reused and exposed passwords.
 
-You unlock with your password or with Windows Hello, and Plaintext locks itself again when you step away. The Plaintext browser extension can unlock through the app, so the browser never needs your password.
+You unlock with your password or with Windows Hello, and Plaintext locks itself again when you step away.
 
 Your account starts with a password and a Secret Key that never leaves your devices, which means nobody but you can open your vaults, not even the people who run the server. The same account works in every other Plaintext app, in the web app and from the command line.
 

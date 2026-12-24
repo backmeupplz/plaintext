@@ -636,6 +636,7 @@
 "Occupation": "Beroep",
 "Off": "Uit",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of Windows wordt vergrendeld, zodat je browser blijft invullen.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Staat dit uit, dan blijft Plaintext ontgrendeld in het systeemvak tot de inactiviteitstijd verstrijkt of Windows wordt vergrendeld.",
 "Oldest version kept": "Oudste bewaarde versie",
 "On": "Aan",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Open op een telefoon of tablet die op dit account is ingelogd Instellingen, kies het account en dan Apparaat toevoegen → Code op het nieuwe apparaat scannen. Je wachtwoord blijft hier: dat typ je hierna.",
@@ -728,6 +729,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext kon de instellingen niet opslaan. Controleer of er vrije ruimte op de schijf is en probeer het opnieuw.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext kon niet starten: {error}\n\nAls een back-up-, synchronisatie- of antivirusprogramma de bestanden van Plaintext in {folder} gebruikt, wacht dan even en start Plaintext opnieuw.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext kon geen login voor dit account opslaan in je accountkluis. Bewaar de kit zoals gewoonlijk; je kunt de login later zelf toevoegen.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext uit de Microsoft Store maakt geen verbinding met de browserextensie. De extensie werkt op zichzelf: log daar in met hetzelfde account.",
 "Plaintext imported {n} items before it locked.": {
 "one": "Plaintext heeft {n} item geïmporteerd voordat het werd vergrendeld.",
 "other": "Plaintext heeft {n} items geïmporteerd voordat het werd vergrendeld."
@@ -1016,6 +1018,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "De nieuwe herstelcodes voor {name} zijn nog niet bewaard. Open Instellingen → {username} om ze te zien.",
 "The numbers match": "De cijfers komen overeen",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "De pagina die gedeelde links opent. Host je je eigen kopie, vul dan hier het adres ervan in; host hem nooit op je kluisserver.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "De plaintext-CLI kan via deze app ontgrendelen: voer plaintext pair uit. Plaintext vraagt het je elke keer dat hij ontgrendelt.",
 "The recovery codes you have now stop working, and the new ones show once.": "De herstelcodes die je nu hebt, werken dan niet meer, en de nieuwe worden één keer getoond.",
 "The security key didn't say which of its logins answered. Try again.": "De beveiligingssleutel gaf niet aan welke van zijn logins antwoordde. Probeer het opnieuw.",
 "The security key didn't work. Try again, or try another key.": "De beveiligingssleutel werkte niet. Probeer het opnieuw, of probeer een andere beveiligingssleutel.",

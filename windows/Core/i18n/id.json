@@ -622,6 +622,7 @@
 "Occupation": "Pekerjaan",
 "Off": "Nonaktif",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Jika nonaktif, Plaintext tetap tidak terkunci di area pemberitahuan sampai batas waktu tidak dipakai atau Windows terkunci, jadi browser Anda tetap dapat mengisi.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Jika nonaktif, Plaintext tetap tidak terkunci di area pemberitahuan sampai batas waktu tidak dipakai atau Windows terkunci.",
 "Oldest version kept": "Versi tertua yang disimpan",
 "On": "Aktif",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Di ponsel atau tablet yang sudah masuk ke akun ini, buka Pengaturan, pilih akunnya, lalu Tambahkan perangkat → Pindai kode di perangkat baru. Kata sandi Anda tetap di sini: Anda akan mengetiknya berikutnya.",
@@ -713,6 +714,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext tidak dapat menyimpan pengaturannya. Pastikan disk masih memiliki ruang kosong, lalu coba lagi.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Plaintext tidak dapat dimulai: {error}\n\nJika alat pencadangan, sinkronisasi, atau antivirus sedang memakai file Plaintext di {folder}, tunggu sebentar lalu jalankan Plaintext lagi.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext tidak dapat menyimpan info masuk untuk akun ini di brankas akun Anda. Simpan kit seperti biasa; Anda dapat menambahkan info masuknya sendiri nanti.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext dari Microsoft Store tidak terhubung ke ekstensi browser. Ekstensi itu berfungsi sendiri: masuk di sana dengan akun yang sama.",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext mengimpor {n} item sebelum terkunci."
 },
@@ -995,6 +997,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Kode pemulihan baru untuk {name} belum disimpan. Buka Pengaturan → {username} untuk melihatnya.",
 "The numbers match": "Angkanya cocok",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Halaman yang membuka tautan berbagi. Jika Anda meng-host salinan sendiri, masukkan alamatnya di sini; jangan pernah meng-host-nya di server brankas Anda.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext dapat membuka kunci melalui aplikasi ini: jalankan plaintext pair. Plaintext bertanya kepada Anda setiap kali membuka kunci.",
 "The recovery codes you have now stop working, and the new ones show once.": "Kode pemulihan yang Anda miliki sekarang tidak akan berfungsi lagi, dan kode baru hanya ditampilkan sekali.",
 "The security key didn't say which of its logins answered. Try again.": "Kunci keamanan tidak memberi tahu kredensial mana yang menjawab. Coba lagi.",
 "The security key didn't work. Try again, or try another key.": "Kunci keamanan tidak berhasil. Coba lagi, atau coba kunci keamanan lain.",

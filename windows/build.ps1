@@ -9,8 +9,8 @@
 # -StoreName packs windows/dist/plaintext-windows-x64-store.msix for the Microsoft Store instead: unsigned, since the
 # Store signs it, with the package identity Partner Center shows for the reserved name (Product identity:
 # Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName) and the reserved name as
-# its DisplayName, as version
-# <csproj Version>.0, since the Store wants the last number 0. windows/store/README.md has the listing.
+# its DisplayName, as version <csproj Version>.0, since the Store wants the last number 0. windows/store/manifest.ps1
+# writes that manifest, without what lets the other builds write outside their package. windows/store/README.md has the listing.
 # Needs the .NET 10 SDK (dotnet-install.ps1 installs it without admin rights). Nothing else: no Visual Studio.
 param([switch]$Screenshots, [ValidateRange(1, 65535)][int]$Msix, [string]$StoreName, [string]$StorePublisher, [string]$StorePublisherName, [string]$StoreDisplayName)
 $ErrorActionPreference = 'Stop'
@@ -60,13 +60,8 @@ if ($Msix -or $StoreName) {
     $m = "$out\AppxManifest.xml"
     $xml = [xml](Get-Content -Raw $m)
     $xml.Package.Identity.Version = $version
-    if ($StoreName) {
-        $xml.Package.Identity.Name = $StoreName
-        $xml.Package.Identity.Publisher = $StorePublisher
-        $xml.Package.Properties.PublisherDisplayName = $StorePublisherName
-        $xml.Package.Properties.DisplayName = $StoreDisplayName # Partner Center refuses a name that isn't reserved
-    }
     $xml.Save($m)
+    if ($StoreName) { & "$root\store\manifest.ps1" $out $StoreName $StorePublisher $StorePublisherName $StoreDisplayName }
 }
 if ($StoreName) {
     $tools = Get-SdkTools

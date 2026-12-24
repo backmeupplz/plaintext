@@ -692,6 +692,7 @@
 "Occupation": "المهنة",
 "Off": "متوقف",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "عند إيقافه، يبقى قفل Plaintext مفتوحًا في منطقة الإعلامات حتى انقضاء مدة الخمول أو قفل Windows، فيواصل متصفحك الملء.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "عند إيقافه، يبقى قفل Plaintext مفتوحًا في منطقة الإعلامات حتى انقضاء مدة الخمول أو قفل Windows.",
 "Oldest version kept": "أقدم نسخة محفوظة",
 "On": "تشغيل",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "على هاتف أو جهاز لوحي مسجَّل الدخول إلى هذا الحساب، افتح الإعدادات، واختر الحساب، ثم إضافة جهاز ← مسح رمز على الجهاز الجديد. تبقى كلمة مرورك هنا: ستكتبها في الخطوة التالية.",
@@ -788,6 +789,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "تعذّر على Plaintext حفظ إعداداته. تأكّد من وجود مساحة فارغة على القرص، ثم حاول مرة أخرى.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "تعذّر تشغيل Plaintext: {error}\n\nإن كانت أداة نسخ احتياطي أو مزامنة أو مكافحة فيروسات تستخدم ملفات Plaintext في {folder}، فانتظر لحظة ثم شغّل Plaintext مجددًا.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "تعذّر على Plaintext حفظ بيانات تسجيل دخول لهذا الحساب في خزنة الحساب. احفظ المجموعة كالمعتاد؛ ويمكنك إضافة بيانات تسجيل الدخول بنفسك لاحقًا.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "لا يتصل Plaintext من Microsoft Store بإضافة المتصفح. تعمل الإضافة بمفردها: سجّل الدخول فيها بالحساب نفسه.",
 "Plaintext imported {n} items before it locked.": {
 "few": "استورد Plaintext {n} عناصر قبل أن يُقفل.",
 "many": "استورد Plaintext {n} عنصرًا قبل أن يُقفل.",
@@ -1100,6 +1102,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "لم تُحفظ رموز الاسترداد الجديدة لـ {name} بعد. افتح الإعدادات ← {username} لعرضها.",
 "The numbers match": "الأرقام متطابقة",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "الصفحة التي تفتح الروابط المشتركة. إن كنت تستضيف نسختك الخاصة منها، فضع عنوانها هنا؛ ولا تستضفها أبدًا على خادم خزناتك.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "تستطيع واجهة سطر الأوامر plaintext فتح القفل عبر هذا التطبيق: شغّل plaintext pair. سيسألك Plaintext في كل مرة يُفتح فيها القفل.",
 "The recovery codes you have now stop working, and the new ones show once.": "ستتوقف رموز الاسترداد الحالية عن العمل، وستظهر الرموز الجديدة مرة واحدة فقط.",
 "The security key didn't say which of its logins answered. Try again.": "لم يذكر مفتاح الأمان أيّ بيانات اعتماد فيه هي التي ردّت. حاول مرة أخرى.",
 "The security key didn't work. Try again, or try another key.": "لم يعمل مفتاح الأمان. حاول مرة أخرى، أو جرّب مفتاح أمان آخر.",

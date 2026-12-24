@@ -1125,6 +1125,7 @@
  "Off": "Desativado",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Se estiver desativado, o Plaintext fica desbloqueado na barra de menus até ao tempo de inatividade ou a um bloqueio do ecrã, por isso o seu navegador continua a preencher.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou até o Windows bloquear, por isso o seu navegador continua a preencher.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou até o Windows bloquear.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou a um bloqueio do ecrã, por isso o Acesso rápido abre sem pedir nada.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Se estiver desativado, o Plaintext fica desbloqueado na área de notificação até ao tempo de inatividade ou a um bloqueio do ecrã, por isso o seu navegador continua a preencher.",
  "Offer your logins in login fields": "Sugerir as suas credenciais nos campos de início de sessão",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "O Plaintext preenche a partir dos cofres da aplicação Plaintext neste computador, que lhe pergunta antes de este navegador desbloquear. Nenhuma palavra-passe ou chave fica guardada no navegador.",
  "Plaintext fills logins, cards and identities.": "O Plaintext preenche credenciais, cartões e identidades.",
  "Plaintext fills only web pages (http and https).": "O Plaintext só preenche páginas web (http e https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "O Plaintext da Microsoft Store não se liga à extensão do navegador. A extensão funciona sozinha: inicie sessão nela com a mesma conta.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "O Plaintext fornece as suas chaves de acesso a aplicações e navegadores. Para o desativar, procure Palavras-passe, chaves de acesso e contas nas definições do sistema.",
  "Plaintext imported {n} items before it locked.": {
   "one": "O Plaintext importou {n} item antes de bloquear.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "A página mudou antes de o Plaintext a conseguir preencher. Tente novamente.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "A página que abre as ligações partilhadas. Se alojar a sua própria cópia, introduza aqui o endereço; nunca a aloje no servidor dos seus cofres.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "A palavra-passe de {name} foi alterada mesmo antes de o Plaintext bloquear. Desbloqueie com a nova.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "A CLI plaintext pode desbloquear através desta aplicação: execute plaintext pair. O Plaintext pede-lhe confirmação sempre que desbloqueia.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "A CLI plaintext deste snap pode desbloquear através desta aplicação: execute plaintext pair. O Plaintext pede-lhe confirmação sempre que desbloqueia. Os navegadores não conseguem aceder a uma aplicação dentro de um snap, por isso a extensão do Plaintext precisa de um dos outros pacotes Linux do Plaintext.",
  "The recovery codes you have now stop working, and the new ones show once.": "Os códigos de recuperação que tem agora deixam de funcionar, e os novos são mostrados uma única vez.",
  "The security key couldn't be asked.": "Não foi possível consultar a chave de segurança.",

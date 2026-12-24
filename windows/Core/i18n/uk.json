@@ -664,6 +664,7 @@
 "Occupation": "Професія",
 "Off": "Вимкнено",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Якщо вимкнено, Plaintext залишається розблокованим в області сповіщень до завершення часу бездіяльності або блокування Windows, тож браузер і далі заповнює дані.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Якщо вимкнено, Plaintext залишається розблокованим в області сповіщень до завершення часу бездіяльності або блокування Windows.",
 "Oldest version kept": "Найстаріша збережена версія",
 "On": "Увімкнено",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "На телефоні чи планшеті, де виконано вхід у цей обліковий запис, відкрийте Налаштування, виберіть обліковий запис, а потім Додати пристрій → Сканувати код на новому пристрої. Пароль залишається тут: ви введете його далі.",
@@ -758,6 +759,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext не вдалося зберегти налаштування. Перевірте, чи є на диску вільне місце, і спробуйте ще раз.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Не вдалося запустити Plaintext: {error}\n\nЯкщо файли Plaintext у папці {folder} використовує програма для резервного копіювання, синхронізації чи антивірус, зачекайте трохи й знову запустіть Plaintext.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext не вдалося зберегти логін для цього облікового запису в сейфі облікового запису. Збережіть набір як зазвичай, а логін можна додати самостійно пізніше.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext із Microsoft Store не під’єднується до розширення для браузера. Розширення працює саме по собі: увійдіть у ньому в той самий обліковий запис.",
 "Plaintext imported {n} items before it locked.": {
 "few": "Plaintext імпортував {n} записи, перш ніж заблокуватися.",
 "many": "Plaintext імпортував {n} записів, перш ніж заблокуватися.",
@@ -1058,6 +1060,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Нові коди відновлення для {name} ще не збережено. Відкрийте Налаштування → {username}, щоб їх побачити.",
 "The numbers match": "Числа збігаються",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Сторінка, яка відкриває посилання для доступу. Якщо ви розміщуєте власну копію, вкажіть тут її адресу. Ніколи не розміщуйте її на сервері своїх сейфів.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext може розблоковуватися через цей застосунок: виконайте plaintext pair. Plaintext щоразу питатиме вас під час розблокування.",
 "The recovery codes you have now stop working, and the new ones show once.": "Поточні коди відновлення перестануть працювати, а нові буде показано один раз.",
 "The security key didn't say which of its logins answered. Try again.": "Ключ безпеки не повідомив, які з його облікових даних відповіли. Спробуйте ще раз.",
 "The security key didn't work. Try again, or try another key.": "Ключ безпеки не спрацював. Спробуйте ще раз або спробуйте інший ключ безпеки.",

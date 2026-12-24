@@ -8,7 +8,7 @@ Plaintext là trình quản lý mật khẩu mã nguồn mở, giữ thông tin 
 
 Ứng dụng Windows chứa các kho của bạn cùng mọi thứ bên trong. Bạn có thể tìm kiếm và chỉnh sửa các mục, tạo mật khẩu mạnh, lưu mã dùng một lần, đính kèm tệp, chia sẻ kho với gia đình hoặc nhóm, và gửi một mục duy nhất cho ai đó qua một liên kết không cần tài khoản. Watchtower chỉ ra các mật khẩu yếu, mật khẩu dùng lại và mật khẩu bị lộ.
 
-Bạn mở khóa bằng mật khẩu hoặc bằng Windows Hello, và Plaintext tự khóa lại khi bạn rời khỏi máy. Tiện ích mở rộng trình duyệt của Plaintext có thể mở khóa thông qua ứng dụng, nên trình duyệt không bao giờ cần đến mật khẩu của bạn.
+Bạn mở khóa bằng mật khẩu hoặc bằng Windows Hello, và Plaintext tự khóa lại khi bạn rời khỏi máy.
 
 Tài khoản của bạn bắt đầu với một mật khẩu và một khóa bí mật không bao giờ rời khỏi thiết bị của bạn, nghĩa là không ai ngoài bạn có thể mở các kho của bạn, kể cả những người vận hành máy chủ. Cùng một tài khoản đó dùng được trong mọi ứng dụng Plaintext khác, trong ứng dụng web và từ dòng lệnh.
 

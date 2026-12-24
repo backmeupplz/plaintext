@@ -1125,6 +1125,7 @@
  "Off": "Disattivato",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "Se è disattivato, Plaintext resta sbloccato nella barra dei menu fino al tempo di inattività o a un blocco dello schermo, così il browser continua a compilare.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Se è disattivato, Plaintext resta sbloccato nell’area di notifica fino al tempo di inattività o al blocco di Windows, così il browser continua a compilare.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Se è disattivato, Plaintext resta sbloccato nell’area di notifica fino al tempo di inattività o al blocco di Windows.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "Se è disattivato, Plaintext resta sbloccato nell’area di notifica fino al tempo di inattività o a un blocco dello schermo, così Accesso rapido si apre senza richieste.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "Se è disattivato, Plaintext resta sbloccato nell’area di notifica fino al tempo di inattività o a un blocco dello schermo, così il browser continua a compilare.",
  "Offer your logins in login fields": "Proponi i tuoi login nei campi di accesso",
@@ -1335,6 +1336,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext compila dalle casseforti dell’app Plaintext su questo computer, che ti chiede conferma prima che questo browser venga sbloccato. Nel browser non viene conservata nessuna password né chiave.",
  "Plaintext fills logins, cards and identities.": "Plaintext compila login, carte e identità.",
  "Plaintext fills only web pages (http and https).": "Plaintext compila solo pagine web (http e https).",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext dal Microsoft Store non si collega all’estensione del browser. L’estensione funziona da sola: accedi lì con lo stesso account.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext fornisce le tue passkey ad app e browser. Per disattivarlo, cerca Password, passkey e account nelle impostazioni di sistema.",
  "Plaintext imported {n} items before it locked.": {
   "one": "Plaintext ha importato {n} elemento prima di bloccarsi.",
@@ -1962,6 +1964,7 @@
  "The page changed before Plaintext could fill it. Try again.": "La pagina è cambiata prima che Plaintext potesse compilarla. Riprova.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "La pagina che apre i link condivisi. Se ospiti una tua copia, inserisci qui il suo indirizzo; non ospitarla mai sul server delle tue casseforti.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "La password di {name} è cambiata poco prima che Plaintext si bloccasse. Sblocca con quella nuova.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "La CLI plaintext può sbloccare tramite questa app: esegui plaintext pair. Plaintext te lo chiede ogni volta che sblocca.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "La CLI plaintext in questo snap può sbloccare tramite questa app: esegui plaintext pair. Plaintext te lo chiede ogni volta che sblocca. I browser non possono raggiungere un’app dentro uno snap, quindi l’estensione Plaintext ha bisogno di uno degli altri pacchetti Linux di Plaintext.",
  "The recovery codes you have now stop working, and the new ones show once.": "I codici di recupero che hai ora smetteranno di funzionare e quelli nuovi verranno mostrati una sola volta.",
  "The security key couldn't be asked.": "Non è stato possibile interrogare la chiave di sicurezza.",

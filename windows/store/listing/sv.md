@@ -8,7 +8,7 @@ Plaintext är en lösenordshanterare med öppen källkod som förvarar dina inlo
 
 Windows-appen rymmer dina valv och allt som finns i dem. Du kan söka i och redigera objekt, generera starka lösenord, spara engångskoder, bifoga filer, dela ett valv med familjen eller ett team och skicka ett enskilt objekt till någon via en länk som inte kräver något konto. Watchtower pekar ut svaga, återanvända och läckta lösenord.
 
-Du låser upp med ditt lösenord eller med Windows Hello, och Plaintext låser sig självt igen när du går ifrån datorn. Webbläsartillägget för Plaintext kan låsa upp via appen, så webbläsaren behöver aldrig ditt lösenord.
+Du låser upp med ditt lösenord eller med Windows Hello, och Plaintext låser sig självt igen när du går ifrån datorn.
 
 Ditt konto börjar med ett lösenord och en hemlig nyckel som aldrig lämnar dina enheter, vilket betyder att ingen annan än du kan öppna dina valv, inte ens de som driver servern. Samma konto fungerar i alla andra Plaintext-appar, i webbappen och från kommandoraden.
 

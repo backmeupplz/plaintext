@@ -1104,6 +1104,7 @@
  "Off": "꺼짐",
  "Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.": "끄면 잠금 대기 시간이 지나거나 화면이 잠길 때까지 Plaintext가 메뉴 막대에서 잠금 해제된 상태로 남아, 브라우저가 계속 채울 수 있어요.",
  "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "끄면 잠금 대기 시간이 지나거나 Windows가 잠길 때까지 Plaintext가 알림 영역에서 잠금 해제된 상태로 남아, 브라우저가 계속 채울 수 있어요.",
+ "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "끄면 잠금 대기 시간이 지나거나 Windows가 잠길 때까지 Plaintext가 알림 영역에서 잠금 해제된 상태로 남아요.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so Quick Access opens without a prompt.": "끄면 잠금 대기 시간이 지나거나 화면이 잠길 때까지 Plaintext가 트레이에서 잠금 해제된 상태로 남아, 빠른 접근이 확인 없이 열려요.",
  "Off, Plaintext stays unlocked in the tray until the idle time or a screen lock, so your browser keeps filling.": "끄면 잠금 대기 시간이 지나거나 화면이 잠길 때까지 Plaintext가 트레이에서 잠금 해제된 상태로 남아, 브라우저가 계속 채울 수 있어요.",
  "Offer your logins in login fields": "로그인 필드에 로그인 정보 제안",
@@ -1312,6 +1313,7 @@
  "Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.": "Plaintext는 이 컴퓨터의 Plaintext 앱에 있는 보관함에서 채워요. 이 브라우저가 잠금 해제되기 전에 앱이 먼저 물어봐요. 브라우저에는 비밀번호나 키가 보관되지 않아요.",
  "Plaintext fills logins, cards and identities.": "Plaintext는 로그인 정보, 카드, 신원 정보를 채워요.",
  "Plaintext fills only web pages (http and https).": "Plaintext는 웹 페이지(http 및 https)에서만 채워요.",
+ "Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Microsoft Store에서 설치한 Plaintext는 브라우저 확장 프로그램에 연결되지 않아요. 확장 프로그램은 따로 작동해요. 확장 프로그램에서 같은 계정으로 로그인하세요.",
  "Plaintext gives your passkeys to apps and browsers. To turn it off, look for Passwords, passkeys and accounts in the system settings.": "Plaintext가 앱과 브라우저에 패스키를 제공하고 있어요. 끄려면 시스템 설정에서 “비밀번호, 패스키, 계정”을 찾으세요.",
  "Plaintext imported {n} items before it locked.": {
   "other": "Plaintext가 잠기기 전에 항목 {n}개를 가져왔어요."
@@ -1926,6 +1928,7 @@
  "The page changed before Plaintext could fill it. Try again.": "Plaintext가 채우기 전에 페이지가 바뀌었어요. 다시 시도하세요.",
  "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "공유 링크를 여는 페이지예요. 직접 사본을 호스팅한다면 여기에 주소를 넣으세요. 보관함 서버에는 절대 호스팅하지 마세요.",
  "The password for {name} changed just before Plaintext locked. Unlock with the new one.": "Plaintext가 잠기기 직전에 {name}의 비밀번호가 변경되었어요. 새 비밀번호로 잠금 해제하세요.",
+ "The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "plaintext CLI는 이 앱을 통해 잠금 해제할 수 있어요. plaintext pair를 실행하세요. 잠금 해제할 때마다 Plaintext가 확인을 요청해요.",
  "The plaintext CLI in this snap can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks. Browsers can't reach an app inside a snap, so the Plaintext extension needs one of Plaintext's other Linux packages.": "이 snap의 plaintext CLI는 이 앱을 통해 잠금 해제할 수 있어요. plaintext pair를 실행하세요. 잠금 해제할 때마다 Plaintext가 확인을 요청해요. 브라우저는 snap 안의 앱에 접근할 수 없으므로, Plaintext 확장 프로그램을 쓰려면 Plaintext의 다른 Linux 패키지가 필요해요.",
  "The recovery codes you have now stop working, and the new ones show once.": "지금 가진 복구 코드는 더 이상 작동하지 않고, 새 코드는 한 번만 표시돼요.",
  "The security key couldn't be asked.": "보안 키에 요청하지 못했어요.",

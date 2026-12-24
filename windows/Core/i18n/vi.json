@@ -622,6 +622,7 @@
 "Occupation": "Nghề nghiệp",
 "Off": "Đã tắt",
 "Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling.": "Khi tắt, Plaintext vẫn mở khóa trong vùng thông báo cho đến hết thời gian không hoạt động hoặc khi Windows khóa, nên trình duyệt của bạn vẫn tiếp tục điền.",
+"Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.": "Khi tắt, Plaintext vẫn mở khóa trong vùng thông báo cho đến hết thời gian không hoạt động hoặc khi Windows khóa.",
 "Oldest version kept": "Phiên bản cũ nhất được giữ lại",
 "On": "Bật",
 "On a phone or tablet that’s signed in to this account, open Settings, choose the account, then Add a device → Scan a code on the new device. Your password stays here: you’ll type it next.": "Trên điện thoại hoặc máy tính bảng đã đăng nhập tài khoản này, mở Cài đặt, chọn tài khoản, rồi chọn Thêm thiết bị → Quét mã trên thiết bị mới. Mật khẩu vẫn ở đây: bạn sẽ nhập nó ở bước tiếp theo.",
@@ -713,6 +714,7 @@
 "Plaintext couldn't save its settings. Check that the disk has free space, then try again.": "Plaintext không lưu được cài đặt. Hãy kiểm tra xem ổ đĩa còn trống không, rồi thử lại.",
 "Plaintext couldn't start: {error}\n\nIf a backup, sync or antivirus tool is using Plaintext's files in {folder}, wait a moment and start Plaintext again.": "Không thể khởi động Plaintext: {error}\n\nNếu một công cụ sao lưu, đồng bộ hoặc diệt virus đang dùng các tệp của Plaintext trong {folder}, hãy đợi một lát rồi khởi động lại Plaintext.",
 "Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.": "Plaintext không lưu được thông tin đăng nhập của tài khoản này vào kho tài khoản. Hãy lưu bộ khẩn cấp như bình thường; bạn có thể tự thêm thông tin đăng nhập sau.",
+"Plaintext from the Microsoft Store doesn't connect to the browser extension. The extension works on its own: sign in there with the same account.": "Plaintext từ Microsoft Store không kết nối với tiện ích trình duyệt. Tiện ích hoạt động độc lập: hãy đăng nhập ở đó bằng cùng tài khoản.",
 "Plaintext imported {n} items before it locked.": {
 "other": "Plaintext đã nhập {n} mục trước khi bị khóa."
 },
@@ -995,6 +997,7 @@
 "The new recovery codes for {name} haven't been saved yet. Open Settings → {username} to see them.": "Mã khôi phục mới cho {name} chưa được lưu. Hãy mở Cài đặt → {username} để xem.",
 "The numbers match": "Các con số khớp nhau",
 "The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.": "Trang mở các liên kết được chia sẻ. Nếu bạn tự lưu trữ bản sao riêng, hãy nhập địa chỉ của nó ở đây; đừng bao giờ lưu trữ nó trên máy chủ kho của bạn.",
+"The plaintext CLI can unlock through this app: run plaintext pair. Plaintext asks you each time it unlocks.": "CLI plaintext có thể mở khóa qua ứng dụng này: hãy chạy plaintext pair. Plaintext sẽ hỏi bạn mỗi lần CLI mở khóa.",
 "The recovery codes you have now stop working, and the new ones show once.": "Các mã khôi phục bạn đang có sẽ ngừng hoạt động, và mã mới chỉ hiện một lần.",
 "The security key didn't say which of its logins answered. Try again.": "Khóa bảo mật không cho biết thông tin xác thực nào trên khóa đã phản hồi. Hãy thử lại.",
 "The security key didn't work. Try again, or try another key.": "Khóa bảo mật không hoạt động. Hãy thử lại, hoặc thử khóa bảo mật khác.",

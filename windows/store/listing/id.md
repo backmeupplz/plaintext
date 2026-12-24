@@ -8,7 +8,7 @@ Plaintext adalah pengelola kata sandi sumber terbuka yang menyimpan info masuk, 
 
 Aplikasi Windows ini menyimpan brankas Anda beserta seluruh isinya. Anda bisa mencari dan mengedit item, membuat kata sandi yang kuat, menyimpan kode sekali pakai, melampirkan file, berbagi brankas dengan keluarga atau tim, dan mengirim satu item kepada seseorang lewat tautan yang tidak memerlukan akun. Watchtower menunjukkan kata sandi yang lemah, dipakai ulang, dan bocor.
 
-Anda membuka kunci dengan kata sandi atau dengan Windows Hello, dan Plaintext mengunci dirinya lagi saat Anda meninggalkan komputer. Ekstensi browser Plaintext bisa membuka kunci melalui aplikasi ini, sehingga browser tidak pernah membutuhkan kata sandi Anda.
+Anda membuka kunci dengan kata sandi atau dengan Windows Hello, dan Plaintext mengunci dirinya lagi saat Anda meninggalkan komputer.
 
 Akun Anda dimulai dengan kata sandi dan kunci rahasia yang tidak pernah meninggalkan perangkat Anda, artinya tidak ada seorang pun selain Anda yang bisa membuka brankas Anda, bahkan orang yang menjalankan server sekalipun. Akun yang sama bisa dipakai di semua aplikasi Plaintext lainnya, di aplikasi web, dan dari baris perintah.
 
