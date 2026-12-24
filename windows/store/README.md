@@ -22,8 +22,8 @@ The package is built on a Windows PC as windows/README.md describes:
     powershell -ExecutionPolicy Bypass -File windows\build.ps1 -StoreName BorodutchLabs.PlaintextPasswords -StorePublisher "CN=0309E2C7-78C9-4669-A1C6-F6B3ADA0E3EA" -StorePublisherName "Borodutch Labs" -StoreDisplayName "Plaintext Passwords"
 
 That writes `windows/dist/plaintext-windows-x64-store.msix`, unsigned, as version `<Plaintext.csproj Version>.0`.
-Each submission needs a higher version than the last, so the Store follows the releases. A release (0.1.17 or later:
-the app has to know this build) can also be repacked as it is: unzip `plaintext-windows-<version>.zip`, run the script
+Each submission needs a higher version than the last, so the Store follows the releases. A release after 0.1.17
+(the app has to know this build) can also be repacked as it is: unzip `plaintext-windows-<version>.zip`, run the script
 `build.ps1` uses on its folder, and pack that with the SDK's `makeappx`:
 
     powershell -ExecutionPolicy Bypass -File windows\store\manifest.ps1 Plaintext BorodutchLabs.PlaintextPasswords "CN=0309E2C7-78C9-4669-A1C6-F6B3ADA0E3EA" "Borodutch Labs" "Plaintext Passwords"
