@@ -262,14 +262,30 @@ pub fn takes_passkeys(it: &Item) -> bool {
     it.urls.iter().any(|u| site::parts(u).filter(|(_, h, _)| near(&h.to_ascii_lowercase())).and_then(|(_, h, _)| sites.get(&site::site(&h))).is_some_and(|ds| ds.iter().any(|d| site::matches(u, &format!("https://{d}"), false))))
 }
 
+/// A username as its site knows it, in any case. Google takes the part before `@gmail.com` alone, and its sign-up asks
+/// for just that, but names a new passkey by the whole address.
+fn known_as(site: &str, user: &str) -> String {
+    let u = user.trim().to_lowercase();
+    if site == "google.com" && !u.is_empty() && !u.contains('@') { u + "@gmail.com" } else { u }
+}
+
+/// Whether two usernames are one person's at `rp_id`.
+pub fn same_user(rp_id: &str, a: &str, b: &str) -> bool {
+    let s = site::site(rp_id);
+    known_as(&s, a) == known_as(&s, b)
+}
+
 /// Who an item is on which sites, to find the passkey another one has for it: its username on its websites and its
-/// passkeys' sites, and there each passkey's own too.
+/// passkeys' sites, and there each passkey's own too, and nobody, for a login saved with no username.
 pub fn site_users(it: &Item) -> BTreeSet<(String, String)> {
-    let name = |u: &str| u.trim().to_lowercase();
-    let mut out: BTreeSet<_> = web_hosts(it).iter().map(|h| (site::site(h), name(&it.username))).collect();
+    let at = |s: String, u: &str| {
+        let u = known_as(&s, u);
+        (s, u)
+    };
+    let mut out: BTreeSet<_> = web_hosts(it).iter().map(|h| at(site::site(h), &it.username)).collect();
     for p in &it.passkeys {
         let s = site::site(&p.rp_id);
-        out.extend([(s.clone(), name(&p.user_name)), (s, name(&it.username))]);
+        out.extend([at(s.clone(), &p.user_name), at(s.clone(), &it.username), (s, String::new())]);
     }
     out
 }
@@ -688,6 +704,13 @@ mod tests {
         // The passkey in an item of its own, for the same person there; someone else's is no help.
         let own = |user: &str| Item { kind: "login".into(), title: "Passkey".into(), passkeys: vec![passkey("github.com", user)], ..Default::default() };
         assert_eq!((found(&[&a, &own("me")]), found(&[&a, &own("other")])), (0, 1));
+        // A login saved with no username could be anyone's.
+        assert_eq!(found(&[&Item { username: String::new(), ..a.clone() }, &own("other")]), 0);
+        // Google's sign-up asks for the name alone, and its passkeys say the whole address.
+        let g = login("Google", "New.Me", "a-long-enough-password-2", "https://accounts.google.com");
+        let at = |user: &str| Item { passkeys: vec![passkey("google.com", user)], ..own(user) };
+        assert_eq!((found(&[&g, &at("new.me@gmail.com")]), found(&[&g, &at("new.me@work.example")]), found(&[&g, &at("you@gmail.com")])), (0, 1, 1));
+        assert!(same_user("github.com", "Me", "me") && !same_user("github.com", "me", "me@gmail.com") && !same_user("google.com", "", "@gmail.com"));
         // Nor is one with someone else's there and one of theirs elsewhere.
         let both = Item { passkeys: vec![passkey("github.com", "ann"), passkey("google.com", "me")], ..own("ann") };
         assert_eq!(found(&[&a, &both]), 1);

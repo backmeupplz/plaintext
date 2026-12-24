@@ -253,6 +253,8 @@ enum Guard {
             if autoLock == Prefs.onDeviceLock && slept - sleptAtLeaving > 1 { model.lock() }
             Activity.check()
             model.refreshAutoFill(again: true)
+            // What AutoFill saved meanwhile (a new passkey, say).
+            Task { await model.syncAll() }
         }
         on(UIApplication.protectedDataWillBecomeUnavailableNotification) { _ in model.lock() }
         // The app switcher snapshot shows nothing, onboarding (the Secret Key) included.
@@ -303,7 +305,14 @@ enum Guard {
             if autoLock == 0 && !model.external { model.lock(keepClipboard: MainWindow.leavingToPaste) }
             MainWindow.leavingToPaste = false
         }
-        on(NSApplication.didBecomeActiveNotification) { _ in model.external = false; MainWindow.leavingToPaste = false; Activity.check(); model.refreshAutoFill(again: true) }
+        on(NSApplication.didBecomeActiveNotification) { _ in
+            model.external = false
+            MainWindow.leavingToPaste = false
+            Activity.check()
+            model.refreshAutoFill(again: true)
+            // What AutoFill or a browser saved meanwhile (a new passkey, say).
+            Task { await model.syncAll() }
+        }
         on(NSApplication.willTerminateNotification) { _ in Clipboard.clear() }
         // Sheets and Settings are windows of their own: hide each one as it appears.
         on(NSWindow.didBecomeKeyNotification) { _ in NoCapture.apply() }

@@ -1891,9 +1891,23 @@ fn passkey_edges() {
     // A login in the second account with this username takes it too.
     (login.username, login.urls) = ("erin".into(), vec!["https://erin.example".into()]);
     let carols = alice.vaults().into_iter().find(|v| v.account_id == c && v.is_default).unwrap().id;
-    alice.put_item(c.clone(), carols, None, login).unwrap();
+    alice.put_item(c.clone(), carols.clone(), None, login).unwrap();
     alice.passkey_register(None, "erin.example".into(), String::new(), "erin".into(), b"uh-e".to_vec(), vec![]).unwrap();
     assert_eq!(alice.passkeys_for("erin.example".into())[0].account_id, c);
+    // Google's sign-up asks for the name alone, its passkeys say the whole address: the login takes it, and Watchtower
+    // stops suggesting one.
+    let mut login = item_template("login".into());
+    (login.title, login.username, login.urls) = ("Google".into(), "erin".into(), vec!["https://accounts.google.com".into()]);
+    let suggested = || alice.watchtower().items.iter().any(|f| f.title == "Google" && f.findings.contains(&Finding::PasskeyAvailable));
+    alice.put_item(c.clone(), carols, None, login).unwrap();
+    assert!(suggested());
+    alice.passkey_register(None, "google.com".into(), "Google".into(), "Erin@gmail.com".into(), b"uh-g".to_vec(), vec![]).unwrap();
+    let k = &alice.passkeys_for("google.com".into())[0];
+    assert_eq!((k.account_id.as_str(), alice.item(c.clone(), k.vault_id.clone(), k.item_id.clone()).unwrap().username.as_str()), (c.as_str(), "erin"));
+    assert!(!suggested());
+    // Not one that fills only on another subdomain than the passkey's.
+    alice.passkey_register(None, "mail.google.com".into(), "Mail".into(), "erin".into(), b"uh-m".to_vec(), vec![]).unwrap();
+    assert_ne!(alice.passkeys_for("mail.google.com".into())[0].item_id, k.item_id);
     // Nothing for this user anywhere: a new login in the first account.
     alice.passkey_register(None, "new.example".into(), String::new(), "x".into(), b"uh-x".to_vec(), vec![]).unwrap();
     assert_eq!(alice.passkeys_for("new.example".into())[0].account_id, a);

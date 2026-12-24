@@ -4063,24 +4063,28 @@ impl PlaintextApp {
     /// Make a passkey for `rp_id` and save it: into the item that already holds
     /// one for this user (next to it, since the site may never take the new one),
     /// else into the site's login with this
-    /// username, else into a new login in `account`'s default vault. With no
+    /// username (`findings::same_user`), else into a new login in `account`'s default vault. With no
     /// `account`: the one holding such an item (a passkey first, in any account,
     /// then a login), else the first unlocked one, picked from the copies lists
     /// use, so another account's sync doesn't hold it up. It must reach the
     /// server, or nothing is saved. `prf_salts` as in `passkey_assert`.
     pub fn passkey_register(&self, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyRegistration> {
+        let page = format!("https://{rp_id}");
+        // This user's login: one with the very username the site gave goes first. A passkey is good on every host under
+        // its `rp_id`, so one for google.com belongs in a login that fills only on accounts.google.com too.
+        let here = |it: &Item| it.matches_page(&page) || it.urls.iter().any(|u| core::site::matches(&page, u, true));
+        let theirs = |it: &Item| here(it) && core::findings::same_user(&rp_id, &it.username, &user_name);
         let account = match account {
             Some(a) => a,
             None => {
                 // Locks in the file's order: accounts, then rows.
                 let first = self.accounts.read().expect("lock").first().map(|a| a.id.clone());
-                let page = format!("https://{rp_id}");
                 // As below: only vaults this account is alone in (the roster lists just us).
                 let editable: std::collections::HashSet<(String, String)> = self.vaults.read().expect("lock").iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && v.members.len() <= 1).map(|v| (v.account_id.clone(), v.id.clone())).collect();
                 let rows = self.rows.read().expect("lock");
                 let mine: Vec<&Row> = rows.iter().filter(|r| !r.item.archived && editable.contains(&(r.account.clone(), r.vault.to_string()))).collect();
                 let held = mine.iter().find(|r| r.item.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
-                let home = held.or_else(|| mine.iter().find(|r| r.item.matches_page(&page) && r.item.username == user_name)).map(|r| r.account.clone());
+                let home = held.or_else(|| mine.iter().filter(|r| theirs(&r.item)).min_by_key(|r| r.item.username != user_name)).map(|r| r.account.clone());
                 home.or(first).ok_or(PlaintextError::Locked)?
             }
         };
@@ -4089,7 +4093,6 @@ impl PlaintextApp {
             p.extra.insert("rp_name".into(), rp_name.clone().into());
         }
         let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "couldn't make a passkey".into() })?;
-        let page = format!("https://{rp_id}");
         self.with(&account, |s| {
             // Choose and edit from the server's latest copies, as `passkey_assert`
             // does: an extension's may be behind (its last sync failed), and the
@@ -4121,7 +4124,7 @@ impl PlaintextApp {
             let found = candidates
                 .iter()
                 .find(|(_, _, it)| it.passkeys.iter().any(same))
-                .or_else(|| candidates.iter().find(|(_, _, it)| it.matches_page(&page) && it.username == user_name))
+                .or_else(|| candidates.iter().filter(|(_, _, it)| theirs(it)).min_by_key(|(_, _, it)| it.username != user_name))
                 .map(|(v, i, it)| (*v, *i, (*it).clone()));
             match found {
                 Some((vid, iid, old)) => {

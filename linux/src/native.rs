@@ -245,6 +245,13 @@ fn open(model: &Model, p: &Paired) -> bool {
     !p.cli && app_unlocked(model)
 }
 
+/// A browser's save shows in the window right away: the lists, the open item and what Watchtower says of it.
+fn saved(model: &Model) {
+    if app_unlocked(model) {
+        model.reload();
+    }
+}
+
 /// Still paired as it was when it asked: not removed, nor paired again under its id, while it waited.
 fn still(model: &Model, p: &Paired) -> Result<(), Fail> {
     if model.settings.borrow().paired.contains(p) { Ok(()) } else { Err(unpaired()) }
@@ -355,6 +362,7 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
         "saveLogin" => {
             let (page, username, password) = (str("page"), str("username"), str("password"));
             model.call(move |c| c.save_login(key, page, username, password)).await?;
+            saved(model);
             json!(true)
         }
         // The popup's New login: where it can go, then the login. Only these fields, and the app makes the id, so it
@@ -368,7 +376,9 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
             let url = str("url");
             let item = ItemData { title: str("title"), username: str("username"), password: str("password"), urls: if url.is_empty() { vec![] } else { vec![url] }, notes: str("notes"), exact_host: msg["exact"].as_bool().unwrap_or(model.settings.borrow().new_exact), ..plaintext_ffi::item_template("login".into()) };
             // Saved: said even if the app locked meanwhile (only the id goes out), or a Save again would add it twice.
-            return Ok(json!({ "id": model.call(move |c| c.put_item(key, vault, None, item)).await? }));
+            let id = model.call(move |c| c.put_item(key, vault, None, item)).await?;
+            saved(model);
+            return Ok(json!({ "id": id }));
         }
         _ => return Err(refused()),
     };
@@ -849,6 +859,7 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
         still(model, p)?;
         let salts = plaintext_ffi::webauthn::prf_salts(&msg["prf"], &[]);
         let reg = model.call(move |c| c.passkey_register(None, rp, rp_name, user_name, user_handle, salts)).await?;
+        saved(model);
         plaintext_ffi::webauthn::registration_parts(&reg.attestation_object).map(|parts| (reg, parts)).ok_or_else(|| fail("refused", "Plaintext couldn't make a passkey."))
     };
     let (reg, (ad, spki)) = made.await.map_err(not_allowed)?;
