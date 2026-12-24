@@ -1298,6 +1298,8 @@ pub struct PasskeyAssertion {
     pub authenticator_data: Vec<u8>,
     pub signature: Vec<u8>,
     pub user_handle: Vec<u8>,
+    /// The PRF output for each salt given; empty when none was, or the passkey has no PRF secret.
+    pub prf: Vec<Vec<u8>>,
 }
 
 /// A new passkey, as the system hands it to the site.
@@ -1305,6 +1307,13 @@ pub struct PasskeyAssertion {
 pub struct PasskeyRegistration {
     pub credential_id: Vec<u8>,
     pub attestation_object: Vec<u8>,
+    /// The PRF output for each salt given. A new passkey always has a PRF secret.
+    pub prf: Vec<Vec<u8>>,
+}
+
+/// The passkey's PRF output for each of `salts` (32 bytes each, as `webauthn_prf_salt` makes them): all of them, or none.
+fn prf(p: &core::item::Passkey, salts: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    salts.iter().map(|s| Some(p.prf(s.as_slice().try_into().ok()?)?.to_vec())).collect::<Option<_>>().unwrap_or_default()
 }
 
 /// What a paired browser offers to save after a sign-in or sign-up (`save_offer`).
@@ -4023,13 +4032,15 @@ impl PlaintextApp {
     /// pushed; an unsent edit there takes the higher count), and is saved with it; the sign-in fails if either
     /// can't reach the server, since the site may refuse a repeated count. In a
     /// vault we may only view, the count can't be saved, so it signs anyway.
-    pub fn passkey_assert(&self, account: String, vault: String, item: String, rp_id: String, credential_id: Vec<u8>, client_data_hash: Vec<u8>) -> Res<PasskeyAssertion> {
+    /// `prf_salts`: what the site wants PRF outputs for (`webauthn_prf_salts`), none to two.
+    #[allow(clippy::too_many_arguments)]
+    pub fn passkey_assert(&self, account: String, vault: String, item: String, rp_id: String, credential_id: Vec<u8>, client_data_hash: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyAssertion> {
         let (vid, iid) = (hex_id(&vault)?, hex_id(&item)?);
         let find = |it: &Item| it.passkeys.iter().position(|p| p.credential_id.0 == credential_id && p.rp_id == rp_id).ok_or_else(|| not_found("that passkey"));
         let sign = |it: &mut Item| {
             let i = find(it)?;
             let (ad, sig) = core::passkey::assert(&mut it.passkeys[i], &client_data_hash).map_err(|_| PlaintextError::Invalid { message: "this passkey's key can't be read".into() })?;
-            Ok::<_, PlaintextError>(PasskeyAssertion { authenticator_data: ad, signature: sig, user_handle: it.passkeys[i].user_handle.0.clone() })
+            Ok::<_, PlaintextError>(PasskeyAssertion { authenticator_data: ad, signature: sig, user_handle: it.passkeys[i].user_handle.0.clone(), prf: prf(&it.passkeys[i], &prf_salts) })
         };
         let mut it = {
             let rows = self.rows.read().expect("lock");
@@ -4056,8 +4067,8 @@ impl PlaintextApp {
     /// `account`: the one holding such an item (a passkey first, in any account,
     /// then a login), else the first unlocked one, picked from the copies lists
     /// use, so another account's sync doesn't hold it up. It must reach the
-    /// server, or nothing is saved.
-    pub fn passkey_register(&self, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>) -> Res<PasskeyRegistration> {
+    /// server, or nothing is saved. `prf_salts` as in `passkey_assert`.
+    pub fn passkey_register(&self, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyRegistration> {
         let account = match account {
             Some(a) => a,
             None => {
@@ -4183,7 +4194,8 @@ impl PlaintextApp {
                 }
             }
         })?;
-        Ok(PasskeyRegistration { credential_id: p.credential_id.0, attestation_object })
+        let prf = prf(&p, &prf_salts);
+        Ok(PasskeyRegistration { credential_id: p.credential_id.0, attestation_object, prf })
     }
 }
 

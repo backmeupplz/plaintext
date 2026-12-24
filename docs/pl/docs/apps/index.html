@@ -138,6 +138,7 @@
 <li>Dane logowania, które nie są zapisane dla proszącej o nie strony, wymagają najpierw potwierdzenia, więc domena podszywająca się pod oryginał nie dostanie niczego jednym dotknięciem.</li>
 <li>Systemowa lista podpowiedzi dostaje tylko strony, nazwy użytkowników i identyfikatory kluczy dostępu, nigdy hasła ani klucza, i jest czyszczona za każdym razem, gdy konto opuszcza urządzenie.</li>
 <li>Klucze dostępu są przechowywane w elementach obok hasła, a tworzy je i używa ich rdzeń w Ruście. Nowy klucz dostępu trafia do elementu, który już zawiera klucz dostępu dla tego użytkownika, a w przeciwnym razie do danych logowania do strony z tą nazwą użytkownika.</li>
+<li>Klucze dostępu działają też na stronach, które szyfrują nimi Twoje dane (rozszerzenie PRF): od iOS 18 i macOS 15, w Androidzie 14 i nowszych, w Windows 11 z aktualizacją z października 2026 oraz w Linuksie przez rozszerzenie przeglądarki. Klucz dostępu zapisany w wersji Plaintext wcześniejszej niż 0.1.16 tego nie potrafi, więc na takiej stronie utwórz nowy.</li>
 </ul>
 
 <h2 id="android">Android</h2>

@@ -138,6 +138,7 @@
 <li>Ein Login, das nicht für die anfragende Website gespeichert ist, muss zuerst bestätigt werden, damit eine nachgemachte Domain mit einem Tippen nichts bekommt.</li>
 <li>Die Vorschlagsliste des Systems bekommt nur Websites, Benutzernamen und Passkey-IDs, nie ein Passwort oder einen Schlüssel, und sie wird geleert, sobald ein Konto das Gerät verlässt.</li>
 <li>Passkeys liegen in deinen Einträgen neben dem Passwort, und der Rust-Kern erstellt und verwendet sie. Ein neuer Passkey kommt in den Eintrag, der bereits einen für diesen Benutzer enthält, andernfalls in das Login der Website mit diesem Benutzernamen.</li>
+<li>Passkeys funktionieren auch auf Websites, die deine Daten damit verschlüsseln (die PRF-Erweiterung): ab iOS 18 und macOS 15, unter Android 14 und neuer, unter Windows 11 mit dem Update vom Oktober 2026 und unter Linux über die Browser-Erweiterung. Ein Passkey, der mit einer Plaintext-Version vor 0.1.16 gespeichert wurde, kann das nicht. Erstelle auf einer solchen Website also einen neuen.</li>
 </ul>
 
 <h2 id="android">Android</h2>

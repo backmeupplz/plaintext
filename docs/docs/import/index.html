@@ -189,6 +189,7 @@ plaintext import 1pux export.1pux</code></pre>
 <li><strong>On an iPhone or iPad with iOS 26 or later, or a Mac with macOS 26 or later,</strong> start in the other app. In Apple's Passwords, choose <em>Export Data to Another App</em>. In 1Password on an iPhone or iPad it's <em>Settings</em>, <em>Advanced</em>, <em>Start Export</em>, and in Bitwarden there it's <em>Settings</em>, <em>Vault</em>, <em>Export vault</em>, <em>Export vault to another app</em>. Pick Plaintext, unlock it, choose a vault and press <em>Import</em>. On a Mac, Apple's Passwords calls its export <em>Export All Items to App…</em>.</li>
 <li><strong>On Android,</strong> start in Plaintext. Open the import from Settings, choose <em>Import from another app</em> and pick the app to import from. This needs the version from Google Play.</li>
 </ul>
+<p>Some sites encrypt your data with a passkey, using a second secret the passkey carries (the PRF extension). Plaintext takes that secret along when the other app hands it over, which Apple's devices allow from iOS 26.4 and macOS 26.4. Keep the old passkey until you've opened your data on such a site with the one in Plaintext.</p>
 <p>Attachments, earlier passwords, links between items and whether an item was archived don't come this way. If Plaintext can't read a part of an item, it tells you how many parts that was but not which ones, so keep the old app until you've compared your items.</p>
 <p>If you have already imported a file from the same app, its items come in a second time, so merge or delete the copies afterwards.</p>
 

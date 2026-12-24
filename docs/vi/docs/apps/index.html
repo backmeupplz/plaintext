@@ -138,6 +138,7 @@
 <li>Một thông tin đăng nhập không được lưu cho đúng trang đang yêu cầu sẽ cần xác nhận trước, nên một tên miền giả mạo không lấy được gì chỉ với một chạm.</li>
 <li>Danh sách gợi ý của hệ thống chỉ nhận trang web, tên người dùng và id khóa truy cập, không bao giờ nhận mật khẩu hay khóa, và danh sách này được xóa mỗi khi một tài khoản rời khỏi thiết bị.</li>
 <li>Khóa truy cập nằm trong các mục của bạn, cạnh mật khẩu, và lõi Rust tạo cũng như sử dụng chúng. Một khóa truy cập mới được đưa vào mục đã có khóa truy cập cho người dùng đó, hoặc nếu không thì vào thông tin đăng nhập của trang với tên người dùng đó.</li>
+<li>Khóa truy cập cũng hoạt động trên các trang dùng chúng để mã hóa dữ liệu của bạn (phần mở rộng PRF), từ iOS 18 và macOS 15, trên Android 14 trở lên, trên Windows 11 có bản cập nhật tháng 10 năm 2026, và trên Linux qua tiện ích trình duyệt. Khóa truy cập đã lưu bằng phiên bản Plaintext trước 0.1.16 không làm được việc đó, vì vậy hãy tạo khóa mới trên những trang như vậy.</li>
 </ul>
 
 <h2 id="android">Android</h2>

@@ -197,6 +197,38 @@ pub struct Passkey {
     pub extra: Map<String, Value>,
 }
 
+/// Where `Passkey::extra` keeps Credential Exchange's `fido2Extensions`, as an import brought them, and the member with
+/// the PRF secrets.
+pub(crate) const EXTENSIONS: &str = "fido2_extensions";
+pub(crate) const HMAC: &str = "hmacCredentials";
+
+impl Passkey {
+    /// Its PRF output for `salt` (`passkey::prf_salt`), or None when it has no secret (made before Plaintext kept one,
+    /// or imported without it) or one of a kind Plaintext doesn't know.
+    pub fn prf(&self, salt: &[u8; 32]) -> Option<[u8; 32]> {
+        use base64::Engine;
+        let h = self.extra.get(EXTENSIONS)?.get(HMAC)?;
+        if h.get("algorithm").is_some_and(|a| a != "hmac-sha256") {
+            return None;
+        }
+        let secret = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(h.get("credWithUV").and_then(Value::as_str)?.trim_end_matches('=')).ok()?;
+        // An empty or very short one would make outputs anybody could guess.
+        (secret.len() >= 16).then(|| crate::crypto::hmac(&secret, salt))
+    }
+
+    /// Takes the PRF secret of `other`, another copy of the same passkey, when this one has none.
+    pub fn adopt_prf(&mut self, other: &Passkey) {
+        if self.credential_id != other.credential_id || self.private_key != other.private_key || self.prf(&[0; 32]).is_some() || other.prf(&[0; 32]).is_none() {
+            return;
+        }
+        let theirs = other.extra[EXTENSIONS][HMAC].clone();
+        match self.extra.get_mut(EXTENSIONS).and_then(Value::as_object_mut) {
+            Some(mine) => drop(mine.insert(HMAC.into(), theirs)),
+            None => drop(self.extra.insert(EXTENSIONS.into(), serde_json::json!({ HMAC: theirs }))),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct OldPassword {
     pub password: String,

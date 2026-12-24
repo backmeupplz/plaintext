@@ -138,6 +138,7 @@
 <li>Kendisini isteyen site için kaydedilmemiş bir giriş bilgisi önce onay gerektirir; böylece benzer görünümlü bir alan adı tek dokunuşla hiçbir şey alamaz.</li>
 <li>Sistemin öneri listesi yalnızca siteleri, kullanıcı adlarını ve geçiş anahtarı kimliklerini alır, hiçbir zaman bir parola ya da anahtar almaz; bir hesap cihazdan her ayrıldığında liste temizlenir.</li>
 <li>Geçiş anahtarları öğelerinizin içinde, parolanın yanında durur; onları Rust çekirdeği oluşturur ve kullanır. Yeni bir geçiş anahtarı, o kullanıcı için zaten bir geçiş anahtarı tutan öğeye, yoksa sitenin o kullanıcı adına ait giriş bilgisine kaydedilir.</li>
+<li>Geçiş anahtarları, verilerinizi onlarla şifreleyen sitelerde de çalışır (PRF uzantısı): iOS 18 ve macOS 15’ten itibaren, Android 14 ve sonrasında, Ekim 2026 güncellemesini almış Windows 11’de ve tarayıcı uzantısı üzerinden Linux’ta. Plaintext’in 0.1.16 öncesi bir sürümüyle kaydedilmiş bir geçiş anahtarı bunu yapamaz; bu yüzden böyle bir sitede yenisini oluşturun.</li>
 </ul>
 
 <h2 id="android">Android</h2>

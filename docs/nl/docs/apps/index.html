@@ -138,6 +138,7 @@
 <li>Een login die niet is opgeslagen voor de site die erom vraagt, moet eerst worden bevestigd, zodat een domein dat erop lijkt met één tik niets krijgt.</li>
 <li>De lijst met suggesties van het systeem krijgt alleen sites, gebruikersnamen en id’s van toegangssleutels, nooit een wachtwoord of sleutel, en wordt gewist zodra een account van het apparaat verdwijnt.</li>
 <li>Toegangssleutels staan in je items, naast het wachtwoord, en de Rust-kern maakt en gebruikt ze. Een nieuwe toegangssleutel komt in het item dat er al een voor die gebruiker bevat, of anders in de login voor die site met die gebruikersnaam.</li>
+<li>Toegangssleutels werken ook op sites die er je gegevens mee versleutelen (de PRF-extensie), vanaf iOS 18 en macOS 15, op Android 14 en nieuwer, op Windows 11 met de update van oktober 2026 en op Linux via de browserextensie. Een toegangssleutel die met een versie van Plaintext vóór 0.1.16 is bewaard, kan dat niet, dus maak op zo’n site een nieuwe.</li>
 </ul>
 
 <h2 id="android">Android</h2>

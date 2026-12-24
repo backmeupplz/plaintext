@@ -56,11 +56,27 @@
   const b64 = (b) => btoa(String.fromCharCode(...bytes(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const buf = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)).buffer
 
+  /** The `prf` extension's inputs in base64url, or undefined when it isn't asked for. Throws where the browser would
+   *  refuse them: per-credential ones for a new passkey, without a list of credentials, or for one that isn't in it. */
+  function prf(op, pk) {
+    const asked = pk.extensions?.prf
+    if (!asked) return undefined
+    const input = (v) => {
+      if (!ArrayBuffer.isView(v) && Object.prototype.toString.call(v) !== '[object ArrayBuffer]') throw new TypeError('not a buffer')
+      return b64(v)
+    }
+    const salts = (v) => ({ first: input(v.first), ...(v.second !== undefined && { second: input(v.second) }) })
+    const each = Object.entries(asked.evalByCredential ?? {})
+    const listed = op === 'get' ? (pk.allowCredentials ?? []).map((c) => b64(c.id)) : []
+    if ((op === 'create' && asked.evalByCredential) || each.some(([id]) => !listed.includes(id.replace(/=+$/, '')))) throw new TypeError('evalByCredential')
+    return { ...(asked.eval && { eval: salts(asked.eval) }), evalByCredential: Object.fromEntries(each.map(([id, v]) => [id, salts(v)])) }
+  }
+
   /** What the app needs, or null for a call it doesn't take (no publicKey, or a mediation it doesn't offer). */
   function request(op, options) {
     const pk = options?.publicKey
     if (!pk || ['conditional', 'silent'].includes(options.mediation)) return null
-    if (op === 'get') return { rpId: pk.rpId ?? '', challenge: b64(pk.challenge), allow: (pk.allowCredentials ?? []).map((c) => b64(c.id)) }
+    if (op === 'get') return { rpId: pk.rpId ?? '', challenge: b64(pk.challenge), allow: (pk.allowCredentials ?? []).map((c) => b64(c.id)), prf: prf(op, pk) }
     return {
       rp: { id: pk.rp?.id ?? '', name: String(pk.rp?.name ?? '') },
       user: { id: b64(pk.user.id), name: String(pk.user.name ?? ''), displayName: String(pk.user.displayName ?? '') },
@@ -69,6 +85,7 @@
       algs: pk.pubKeyCredParams?.length ? pk.pubKeyCredParams.map((p) => p.alg) : [-7, -257],
       attachment: pk.authenticatorSelection?.authenticatorAttachment ?? null,
       exclude: (pk.excludeCredentials ?? []).map((c) => b64(c.id)),
+      prf: prf(op, pk),
     }
   }
 
@@ -96,17 +113,20 @@
             getPublicKey: () => buf(c.publicKey),
             getPublicKeyAlgorithm: () => c.publicKeyAlgorithm,
           })
-    // Plaintext's passkeys are always discoverable.
-    const extensions = () => (op === 'create' && pk.extensions?.credProps ? { credProps: { rk: true } } : {})
-    const { credentialId, ...json } = c
+    const { credentialId, prf, ...json } = c
+    // Plaintext's passkeys are always discoverable. PRF outputs are buffers here and base64url in the JSON.
+    const extensions = (out) => ({
+      ...(op === 'create' && pk.extensions?.credProps && { credProps: { rk: true } }),
+      ...(prf && { prf: { ...prf, ...(prf.results && { results: Object.fromEntries(Object.entries(prf.results).map(([k, v]) => [k, out(v)])) }) } }),
+    })
     return made(PublicKeyCredential.prototype, {
       id: credentialId,
       rawId: buf(credentialId),
       type: 'public-key',
       authenticatorAttachment: 'platform',
       response,
-      getClientExtensionResults: extensions,
-      toJSON: () => ({ id: credentialId, rawId: credentialId, type: 'public-key', authenticatorAttachment: 'platform', response: { ...json }, clientExtensionResults: extensions() }),
+      getClientExtensionResults: () => extensions(buf),
+      toJSON: () => ({ id: credentialId, rawId: credentialId, type: 'public-key', authenticatorAttachment: 'platform', response: { ...json }, clientExtensionResults: extensions((v) => v) }),
     })
   }
 
@@ -142,7 +162,7 @@
   const capabilities = PublicKeyCredential.getClientCapabilities
   if (capabilities) {
     PublicKeyCredential.getClientCapabilities = function () {
-      return Promise.all([capabilities.call(this), app()]).then(([c, yes]) => (yes ? { ...c, userVerifyingPlatformAuthenticator: true, passkeyPlatformAuthenticator: true } : c))
+      return Promise.all([capabilities.call(this), app()]).then(([c, yes]) => (yes ? { ...c, userVerifyingPlatformAuthenticator: true, passkeyPlatformAuthenticator: true, 'extension:prf': true } : c))
     }
   }
 })()

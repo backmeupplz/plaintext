@@ -127434,6 +127434,137 @@
         }
       }
     },
+    "Some sites encrypt your data with a passkey. Before iOS 26.4 and macOS 26.4, the key for that stays behind: update first, or keep those passkeys in the other app too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشفّر بعض المواقع بياناتك بمفتاح مرور. قبل iOS 26.4 وmacOS 26.4، لا ينتقل السر اللازم لذلك: حدّث النظام أولًا، أو احتفظ بمفاتيح المرور تلك في التطبيق الآخر أيضًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche Websites verschlüsseln deine Daten mit einem Passkey. Vor iOS 26.4 und macOS 26.4 bleibt der Schlüssel dafür zurück: Aktualisiere zuerst, oder behalte diese Passkeys auch in der anderen App."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos sitios cifran tus datos con una llave de acceso. Antes de iOS 26.4 y macOS 26.4, la clave para eso se queda atrás: actualiza primero o conserva esas llaves de acceso también en la otra app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains sites chiffrent vos données avec une clé d’accès. Avant iOS 26.4 et macOS 26.4, le secret nécessaire ne suit pas : faites d’abord la mise à jour, ou gardez aussi ces clés d’accès dans l’autre app."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कुछ साइटें आपका डेटा पासकी से एन्क्रिप्ट करती हैं। iOS 26.4 और macOS 26.4 से पहले इसकी कुंजी पीछे छूट जाती है: पहले अपडेट करें, या उन पासकी को दूसरे ऐप में भी रखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beberapa situs mengenkripsi data Anda dengan kunci sandi. Sebelum iOS 26.4 dan macOS 26.4, rahasia untuk itu tertinggal: perbarui dulu, atau simpan juga kunci sandi tersebut di aplikasi lain itu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcuni siti crittografano i tuoi dati con una passkey. Prima di iOS 26.4 e macOS 26.4 la chiave per farlo resta indietro: aggiorna prima, oppure conserva quelle passkey anche nell’altra app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部のサイトは、パスキーを使ってデータを暗号化します。iOS 26.4およびmacOS 26.4より前では、そのための鍵は引き継がれません。先にアップデートするか、それらのパスキーを元のアプリにも残しておいてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일부 사이트는 패스키로 데이터를 암호화해요. iOS 26.4와 macOS 26.4 이전에서는 여기에 쓰이는 키가 옮겨지지 않아요. 먼저 업데이트하거나, 그 패스키를 다른 앱에도 남겨 두세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommige sites versleutelen je gegevens met een toegangssleutel. Vóór iOS 26.4 en macOS 26.4 blijft het geheim daarvoor achter: werk eerst bij, of bewaar die toegangssleutels ook in de andere app."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niektóre strony szyfrują Twoje dane kluczem dostępu. Przed iOS 26.4 i macOS 26.4 potrzebny do tego sekret nie jest przenoszony: najpierw zaktualizuj system albo zachowaj te klucze dostępu także w drugiej aplikacji."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns sites criptografam seus dados com uma chave de acesso. Antes do iOS 26.4 e do macOS 26.4, o segredo usado para isso fica para trás: atualize primeiro ou mantenha essas chaves de acesso também no outro app."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns sites encriptam os seus dados com uma chave de acesso. Antes do iOS 26.4 e do macOS 26.4, o segredo usado para isso fica para trás: atualize primeiro ou mantenha essas chaves de acesso também na outra aplicação."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые сайты шифруют ваши данные ключом доступа. До iOS 26.4 и macOS 26.4 нужный для этого секрет не переносится: сначала обновитесь или оставьте эти ключи доступа и в другом приложении."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vissa webbplatser krypterar dina data med en lösennyckel. Före iOS 26.4 och macOS 26.4 följer hemligheten för det inte med: uppdatera först, eller behåll de lösennycklarna i den andra appen också."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บางเว็บไซต์เข้ารหัสข้อมูลของคุณด้วยพาสคีย์ ก่อน iOS 26.4 และ macOS 26.4 ข้อมูลลับที่ใช้ทำเช่นนั้นจะไม่ถูกย้ายมาด้วย ให้อัปเดตก่อน หรือเก็บพาสคีย์เหล่านั้นไว้ในอีกแอปด้วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bazı siteler verilerinizi bir geçiş anahtarıyla şifreler. iOS 26.4 ve macOS 26.4 öncesinde bunun için gereken gizli değer geride kalır: önce güncelleyin ya da bu geçiş anahtarlarını diğer uygulamada da tutun."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деякі сайти шифрують ваші дані ключем доступу. До iOS 26.4 і macOS 26.4 потрібний для цього секрет не переноситься: спершу оновіться або залиште ці ключі доступу і в іншому застосунку."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một số trang mã hóa dữ liệu của bạn bằng khóa truy cập. Trước iOS 26.4 và macOS 26.4, bí mật dùng cho việc đó không được chuyển theo: hãy cập nhật trước, hoặc giữ cả các khóa truy cập đó trong ứng dụng kia."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些网站会用通行密钥加密你的数据。在 iOS 26.4 和 macOS 26.4 之前，用于加密的密钥不会一起转移：请先更新，或在另一个应用中也保留这些通行密钥。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些網站會用密碼金鑰加密你的資料。在 iOS 26.4 和 macOS 26.4 之前，用來加密的秘密值不會一起轉移：請先更新，或在另一個應用程式中也保留這些密碼金鑰。"
+          }
+        }
+      }
+    },
     "Sort by recently changed": {
       "extractionState": "manual",
       "localizations": {

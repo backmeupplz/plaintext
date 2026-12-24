@@ -250,6 +250,12 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
                 add(&mut next, "", Field { label, kind: "otp".into(), value: o.totp.clone(), extra: Default::default() });
             }
         }
+        // The same passkey imported twice: the copy that came with its PRF secret passes it on.
+        for p in &mut next.passkeys {
+            for q in &o.passkeys {
+                p.adopt_prf(q);
+            }
+        }
         let n = o.passkeys.iter().filter(|p| !next.passkeys.iter().any(|x| x.credential_id == p.credential_id)).cloned().collect::<Vec<_>>();
         if !n.is_empty() {
             plan.push(format!("{} passkeys from {id}", n.len()));
@@ -1030,6 +1036,12 @@ mod tests {
         let (m3, _) = merged(&Item { username: "keep".into(), ..Default::default() }, &[(c, &Item { title: "T\nx".into(), username: "u\nguess\u{2028}".into(), ..Default::default() })], 100);
         assert_eq!(m3.notes, "Merged from T x\nusername: u guess");
         assert_eq!(plan.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>(), again.iter().filter(|l| l.starts_with("notes")).collect::<Vec<_>>());
+
+        // The same passkey twice, `keep`'s imported without its PRF secret: it takes the other's.
+        let whole = Passkey { extra: [("fido2_extensions".to_string(), json!({ "hmacCredentials": { "credWithUV": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI" } }))].into_iter().collect(), ..loaded("login", 1).passkeys.remove(0) };
+        let holds = |p: Passkey| Item { passkeys: vec![p], ..Default::default() };
+        let (m, _) = merged(&holds(Passkey { extra: Default::default(), ..whole.clone() }), &[(a, &holds(whole.clone()))], 100);
+        assert_eq!(m.passkeys, [whole]);
 
         // What a card's number said its Type is doesn't end up on a card with another number, which says its own.
         let card = |title: &str, kind: &str, number: &str| {

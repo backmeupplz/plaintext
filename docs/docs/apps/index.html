@@ -141,6 +141,7 @@
 <li>A login that isn't saved for the site asking for it needs a confirmation first, so a look-alike domain gets nothing with one tap.</li>
 <li>The system's suggestion list gets only sites, usernames and passkey ids, never a password or key, and it is cleared whenever an account leaves the device.</li>
 <li>Passkeys live inside your items next to the password, and the Rust core makes and uses them. A new passkey goes into the item that already holds one for that user, or else the site's login with that username.</li>
+<li>Passkeys also work on sites that encrypt your data with them (the PRF extension), from iOS 18 and macOS 15, on Android 14 and later, on Windows 11 with the October 2026 update, and on Linux through the browser extension. A passkey saved with a version of Plaintext before 0.1.16 can't do that, so make a new one on such a site.</li>
 </ul>
 
 <h2 id="android">Android</h2>

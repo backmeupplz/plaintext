@@ -138,6 +138,7 @@
 <li>En inloggning som inte är sparad för webbplatsen som frågar efter den kräver en bekräftelse först, så en domän som bara liknar den rätta får ingenting med ett enda tryck.</li>
 <li>Systemets förslagslista får bara webbplatser, användarnamn och lösennyckel-id:n, aldrig ett lösenord eller en nyckel, och den töms när ett konto lämnar enheten.</li>
 <li>Lösennycklar finns i dina objekt bredvid lösenordet, och Rust-kärnan skapar och använder dem. En ny lösennyckel hamnar i det objekt som redan har en för den användaren, annars i webbplatsens inloggning med det användarnamnet.</li>
+<li>Lösennycklar fungerar också på webbplatser som krypterar dina data med dem (PRF-tillägget), från iOS 18 och macOS 15, på Android 14 och senare, på Windows 11 med uppdateringen från oktober 2026 och på Linux via webbläsartillägget. En lösennyckel som sparats med en version av Plaintext före 0.1.16 kan inte det, så skapa en ny på en sådan webbplats.</li>
 </ul>
 
 <h2 id="android">Android</h2>

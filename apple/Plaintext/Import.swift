@@ -625,7 +625,13 @@ struct ExchangeImportView: View {
                         ForEach(model.writable(account), id: \.id) { Text(vaultName($0.name)).tag($0.id) }
                     }
                 } footer: {
-                    Text("Another app is ready to move its passwords, passkeys and other items to Plaintext.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Another app is ready to move its passwords, passkeys and other items to Plaintext.")
+                        // The system hands over a passkey's PRF secret only since these.
+                        if #unavailable(iOS 26.4, macOS 26.4) {
+                            Text("Some sites encrypt your data with a passkey. Before iOS 26.4 and macOS 26.4, the key for that stays behind: update first, or keep those passkeys in the other app too.")
+                        }
+                    }
                 }
                 if busy { HStack { ProgressView().controlSize(.small); Text("Importing…") } }
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }

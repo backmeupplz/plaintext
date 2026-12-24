@@ -138,6 +138,7 @@
 <li>Um login que não está salvo para o site que o pede precisa de uma confirmação antes, então um domínio parecido não recebe nada com um toque.</li>
 <li>A lista de sugestões do sistema recebe apenas sites, nomes de usuário e ids de chaves de acesso, nunca uma senha ou uma chave, e é limpa sempre que uma conta sai do dispositivo.</li>
 <li>As chaves de acesso ficam dentro dos seus itens, ao lado da senha, e o núcleo em Rust as cria e as usa. Uma nova chave de acesso vai para o item que já tem uma para aquele usuário ou, se não houver, para o login do site com aquele nome de usuário.</li>
+<li>As chaves de acesso também funcionam em sites que criptografam seus dados com elas (a extensão PRF), a partir do iOS 18 e do macOS 15, no Android 14 e posteriores, no Windows 11 com a atualização de outubro de 2026 e no Linux pela extensão do navegador. Uma chave de acesso salva com uma versão do Plaintext anterior à 0.1.16 não consegue fazer isso, então crie uma nova em um site desses.</li>
 </ul>
 
 <h2 id="android">Android</h2>

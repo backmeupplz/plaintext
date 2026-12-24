@@ -1420,10 +1420,12 @@ async function passkey(msg, sender) {
     const d = msg.data ?? {}
     const str = (v) => (typeof v === 'string' ? v : '')
     const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+    const salts = (v) => ({ first: str(v?.first), ...(typeof v?.second === 'string' && { second: v.second }) })
+    const prf = d.prf && { ...(d.prf.eval && { eval: salts(d.prf.eval) }), evalByCredential: Object.fromEntries(Object.entries(d.prf.evalByCredential ?? {}).map(([id, v]) => [id, salts(v)])) }
     const pick =
       msg.op === 'get'
-        ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow) }
-        : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude) }
+        ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow), prf }
+        : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude), prf }
     return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...pick, page: sender.url, request }) }
   } catch (e) {
     // Fixed words: the app's own may name a contact or quote the server, which the page mustn't read.

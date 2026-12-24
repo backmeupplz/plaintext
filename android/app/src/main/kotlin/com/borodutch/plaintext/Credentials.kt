@@ -79,6 +79,7 @@ import uniffi.plaintext_ffi.RelyingParty
 import uniffi.plaintext_ffi.assetLinksAllow
 import uniffi.plaintext_ffi.webauthnAssertionJson
 import uniffi.plaintext_ffi.webauthnClientData
+import uniffi.plaintext_ffi.webauthnPrfSalts
 import uniffi.plaintext_ffi.webauthnRegistrationJson
 import uniffi.plaintext_ffi.webauthnRelyingParty
 import uniffi.plaintext_ffi.webauthnRequest
@@ -384,7 +385,7 @@ class CredentialActivity : UnlockingActivity() {
         // A listed browser hashes its own clientDataJSON; for an app, Plaintext makes it.
         val browserHash = o.clientDataHash?.takeIf { !rp.origin.startsWith("android:") }
         val clientData = if (browserHash == null) webauthnClientData("webauthn.get", r.challenge, rp.origin) else null
-        val a = model.call { it.passkeyAssert(p.accountId, p.vaultId, p.itemId, p.rpId, p.credentialId, browserHash ?: sha256(clientData!!)) }
+        val a = model.call { it.passkeyAssert(p.accountId, p.vaultId, p.itemId, p.rpId, p.credentialId, browserHash ?: sha256(clientData!!), webauthnPrfSalts(o.requestJson, p.credentialId)) }
         // Locked while it signed: nothing goes out (a new passkey still does: it's saved already).
         if (model.locked) return refuse(t("Plaintext locked before the sign-in finished. Try again."))
         val json = webauthnAssertionJson(p.credentialId, a, clientData)
@@ -412,8 +413,8 @@ class CredentialActivity : UnlockingActivity() {
         val browserHash = c.clientDataHash?.takeIf { !rp.origin.startsWith("android:") }
         val clientData = if (browserHash == null) webauthnClientData("webauthn.create", r.challenge, rp.origin) else null
         // It reaches the server before the site hears back, or nothing is saved.
-        val reg = model.call { it.passkeyRegister(null, r.rpId, r.rpName, r.userName, r.userHandle) }
-        val json = webauthnRegistrationJson(reg, clientData) ?: return refuseCreate(t("Plaintext couldn't make a passkey."))
+        val reg = model.call { it.passkeyRegister(null, r.rpId, r.rpName, r.userName, r.userHandle, webauthnPrfSalts(c.requestJson, byteArrayOf())) }
+        val json = webauthnRegistrationJson(reg, clientData, c.requestJson) ?: return refuseCreate(t("Plaintext couldn't make a passkey."))
         reply { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
     }
 }

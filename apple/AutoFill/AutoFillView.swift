@@ -74,7 +74,7 @@ struct AutoFillView: View {
         } else {
             switch model.request {
             case .list, .codes: list
-            case .register(let rp, let user, _, _): register(rp: rp, user: user)
+            case .register(let rp, let user, _, _, _): register(rp: rp, user: user)
             case .text: profiles
             case let .save(page, _, password, _):
                 if let o = model.saveOffer { save(o, host: host(page), password: password) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -93,7 +93,7 @@ struct AutoFillView: View {
                     }
                     // A conflict copy holds the same passkey again: tell them apart by item.
                     ForEach(keys.map { ("\($0.accountId)/\($0.vaultId)/\($0.itemId)/\($0.credentialId.base64EncodedString())", $0) }, id: \.0) { _, k in
-                        Button { Task { await model.signIn(k, hash: p.clientDataHash) } } label: {
+                        Button { Task { await model.signIn(k, hash: p.clientDataHash, prf: p.prf) } } label: {
                             Row(title: k.title.isEmpty ? k.rpId : k.title, subtitle: k.userName, icon: "person.badge.key")
                         }
                         .accessibilityLabel(t("Sign in with the passkey for {username}", ["username": k.userName]))

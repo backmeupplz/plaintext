@@ -138,6 +138,7 @@
 <li>Un login che non è salvato per il sito che lo richiede ha bisogno prima di una conferma, così un dominio sosia non ottiene nulla con un solo tocco.</li>
 <li>L’elenco dei suggerimenti del sistema riceve solo siti, nomi utente e id delle passkey, mai una password o una chiave, e viene svuotato ogni volta che un account lascia il dispositivo.</li>
 <li>Le passkey stanno dentro i tuoi elementi accanto alla password, ed è il core in Rust a crearle e usarle. Una nuova passkey va nell’elemento che ne contiene già una per quell’utente, altrimenti nel login del sito con quel nome utente.</li>
+<li>Le passkey funzionano anche sui siti che le usano per crittografare i tuoi dati (l’estensione PRF): da iOS 18 e macOS 15, su Android 14 e versioni successive, su Windows 11 con l’aggiornamento di ottobre 2026 e su Linux tramite l’estensione del browser. Una passkey salvata con una versione di Plaintext precedente alla 0.1.16 non può farlo, quindi creane una nuova su un sito di questo tipo.</li>
 </ul>
 
 <h2 id="android">Android</h2>

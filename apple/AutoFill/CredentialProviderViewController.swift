@@ -1,4 +1,5 @@
 import AuthenticationServices
+import CryptoKit
 import SwiftUI
 
 /// Plaintext in the system's AutoFill sheet (iPhone, iPad and Mac): logins,
@@ -31,7 +32,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     @available(iOS 17, *)
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier], requestParameters: ASPasskeyCredentialRequestParameters) {
-        let p = AutoFillModel.PasskeyRequest(rp: requestParameters.relyingPartyIdentifier, allowed: requestParameters.allowedCredentials, clientDataHash: requestParameters.clientDataHash)
+        var p = AutoFillModel.PasskeyRequest(rp: requestParameters.relyingPartyIdentifier, allowed: requestParameters.allowedCredentials, clientDataHash: requestParameters.clientDataHash)
+        if #available(iOS 18, macOS 15, *) { p.prf = .init(requestParameters.extensionInput?.prf) }
         show(.list(sites: serviceIdentifiers.map(\.identifier), passkeys: p))
     }
 
@@ -50,7 +52,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     @available(iOS 17, *)
     override func prepareInterfaceToProvideCredential(for credentialRequest: ASCredentialRequest) {
         if let r = credentialRequest as? ASPasskeyCredentialRequest, let id = r.credentialIdentity as? ASPasskeyCredentialIdentity {
-            show(.passkey(record: id.recordIdentifier ?? "", rp: id.relyingPartyIdentifier, credentialID: id.credentialID, clientDataHash: r.clientDataHash))
+            show(.passkey(record: id.recordIdentifier ?? "", rp: id.relyingPartyIdentifier, credentialID: id.credentialID, clientDataHash: r.clientDataHash, prf: .init(r)))
         } else if #available(iOS 18, macOS 15, *), credentialRequest.type == .oneTimeCode {
             show(.code(record: credentialRequest.credentialIdentity.recordIdentifier ?? ""))
         } else {
@@ -118,7 +120,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.failed.rawValue))
             return
         }
-        show(.register(rp: id.relyingPartyIdentifier, user: id.userName, userHandle: id.userHandle, clientDataHash: r.clientDataHash))
+        show(.register(rp: id.relyingPartyIdentifier, user: id.userName, userHandle: id.userHandle, clientDataHash: r.clientDataHash, prf: .init(r)))
     }
 }
 
@@ -130,11 +132,51 @@ typealias Hosting = NSHostingController
 
 @MainActor
 final class AutoFillModel: ObservableObject {
+    /// What the site wants PRF outputs for (iOS 18, macOS 15), as the salts the core takes.
+    struct PRF {
+        /// The site asked for PRF at all: a new passkey then says it can.
+        var asked = false
+        var any: [Data] = []
+        /// For one passkey only, by its credential id, before `any`.
+        var each: [Data: [Data]] = [:]
+
+        func salts(_ credentialID: Data) -> [Data] { each[credentialID] ?? any }
+
+        init() {}
+
+        @available(iOS 18, macOS 15, *)
+        init(_ input: ASAuthorizationPublicKeyCredentialPRFAssertionInput?) {
+            asked = input != nil
+            any = Self.salts(input?.inputValues)
+            each = (input?.perCredentialInputValues ?? [:]).mapValues(Self.salts)
+        }
+
+        @available(iOS 17, *)
+        init(_ request: ASPasskeyCredentialRequest) {
+            self.init()
+            guard #available(iOS 18, macOS 15, *) else { return }
+            switch request.extensionInput {
+            case .assertion(let i): self = PRF(i.prf)
+            case .registration(let i):
+                asked = i.prf != nil
+                any = Self.salts(i.prf?.inputValues)
+            case .none: break
+            @unknown default: break
+            }
+        }
+
+        @available(iOS 18, macOS 15, *)
+        private static func salts(_ v: ASAuthorizationPublicKeyCredentialPRFAssertionInput.InputValues?) -> [Data] {
+            [v?.saltInput1, v?.saltInput2].compactMap { $0 }.map(webauthnPrfSalt)
+        }
+    }
+
     struct PasskeyRequest {
         var rp: String
         /// The site's own list of passkeys it accepts (empty: any of yours for it).
         var allowed: [Data]
         var clientDataHash: Data
+        var prf = PRF()
     }
 
     enum Request {
@@ -147,8 +189,8 @@ final class AutoFillModel: ObservableObject {
         /// A one-time code picked from the QuickType bar.
         case code(record: String)
         /// A passkey picked from the system's sheet.
-        case passkey(record: String, rp: String, credentialID: Data, clientDataHash: Data)
-        case register(rp: String, user: String, userHandle: Data, clientDataHash: Data)
+        case passkey(record: String, rp: String, credentialID: Data, clientDataHash: Data, prf: PRF)
+        case register(rp: String, user: String, userHandle: Data, clientDataHash: Data, prf: PRF)
         /// Pick a card's or an identity's field to insert into any text field.
         case text
         /// Save a login the system caught after a sign-in; `asked`: the person chose to save it (not only a form
@@ -184,7 +226,7 @@ final class AutoFillModel: ObservableObject {
         defer { unlocking = false }
         let reason: String
         switch request {
-        case .register(let rp, _, _, _): reason = t("Save a passkey for {site}", ["site": rp])
+        case .register(let rp, _, _, _, _): reason = t("Save a passkey for {site}", ["site": rp])
         case .save: reason = t("Save login")
         default: reason = t("Fill from Plaintext")
         }
@@ -208,13 +250,13 @@ final class AutoFillModel: ObservableObject {
             guard let (a, v, i) = Self.parse(record) else { return missing() }
             if (try? core.item(account: a, vault: v, id: i)) == nil { await caughtUp.value }
             fill(account: a, vault: v, item: i)
-        case let .passkey(_, rp, credentialID, hash):
+        case let .passkey(_, rp, credentialID, hash, prf):
             // By its credential id: the system records a passkey made here itself,
             // without the item it went into.
             let find = { self.core.passkeysFor(rpId: rp).first(where: { $0.credentialId == credentialID }) }
             if find() == nil { await caughtUp.value }
             guard let p = find() else { return missing(passkey: true) }
-            await signIn(p, hash: hash)
+            await signIn(p, hash: hash, prf: prf)
         case let .save(page, username, password, asked):
             // From the server's latest: a stale copy would offer a new login for one saved since.
             await caughtUp.value
@@ -308,29 +350,37 @@ final class AutoFillModel: ObservableObject {
         context.completeRequest(withSelectedCredential: ASPasswordCredential(user: "", password: password))
     }
 
-    func signIn(_ p: PasskeyInfo, hash: Data) async {
+    func signIn(_ p: PasskeyInfo, hash: Data, prf: PRF) async {
         guard #available(iOS 17, *), !busy else { return }
         busy = true
         defer { busy = false }
         let core = core
         do {
             // Off the main thread: an imported passkey's sign count waits for the server.
-            let a = try await Task.detached { try core.passkeyAssert(account: p.accountId, vault: p.vaultId, item: p.itemId, rpId: p.rpId, credentialId: p.credentialId, clientDataHash: hash) }.value
-            _ = await context.completeAssertionRequest(using: ASPasskeyAssertionCredential(userHandle: a.userHandle, relyingParty: p.rpId, signature: a.signature, clientDataHash: hash, authenticatorData: a.authenticatorData, credentialID: p.credentialId))
+            let a = try await Task.detached { try core.passkeyAssert(account: p.accountId, vault: p.vaultId, item: p.itemId, rpId: p.rpId, credentialId: p.credentialId, clientDataHash: hash, prfSalts: prf.salts(p.credentialId)) }.value
+            let c = ASPasskeyAssertionCredential(userHandle: a.userHandle, relyingParty: p.rpId, signature: a.signature, clientDataHash: hash, authenticatorData: a.authenticatorData, credentialID: p.credentialId)
+            if #available(iOS 18, macOS 15, *), let first = a.prf.first {
+                c.extensionOutput = .init(prf: .init(first: SymmetricKey(data: first), second: a.prf.dropFirst().first.map { SymmetricKey(data: $0) }))
+            }
+            _ = await context.completeAssertionRequest(using: c)
         } catch {
             problem = Self.sheetError(error, saving: false)
         }
     }
 
     func register() async {
-        guard #available(iOS 17, *), case let .register(rp, user, handle, hash) = request, !busy else { return }
+        guard #available(iOS 17, *), case let .register(rp, user, handle, hash, prf) = request, !busy else { return }
         busy = true
         defer { busy = false }
         let core = core
         do {
             // Off the main thread: it waits for the server.
-            let r = try await Task.detached { try core.passkeyRegister(account: nil, rpId: rp, rpName: "", userName: user, userHandle: handle) }.value
-            _ = await context.completeRegistrationRequest(using: ASPasskeyRegistrationCredential(relyingParty: rp, clientDataHash: hash, credentialID: r.credentialId, attestationObject: r.attestationObject))
+            let r = try await Task.detached { try core.passkeyRegister(account: nil, rpId: rp, rpName: "", userName: user, userHandle: handle, prfSalts: prf.any) }.value
+            let c = ASPasskeyRegistrationCredential(relyingParty: rp, clientDataHash: hash, credentialID: r.credentialId, attestationObject: r.attestationObject)
+            if #available(iOS 18, macOS 15, *), prf.asked {
+                c.extensionOutput = .init(prf: r.prf.first.map { .init(first: SymmetricKey(data: $0), second: r.prf.dropFirst().first.map { SymmetricKey(data: $0) }) } ?? .supported)
+            }
+            _ = await context.completeRegistrationRequest(using: c)
         } catch {
             problem = Self.sheetError(error, saving: true)
         }

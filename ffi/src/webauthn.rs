@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 pub use plaintext_client::plaintext_core::crypto::client_data;
 pub use plaintext_client::plaintext_core::passkey::registration_parts;
+use plaintext_client::plaintext_core::passkey::prf_salt;
 use plaintext_client::plaintext_core::site;
 
 use crate::{PasskeyAssertion, PasskeyRegistration};
@@ -110,6 +111,44 @@ pub fn webauthn_request(json: String) -> Option<WebauthnRequest> {
     (!rp_id.is_empty()).then(|| WebauthnRequest { rp_id, challenge, credentials, user_handle, user_name, rp_name: text(&v["rp"]["name"]), supported })
 }
 
+/// The salt a site's raw PRF input stands for, as `passkey_assert` and `passkey_register` take it.
+#[uniffi::export]
+pub fn webauthn_prf_salt(input: Vec<u8>) -> Vec<u8> {
+    prf_salt(&input).to_vec()
+}
+
+/// The salts of one of the `prf` extension's evaluations, `{first, second?}` in base64url: none when it's malformed.
+fn salts(eval: &Value) -> Vec<Vec<u8>> {
+    let one = |k: &str| bytes(&eval[k]).map(webauthn_prf_salt);
+    match (one("first"), eval.get("second").filter(|s| !s.is_null())) {
+        (Some(first), None) => vec![first],
+        (Some(first), Some(_)) => one("second").map_or_else(Vec::new, |second| vec![first, second]),
+        _ => vec![],
+    }
+}
+
+/// What a request's `prf` extension (its JSON: `eval`, `evalByCredential`) wants the passkey `credential_id` to
+/// evaluate, as salts: its own entry, else the one for any passkey. Empty: nothing, or it's malformed.
+pub fn prf_salts(prf: &Value, credential_id: &[u8]) -> Vec<Vec<u8>> {
+    let own = prf["evalByCredential"].as_object().and_then(|m| m.iter().find(|(k, _)| URL_SAFE_NO_PAD.decode(k.trim_end_matches('=')).is_ok_and(|k| k == credential_id)));
+    salts(own.map_or(&prf["eval"], |(_, eval)| eval))
+}
+
+/// [prf_salts] of a whole request (the JSON [webauthn_request] reads). For a new passkey, `credential_id` is empty.
+#[uniffi::export]
+pub fn webauthn_prf_salts(json: String, credential_id: Vec<u8>) -> Vec<Vec<u8>> {
+    serde_json::from_str::<Value>(&json).map_or_else(|_| vec![], |v| prf_salts(&v["extensions"]["prf"], &credential_id))
+}
+
+/// The `prf` extension's results for outputs of `passkey_assert` or `passkey_register`, as JSON (`{first, second?}`).
+pub fn prf_results(outputs: &[Vec<u8>]) -> Option<Value> {
+    let mut r = json!({ "first": b64(outputs.first()?) });
+    if let Some(second) = outputs.get(1) {
+        r["second"] = json!(b64(second));
+    }
+    Some(r)
+}
+
 /// clientDataJSON for a caller that didn't hash its own (an app: `origin` is `android:apk-key-hash:…`).
 #[uniffi::export]
 pub fn webauthn_client_data(kind: String, challenge: Vec<u8>, origin: String) -> Vec<u8> {
@@ -124,18 +163,27 @@ pub fn webauthn_assertion_json(credential_id: Vec<u8>, assertion: PasskeyAsserti
     if !assertion.user_handle.is_empty() {
         r["userHandle"] = json!(b64(&assertion.user_handle));
     }
-    credential(&credential_id, r, client_data, json!({}))
+    let extensions = prf_results(&assertion.prf).map_or(json!({}), |r| json!({ "prf": { "results": r } }));
+    credential(&credential_id, r, client_data, extensions)
 }
 
-/// A new passkey's `PublicKeyCredential` as JSON; None when the attestation isn't one core makes.
+/// A new passkey's `PublicKeyCredential` as JSON, for the request `json`; None when the attestation isn't one core
+/// makes.
 #[uniffi::export]
-pub fn webauthn_registration_json(registration: PasskeyRegistration, client_data: Option<Vec<u8>>) -> Option<String> {
+pub fn webauthn_registration_json(registration: PasskeyRegistration, client_data: Option<Vec<u8>>, json: String) -> Option<String> {
     let (ad, spki) = registration_parts(&registration.attestation_object)?;
     let r = json!({
         "attestationObject": b64(&registration.attestation_object), "authenticatorData": b64(&ad), "publicKey": b64(&spki),
         "publicKeyAlgorithm": -7, "transports": ["internal"],
     });
-    Some(credential(&registration.credential_id, r, client_data, json!({ "credProps": { "rk": true } })))
+    let mut extensions = json!({ "credProps": { "rk": true } });
+    if serde_json::from_str::<Value>(&json).is_ok_and(|v| v["extensions"]["prf"].is_object()) {
+        extensions["prf"] = json!({ "enabled": true });
+        if let Some(r) = prf_results(&registration.prf) {
+            extensions["prf"]["results"] = r;
+        }
+    }
+    Some(credential(&registration.credential_id, r, client_data, extensions))
 }
 
 fn credential(id: &[u8], mut response: Value, client_data: Option<Vec<u8>>, extensions: Value) -> String {
@@ -219,15 +267,44 @@ mod tests {
 
     #[test]
     fn android_responses() {
-        let a = PasskeyAssertion { authenticator_data: vec![1], signature: vec![2], user_handle: vec![] };
+        let a = PasskeyAssertion { authenticator_data: vec![1], signature: vec![2], user_handle: vec![], prf: vec![] };
         let v: Value = serde_json::from_str(&webauthn_assertion_json(vec![9], a, Some(b"cd".to_vec()))).unwrap();
-        assert_eq!(v["id"], "CQ");
+        assert_eq!((&v["id"], &v["clientExtensionResults"]), (&json!("CQ"), &json!({})));
         assert_eq!(v["response"], json!({ "authenticatorData": "AQ", "signature": "Ag", "clientDataJSON": "Y2Q" }));
         let p = plaintext_client::plaintext_core::passkey::new("a.com", b"u", "al", 0);
-        let reg = PasskeyRegistration { credential_id: p.credential_id.0.clone(), attestation_object: plaintext_client::plaintext_core::passkey::attestation(&p).unwrap() };
-        let v: Value = serde_json::from_str(&webauthn_registration_json(reg, None).unwrap()).unwrap();
+        let reg = PasskeyRegistration { credential_id: p.credential_id.0.clone(), attestation_object: plaintext_client::plaintext_core::passkey::attestation(&p).unwrap(), prf: vec![] };
+        let v: Value = serde_json::from_str(&webauthn_registration_json(reg, None, "{}".into()).unwrap()).unwrap();
+        assert_eq!(v["clientExtensionResults"], json!({ "credProps": { "rk": true } }));
         assert_eq!((v["rawId"].as_str().unwrap(), v["response"]["clientDataJSON"].as_str(), v["response"]["publicKeyAlgorithm"].as_i64()), (b64(&p.credential_id.0).as_str(), Some(""), Some(-7)));
-        assert!(webauthn_registration_json(PasskeyRegistration { credential_id: vec![], attestation_object: vec![0xa3] }, None).is_none());
+        assert!(webauthn_registration_json(PasskeyRegistration { credential_id: vec![], attestation_object: vec![0xa3], prf: vec![] }, None, "{}".into()).is_none());
+    }
+
+    #[test]
+    fn prf_requests_and_results() {
+        let salt = |b: &[u8]| webauthn_prf_salt(b.to_vec());
+        let ask = |prf: &str, id: &[u8]| webauthn_prf_salts(format!(r#"{{"extensions":{{"prf":{prf}}}}}"#), id.to_vec());
+        assert_eq!(ask(r#"{"eval":{"first":"aGk"}}"#, &[1]), [salt(b"hi")]);
+        assert_eq!(ask(r#"{"eval":{"first":"aGk=","second":""}}"#, &[]), [salt(b"hi"), salt(b"")]);
+        // The passkey's own entry before the one for any.
+        let both = r#"{"eval":{"first":"aGk"},"evalByCredential":{"AQI":{"first":"AQ","second":"Ag"}}}"#;
+        assert_eq!((ask(both, &[1, 2]), ask(both, &[3])), (vec![salt(&[1]), salt(&[2])], vec![salt(b"hi")]));
+        // Nothing asked, or malformed: no output, rather than another one than the site wants.
+        for bad in ["{}", "null", "7", r#"{"eval":{}}"#, r#"{"eval":{"second":"aGk"}}"#, r#"{"eval":{"first":"!"}}"#, r#"{"eval":{"first":"aGk","second":"!"}}"#, r#"{"eval":{"first":"aGk"},"evalByCredential":{"AQ":{}}}"#] {
+            assert_eq!(ask(bad, &[1]), Vec::<Vec<u8>>::new(), "{bad}");
+        }
+        assert_eq!(webauthn_prf_salts("{".into(), vec![]), Vec::<Vec<u8>>::new());
+
+        let signed = |prf| PasskeyAssertion { authenticator_data: vec![1], signature: vec![2], user_handle: vec![], prf };
+        let v: Value = serde_json::from_str(&webauthn_assertion_json(vec![9], signed(vec![vec![1], vec![2]]), None)).unwrap();
+        assert_eq!(v["clientExtensionResults"], json!({ "prf": { "results": { "first": "AQ", "second": "Ag" } } }));
+        let p = plaintext_client::plaintext_core::passkey::new("a.com", b"u", "al", 0);
+        let made = |prf, asked: &str| {
+            let reg = PasskeyRegistration { credential_id: p.credential_id.0.clone(), attestation_object: plaintext_client::plaintext_core::passkey::attestation(&p).unwrap(), prf };
+            serde_json::from_str::<Value>(&webauthn_registration_json(reg, None, asked.into()).unwrap()).unwrap()["clientExtensionResults"]["prf"].clone()
+        };
+        assert_eq!(made(vec![], r#"{"extensions":{"prf":{}}}"#), json!({ "enabled": true }));
+        assert_eq!(made(vec![vec![1]], r#"{"extensions":{"prf":{"eval":{"first":"aGk"}}}}"#), json!({ "enabled": true, "results": { "first": "AQ" } }));
+        assert_eq!(made(vec![], "{}"), Value::Null, "only when asked");
     }
 
     #[test]

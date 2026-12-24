@@ -138,6 +138,7 @@
 <li>Un identifiant qui n’est pas enregistré pour le site qui le demande nécessite d’abord une confirmation : un domaine imitant le vrai n’obtient donc rien en un seul geste.</li>
 <li>La liste de suggestions du système ne reçoit que des sites, des noms d’utilisateur et des identifiants de clés d’accès, jamais un mot de passe ni une clé, et elle est vidée chaque fois qu’un compte quitte l’appareil.</li>
 <li>Les clés d’accès sont rangées dans vos éléments à côté du mot de passe, et c’est le cœur en Rust qui les crée et les utilise. Une nouvelle clé d’accès va dans l’élément qui en contient déjà une pour cet utilisateur, ou sinon dans l’identifiant du site portant ce nom d’utilisateur.</li>
+<li>Les clés d’accès fonctionnent aussi sur les sites qui s’en servent pour chiffrer vos données (l’extension PRF), à partir d’iOS 18 et de macOS 15, sur Android 14 et versions ultérieures, sur Windows 11 avec la mise à jour d’octobre 2026, et sur Linux grâce à l’extension de navigateur. Une clé d’accès enregistrée avec une version de Plaintext antérieure à 0.1.16 ne le peut pas : créez-en donc une nouvelle sur un tel site.</li>
 </ul>
 
 <h2 id="android">Android</h2>

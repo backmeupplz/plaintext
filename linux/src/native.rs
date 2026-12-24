@@ -774,7 +774,8 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         let id = k.credential_id.clone();
         let client_data = plaintext_ffi::webauthn::client_data("webauthn.get", &challenge, &origin);
         let hash = Sha256::digest(&client_data).to_vec();
-        let a = model.call(move |c| c.passkey_assert(k.account_id, k.vault_id, k.item_id, k.rp_id, k.credential_id, hash)).await?;
+        let salts = plaintext_ffi::webauthn::prf_salts(&msg["prf"], &id);
+        let a = model.call(move |c| c.passkey_assert(k.account_id, k.vault_id, k.item_id, k.rp_id, k.credential_id, hash, salts)).await?;
         // Locked or removed while it signed: nothing goes out.
         still(model, p)?;
         if !app_unlocked(model) || model.epoch() != epoch {
@@ -783,6 +784,9 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         let mut out = json!({ "credentialId": b64(&id), "clientDataJSON": b64(&client_data), "authenticatorData": b64(&a.authenticator_data), "signature": b64(&a.signature) });
         if !a.user_handle.is_empty() {
             out["userHandle"] = json!(b64(&a.user_handle));
+        }
+        if let Some(r) = plaintext_ffi::webauthn::prf_results(&a.prf) {
+            out["prf"] = json!({ "results": r });
         }
         Ok(out)
     };
@@ -843,16 +847,25 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
         asking.asked()?;
         r?;
         still(model, p)?;
-        let reg = model.call(move |c| c.passkey_register(None, rp, rp_name, user_name, user_handle)).await?;
+        let salts = plaintext_ffi::webauthn::prf_salts(&msg["prf"], &[]);
+        let reg = model.call(move |c| c.passkey_register(None, rp, rp_name, user_name, user_handle, salts)).await?;
         plaintext_ffi::webauthn::registration_parts(&reg.attestation_object).map(|parts| (reg, parts)).ok_or_else(|| fail("refused", "Plaintext couldn't make a passkey."))
     };
     let (reg, (ad, spki)) = made.await.map_err(not_allowed)?;
-    // Saved already, and nothing secret goes out: answered even if the app locked meanwhile.
+    // Saved already, and nothing secret goes out but the PRF output the person just allowed: answered even if the app
+    // locked meanwhile, or the site would never hear of its passkey.
     let client_data = plaintext_ffi::webauthn::client_data("webauthn.create", &challenge, &origin);
-    Ok(json!({
+    let mut out = json!({
         "credentialId": b64(&reg.credential_id), "clientDataJSON": b64(&client_data), "attestationObject": b64(&reg.attestation_object),
         "authenticatorData": b64(&ad), "publicKey": b64(&spki), "publicKeyAlgorithm": -7, "transports": ["internal"],
-    }))
+    });
+    if msg["prf"].is_object() {
+        out["prf"] = json!({ "enabled": true });
+        if let Some(r) = plaintext_ffi::webauthn::prf_results(&reg.prf) {
+            out["prf"]["results"] = r;
+        }
+    }
+    Ok(out)
 }
 
 /// The page's logins first, then everything matching the search, as many as fit in one message.

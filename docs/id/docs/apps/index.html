@@ -138,6 +138,7 @@
 <li>Info masuk yang tidak disimpan untuk situs yang memintanya perlu dikonfirmasi lebih dulu, sehingga domain tiruan tidak mendapat apa pun dengan satu ketukan.</li>
 <li>Daftar saran sistem hanya menerima situs, nama pengguna, dan id kunci sandi, tidak pernah kata sandi atau kunci, dan daftar itu dikosongkan setiap kali sebuah akun keluar dari perangkat.</li>
 <li>Kunci sandi tersimpan di dalam item Anda, di samping kata sandinya, dan inti Rust yang membuat serta memakainya. Kunci sandi baru masuk ke item yang sudah menyimpan kunci sandi untuk pengguna itu, atau jika tidak ada, ke info masuk situs tersebut dengan nama pengguna itu.</li>
+<li>Kunci sandi juga berfungsi di situs yang mengenkripsi data Anda dengannya (ekstensi PRF), mulai iOS 18 dan macOS 15, di Android 14 dan yang lebih baru, di Windows 11 dengan pembaruan Oktober 2026, dan di Linux melalui ekstensi browser. Kunci sandi yang disimpan dengan versi Plaintext sebelum 0.1.16 tidak bisa melakukannya, jadi buat yang baru di situs seperti itu.</li>
 </ul>
 
 <h2 id="android">Android</h2>

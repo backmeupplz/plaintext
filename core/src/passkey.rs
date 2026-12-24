@@ -9,14 +9,20 @@
 //!   An imported passkey that kept a count goes on counting (`assert` bumps it,
 //!   and the caller saves the item), so a site that checks it keeps accepting it.
 //! - **Attestation:** `none`, with an all-zero AAGUID.
+//! - **PRF:** a passkey made here has a secret for WebAuthn's `prf` extension (CTAP's hmac-secret), kept as Credential
+//!   Exchange writes it, so an imported passkey's own secret works the same (`Passkey::prf`). One without never gets one later:
+//!   two devices could each make their own, and what a site encrypted with the one that loses is gone.
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey};
+use serde_json::json;
 
 use crate::api::B64;
 use crate::crypto::{random, sha256};
-use crate::item::Passkey;
+use crate::item::{EXTENSIONS, HMAC, Passkey};
 
 const UP: u8 = 0x01;
 const UV: u8 = 0x04;
@@ -28,7 +34,7 @@ const FLAGS: u8 = UP | UV | BE | BS;
 #[derive(Debug, PartialEq, Eq)]
 pub struct BadKey;
 
-/// A new passkey for `rp_id`, with a random P-256 key and 16-byte credential id.
+/// A new passkey for `rp_id`, with a random P-256 key and PRF secrets, and a 16-byte credential id.
 pub fn new(rp_id: &str, user_handle: &[u8], user_name: &str, now_ms: u64) -> Passkey {
     // A random 32-byte string is a valid scalar except with probability ~2^-128.
     let key = std::iter::repeat_with(|| p256::SecretKey::from_slice(&random::<32>())).find_map(Result::ok).expect("a valid key");
@@ -40,8 +46,15 @@ pub fn new(rp_id: &str, user_handle: &[u8], user_name: &str, now_ms: u64) -> Pas
         private_key: B64(key.to_pkcs8_der().expect("encodable").as_bytes().to_vec()),
         counter: 0,
         created: now_ms,
-        extra: Default::default(),
+        // Credential Exchange has one secret for sign-ins that verified the person and one for those that didn't.
+        // Every sign-in here says it did, so only the first is ever used.
+        extra: [(EXTENSIONS.to_string(), json!({ HMAC: { "algorithm": "hmac-sha256", "credWithUV": URL_SAFE_NO_PAD.encode(random::<32>()), "credWithoutUV": URL_SAFE_NO_PAD.encode(random::<32>()) } }))].into_iter().collect(),
     }
+}
+
+/// The salt a site's PRF input stands for (WebAuthn's `prf` extension), for `Passkey::prf`.
+pub fn prf_salt(input: &[u8]) -> [u8; 32] {
+    sha256(&[&b"WebAuthn PRF\0"[..], input].concat())
 }
 
 fn key(p: &Passkey) -> Result<SigningKey, BadKey> {
@@ -183,6 +196,44 @@ mod tests {
         let p = Passkey { private_key: B64(der.clone()), ..fixed(0) };
         assert_eq!(hex::encode(attestation(&p).unwrap()), include_str!("../tests/passkey-attestation.hex").trim(), "stored keys still read");
         assert_eq!(fixed(0).private_key.0, der, "new keys are written as before");
+    }
+
+    #[test]
+    fn prf_outputs() {
+        use serde_json::Value;
+        // Worked out with Python's hashlib and hmac: hmac(b"\x42" * 32, sha256(b"WebAuthn PRF\0" + b"first")).
+        let with = |h: Value| Passkey { extra: [(EXTENSIONS.to_string(), json!({ HMAC: h }))].into_iter().collect(), ..fixed(0) };
+        let secret = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";
+        let p = with(json!({ "algorithm": "hmac-sha256", "credWithUV": secret, "credWithoutUV": "AA" }));
+        assert_eq!(hex::encode(p.prf(&prf_salt(b"first")).unwrap()), "992ca3e351686429f4bfc7ea99d9e846ae945f65a82fe9c96319899728584824");
+        assert_eq!(with(json!({ "credWithUV": format!("{secret}=") })).prf(&[1; 32]), p.prf(&[1; 32]), "padded, no algorithm named");
+        // None, not a wrong output: no secret, another algorithm, only the one without verification, or not a secret at all.
+        for h in [Value::Null, json!({ "algorithm": "hmac-sha512", "credWithUV": secret }), json!({ "credWithoutUV": secret }), json!({ "credWithUV": "" }), json!({ "credWithUV": "!" }), json!({ "credWithUV": 7 })] {
+            assert_eq!(with(h.clone()).prf(&[1; 32]), None, "{h}");
+        }
+        assert_eq!(fixed(0).prf(&[1; 32]), None);
+
+        // A new passkey has its own, which survives being stored.
+        let (a, b) = (new("a.com", b"u", "alice", 0), new("a.com", b"u", "alice", 0));
+        let out = a.prf(&[1; 32]).unwrap();
+        assert_ne!(Some(out), b.prf(&[1; 32]));
+        assert_ne!(Some(out), a.prf(&[2; 32]));
+        let back: Passkey = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert_eq!(back.prf(&[1; 32]), Some(out));
+
+        // A copy without a secret takes it, keeping what else it had; one with a secret, or another passkey, doesn't.
+        let mut bare = Passkey { extra: [(EXTENSIONS.to_string(), json!({ "payments": true }))].into_iter().collect(), ..a.clone() };
+        bare.adopt_prf(&a);
+        assert_eq!((bare.prf(&[1; 32]), &bare.extra[EXTENSIONS]["payments"]), (Some(out), &json!(true)));
+        let mut other = Passkey { extra: Default::default(), ..b.clone() };
+        other.adopt_prf(&a);
+        assert_eq!(other.prf(&[1; 32]), None);
+        let mut bare = Passkey { extra: Default::default(), ..a.clone() };
+        bare.adopt_prf(&a);
+        assert_eq!(bare.prf(&[1; 32]), Some(out));
+        let mut same = Passkey { extra: b.extra.clone(), ..a.clone() };
+        same.adopt_prf(&a);
+        assert_eq!(same.prf(&[1; 32]), b.prf(&[1; 32]));
     }
 
     #[test]

@@ -138,6 +138,7 @@
 <li>Uma credencial que não está guardada para o site que a pede precisa primeiro de uma confirmação, por isso um domínio parecido não obtém nada com um único toque.</li>
 <li>A lista de sugestões do sistema recebe apenas sites, nomes de utilizador e identificadores de chaves de acesso, nunca uma palavra-passe ou uma chave, e é limpa sempre que uma conta sai do dispositivo.</li>
 <li>As chaves de acesso ficam dentro dos seus itens, junto da palavra-passe, e é o núcleo de Rust que as cria e usa. Uma nova chave de acesso vai para o item que já tem uma para esse utilizador ou, caso contrário, para a credencial do site com esse nome de utilizador.</li>
+<li>As chaves de acesso também funcionam em sites que encriptam os seus dados com elas (a extensão PRF), a partir do iOS 18 e do macOS 15, no Android 14 e posteriores, no Windows 11 com a atualização de outubro de 2026 e no Linux através da extensão do navegador. Uma chave de acesso guardada com uma versão do Plaintext anterior à 0.1.16 não o consegue fazer, por isso crie uma nova num site desses.</li>
 </ul>
 
 <h2 id="android">Android</h2>

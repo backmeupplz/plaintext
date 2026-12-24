@@ -2,7 +2,8 @@
 # AutoFill and passkeys on a simulator: starts a local server with alice and a
 # login for a local sign-in page, then runs AutoFillTests, which signs alice in,
 # turns on AutoFill and fills the page in Safari. With PASSKEY=1 it registers
-# a passkey on a local WebAuthn page instead and signs in with it. With CX=1 it
+# a passkey on a local WebAuthn page instead and signs in with it, both with PRF, whose outputs it then works out from the
+# passkey's secret. With CX=1 it
 # exports a login from Apple's Passwords app to Plaintext (Credential Exchange, iOS 26+).
 # With BIO=1 it checks that Face ID unlocks after sign-in and after a relaunch.
 # With COPY=1 it checks that Copy in a revealed password takes all of it.
@@ -71,7 +72,7 @@ cat >"$tmp/card.html" <<'HTML'
 <p><label>Card number <input id=c inputmode=numeric oninput="out.textContent = 'Got ' + c.value"></label></p><p id=out></p>
 HTML
 # And a WebAuthn page: registers a passkey for this host, then signs in with it and
-# checks the signature itself (WebCrypto), against the key from registration.
+# checks the signature itself (WebCrypto), against the key from registration, and that PRF gives what it gave then.
 cat >"$tmp/passkey.html" <<'HTML'
 <!doctype html><meta name="viewport" content="width=device-width"><title>Passkey site</title>
 <p><input id=u value="alice@example.com"></p><p><button id=reg>Register</button> <button id=auth>Sign in</button></p><p id=out></p>
@@ -79,6 +80,8 @@ cat >"$tmp/passkey.html" <<'HTML'
 const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b)))
 const dec = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const say = (t) => (out.textContent = t)
+const prf = { eval: { first: new TextEncoder().encode('first'), second: new TextEncoder().encode('second') } }
+const outputs = (c) => { const r = c.getClientExtensionResults().prf?.results; return r ? [r.first, r.second].map((b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')).join('-') : '' }
 // DER ECDSA signature to the raw r || s WebCrypto wants.
 function raw(der) {
   const int = (i) => { const n = der[i + 1], v = der.slice(i + 2, i + 2 + n); return [new Uint8Array(32).map((_, k) => v[v.length - 32 + k] ?? 0), i + 2 + n] }
@@ -89,7 +92,9 @@ reg.onclick = async () => {
   try {
     const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Passkey site', id: location.hostname },
       user: { id: new TextEncoder().encode(u.value), name: u.value, displayName: u.value }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-      authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } })
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, extensions: { prf } } })
+    if (!c.getClientExtensionResults().prf?.enabled) return say('No PRF: ' + JSON.stringify(c.getClientExtensionResults()))
+    localStorage.prf = outputs(c)
     localStorage.pk = enc(c.response.getPublicKey())
     say('Registered a passkey')
   } catch (e) { say('Error: ' + e.message) }
@@ -97,19 +102,21 @@ reg.onclick = async () => {
 auth.onclick = async () => {
   try {
     const challenge = crypto.getRandomValues(new Uint8Array(32))
-    const a = await navigator.credentials.get({ publicKey: { challenge, rpId: location.hostname, userVerification: 'required' } })
+    const a = await navigator.credentials.get({ publicKey: { challenge, rpId: location.hostname, userVerification: 'required', extensions: { prf } } })
     const cd = new Uint8Array(a.response.clientDataJSON)
     const sent = JSON.parse(new TextDecoder().decode(cd)).challenge
     const key = await crypto.subtle.importKey('spki', dec(localStorage.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
     const data = new Uint8Array([...new Uint8Array(a.response.authenticatorData), ...new Uint8Array(await crypto.subtle.digest('SHA-256', cd))])
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, raw(new Uint8Array(a.response.signature)), data)
     const same = sent === enc(challenge).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    if (!outputs(a) || (localStorage.prf && localStorage.prf !== outputs(a))) return say('PRF: ' + outputs(a) + ' after ' + localStorage.prf)
+    fetch('prf-' + outputs(a)) // for the script, in the server's log
     say(ok && same ? 'Signed in with a passkey: signature verified' : 'Signature did not verify')
   } catch (e) { say('Error: ' + e.message) }
 }
 </script>
 HTML
-(cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>&1) &
+(cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>"$tmp/site.log") &
 site=$!
 trap 'kill $server $site ${matcher:-} ${pairer:-} ${hinger:-} ${relabeler:-} 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
@@ -271,6 +278,16 @@ TEST_RUNNER_PT_SERVER=$url TEST_RUNNER_PT_SECRET_KEY=$sk TEST_RUNNER_PT_PASSWORD
 mkdir -p "$out"
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true
 [ -z "${status:-}" ] || { cp -R "$tmp/result.xcresult" "$out/"; tail -20 "$tmp/server.log"; exit "$status"; }
+if [ "${PASSKEY:-}" = 1 ]; then
+  pt get localhost --json | python3 -c 'import base64, hashlib, hmac, json, re, sys
+text = sys.stdin.read()
+item = json.loads(text[text.index("{"):text.rindex("}") + 1])
+secret = base64.urlsafe_b64decode(item["passkeys"][-1]["fido2_extensions"]["hmacCredentials"]["credWithUV"] + "=")
+want = "-".join(hmac.new(secret, hashlib.sha256(b"WebAuthn PRF\0" + i).digest(), hashlib.sha256).hexdigest() for i in (b"first", b"second"))
+got = re.findall("GET /prf-([0-9a-f-]+)", open(sys.argv[1]).read())
+sys.exit(0 if got and got[-1] == want else f"PRF gave the site {got}, not {want}")' "$tmp/site.log"
+  echo "PRF gave the site what the passkey's secret makes."
+fi
 if [ "${PAIR:-}" = 1 ]; then
   for _ in $(seq 60); do grep -q 'Signed in as alice' "$tmp/pair.log" && break; sleep 1; done
   grep -q 'Signed in as alice' "$tmp/pair.log" || { echo "the CLI didn't sign in from the scanned code:" >&2; grep -v '▀\|▄\|█' "$tmp/pair.log" >&2; exit 1; }

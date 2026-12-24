@@ -1541,12 +1541,15 @@ fn a_sign_count_makes_no_conflict_copy() {
     // Anything else changed there is still kept.
     r.password = "new".into();
     r.passkeys[0].counter = 7;
+    // And a PRF secret a merge there gave it comes over.
+    r.passkeys[0].extra.insert("fido2_extensions".into(), serde_json::json!({ "hmacCredentials": { "credWithUV": "AAECAwQFBgcICQoLDA0ODw" } }));
     v1.put(id, r);
     let p = v1.push(&me, 0).unwrap();
     log.put(&p);
     v2.apply(&delta(&log, &p), &mut a, 0).unwrap();
     assert_eq!(titles(&v2), ["bank (conflict)=new", "bank edited=pw"]);
     assert_eq!(v2.get(&id).unwrap().passkeys[0].counter, 7);
+    assert!(v2.get(&id).unwrap().passkeys[0].prf(&[0; 32]).is_some());
 }
 
 /// A new item never pushed from here, which an extension pushed from this

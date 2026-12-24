@@ -845,6 +845,15 @@ var excluded = Ctap.ParseMakeCredential(Convert.FromHexString("A6015820D86C820D6
 Check(excluded.Exclude.Count == 1 && Convert.ToHexString(excluded.Exclude[0]) == "7E607F54D863AA8F2EB4D126A49A5B18", "with its exclude list");
 var ga = Ctap.ParseGetAssertion(Convert.FromHexString("A4016B776562617574686E2E696F02582023FB7E4CA4B352B27BB4DBB2B1A3653901F2D4E9C8C194BCC638B554961CA5490381A262696450D208F5139F6CD9901CFAF92272F347B564747970656A7075626C69632D6B657905A2627570F5627576F5"));
 Check(ga.RpId == "webauthn.io" && ga.ClientDataHash.Length == 32 && ga.Allow.Count == 1 && Convert.ToHexString(ga.Allow[0]) == "D208F5139F6CD9901CFAF92272F347B5", "Windows' authenticatorGetAssertion parses, allow list included");
+Check(ga.Prf.Salts(ga.Allow[0]).Length == 0, "which asks for no PRF output");
+// The extensions Windows puts in for a site's prf: the salts hashed already, for any passkey or for one.
+byte[] Asking(string extensions) => Convert.FromHexString("A3016B776562617574686E2E696F025820" + new string('0', 64) + "04" + extensions);
+string Hex32(int b) => string.Concat(Enumerable.Repeat(b.ToString("X2"), 32));
+var salted = Ctap.ParseGetAssertion(Asking("A163707266A1646576616CA26566697273745820" + Hex32(1) + "667365636F6E645820" + Hex32(2))).Prf.Salts([9]);
+Check(salted.Length == 2 && salted[0].All(b => b == 1) && salted[1].All(b => b == 2), "a prf eval's two salts");
+var each = Ctap.ParseGetAssertion(Asking("A163707266A2646576616CA16566697273745820" + Hex32(1) + "706576616C427943726564656E7469616CA14109A16566697273745820" + Hex32(3))).Prf;
+Check(each.Salts([9]).Single()[0] == 3 && each.Salts([8]).Single()[0] == 1, "evalByCredential's before eval's");
+Check(Ctap.ParseGetAssertion(Asking("A163707266A1646576616C07")).Prf.Salts([9]).Length == 0, "one that doesn't read asks for nothing, and the sign-in goes on");
 Check(Ctap.ParseGetAssertion(Convert.FromHexString("A3016B776562617574686E2E696F025820E72908CE942EDFAB444DA9A1AECEE8DC72852972A7B57A7D05CBF29EAD50E4F005A2627570F5627576F5")).Allow.Count == 0, "and without one (a discoverable sign-in)");
 var rs256Only = new System.Formats.Cbor.CborWriter();
 rs256Only.WriteStartMap(4);
@@ -856,29 +865,36 @@ rs256Only.WriteEndMap();
 Check(!Ctap.ParseMakeCredential(rs256Only.Encode()).Es256, "a site that takes only RS256 isn't offered ES256");
 try { Ctap.ParseGetAssertion([0xa0]); Check(false, "a request without its rpId is refused"); }
 catch (System.Formats.Cbor.CborContentException) { Check(true, "a request without its rpId is refused"); }
-Check(Convert.ToHexString(Ctap.Info(Guid.Empty)) == "A50182684649444F5F325F30684649444F5F325F3103500000000000000000000000000000000004A362726BF5627570F5627576F5098168696E7465726E616C0A81A263616C672664747970656A7075626C69632D6B6579",
+Check(Convert.ToHexString(Ctap.Info(Guid.Empty, false)) == "A50182684649444F5F325F30684649444F5F325F3103500000000000000000000000000000000004A362726BF5627570F5627576F5098168696E7465726E616C0A81A263616C672664747970656A7075626C69632D6B6579"
+    && Convert.ToHexString(Ctap.Info(Guid.Empty, true)) == "A60182684649444F5F325F30684649444F5F325F3102816370726603500000000000000000000000000000000004A362726BF5627570F5627576F5098168696E7465726E616C0A81A263616C672664747970656A7075626C69632D6B6579",
     "authenticatorGetInfo, as Windows took it");
 
 // Replies from real passkeys, checked as a site would.
-var made = await m.Call(c => c.PasskeyRegister(null, "webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray()));
-var mcReply = new System.Formats.Cbor.CborReader(Ctap.MakeCredentialReply(made.AttestationObject), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
+var made = await m.Call(c => c.PasskeyRegister(null, "webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray(), []));
+var mcReply = new System.Formats.Cbor.CborReader(Ctap.MakeCredentialReply(made.AttestationObject, true), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
 mcReply.ReadStartMap();
 Check(mcReply.ReadInt32() == 1 && mcReply.ReadTextString() == "none" && mcReply.ReadInt32() == 2, "the makeCredential reply is {1: \"none\", 2: authData, 3: {}} in CTAP2 canonical form");
 var authData = mcReply.ReadByteString();
 Check(mcReply.ReadInt32() == 3 && mcReply.ReadStartMap() == 0, "with an empty attStmt");
+mcReply.ReadEndMap();
+Check(mcReply.ReadInt32() == 6 && Convert.ToHexString(mcReply.ReadEncodedValue().Span) == "A163707266A167656E61626C6564F5", "and says it can do PRF");
+Check(Ctap.MakeCredentialReply(made.AttestationObject, false)[0] == 0xa3, "unless Windows would drop its results");
 var credId = authData[55..(55 + made.CredentialId.Length)];
 Check(credId.SequenceEqual(made.CredentialId) && authData[..32].SequenceEqual(SHA256.HashData("webauthn.io"u8)), "its authData holds the new credential for the site");
 var cose = authData[(55 + credId.Length)..];
 using var site = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = cose[10..42], Y = cose[45..77] } });
 var pk = m.Core.PasskeysFor("webauthn.io").Single(p => p.CredentialId.SequenceEqual(made.CredentialId));
 var cdh = SHA256.HashData("{\"type\":\"webauthn.get\"}"u8);
-var signed = await m.Call(c => c.PasskeyAssert(pk.AccountId, pk.VaultId, pk.ItemId, "webauthn.io", pk.CredentialId, cdh));
-var gaReply = new System.Formats.Cbor.CborReader(Ctap.GetAssertionReply(pk.CredentialId, signed.AuthenticatorData, signed.Signature, signed.UserHandle, pk.UserName), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
+var signed = await m.Call(c => c.PasskeyAssert(pk.AccountId, pk.VaultId, pk.ItemId, "webauthn.io", pk.CredentialId, cdh, salted));
+var gaReply = new System.Formats.Cbor.CborReader(Ctap.GetAssertionReply(pk.CredentialId, signed.AuthenticatorData, signed.Signature, signed.UserHandle, pk.UserName, signed.Prf), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
 gaReply.ReadStartMap();
 gaReply.ReadInt32(); gaReply.ReadStartMap(); gaReply.ReadTextString(); var replyId = gaReply.ReadByteString(); gaReply.ReadTextString(); var type = gaReply.ReadTextString(); gaReply.ReadEndMap();
 gaReply.ReadInt32(); var replyAd = gaReply.ReadByteString();
 gaReply.ReadInt32(); var sig = gaReply.ReadByteString();
 gaReply.ReadInt32(); gaReply.ReadStartMap(); gaReply.ReadTextString(); var handle = gaReply.ReadByteString(); gaReply.ReadTextString(); var name = gaReply.ReadTextString(); gaReply.ReadEndMap();
+Check(signed.Prf.Length == 2 && gaReply.ReadInt32() == 8 && Convert.ToHexString(gaReply.ReadEncodedValue().Span)
+    == "A163707266A167726573756C7473A26566697273745820" + Convert.ToHexString(signed.Prf[0]) + "667365636F6E645820" + Convert.ToHexString(signed.Prf[1]), "the getAssertion reply carries the PRF outputs");
+Check(Ctap.GetAssertionReply(pk.CredentialId, signed.AuthenticatorData, signed.Signature, signed.UserHandle, pk.UserName, [])[0] == 0xa4, "and nothing of the kind when there are none");
 gaReply.ReadEndMap();
 Check(replyId.SequenceEqual(made.CredentialId) && type == "public-key" && Encoding.UTF8.GetString(handle) == "uh-1" && name == "alice", "the getAssertion reply names the credential and the user");
 Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence), "and its signature verifies with the key the site saved");

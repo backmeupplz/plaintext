@@ -138,6 +138,7 @@
 <li>Una credencial que no está guardada para el sitio que la pide necesita antes una confirmación, así que un dominio que imita a otro no consigue nada con un solo toque.</li>
 <li>La lista de sugerencias del sistema solo recibe sitios, nombres de usuario e identificadores de llaves de acceso, nunca una contraseña ni una clave, y se vacía cada vez que una cuenta sale del dispositivo.</li>
 <li>Las llaves de acceso viven dentro de tus elementos, junto a la contraseña, y el núcleo en Rust las crea y las usa. Una llave de acceso nueva va al elemento que ya tiene una para ese usuario o, si no, a la credencial del sitio con ese nombre de usuario.</li>
+<li>Las llaves de acceso también funcionan en los sitios que cifran tus datos con ellas (la extensión PRF): a partir de iOS 18 y macOS 15, en Android 14 y posteriores, en Windows 11 con la actualización de octubre de 2026 y en Linux mediante la extensión del navegador. Una llave de acceso guardada con una versión de Plaintext anterior a la 0.1.16 no puede hacerlo, así que crea una nueva en un sitio así.</li>
 </ul>
 
 <h2 id="android">Android</h2>

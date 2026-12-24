@@ -186,6 +186,7 @@ plaintext import 1pux export.1pux</code></pre>
 <li><strong>在執行 iOS 26 或更新版本的 iPhone 或 iPad 上，或在執行 macOS 26 或更新版本的 Mac 上，</strong>請從另一個應用程式開始操作。在 Apple 的「密碼」應用程式中，選擇「<em>Export Data to Another App</em>」。在 iPhone 或 iPad 上的 1Password 中，依序選擇「<em>Settings</em>」、「<em>Advanced</em>」、「<em>Start Export</em>」；在同類裝置上的 Bitwarden 中，依序選擇「<em>設定</em>」、「<em>密碼庫</em>」、「<em>匯出密碼庫</em>」、「<em>匯出密碼庫至其他應用程式</em>」。選擇 Plaintext，將它解鎖，選擇一個保險庫，然後按「<em>匯入</em>」。在 Mac 上，Apple 的「密碼」應用程式把這個輸出指令稱為「<em>將所有項目輸出到App⋯</em>」。</li>
 <li><strong>在 Android 上，</strong>請從 Plaintext 開始操作。從「設定」打開匯入功能，選擇「<em>從其他應用程式匯入</em>」，然後選擇要從哪個應用程式匯入。這需要使用 Google Play 版本。</li>
 </ul>
+<p>有些網站會用密碼金鑰加密你的資料，所用的是密碼金鑰帶有的第二個秘密值（PRF 擴充功能）。另一個應用程式移交該秘密值時，Plaintext 會一併接收，Apple 裝置從 iOS 26.4 和 macOS 26.4 起允許這樣做。在你用 Plaintext 中的密碼金鑰打開這類網站上的資料之前，請保留舊的密碼金鑰。</p>
 <p>附件、先前的密碼、項目之間的連結，以及項目是否已封存，都無法透過這種方式轉移過來。如果 Plaintext 無法讀取某個項目的某一部分，它會告訴你有多少個這樣的部分，但不會告訴你是哪些部分，所以在你對照檢查完各個項目之前，請保留舊的應用程式。</p>
 <p>如果你已經匯入過來自同一個應用程式的檔案，這些項目會再次匯入，所以請在之後合併或刪除重複的副本。</p>
 

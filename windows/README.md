@@ -109,7 +109,8 @@ On Windows 11 24H2 or 25H2 (build .6725 or later), Plaintext can be a passkey ma
 passkeys to your vaults and sign in with them. Turn it on in Plaintext's Settings → Security, then in Windows Settings
 → Accounts → Passkeys → Advanced options. Windows calls the COM class `AppxManifest.xml` declares (`App/Passkeys.cs`),
 which needs package identity, so the portable zip doesn't offer it. A PC in developer mode registers a built folder as
-it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
+it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`. Sites get PRF outputs (DESIGN "PRF") from
+Windows' October 2026 update on; https://webauthn.io's advanced settings and Corbado's PRF demo ask for them.
 
 ## Layout
 

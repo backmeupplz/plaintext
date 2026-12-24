@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -60,6 +61,7 @@ static class Passkeys
         {
             var clsid = Clsid;
             Ole.CoRegisterClassObject(ref clsid, new Factory(), Ole.CLSCTX_LOCAL_SERVER, Ole.REGCLS_MULTIPLEUSE, out _);
+            try { UpdateInfo(); } catch (Exception) { } // no disk, say: the next start tries again
         });
         // Turned off and on in Windows Settings, Windows' list may be empty again: it's listed afresh.
         statusCallback = _ => window.DispatcherQueue.TryEnqueue(() => { ReadState(); lastSynced = ""; model.Reload(); });
@@ -91,14 +93,25 @@ static class Passkeys
     {
         await Task.Run(() =>
         {
-            var info = Ctap.Info(Guid.Empty);
-            var logo = Convert.ToBase64String(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.svg")));
-            Check(WebAuthn.Add("Plaintext", Clsid, "getplaintext.org", logo, info));
+            Check(WebAuthn.Add("Plaintext", Clsid, "getplaintext.org", Logo(), Info));
         });
+        model.Store.SetRaw(InfoKey, Convert.ToHexString(Info));
         ReadState();
         lastSynced = "";
         Sync();
         await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:passkeys-advancedoptions"));
+    }
+
+    const string InfoKey = "passkeysInfo";
+    static byte[] Info => Ctap.Info(Guid.Empty, PassesPrf);
+    static string Logo() => Convert.ToBase64String(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "logo.svg")));
+
+    /// <summary>Tell Windows what Plaintext can do now when it was added before that changed (PRF, or Windows learned it).</summary>
+    static void UpdateInfo()
+    {
+        var info = Convert.ToHexString(Info);
+        if (State == null || model.Store.Raw(InfoKey) == info) return;
+        if (WebAuthn.Update("Plaintext", Clsid, Logo(), Info) >= 0) model.Store.SetRaw(InfoKey, info);
     }
 
     /// <summary>Remove Plaintext from Windows' passkey providers, and with it Windows' list of its passkeys.</summary>
@@ -228,6 +241,14 @@ static class Passkeys
         }
     }
 
+    /// <summary>
+    /// Whether Windows hands PRF results on to the site: since the update of October 2026 (webauthn.dll 10.0.26100.9549).
+    /// Before it they're dropped, so a new passkey mustn't say it can. 26H1 (28000) counts its updates apart, and nobody
+    /// says from which it does, so there it's not claimed.
+    /// </summary>
+    static readonly bool PassesPrf = FileVersionInfo.GetVersionInfo(Path.Combine(Environment.SystemDirectory, "webauthn.dll")) is var v
+        && (v.FileBuildPart == 26100 ? v.FilePrivatePart >= 9549 : v.FileBuildPart > 28000);
+
     static async Task<byte[]> MakeCredential(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
     {
         var r = Ctap.ParseMakeCredential(body);
@@ -238,9 +259,9 @@ static class Passkeys
         var mine = await model.Call(c => c.PasskeysFor(r.RpId));
         if (mine.Any(p => r.Exclude.Any(x => x.AsSpan().SequenceEqual(p.CredentialId))))
             throw new COMException("This account already has a passkey here.", HResult.NTE_EXISTS);
-        var made = await model.Call(c => c.PasskeyRegister(null, r.RpId, r.RpName, r.UserName, r.UserId));
+        var made = await model.Call(c => c.PasskeyRegister(null, r.RpId, r.RpName, r.UserName, r.UserId, []));
         model.Reload();
-        return Ctap.MakeCredentialReply(made.AttestationObject);
+        return Ctap.MakeCredentialReply(made.AttestationObject, PassesPrf);
     }
 
     static async Task<byte[]> GetAssertion(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
@@ -255,8 +276,8 @@ static class Passkeys
         var p = found.Count == 1 ? found[0] : await Choose(r.RpId, found, ct);
         if (!unlocked) await Verify(caller, tx, p.UserName, Lf("Sign in to {site}", ("site", r.RpId)), Lf("Sign in to {site} as {user}", ("site", r.RpId), ("user", p.UserName)), ct);
         ct.ThrowIfCancellationRequested();
-        var a = await model.Call(c => c.PasskeyAssert(p.AccountId, p.VaultId, p.ItemId, r.RpId, p.CredentialId, r.ClientDataHash));
-        return Ctap.GetAssertionReply(p.CredentialId, a.AuthenticatorData, a.Signature, a.UserHandle, p.UserName);
+        var a = await model.Call(c => c.PasskeyAssert(p.AccountId, p.VaultId, p.ItemId, r.RpId, p.CredentialId, r.ClientDataHash, PassesPrf ? r.Prf.Salts(p.CredentialId) : []));
+        return Ctap.GetAssertionReply(p.CredentialId, a.AuthenticatorData, a.Signature, a.UserHandle, p.UserName, a.Prf);
     }
 
     /// <summary>
@@ -512,6 +533,20 @@ static unsafe class WebAuthn
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    struct UpdateDetails
+    {
+        public char* Name;
+        public Guid* Clsid;
+        public Guid* NewClsid;
+        public char* LightLogo;
+        public char* DarkLogo;
+        public uint CbInfo;
+        public byte* PbInfo;
+        public uint CRpIds;
+        public char** RpIds;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     struct AddResponse
     {
         public uint CbOpSignPubKey;
@@ -546,6 +581,7 @@ static unsafe class WebAuthn
 
     [DllImport("webauthn.dll")] public static extern int WebAuthNPluginGetAuthenticatorState(ref Guid clsid, out int state);
     [DllImport("webauthn.dll")] static extern int WebAuthNPluginAddAuthenticator(AddOptions* options, AddResponse** response);
+    [DllImport("webauthn.dll")] static extern int WebAuthNPluginUpdateAuthenticatorDetails(UpdateDetails* details);
     [DllImport("webauthn.dll")] static extern void WebAuthNPluginFreeAddAuthenticatorResponse(AddResponse* response);
     [DllImport("webauthn.dll")] public static extern int WebAuthNPluginRemoveAuthenticator(ref Guid clsid);
     [DllImport("webauthn.dll")] static extern int WebAuthNPluginAuthenticatorAddCredentials(ref Guid clsid, uint count, CredentialDetails* details);
@@ -568,6 +604,16 @@ static unsafe class WebAuthn
             var hr = WebAuthNPluginAddAuthenticator(&o, &r);
             WebAuthNPluginFreeAddAuthenticatorResponse(r);
             return hr;
+        }
+    }
+
+    public static int Update(string name, Guid clsid, string logoSvgBase64, byte[] info)
+    {
+        fixed (char* n = name, logo = logoSvgBase64)
+        fixed (byte* i = info)
+        {
+            var o = new UpdateDetails { Name = n, Clsid = &clsid, NewClsid = &clsid, LightLogo = logo, DarkLogo = logo, CbInfo = (uint)info.Length, PbInfo = i };
+            return WebAuthNPluginUpdateAuthenticatorDetails(&o);
         }
     }
 

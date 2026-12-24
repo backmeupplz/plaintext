@@ -1633,7 +1633,7 @@ pub(crate) mod tests {
             {"type":"basic-auth","username":{"fieldType":"string","value":"a"},"password":{"fieldType":"concealed-string","value":"1"}},
             {"type":"basic-auth","username":{"fieldType":"string","value":"b"},"password":{"fieldType":"concealed-string","value":"2"}},
             {"type":"passkey","credentialId":"AQ","rpId":"x.example","username":"a","userDisplayName":"","userHandle":"Ag","key":"","fido2Extensions":{"credBlob":"AQ"}},
-            {"type":"passkey","credentialId":"AQ","rpId":"x.example","username":"a","userDisplayName":"","userHandle":"Ag","key":"Aw","fido2Extensions":{"payments":true}},
+            {"type":"passkey","credentialId":"AQ","rpId":"x.example","username":"a","userDisplayName":"","userHandle":"Ag","key":"Aw","fido2Extensions":{"payments":true,"hmacCredentials":{"algorithm":"hmac-sha256","credWithUV":"j3N5T9qLpWz2rYf4vS6lDn1KpQx8E0fRc2a7Bm5nUsw","credWithoutUV":"y2R8tL3eWf5qBz0sK4hHn9rVgX7pD1cQm6uTj2aP8Fs"}}},
             {"type":"totp","secret":"jbsw y3dp","period":30,"digits":6,"algorithm":"sha1"},
             {"type":"totp","secret":"JBSWY3DP","period":30,"digits":6,"algorithm":"md5"},
             {"type":"totp","secret":"JBSWY3DP","period":0,"digits":6,"algorithm":"sha1"},
@@ -1650,6 +1650,7 @@ pub(crate) mod tests {
         assert_eq!((it.created, it.tags.as_slice()), (0, &["Work/Ops".to_string()][..]));
         assert_eq!(it.totp, "JBSWY3DP");
         assert_eq!((it.passkeys.len(), it.passkeys[0].extra.len(), &it.passkeys[0].extra["fido2_extensions"]["payments"]), (1, 1, &Value::Bool(true)));
+        assert_eq!(it.passkeys[0].prf(&[0; 32]).map(hex::encode).as_deref(), Some("7efd7625ffd33a143b19409b3d97ff5ee7b1d598873917fc49018c8af72ecf21"), "its PRF secret works on");
         let kept: Vec<&str> = it.extra["cxf_credentials"].as_array().unwrap().iter().map(|c| c["type"].as_str().unwrap()).collect();
         assert_eq!(kept, ["passkey", "totp", "totp", "totp", "file"]);
         assert!(it.shareable().extra.is_empty(), "never in share links");

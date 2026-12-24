@@ -748,6 +748,8 @@ impl Vault {
                         for p in &mut theirs.passkeys {
                             if let Some(q) = l.item.passkeys.iter_mut().find(|q| q.credential_id == p.credential_id) {
                                 (q.counter, p.counter) = (q.counter.max(p.counter), q.counter);
+                                // A PRF secret another device's merge gave it would be lost with the copy below.
+                                q.adopt_prf(p);
                             }
                         }
                         // Sign counts aside, the same as here (our own push, whose answer
