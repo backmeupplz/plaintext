@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Pós-quântico</h2>
-<p>Um atacante que grave hoje texto cifrado pode esperar que um computador quântico o quebre mais tarde, por isso o Plaintext junta a cada operação de chave pública uma operação pós-quântica.</p>
+<p>Um atacante que grave hoje texto cifrado pode esperar que um computador quântico o quebre mais tarde, por isso o <a href="/pt-pt/">Plaintext</a> junta a cada operação de chave pública uma operação pós-quântica.</p>
 <ul>
 <li><strong>Selar para alguém</strong>, o que abrange as chaves dos cofres e as mensagens da caixa de entrada, usa uma chave X25519 efémera e o ML-KEM-768 (FIPS 203) em conjunto. A chave do bloco é o combinador do X-Wing, um hash SHA3-256 de ambos os segredos partilhados e das chaves públicas X25519 efémera e do destinatário, seguido de HKDF-SHA256. Continua selado a menos que tanto o X25519 como o ML-KEM-768 sejam quebrados, por isso uma falha no ML-KEM, mais recente, continua a deixar o X25519.</li>
 <li><strong>As assinaturas</strong> das identidades, listas de membros, manifestos, mensagens e inícios de sessão são Ed25519 e ML-DSA-65 (FIPS 204) sobre os mesmos bytes, e uma assinatura só conta se ambas as metades forem válidas.</li>

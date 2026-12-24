@@ -145,7 +145,7 @@
 <p>Android-appen sparar sessioner bakom ett starkt fingeravtryck eller ansikte i Android Keystore och använder StrongBox när telefonen har det. Den fyller i inloggningar via Androids autofylltjänst och erbjuder lösennycklar via Credential Manager på Android 14 och senare. I Inställningar kan du också importera från en annan app via Credential Exchange, som även flyttar över lösennycklar.</p>
 
 <h2 id="ssh">SSH-nycklar för ssh och Git</h2>
-<p>Apparna för Mac, Windows och Linux kan vara din SSH-agent, så att <code>ssh</code>, <code>git</code> och andra program loggar in med SSH-nycklarna som du har sparat i dina valv. De privata nycklarna lämnar aldrig Plaintext: ett program får bara en signatur, och Plaintext frågar dig innan den skapas. Slå på det i Inställningar under SSH-agent, där <em>Konfigurera ssh och git</em> har raderna nedan redo att kopieras.</p>
+<p>Apparna för Mac, Windows och Linux kan vara din SSH-agent, så att <code>ssh</code>, <code>git</code> och andra program loggar in med SSH-nycklarna som du har sparat i dina valv. De privata nycklarna lämnar aldrig <a href="/sv/">Plaintext</a>: ett program får bara en signatur, och Plaintext frågar dig innan den skapas. Slå på det i Inställningar under SSH-agent, där <em>Konfigurera ssh och git</em> har raderna nedan redo att kopieras.</p>
 <h3 id="ssh-mac">På en Mac</h3>
 <p>Lägg in det här i <code>~/.ssh/config</code>, så gäller det både <code>ssh</code> och <code>git</code>:</p>
 <pre><code>Host *

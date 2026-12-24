@@ -144,7 +144,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Post-quantum</h2>
-<p>An attacker who records ciphertext today can wait for a quantum computer to break it later, so Plaintext pairs each public-key operation with a post-quantum one.</p>
+<p>An attacker who records ciphertext today can wait for a quantum computer to break it later, so <a href="/">Plaintext</a> pairs each public-key operation with a post-quantum one.</p>
 <ul>
 <li><strong>Sealing to someone</strong>, which covers vault keys and inbox messages, uses an ephemeral X25519 key and ML-KEM-768 (FIPS 203) together. The blob key is X-Wing's combiner, a SHA3-256 hash of both shared secrets and the ephemeral and recipient X25519 public keys, then HKDF-SHA256. It stays sealed unless both X25519 and ML-KEM-768 are broken, so a flaw in the newer ML-KEM still leaves X25519.</li>
 <li><strong>Signatures</strong> on identities, rosters, manifests, messages and logins are Ed25519 and ML-DSA-65 (FIPS 204) over the same bytes, and a signature counts only if both halves verify.</li>

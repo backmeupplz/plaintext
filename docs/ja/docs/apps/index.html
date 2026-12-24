@@ -145,7 +145,7 @@
 <p>Androidアプリは、Android Keystoreで強力な指紋認証か顔認証の背後にセッションを保持し、スマートフォンが対応していればStrongBoxを使います。ログインはAndroidの自動入力サービスで入力し、Android 14以降ではCredential Manager経由でパスキーを提供します。設定からCredential Exchangeでほかのアプリからインポートすることもでき、パスキーも一緒に引き継げます。</p>
 
 <h2 id="ssh">sshとGitで使うSSHキー</h2>
-<p>Mac、Windows、LinuxのアプリはSSHエージェントになり、<code>ssh</code>や<code>git</code>などのプログラムが、保管庫に保存したSSHキーでサインインできます。秘密鍵がPlaintextの外に出ることはありません。プログラムが受け取るのは署名だけで、Plaintextは署名する前に確認を求めます。設定の「SSHエージェント」でオンにしてください。そこの<em>sshとgitを設定</em>に、以下の行がコピーできる形で用意されています。</p>
+<p>Mac、Windows、LinuxのアプリはSSHエージェントになり、<code>ssh</code>や<code>git</code>などのプログラムが、保管庫に保存したSSHキーでサインインできます。秘密鍵が<a href="/ja/">Plaintext</a>の外に出ることはありません。プログラムが受け取るのは署名だけで、Plaintextは署名する前に確認を求めます。設定の「SSHエージェント」でオンにしてください。そこの<em>sshとgitを設定</em>に、以下の行がコピーできる形で用意されています。</p>
 <h3 id="ssh-mac">Macの場合</h3>
 <p>次の内容を<code>~/.ssh/config</code>に書きます。これで<code>ssh</code>と<code>git</code>の両方に対応できます：</p>
 <pre><code>Host *

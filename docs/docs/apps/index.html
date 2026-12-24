@@ -148,7 +148,7 @@
 <p>The Android app keeps sessions behind a strong fingerprint or face in the Android Keystore, using StrongBox when the phone has it. It fills logins through the Android Autofill service and, on Android 14 and later, offers passkeys through Credential Manager. Settings also offers importing from another app through Credential Exchange, which brings passkeys over too.</p>
 
 <h2 id="ssh">SSH keys for ssh and Git</h2>
-<p>The Mac, Windows and Linux apps can be your SSH agent, so <code>ssh</code>, <code>git</code> and other programs sign in with the SSH keys saved in your vaults. The private keys never leave Plaintext: a program only gets a signature, and Plaintext asks you before it makes one. Turn it on in Settings under SSH agent, where <em>Set up ssh and git</em> has the lines below ready to copy.</p>
+<p>The Mac, Windows and Linux apps can be your SSH agent, so <code>ssh</code>, <code>git</code> and other programs sign in with the SSH keys saved in your vaults. The private keys never leave <a href="/">Plaintext</a>: a program only gets a signature, and Plaintext asks you before it makes one. Turn it on in Settings under SSH agent, where <em>Set up ssh and git</em> has the lines below ready to copy.</p>
 <h3 id="ssh-mac">On a Mac</h3>
 <p>Put this in <code>~/.ssh/config</code>, which covers both <code>ssh</code> and <code>git</code>:</p>
 <pre><code>Host *

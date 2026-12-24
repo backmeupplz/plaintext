@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Post-Quanten-Kryptografie</h2>
-<p>Ein Angreifer, der heute Geheimtext aufzeichnet, kann warten, bis ein Quantencomputer ihn später bricht. Deshalb kombiniert Plaintext jede Public-Key-Operation mit einer Post-Quanten-Operation.</p>
+<p>Ein Angreifer, der heute Geheimtext aufzeichnet, kann warten, bis ein Quantencomputer ihn später bricht. Deshalb kombiniert <a href="/de/">Plaintext</a> jede Public-Key-Operation mit einer Post-Quanten-Operation.</p>
 <ul>
 <li><strong>Das Versiegeln für eine Person</strong>, also für Tresorschlüssel und Posteingangsnachrichten, nutzt einen ephemeren X25519-Schlüssel und ML-KEM-768 (FIPS 203) gemeinsam. Der Blob-Schlüssel ist der Combiner von X-Wing, ein SHA3-256-Hash beider gemeinsamer Geheimnisse sowie des ephemeren und des empfängerseitigen öffentlichen X25519-Schlüssels, gefolgt von HKDF-SHA256. Der Inhalt bleibt versiegelt, solange nicht sowohl X25519 als auch ML-KEM-768 gebrochen sind. Eine Schwachstelle im neueren ML-KEM lässt also immer noch X25519 übrig.</li>
 <li><strong>Signaturen</strong> auf Identitäten, Mitgliederlisten, Manifesten, Nachrichten und Anmeldungen bestehen aus Ed25519 und ML-DSA-65 (FIPS 204) über dieselben Bytes, und eine Signatur zählt nur, wenn beide Hälften die Prüfung bestehen.</li>

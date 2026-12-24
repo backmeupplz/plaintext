@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Kryptografia postkwantowa</h2>
-<p>Atakujący, który dziś zapisuje szyfrogram, może poczekać, aż komputer kwantowy go złamie, dlatego Plaintext łączy każdą operację z kluczem publicznym z operacją postkwantową.</p>
+<p>Atakujący, który dziś zapisuje szyfrogram, może poczekać, aż komputer kwantowy go złamie, dlatego <a href="/pl/">Plaintext</a> łączy każdą operację z kluczem publicznym z operacją postkwantową.</p>
 <ul>
 <li><strong>Pieczętowanie dla kogoś</strong>, które obejmuje klucze sejfów i wiadomości w skrzynce odbiorczej, używa jednocześnie efemerycznego klucza X25519 i ML-KEM-768 (FIPS 203). Klucz bloku powstaje kombinatorem X-Wing, czyli skrótem SHA3-256 z obu wspólnych sekretów oraz efemerycznego klucza publicznego X25519 i klucza publicznego X25519 odbiorcy, przepuszczonym następnie przez HKDF-SHA256. Blok pozostaje zapieczętowany, chyba że złamane zostaną zarówno X25519, jak i ML-KEM-768, więc luka w nowszym ML-KEM wciąż zostawia X25519.</li>
 <li><strong>Podpisy</strong> tożsamości, list członków, manifestów, wiadomości i logowań to Ed25519 i ML-DSA-65 (FIPS 204) nad tymi samymi bajtami, a podpis liczy się tylko wtedy, gdy obie połowy przejdą weryfikację.</li>

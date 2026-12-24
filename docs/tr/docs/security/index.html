@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Kuantum sonrası</h2>
-<p>Bugün şifreli metni kaydeden bir saldırgan, onu daha sonra kırmak için bir kuantum bilgisayarını bekleyebilir; bu yüzden Plaintext her açık anahtar işlemini kuantum sonrası bir işlemle eşleştirir.</p>
+<p>Bugün şifreli metni kaydeden bir saldırgan, onu daha sonra kırmak için bir kuantum bilgisayarını bekleyebilir; bu yüzden <a href="/tr/">Plaintext</a> her açık anahtar işlemini kuantum sonrası bir işlemle eşleştirir.</p>
 <ul>
 <li><strong>Birine mühürleme</strong>, yani kasa anahtarları ve Gelen Kutusu mesajları, geçici bir X25519 anahtarını ve ML-KEM-768’i (FIPS 203) birlikte kullanır. Veri bloğunun anahtarı X-Wing’in birleştiricisiyle elde edilir: iki paylaşılan sırrın, geçici ve alıcı X25519 açık anahtarlarının SHA3-256 özeti, ardından HKDF-SHA256. Hem X25519 hem ML-KEM-768 kırılmadıkça mühürlü kalır; bu yüzden daha yeni olan ML-KEM’deki bir kusur bile X25519’u ayakta bırakır.</li>
 <li><strong>İmzalar</strong>, kimliklerde, üye listelerinde, manifestlerde, mesajlarda ve oturum açmalarda aynı baytlar üzerinde Ed25519 ve ML-DSA-65 (FIPS 204) ile atılır ve bir imza ancak iki yarısı da doğrulanırsa geçerli sayılır.</li>

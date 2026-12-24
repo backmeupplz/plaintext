@@ -118,7 +118,7 @@
 <pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
   -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server</code></pre>
 <p>這個映像檔支援 amd64 和 arm64，裡面只有靜態的伺服器執行檔。Docker Hub 上也有相同的映像檔 <code>backmeupplz/plaintext-server</code>，在儲存庫中執行 <code>docker build -t plaintext .</code> 則可以從原始碼建置映像檔。如果你不想用 Docker，每個<a href="https://github.com/backmeupplz/plaintext/releases/latest">發行版本</a>也都附有 Linux（靜態）和 macOS 的 <code>plaintext-server</code> 執行檔，它們會讀取相同的設定，並把資料庫存放在 <code>PLAINTEXT_DB</code> 指定的位置。</p>
-<p>在 Umbrel 上，開啟 App Store 的選單，選擇 <em>Community App Stores</em>，加入 <code>https://github.com/backmeupplz/plaintext-apps</code>，再從中安裝 Plaintext。它已經知道你的 Umbrel 在家用網路上的名稱；在 umbrelOS 2.0 以上版本中，你用來連線的任何其他位址（例如它的 IP 位址），都可以填在應用程式設定中該名稱的旁邊。</p>
+<p>在 Umbrel 上，開啟 App Store 的選單，選擇 <em>Community App Stores</em>，加入 <code>https://github.com/backmeupplz/plaintext-apps</code>，再從中安裝 <a href="/zh-hant/">Plaintext</a>。它已經知道你的 Umbrel 在家用網路上的名稱；在 umbrelOS 2.0 以上版本中，你用來連線的任何其他位址（例如它的 IP 位址），都可以填在應用程式設定中該名稱的旁邊。</p>
 <p>在 TrueNAS 上，到 Apps 目錄的社群應用程式中找到 Plaintext，安裝後再填入你的裝置所使用的位址，例如把 <code>http://truenas.local:30727</code> 換成你的伺服器名稱。</p>
 <p>這個映像檔沒有 shell、curl 或 wget，所以容器的健康檢查會直接執行伺服器執行檔本身（0.1.11 以上版本）：<code>/plaintext-server health</code> 會向 <code>PLAINTEXT_ADDR</code> 請求 <code>/health</code>（若該位址是 <code>0.0.0.0</code> 之類的萬用位址，則改用 loopback），如果在幾秒內回應 200 就以 0 結束，否則以 1 結束。在 Docker Compose 中：</p>
 <pre><code>healthcheck:

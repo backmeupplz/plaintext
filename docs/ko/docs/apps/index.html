@@ -145,7 +145,7 @@
 <p>Android 앱은 Android Keystore에서 강력한 지문이나 얼굴 인식 뒤에 세션을 보관하며, 휴대폰에 StrongBox가 있으면 이를 사용해요. Android 자동 완성 서비스로 로그인 정보를 채우고, Android 14 이상에서는 Credential Manager를 통해 패스키를 제공해요. 설정에서 Credential Exchange로 다른 앱의 데이터를 가져올 수도 있으며, 이때 패스키도 함께 옮겨져요.</p>
 
 <h2 id="ssh">ssh와 Git에서 쓰는 SSH 키</h2>
-<p>Mac, Windows, Linux 앱이 SSH 에이전트가 되어, <code>ssh</code>, <code>git</code> 및 다른 프로그램이 보관함에 저장된 SSH 키로 로그인할 수 있어요. 개인 키는 절대 Plaintext를 벗어나지 않아요. 프로그램은 서명만 받고, Plaintext는 서명을 만들기 전에 물어봐요. 설정의 “SSH 에이전트”에서 켜세요. 그 안의 <em>ssh 및 git 설정</em>에 아래 내용이 바로 복사할 수 있게 준비되어 있어요.</p>
+<p>Mac, Windows, Linux 앱이 SSH 에이전트가 되어, <code>ssh</code>, <code>git</code> 및 다른 프로그램이 보관함에 저장된 SSH 키로 로그인할 수 있어요. 개인 키는 절대 <a href="/ko/">Plaintext</a>를 벗어나지 않아요. 프로그램은 서명만 받고, Plaintext는 서명을 만들기 전에 물어봐요. 설정의 “SSH 에이전트”에서 켜세요. 그 안의 <em>ssh 및 git 설정</em>에 아래 내용이 바로 복사할 수 있게 준비되어 있어요.</p>
 <h3 id="ssh-mac">Mac에서</h3>
 <p>다음을 <code>~/.ssh/config</code>에 넣으세요. <code>ssh</code>와 <code>git</code>에 모두 적용돼요:</p>
 <pre><code>Host *

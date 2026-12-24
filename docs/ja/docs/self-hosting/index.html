@@ -118,7 +118,7 @@
 <pre><code>docker run -d --name plaintext -v plaintext:/data -p 127.0.0.1:8080:8080 \
   -e PLAINTEXT_URL=https://vault.example.com ghcr.io/backmeupplz/plaintext-server</code></pre>
 <p>イメージはamd64とarm64で動作し、静的なサーバーバイナリだけを含みます。Docker Hubにも<code>backmeupplz/plaintext-server</code>として同じイメージがあり、リポジトリで<code>docker build -t plaintext .</code>を実行すればソースからイメージをビルドできます。Dockerを使わない場合は、各<a href="https://github.com/backmeupplz/plaintext/releases/latest">リリース</a>にLinux（静的）とmacOS向けの<code>plaintext-server</code>バイナリもあります。これらは同じ設定を読み込み、データベースを<code>PLAINTEXT_DB</code>が指す場所に保存します。</p>
-<p>Umbrelでは、App Storeのメニューを開いて<em>Community App Stores</em>を選び、<code>https://github.com/backmeupplz/plaintext-apps</code>を追加してから、そこからPlaintextをインストールします。アプリはホームネットワーク上のUmbrelの名前をすでに知っています。umbrelOS 2.0以降では、IPアドレスなど接続に使うほかのアドレスを、アプリの設定でその名前の隣に追加します。</p>
+<p>Umbrelでは、App Storeのメニューを開いて<em>Community App Stores</em>を選び、<code>https://github.com/backmeupplz/plaintext-apps</code>を追加してから、そこから<a href="/ja/">Plaintext</a>をインストールします。アプリはホームネットワーク上のUmbrelの名前をすでに知っています。umbrelOS 2.0以降では、IPアドレスなど接続に使うほかのアドレスを、アプリの設定でその名前の隣に追加します。</p>
 <p>TrueNASでは、Appsカタログのコミュニティアプリの中からPlaintextを見つけてインストールし、デバイスが使うアドレス（サーバーの名前を使った<code>http://truenas.local:30727</code>など）を設定します。</p>
 <p>イメージにはシェルもcurlもwgetもないため、コンテナのヘルスチェックではサーバーバイナリ自体を実行します（バージョン0.1.11以降）。<code>/plaintext-server health</code>は<code>PLAINTEXT_ADDR</code>（<code>0.0.0.0</code>のようなワイルドカードの場合はループバック）の<code>/health</code>にリクエストを送り、数秒以内に200が返れば0で、そうでなければ1で終了します。Docker Composeでは次のとおりです。</p>
 <pre><code>healthcheck:

@@ -145,7 +145,7 @@
 <p>L’app Android conserve les sessions derrière une empreinte digitale ou un visage avec biométrie forte dans l’Android Keystore, en utilisant StrongBox quand le téléphone en dispose. Elle remplit les identifiants via le service de remplissage automatique d’Android et, à partir d’Android 14, propose les clés d’accès via le Gestionnaire d’identifiants. Les paramètres permettent aussi d’importer depuis une autre app via Credential Exchange, ce qui transfère également les clés d’accès.</p>
 
 <h2 id="ssh">Clés SSH pour ssh et Git</h2>
-<p>Les apps Mac, Windows et Linux peuvent être votre agent SSH : <code>ssh</code>, <code>git</code> et d’autres programmes se connectent alors avec les clés SSH enregistrées dans vos coffres. Les clés privées ne quittent jamais Plaintext : un programme n’obtient qu’une signature, et Plaintext vous demande votre accord avant d’en produire une. Activez-le dans les Paramètres, sous Agent SSH, où <em>Configurer ssh et git</em> contient les lignes ci-dessous, prêtes à copier.</p>
+<p>Les apps Mac, Windows et Linux peuvent être votre agent SSH : <code>ssh</code>, <code>git</code> et d’autres programmes se connectent alors avec les clés SSH enregistrées dans vos coffres. Les clés privées ne quittent jamais <a href="/fr/">Plaintext</a> : un programme n’obtient qu’une signature, et Plaintext vous demande votre accord avant d’en produire une. Activez-le dans les Paramètres, sous Agent SSH, où <em>Configurer ssh et git</em> contient les lignes ci-dessous, prêtes à copier.</p>
 <h3 id="ssh-mac">Sur Mac</h3>
 <p>Mettez ceci dans <code>~/.ssh/config</code>, qui vaut à la fois pour <code>ssh</code> et <code>git</code> :</p>
 <pre><code>Host *

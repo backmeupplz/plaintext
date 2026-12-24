@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">后量子</h2>
-<p>攻击者今天记录下的密文，可以等到将来用量子计算机破解，因此 Plaintext 为每一次公钥运算都搭配了一次后量子运算。</p>
+<p>攻击者今天记录下的密文，可以等到将来用量子计算机破解，因此 <a href="/zh-hans/">Plaintext</a> 为每一次公钥运算都搭配了一次后量子运算。</p>
 <ul>
 <li><strong>为某人封装</strong>（包括保险库密钥和收件箱消息）时，会同时使用一个临时 X25519 密钥和 ML-KEM-768（FIPS 203）。数据块密钥由 X-Wing 的组合器得出：对两个共享秘密以及临时和接收方的 X25519 公钥做 SHA3-256 哈希，再经过 HKDF-SHA256。除非 X25519 和 ML-KEM-768 都被攻破，否则它始终处于封装状态，因此即使较新的 ML-KEM 存在缺陷，X25519 也依然有效。</li>
 <li>对身份、成员名单、清单、消息和登录的<strong>签名</strong>，是对同一组字节同时生成的 Ed25519 和 ML-DSA-65（FIPS 204）签名，只有两半都验证通过，签名才算有效。</li>

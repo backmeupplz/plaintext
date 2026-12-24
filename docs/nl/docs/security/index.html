@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Post-kwantum</h2>
-<p>Een aanvaller die vandaag versleutelde tekst opslaat, kan wachten tot een kwantumcomputer die later breekt, dus Plaintext koppelt elke bewerking met een publieke sleutel aan een post-kwantum bewerking.</p>
+<p>Een aanvaller die vandaag versleutelde tekst opslaat, kan wachten tot een kwantumcomputer die later breekt, dus <a href="/nl/">Plaintext</a> koppelt elke bewerking met een publieke sleutel aan een post-kwantum bewerking.</p>
 <ul>
 <li><strong>Verzegelen voor iemand</strong>, wat geldt voor kluissleutels en inboxberichten, gebruikt een kortstondige X25519-sleutel en ML-KEM-768 (FIPS 203) samen. De blobsleutel is de combiner van X-Wing, een SHA3-256-hash van beide gedeelde geheimen en de kortstondige en ontvangende publieke X25519-sleutels, gevolgd door HKDF-SHA256. Hij blijft verzegeld tenzij zowel X25519 als ML-KEM-768 gebroken is, dus een fout in het nieuwere ML-KEM laat X25519 nog overeind.</li>
 <li><strong>Handtekeningen</strong> op identiteiten, ledenlijsten, manifesten, berichten en inlogpogingen zijn Ed25519 en ML-DSA-65 (FIPS 204) over dezelfde bytes, en een handtekening telt alleen als beide helften kloppen.</li>

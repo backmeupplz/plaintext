@@ -145,7 +145,7 @@
 <p>Aplikacja na Androida przechowuje sesje za silnym odciskiem palca lub twarzą w Android Keystore, korzystając ze StrongBox, jeśli telefon go ma. Wypełnia dane logowania przez usługę autouzupełniania Androida, a na Androidzie 14 i nowszym oferuje klucze dostępu przez Credential Manager. W Ustawieniach można też zaimportować dane z innej aplikacji przez Credential Exchange, który przenosi również klucze dostępu.</p>
 
 <h2 id="ssh">Klucze SSH dla ssh i Gita</h2>
-<p>Aplikacje na Maca, Windows i Linuksa mogą być Twoim agentem SSH, dzięki czemu <code>ssh</code>, <code>git</code> i inne programy logują się kluczami SSH zapisanymi w Twoich sejfach. Klucze prywatne nigdy nie opuszczają Plaintext: program dostaje tylko podpis, a Plaintext pyta Cię, zanim go złoży. Włącz to w Ustawieniach w sekcji Agent SSH, gdzie w <em>Skonfiguruj ssh i git</em> czekają poniższe wiersze gotowe do skopiowania.</p>
+<p>Aplikacje na Maca, Windows i Linuksa mogą być Twoim agentem SSH, dzięki czemu <code>ssh</code>, <code>git</code> i inne programy logują się kluczami SSH zapisanymi w Twoich sejfach. Klucze prywatne nigdy nie opuszczają <a href="/pl/">Plaintext</a>: program dostaje tylko podpis, a Plaintext pyta Cię, zanim go złoży. Włącz to w Ustawieniach w sekcji Agent SSH, gdzie w <em>Skonfiguruj ssh i git</em> czekają poniższe wiersze gotowe do skopiowania.</p>
 <h3 id="ssh-mac">Na Macu</h3>
 <p>Umieść to w pliku <code>~/.ssh/config</code>, a zadziała zarówno dla <code>ssh</code>, jak i dla <code>git</code>:</p>
 <pre><code>Host *

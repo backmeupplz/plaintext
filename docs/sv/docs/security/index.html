@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Postkvantkryptografi</h2>
-<p>En angripare som spelar in chiffertext i dag kan vänta på att en kvantdator knäcker den senare, så Plaintext kombinerar varje operation med publika nycklar med en postkvantoperation.</p>
+<p>En angripare som spelar in chiffertext i dag kan vänta på att en kvantdator knäcker den senare, så <a href="/sv/">Plaintext</a> kombinerar varje operation med publika nycklar med en postkvantoperation.</p>
 <ul>
 <li><strong>Försegling till någon</strong>, som gäller valvnycklar och inkorgsmeddelanden, använder en tillfällig X25519-nyckel och ML-KEM-768 (FIPS 203) tillsammans. Blobnyckeln tas fram med X-Wings kombinerare, en SHA3-256-hash av båda delade hemligheterna och den tillfälliga och mottagarens publika X25519-nyckel, följt av HKDF-SHA256. Den förblir förseglad om inte både X25519 och ML-KEM-768 knäcks, så en brist i det nyare ML-KEM lämnar ändå X25519 kvar.</li>
 <li><strong>Signaturer</strong> på identiteter, medlemslistor, manifest, meddelanden och inloggningar är Ed25519 och ML-DSA-65 (FIPS 204) över samma byte, och en signatur räknas bara om båda halvorna verifieras.</li>

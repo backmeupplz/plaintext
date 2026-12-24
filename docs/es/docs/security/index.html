@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Poscuántico</h2>
-<p>Un atacante que graba hoy texto cifrado puede esperar a que una computadora cuántica lo rompa más adelante, así que Plaintext combina cada operación de clave pública con una poscuántica.</p>
+<p>Un atacante que graba hoy texto cifrado puede esperar a que una computadora cuántica lo rompa más adelante, así que <a href="/es/">Plaintext</a> combina cada operación de clave pública con una poscuántica.</p>
 <ul>
 <li><strong>Sellar para alguien</strong>, lo que abarca las claves de las bóvedas y los mensajes de la bandeja de entrada, usa a la vez una clave X25519 efímera y ML-KEM-768 (FIPS 203). La clave del bloque sale del combinador de X-Wing, un hash SHA3-256 de los dos secretos compartidos y de las claves públicas X25519 efímera y del destinatario, seguido de HKDF-SHA256. Sigue sellado a menos que se rompan tanto X25519 como ML-KEM-768, así que un fallo en el más reciente ML-KEM sigue dejando X25519.</li>
 <li><strong>Las firmas</strong> de identidades, listas de miembros, manifiestos, mensajes e inicios de sesión son Ed25519 y ML-DSA-65 (FIPS 204) sobre los mismos bytes, y una firma solo cuenta si se verifican las dos mitades.</li>

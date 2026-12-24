@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Post-quantique</h2>
-<p>Un attaquant qui enregistre du texte chiffré aujourd’hui peut attendre qu’un ordinateur quantique le casse plus tard : Plaintext associe donc chaque opération à clé publique à une opération post-quantique.</p>
+<p>Un attaquant qui enregistre du texte chiffré aujourd’hui peut attendre qu’un ordinateur quantique le casse plus tard : <a href="/fr/">Plaintext</a> associe donc chaque opération à clé publique à une opération post-quantique.</p>
 <ul>
 <li><strong>Le scellement pour une personne</strong>, qui couvre les clés de coffre et les messages de la boîte de réception, utilise à la fois une clé X25519 éphémère et ML-KEM-768 (FIPS 203). La clé du bloc est obtenue par le combinateur de X-Wing, un hachage SHA3-256 des deux secrets partagés et des clés publiques X25519 éphémère et du destinataire, suivi de HKDF-SHA256. Le contenu reste scellé à moins que X25519 et ML-KEM-768 ne soient tous deux cassés : une faille dans ML-KEM, plus récent, laisse donc toujours X25519.</li>
 <li><strong>Les signatures</strong> des identités, des listes des membres, des manifestes, des messages et des connexions sont des signatures Ed25519 et ML-DSA-65 (FIPS 204) sur les mêmes octets, et une signature ne compte que si les deux moitiés sont valides.</li>

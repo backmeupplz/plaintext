@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">後量子</h2>
-<p>攻擊者今天錄下的密文，可以等到之後用量子電腦破解，所以 Plaintext 會把每一個公開金鑰運算都和一個後量子運算搭配在一起。</p>
+<p>攻擊者今天錄下的密文，可以等到之後用量子電腦破解，所以 <a href="/zh-hant/">Plaintext</a> 會把每一個公開金鑰運算都和一個後量子運算搭配在一起。</p>
 <ul>
 <li><strong>密封給某人</strong>（涵蓋保險庫金鑰和收件匣訊息）時，會同時使用一把臨時 X25519 金鑰和 ML-KEM-768（FIPS 203）。資料區塊金鑰採用 X-Wing 的組合器：對兩個共享密鑰以及臨時和收件人的 X25519 公開金鑰計算 SHA3-256 雜湊，再經過 HKDF-SHA256。除非 X25519 和 ML-KEM-768 都被攻破，它都會保持密封，所以即使較新的 ML-KEM 出現缺陷，也還有 X25519。</li>
 <li>身分、成員名冊、清單、訊息和登入上的<strong>簽章</strong>，都是對相同位元組產生的 Ed25519 和 ML-DSA-65（FIPS 204）簽章，只有兩半都驗證通過，簽章才算有效。</li>

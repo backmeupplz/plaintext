@@ -145,7 +145,7 @@
 <p>Android 應用程式會把工作階段存放在 Android Keystore 中，並以高強度的指紋或臉孔辨識保護；手機支援 StrongBox 時也會使用它。它透過 Android 自動填入服務填入登入資料，並在 Android 14 以上版本透過憑證管理員提供密碼金鑰。設定中也可以透過 Credential Exchange 從其他應用程式匯入，連密碼金鑰也會一起帶過來。</p>
 
 <h2 id="ssh">用於 ssh 和 Git 的 SSH 金鑰</h2>
-<p>Mac、Windows 和 Linux 應用程式可以當作你的 SSH 代理程式，讓 <code>ssh</code>、<code>git</code> 和其他程式使用儲存在你保險庫中的 SSH 金鑰登入。私密金鑰絕不會離開 Plaintext：程式只會拿到簽章，而 Plaintext 在產生簽章之前會先詢問你。請在設定的「SSH 代理程式」中開啟，其中的<em>設定 ssh 和 git</em>已備好下面這些內容，可以直接複製。</p>
+<p>Mac、Windows 和 Linux 應用程式可以當作你的 SSH 代理程式，讓 <code>ssh</code>、<code>git</code> 和其他程式使用儲存在你保險庫中的 SSH 金鑰登入。私密金鑰絕不會離開 <a href="/zh-hant/">Plaintext</a>：程式只會拿到簽章，而 Plaintext 在產生簽章之前會先詢問你。請在設定的「SSH 代理程式」中開啟，其中的<em>設定 ssh 和 git</em>已備好下面這些內容，可以直接複製。</p>
 <h3 id="ssh-mac">在 Mac 上</h3>
 <p>將以下內容放進 <code>~/.ssh/config</code>，對 <code>ssh</code> 和 <code>git</code> 都有效：</p>
 <pre><code>Host *

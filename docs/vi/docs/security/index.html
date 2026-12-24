@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Hậu lượng tử</h2>
-<p>Kẻ tấn công ghi lại bản mã hôm nay có thể chờ máy tính lượng tử phá nó sau này, nên Plaintext ghép mỗi thao tác khóa công khai với một thao tác hậu lượng tử.</p>
+<p>Kẻ tấn công ghi lại bản mã hôm nay có thể chờ máy tính lượng tử phá nó sau này, nên <a href="/vi/">Plaintext</a> ghép mỗi thao tác khóa công khai với một thao tác hậu lượng tử.</p>
 <ul>
 <li><strong>Niêm phong cho một người</strong>, áp dụng cho khóa kho và tin nhắn trong hộp thư đến, dùng đồng thời một khóa X25519 tạm thời và ML-KEM-768 (FIPS 203). Khóa của khối là bộ kết hợp của X-Wing, tức một mã băm SHA3-256 của cả hai bí mật chung cùng khóa công khai X25519 tạm thời và của người nhận, sau đó qua HKDF-SHA256. Khối vẫn được niêm phong trừ khi cả X25519 lẫn ML-KEM-768 đều bị phá, nên dù ML-KEM mới hơn có lỗ hổng thì vẫn còn X25519.</li>
 <li><strong>Chữ ký</strong> trên định danh, danh sách thành viên, manifest, tin nhắn và lần đăng nhập là Ed25519 và ML-DSA-65 (FIPS 204) trên cùng các byte, và một chữ ký chỉ được tính khi cả hai nửa đều hợp lệ.</li>

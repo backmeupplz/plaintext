@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Post-quantistico</h2>
-<p>Un attaccante che registra oggi il testo cifrato può aspettare che un computer quantistico lo rompa in futuro, quindi Plaintext abbina ogni operazione a chiave pubblica a una post-quantistica.</p>
+<p>Un attaccante che registra oggi il testo cifrato può aspettare che un computer quantistico lo rompa in futuro, quindi <a href="/it/">Plaintext</a> abbina ogni operazione a chiave pubblica a una post-quantistica.</p>
 <ul>
 <li><strong>La sigillatura per qualcuno</strong>, che riguarda le chiavi delle casseforti e i messaggi in arrivo, usa insieme una chiave X25519 effimera e ML-KEM-768 (FIPS 203). La chiave del blob è il combinatore di X-Wing, un hash SHA3-256 di entrambi i segreti condivisi e delle chiavi pubbliche X25519 effimera e del destinatario, seguito da HKDF-SHA256. Resta sigillata a meno che non vengano rotti sia X25519 sia ML-KEM-768, quindi un difetto nel più recente ML-KEM lascia comunque X25519.</li>
 <li><strong>Le firme</strong> su identità, elenchi dei membri, manifest, messaggi e accessi sono Ed25519 e ML-DSA-65 (FIPS 204) sugli stessi byte, e una firma vale solo se entrambe le metà sono valide.</li>

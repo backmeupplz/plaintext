@@ -141,7 +141,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 
 <h2 id="post-quantum">Pascakuantum</h2>
-<p>Penyerang yang merekam teks terenkripsi hari ini bisa menunggu komputer kuantum untuk membobolnya nanti, jadi Plaintext memasangkan setiap operasi kunci publik dengan operasi pascakuantum.</p>
+<p>Penyerang yang merekam teks terenkripsi hari ini bisa menunggu komputer kuantum untuk membobolnya nanti, jadi <a href="/id/">Plaintext</a> memasangkan setiap operasi kunci publik dengan operasi pascakuantum.</p>
 <ul>
 <li><strong>Penyegelan untuk seseorang</strong>, yang mencakup kunci brankas dan pesan Kotak Masuk, memakai kunci X25519 sementara dan ML-KEM-768 (FIPS 203) sekaligus. Kunci blob-nya adalah penggabung X-Wing, yaitu hash SHA3-256 dari kedua rahasia bersama serta kunci publik X25519 sementara dan milik penerima, lalu HKDF-SHA256. Segelnya bertahan kecuali X25519 dan ML-KEM-768 sama-sama dibobol, jadi celah pada ML-KEM yang lebih baru tetap menyisakan X25519.</li>
 <li><strong>Tanda tangan</strong> pada identitas, daftar anggota, manifest, pesan, dan proses masuk memakai Ed25519 dan ML-DSA-65 (FIPS 204) atas byte yang sama, dan tanda tangan hanya dianggap sah jika kedua bagiannya lolos verifikasi.</li>

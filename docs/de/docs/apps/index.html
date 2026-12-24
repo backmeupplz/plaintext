@@ -145,7 +145,7 @@
 <p>Die Android-App hält Sitzungen hinter einem starken Fingerabdruck oder Gesicht im Android Keystore bereit und nutzt StrongBox, wenn das Smartphone es hat. Sie füllt Logins über den Android-Autofill-Dienst aus und bietet ab Android 14 Passkeys über Credential Manager an. In den Einstellungen kannst du außerdem über Credential Exchange aus einer anderen App importieren, und dabei kommen auch Passkeys mit.</p>
 
 <h2 id="ssh">SSH-Schlüssel für ssh und Git</h2>
-<p>Die Apps für Mac, Windows und Linux können dein SSH-Agent sein, sodass sich <code>ssh</code>, <code>git</code> und andere Programme mit den SSH-Schlüsseln anmelden, die in deinen Tresoren gespeichert sind. Die privaten Schlüssel verlassen Plaintext nie: Ein Programm bekommt nur eine Signatur, und Plaintext fragt dich, bevor es eine erstellt. Du schaltest das in den Einstellungen unter „SSH-Agent“ ein. Dort findest du unter <em>ssh und git einrichten</em> die folgenden Zeilen fertig zum Kopieren.</p>
+<p>Die Apps für Mac, Windows und Linux können dein SSH-Agent sein, sodass sich <code>ssh</code>, <code>git</code> und andere Programme mit den SSH-Schlüsseln anmelden, die in deinen Tresoren gespeichert sind. Die privaten Schlüssel verlassen <a href="/de/">Plaintext</a> nie: Ein Programm bekommt nur eine Signatur, und Plaintext fragt dich, bevor es eine erstellt. Du schaltest das in den Einstellungen unter „SSH-Agent“ ein. Dort findest du unter <em>ssh und git einrichten</em> die folgenden Zeilen fertig zum Kopieren.</p>
 <h3 id="ssh-mac">Auf dem Mac</h3>
 <p>Schreib das in <code>~/.ssh/config</code>, damit ist sowohl <code>ssh</code> als auch <code>git</code> abgedeckt:</p>
 <pre><code>Host *

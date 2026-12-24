@@ -145,7 +145,7 @@
 <p>Android 应用把会话保存在 Android Keystore 中，受强指纹或面部识别保护，手机支持 StrongBox 时还会使用它。它通过 Android 自动填充服务填充登录信息，并在 Android 14 及更高版本上通过凭据管理器提供通行密钥。设置中还提供通过 Credential Exchange 从其他应用导入的功能，通行密钥也会一并导入。</p>
 
 <h2 id="ssh">用于 ssh 和 Git 的 SSH 密钥</h2>
-<p>Mac、Windows 和 Linux 应用可以充当你的 SSH 代理，让 <code>ssh</code>、<code>git</code> 和其他程序使用保存在你保险库中的 SSH 密钥登录。私钥绝不会离开 Plaintext：程序只会得到签名，而 Plaintext 在签名之前会先询问你。请在设置的“SSH 代理”中开启它，其中的<em>设置 ssh 和 git</em>已备好下面这些内容，可直接复制。</p>
+<p>Mac、Windows 和 Linux 应用可以充当你的 SSH 代理，让 <code>ssh</code>、<code>git</code> 和其他程序使用保存在你保险库中的 SSH 密钥登录。私钥绝不会离开 <a href="/zh-hans/">Plaintext</a>：程序只会得到签名，而 Plaintext 在签名之前会先询问你。请在设置的“SSH 代理”中开启它，其中的<em>设置 ssh 和 git</em>已备好下面这些内容，可直接复制。</p>
 <h3 id="ssh-mac">在 Mac 上</h3>
 <p>将以下内容写入 <code>~/.ssh/config</code>，对 <code>ssh</code> 和 <code>git</code> 都有效：</p>
 <pre><code>Host *
