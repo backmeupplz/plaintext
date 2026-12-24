@@ -10,7 +10,11 @@ namespace Plaintext;
 /// </summary>
 sealed class Tray : IDisposable
 {
+    const string ClassName = "PlaintextTray";
     const uint Callback = 0x8000 + 1; // WM_APP + 1
+    /// <summary>A newer version asks this one to quit, as the menu's Quit Plaintext does (<see cref="Upgrade"/>).</summary>
+    const uint QuitAsked = 0x8000 + 2;
+    const int QuitItem = 4;
     const int HotkeyId = 1;
     const uint WM_HOTKEY = 0x312, WM_CONTEXTMENU = 0x7B, NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, NIN_BALLOONUSERCLICK = 0x405;
     static readonly uint TaskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -40,9 +44,9 @@ sealed class Tray : IDisposable
     {
         this.window = window;
         proc = (h, msg, w, l) => Handle(msg, w, l) ? IntPtr.Zero : DefWindowProc(h, msg, w, l);
-        var cls = new WNDCLASS { lpfnWndProc = Marshal.GetFunctionPointerForDelegate(proc), hInstance = GetModuleHandle(null), lpszClassName = "PlaintextTray" };
+        var cls = new WNDCLASS { lpfnWndProc = Marshal.GetFunctionPointerForDelegate(proc), hInstance = GetModuleHandle(null), lpszClassName = ClassName };
         RegisterClass(ref cls);
-        hwnd = CreateWindowEx(0x80 /* WS_EX_TOOLWINDOW */, "PlaintextTray", "Plaintext", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, cls.hInstance, IntPtr.Zero);
+        hwnd = CreateWindowEx(0x80 /* WS_EX_TOOLWINDOW */, ClassName, Upgrade.WindowTitle(App.Key, Upgrade.Version), 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, cls.hInstance, IntPtr.Zero);
         LastFront = Native.GetForegroundWindow();
         onForeground = (_, _, h, _, _, _, _) => { if (h != hwnd && !Shell(h)) LastFront = h; };
         hook = SetWinEventHook(0x3 /* EVENT_SYSTEM_FOREGROUND */, 0x3, IntPtr.Zero, onForeground, 0, 0, 0 /* WINEVENT_OUTOFCONTEXT */);
@@ -142,6 +146,7 @@ sealed class Tray : IDisposable
             window.DispatcherQueue.TryEnqueue(() => window.ShowQuickAccess(front));
             return true;
         }
+        if (msg == QuitAsked) { window.DispatcherQueue.TryEnqueue(window.Quit); return true; }
         if (msg != Callback) return false;
         switch ((uint)(l.ToInt64() & 0xFFFF))
         {
@@ -159,7 +164,7 @@ sealed class Tray : IDisposable
         AppendMenu(m, 0, 2, L("Open Plaintext"));
         AppendMenu(m, window.Model.Locked ? 0x1u /* MF_GRAYED */ : 0, 3, L("Lock"));
         AppendMenu(m, 0x800 /* MF_SEPARATOR */, 0, null);
-        AppendMenu(m, 0, 4, L("Quit Plaintext"));
+        AppendMenu(m, 0, QuitItem, L("Quit Plaintext"));
 
         GetCursorPos(out var at);
         var front = LastFront;
@@ -175,9 +180,48 @@ sealed class Tray : IDisposable
                 case 1: window.ShowQuickAccess(front); break;
                 case 2: window.Raise(); break;
                 case 3: window.Model.Lock(); break;
-                case 4: window.Quit(); break;
+                case QuitItem: window.Quit(); break;
             }
         });
+    }
+
+    /// <summary>The tray windows of every Plaintext running on this desktop.</summary>
+    public static List<IntPtr> All()
+    {
+        var all = new List<IntPtr>();
+        for (var h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, ClassName, null)) != IntPtr.Zero;) all.Add(h);
+        return all;
+    }
+
+    /// <summary>Another copy's icon clicked: its window comes forward.</summary>
+    public static void Click(IntPtr tray) => PostMessage(tray, Callback, IntPtr.Zero, (IntPtr)NIN_SELECT);
+
+    /// <summary>Whether another copy takes <see cref="QuitAsked"/>, and asks about what's open. 0.1.17 and earlier, whose window is called "Plaintext", don't.</summary>
+    public static bool TakesQuit(IntPtr tray) => Native.TitleOf(tray) != "Plaintext";
+
+    /// <summary>
+    /// Another copy told to quit. 0.1.17 and earlier have no message for it, so their icon's menu opens and its
+    /// Quit Plaintext is chosen as by the keyboard.
+    /// </summary>
+    public static async Task Quit(IntPtr tray)
+    {
+        if (TakesQuit(tray)) { PostMessage(tray, QuitAsked, IntPtr.Zero, IntPtr.Zero); return; }
+        Native.AllowSetForegroundWindow(Native.ASFW_ANY);
+        PostMessage(tray, Callback, IntPtr.Zero, (IntPtr)WM_CONTEXTMENU);
+        var before = -1; // the item highlighted when Up was last pressed: the next key waits until that has moved
+        for (var i = 0; i < 40; i++)
+        {
+            await Task.Delay(50);
+            var popup = IntPtr.Zero;
+            while ((popup = FindWindowEx(IntPtr.Zero, popup, "#32768", null)) != IntPtr.Zero && Native.ProcessOf(popup) != Native.ProcessOf(tray)) { }
+            if (popup == IntPtr.Zero || SendMessageTimeout(popup, 0x1E1 /* MN_GETHMENU */, IntPtr.Zero, IntPtr.Zero, 0x2 /* SMTO_ABORTIFHUNG */, 500, out var menu) == IntPtr.Zero) continue;
+            var at = Enumerable.Range(1, QuitItem).FirstOrDefault(n => GetMenuState(menu, n, 0) is var s and not uint.MaxValue && (s & 0x80 /* MF_HILITE */) != 0);
+            if (at == before) continue;
+            before = at;
+            PostMessage(tray, 0x100 /* WM_KEYDOWN */, at == QuitItem ? 0x0D /* VK_RETURN */ : 0x26 /* VK_UP */, IntPtr.Zero);
+            if (at == QuitItem) return;
+        }
+        PostMessage(tray, 0x1F /* WM_CANCELMODE */, IntPtr.Zero, IntPtr.Zero);
     }
 
     public void Dispose()
@@ -249,4 +293,7 @@ sealed class Tray : IDisposable
     [DllImport("user32.dll")] static extern bool DestroyMenu(IntPtr menu);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
+    [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr menu, int item, uint flags);
 }

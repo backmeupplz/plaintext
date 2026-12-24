@@ -102,35 +102,12 @@ sealed class MainWindow : Window
             if (e.WindowActivationState == WindowActivationState.Deactivated) DispatcherQueue.TryEnqueue(() => { if (!Native.OursInFront()) Model.Backgrounded(); });
             else Model.Foregrounded();
         };
-        // Closing leaves Plaintext in the notification area (Settings → Quick Access), unless it's quitting: unlocked, so
+        // Closing leaves Plaintext in the notification area (Settings → Quick Access), unless it's set to quit: unlocked, so
         // paired browsers and Quick Access keep working until the idle time or Windows locks, or locked if set to.
         AppWindow.Closing += (_, e) =>
         {
-            if (quitting || !Model.Store.KeepInTray || tray?.Shown != true)
-            {
-                // Closing for real mid-import asks first, in the Import dialog; a stop ends it after the item it's on.
-                if (Dialogs.AskStopImport()) { e.Cancel = true; quitting = false; return; }
-                // A Save not kept on this PC yet (it waits for a sync's request): quitting waits for it, hidden. Refused
-                // meanwhile, its editor is open again with what was typed, and the window comes back instead.
-                if (Model.Saving > 0 || waitingToQuit)
-                {
-                    e.Cancel = true;
-                    if (waitingToQuit) return;
-                    waitingToQuit = true;
-                    quick?.Hide();
-                    AppWindow.Hide();
-                    var refused = Model.SavesRefused;
-                    DispatcherQueue.TryEnqueue(async () =>
-                    {
-                        while (Model.Saving > 0) await Task.Delay(50);
-                        waitingToQuit = false;
-                        if (Model.SavesRefused != refused) { quitting = false; AppWindow.Show(); return; }
-                        quitting = true;
-                        Close();
-                    });
-                }
-                return;
-            }
+            if (quitting) return;
+            if (!Model.Store.KeepInTray || tray?.Shown != true) { e.Cancel = HoldQuit(); return; }
             e.Cancel = true;
             quick?.Hide();
             AppWindow.Hide();
@@ -250,11 +227,43 @@ sealed class MainWindow : Window
         if (screen is HomeScreen h && Model.TakeLink() is { } item) h.Show(item);
     }
 
-    /// <summary>The icon's "Quit Plaintext": closes for real, whatever closing the window is set to do.</summary>
+    /// <summary>The icon's "Quit Plaintext", or a newer version started: closes for real, whatever closing the window is set to do.</summary>
     public void Quit()
     {
+        if (HoldQuit()) return;
         quitting = true;
-        Close();
+        Close(); // AppWindow.Closing hears only of the person closing the window
+    }
+
+    /// <summary>Whether quitting now would lose something: it then asks about it in the window, or quits by itself once that's kept.</summary>
+    bool HoldQuit()
+    {
+        if (waitingToQuit) return true;
+        // An import cut short: its dialog asks, and a stop ends it after the item it's on. With the dialog gone (a lock
+        // or closing the window closes it), the import goes on and quitting has to wait for it.
+        if (Model.Importing)
+        {
+            Raise();
+            if (!Dialogs.AskStopImport()) Model.Flash(L("Still importing the last file"), asked: true, @long: true);
+            return true;
+        }
+        // Changes in the editor, which may be open in the hidden window.
+        if (screen is HomeScreen home && home.AskFirst(Quit)) { Raise(); return true; }
+        // A Save not kept on this PC yet (it waits for a sync's request): quitting waits for it, hidden. Refused meanwhile,
+        // its editor is open again with what was typed, and the window comes back instead.
+        if (Model.Saving == 0) return false;
+        waitingToQuit = true;
+        quick?.Hide();
+        AppWindow.Hide();
+        var refused = Model.SavesRefused;
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            while (Model.Saving > 0) await Task.Delay(50);
+            waitingToQuit = false;
+            if (Model.SavesRefused != refused) AppWindow.Show();
+            else Quit();
+        });
+        return true;
     }
 
     /// <summary>Something to tell the person while no Plaintext window may be showing: a Windows notification from the icon.</summary>

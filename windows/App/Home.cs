@@ -1125,7 +1125,7 @@ sealed class HomeScreen : IScreen
     // ----- The detail pane -----
 
     /// <summary>Leaving the editor with changes asks first; on Discard, <paramref name="then"/> runs again.</summary>
-    bool AskFirst(Action then)
+    public bool AskFirst(Action then)
     {
         if (pane != Pane.Edit || editor is not { Dirty: true } e) return false;
         _ = e.AskDiscard(() => { editor = null; then(); });

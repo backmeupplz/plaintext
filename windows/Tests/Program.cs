@@ -37,6 +37,11 @@ var network = Ffi.ItemTemplate("wifi");
 string[] typed = ["Café; 北京 \"5G\"", "p;a:s,s\\w", "WPA2"];
 network = network with { Sections = [network.Sections[0] with { Fields = [.. network.Sections[0].Fields.Select((f, i) => f with { Value = typed[i] })] }] };
 var wifi = (Ffi.WifiCode(network) as WifiCode.Code)?.Text;
+// A newer version finds the older one running with its data folder by the tray windows' titles.
+Check(Upgrade.Pick(["Plaintext"], "K1", "0.1.18") == (0, true), "0.1.17 and earlier don't tell their version, so they're older");
+Check(Upgrade.Pick(["K2 0.1.18", "Plaintext", "K1 0.1.18"], "K1", "0.1.19") == (2, true) && Upgrade.Pick(["Plaintext", "K2 0.1.17"], "K1", "0.1.18") == (0, true), "another data folder's copy isn't the one");
+Check(Upgrade.Pick(["K1 0.1.9"], "K1", "0.1.10") == (0, true) && Upgrade.Pick(["K1 0.1.18"], "K1", "0.1.18") == (0, false) && Upgrade.Pick(["K1 0.2.0"], "K1", "0.1.99") == (0, false) && Upgrade.Pick(["K1 x"], "K1", "0.1.18") == (0, false), "versions compare by number, and only an older one is restarted");
+Check(Upgrade.Pick([], "K1", "0.1.18") == (-1, false) && Upgrade.Pick(["K2 0.1.17", "K10 0.1.17"], "K1", "0.1.18") == (-1, false) && Upgrade.Pick(["Plaintext", "Plaintext"], "K1", "0.1.18") == (-1, false), "none when there's no telling");
 Check(wifi == """WIFI:T:WPA;S:Café\; 北京 \"5G\";P:p\;a\:s\,s\\w;;""" && Seen(wifi) == wifi, "a Wi-Fi item's code reads back whole");
 
 // A generated SSH key goes into its item, which then shows what the key gives; a TextBox's line breaks don't break it.

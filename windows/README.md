@@ -22,7 +22,8 @@ else needs installing.
 - **The portable zip** (`plaintext-windows-….zip`): unzip it anywhere and run `Plaintext.exe`. It isn't signed, so
   SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**.
 
-Both use the same data, so you can switch from one to the other, but run only one at a time. To Windows they're two
+Both use the same data, so you can switch from one to the other, but only one runs at a time. Opening a newer version
+while an older one runs asks to restart into it. To Windows they're two
 different apps, which may each get a Windows Hello key of their own, so after a switch Plaintext can ask for your
 password once to turn unlocking with Windows Hello back on. Uninstalling the MSIX keeps the data.
 
@@ -121,6 +122,7 @@ Windows' October 2026 update on; https://webauthn.io's advanced settings and Cor
   export, Watchtower's breach check, the generator, the Emergency Kit PDF). `Tests/` runs it on any OS against a real server.
 - `App/`: the WinUI windows, built in code. `Platform.cs` holds the Windows parts: Windows Hello, DPAPI, the
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
+  `Restart.cs` asks to restart an older version still running into this one,
   `QuickAccess.cs` is the Quick Access window, `Watchtower.cs` the Watchtower page, and `Dialogs.cs` the dialogs for
   vaults, Move to vault, import and export, with Windows' Open and Save dialogs. `Sharing.cs`, `Inbox.cs` and
   `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick Access lists
@@ -129,6 +131,6 @@ Windows' October 2026 update on; https://webauthn.io's advanced settings and Cor
   webcam, the screen or an image, with `Core/Qr.cs` (ZXing) decoding it.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows' app mode, `PLAINTEXT_LANG=<code>` (`de`, `ar`, `zh-Hant`…) overrides Settings → Language and Windows' languages,
-and, in a build made with `build.ps1 -Screenshots` (never one to ship), `PLAINTEXT_SCREENSHOTS=<dir>` makes a file `shot.txt` (`quick.txt` for Quick Access) appearing there save the window as the PNG it
+and, in a build made with `build.ps1 -Screenshots` (never one to ship), `PLAINTEXT_SCREENSHOTS=<dir>` makes a file `shot.txt` (`quick.txt` for Quick Access, `restart.txt` for *Restart Plaintext to update?*) appearing there save the window as the PNG it
 names (XAML draws it, so it works where screen capture of WinUI windows comes out black), `PLAINTEXT_LOCATION=<lat>,<lon>` (or `denied`) stands in for where the PC is, and `PLAINTEXT_NO_HELLO=1`
 makes Windows Hello count as not set up, for a PC where nobody can answer its prompts.
