@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/th/"}, {"@type": "ListItem", "position": 2, "name": "เอกสาร", "item": "https://getplaintext.org/th/docs/"}, {"@type": "ListItem", "position": 3, "name": "ตัวจัดการรหัสผ่านแบบโฮสต์เอง", "item": "https://getplaintext.org/th/docs/self-hosting/"}], "inLanguage": "th"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "โฮสต์ Plaintext เอง: การติดตั้ง เวลาที่ทดสอบจริง และการใช้หน่วยความจำ", "description": "โฮสต์ตัวจัดการรหัสผ่าน Plaintext ฟรีภายใต้สัญญาอนุญาต MIT ด้วยคำสั่ง Docker เดียวหรือไบนารี Linux แบบสแตติก ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12", "dateModified": "2026-12-21", "url": "https://getplaintext.org/th/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "โฮสต์ Plaintext เอง: การติดตั้ง เวลาที่ทดสอบจริง และการใช้หน่วยความจำ", "description": "โฮสต์ตัวจัดการรหัสผ่าน Plaintext ฟรีภายใต้สัญญาอนุญาต MIT ด้วยคำสั่ง Docker เดียวหรือไบนารี Linux แบบสแตติก ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12 และเมื่อ 2026-12-24 ด้วย v0.1.16", "dateModified": "2026-12-24", "url": "https://getplaintext.org/th/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "th"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>เอกสาร</b> &middot; การโฮสต์เอง</p>
     <h1 data-calm>รันตัวจัดการรหัสผ่านแบบโฮสต์เองด้วยคำสั่ง Docker เพียงคำสั่งเดียว</h1>
-    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านแบบโฮสต์เองที่ใช้งานฟรีภายใต้สัญญาอนุญาต MIT สร้างเป็นไบนารี Rust แบบสแตติกไฟล์เดียวบน SQLite โดยไม่ต้องรันฐานข้อมูลภายนอกหรือโปรเซสเสริม ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12 พบว่าอิมเมจ Docker ดีพลอยหลัง HTTPS เสร็จใน 6.8 วินาที และใช้หน่วยความจำตอนว่าง 4.3 MiB</p>
+    <p data-calm>Plaintext คือตัวจัดการรหัสผ่านแบบโฮสต์เองที่ใช้งานฟรีภายใต้สัญญาอนุญาต MIT สร้างเป็นไบนารี Rust แบบสแตติกไฟล์เดียวบน SQLite โดยไม่ต้องรันฐานข้อมูลภายนอกหรือโปรเซสเสริม ทดสอบเมื่อ 2026-12-24 ด้วย Plaintext v0.1.16 บน Hetzner Cloud cx23 หลังพร็อกซี HTTPS ของ Caddy ที่รันอยู่แล้ว คำสั่ง Docker ด้านล่างตอบ <code>/health</code> ด้วยค่ามัธยฐาน 2.04 วินาทีเมื่อดึงอิมเมจครั้งแรก (1.88 ถึง 2.39 s จาก 26 รอบ) และใช้หน่วยความจำตอนว่าง 3.1 MiB ส่วนการดีพลอยครั้งก่อนเมื่อ 2026-12-21 ด้วย v0.1.12 บนเซิร์ฟเวอร์ Hetzner อีกเครื่องที่อยู่หลังพร็อกซี HTTPS ใช้เวลา 6.8 วินาที และใช้หน่วยความจำตอนว่าง 4.3 MiB</p>
   </div>
   <nav class="toc" aria-label="เอกสาร">
     <ol>
@@ -134,7 +134,16 @@
 <p>บัญชีแรกที่สมัครจะเป็นผู้ดูแลระบบโดยไม่ต้องพิมพ์รหัสใดๆ ดังนั้นให้สร้างบัญชีของคุณทันทีที่เซิร์ฟเวอร์ทำงาน ในแอปหรือด้วย <code>plaintext signup</code> ทุกคนหลังจากนั้นต้องมีคำเชิญแบบใช้ครั้งเดียวจากผู้ดูแลระบบ ซึ่ง <code>plaintext user invite</code> เป็นผู้สร้าง และมีอายุเจ็ดวัน คำเชิญยังยืนยันทั้งสองฝ่ายให้แก่กันด้วย จึงไม่มีฝ่ายใดต้องไว้ใจเซิร์ฟเวอร์เรื่องคีย์ของอีกฝ่าย เซิร์ฟเวอร์ไม่จัดเก็บที่อยู่อีเมล</p>
 
 <h2 id="tested">การติดตั้งที่ทดสอบจริงและตัวเลขที่วัดได้</h2>
-<p>ทดสอบเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12 บน Linux x86_64: ดีพลอยอิมเมจ Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) หลัง HTTPS บนเซิร์ฟเวอร์ Hetzner และวัดค่าไบนารี musl แบบสแตติก (<code>plaintext-server</code> และ <code>plaintext</code>) บนเครื่องโลคอล</p>
+<p>ทดสอบเมื่อ 2026-12-24 ด้วย Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, อิมเมจ 14.9 MB) บน Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) โดยรันคำสั่ง <code>docker run</code> ด้านบนหลังพร็อกซี Caddy 2.11.9 ที่ทำงานพร้อมใบรับรอง TLS อยู่แล้ว:</p>
+<table>
+<thead><tr><th scope="col">รายการวัด</th><th scope="col">ค่าที่วัดได้ (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">ดึงครั้งแรกถึง HTTPS /health</th><td>มัธยฐาน 2.04 s (1.88 ถึง 2.39 s, 26 รอบ)</td></tr>
+<tr><th scope="row">อิมเมจในแคชถึง HTTPS /health</th><td>มัธยฐาน 0.41 s (0.38 ถึง 0.43 s, 8 รอบ)</td></tr>
+<tr><th scope="row">หน่วยความจำ Docker ตอนว่าง (5 ถึง 60 s)</th><td>3.09 ถึง 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>การทดสอบก่อนหน้าเมื่อ 2026-12-21 ด้วย Plaintext v0.1.12 บนเซิร์ฟเวอร์ Hetzner Linux x86_64 อีกเครื่อง (ใช้การดีพลอย Docker แบบจัดการหลัง HTTPS แทนการรัน <code>docker run</code> โดยตรงหลังพร็อกซี Caddy ที่รันอยู่แล้ว) ร่วมกับไบนารี musl แบบสแตติก (<code>plaintext-server</code> และ <code>plaintext</code>) ที่วัดบนเครื่องโลคอล เนื่องจากเซิร์ฟเวอร์และวิธีดีพลอยแตกต่างกัน จึงไม่ควรมองเวลาที่สั้นลงด้านบนว่าเป็นการเพิ่มความเร็วของ Plaintext:</p>
 <table>
 <thead><tr><th scope="col">รายการวัด</th><th scope="col">ผลที่วัดได้ (v0.1.12)</th></tr></thead>
 <tbody>

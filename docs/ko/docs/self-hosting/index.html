@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "셀프 호스팅 비밀번호 관리자", "item": "https://getplaintext.org/ko/docs/self-hosting/"}], "inLanguage": "ko"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext 셀프 호스팅: 설치, 측정된 시간 및 메모리 사용량", "description": "Docker 명령 하나 또는 정적 Linux 바이너리로 무료 MIT 라이선스 Plaintext 비밀번호 관리자를 셀프 호스팅하세요. 2026-12-21 Plaintext v0.1.12로 테스트했습니다.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ko/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ko"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext 셀프 호스팅: 설치, 측정된 시간 및 메모리 사용량", "description": "Docker 명령 하나 또는 정적 Linux 바이너리로 무료 MIT 라이선스 Plaintext 비밀번호 관리자를 셀프 호스팅하세요. 2026-12-21 Plaintext v0.1.12 및 2026-12-24 v0.1.16으로 테스트했습니다.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ko/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ko"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 자체 호스팅</p>
     <h1 data-calm>Docker 명령 하나로 셀프 호스팅 비밀번호 관리자 실행하기</h1>
-    <p data-calm>Plaintext는 외부 데이터베이스나 별도 워커 프로세스 없이 SQLite 위에서 단일 정적 Rust 바이너리로 동작하는 무료 MIT 라이선스 셀프 호스팅 비밀번호 관리자입니다. 2026-12-21에 Plaintext v0.1.12로 테스트한 결과, Docker 이미지는 6.8초 만에 HTTPS 뒤에 배포되었고 유휴 시 메모리는 4.3 MiB였습니다.</p>
+    <p data-calm>Plaintext는 외부 데이터베이스나 별도 워커 프로세스 없이 SQLite 위에서 단일 정적 Rust 바이너리로 동작하는 무료 MIT 라이선스 셀프 호스팅 비밀번호 관리자입니다. 2026-12-24에 이미 실행 중인 Caddy HTTPS 프록시 뒤의 Hetzner Cloud cx23에서 Plaintext v0.1.16으로 테스트한 결과, 아래 Docker 명령은 콜드 풀 기준 중앙값 2.04초(26회 측정에서 1.88~2.39 s) 만에 <code>/health</code>에 응답했고 유휴 메모리는 3.1 MiB였습니다. 앞서 2026-12-21에 다른 Hetzner 서버에서 v0.1.12로 배포했을 때는 HTTPS 뒤에서 6.8초가 걸렸고 유휴 메모리는 4.3 MiB였습니다.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -134,7 +134,16 @@
 <p>처음 가입하는 계정은 코드를 입력할 필요 없이 관리자가 되므로, 서버가 켜지면 바로 앱이나 <code>plaintext signup</code>으로 내 계정을 만드세요. 그 뒤의 모든 사람은 관리자가 주는 일회용 초대가 필요하며, 초대는 <code>plaintext user invite</code>로 만들고 7일 동안 유효해요. 초대는 두 사람을 서로에게 확인해 주기도 하므로, 어느 쪽도 상대의 키에 관해 서버를 신뢰할 필요가 없어요. 서버는 이메일 주소를 저장하지 않아요.</p>
 
 <h2 id="tested">테스트한 설정과 실측 수치</h2>
-<p>2026-12-21 Linux x86_64 환경에서 Plaintext v0.1.12로 테스트했습니다. Docker 이미지(<code>ghcr.io/backmeupplz/plaintext-server</code>)를 Hetzner 서버의 HTTPS 뒤에 배포하고, 정적 musl 바이너리(<code>plaintext-server</code> 및 <code>plaintext</code>)를 로컬에서 측정했습니다.</p>
+<p>2026-12-24에 Hetzner Cloud cx23(2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2)에서 Plaintext v0.1.16(<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB 이미지)을 테스트했습니다. TLS 인증서를 갖춘 상태로 이미 실행 중이던 Caddy 2.11.9 프록시 뒤에서 위 <code>docker run</code> 명령을 실행했습니다:</p>
+<table>
+<thead><tr><th scope="col">항목</th><th scope="col">측정값 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">콜드 풀부터 HTTPS /health 응답까지</th><td>중앙값 2.04 s (1.88~2.39 s, 26회)</td></tr>
+<tr><th scope="row">캐시 이미지부터 HTTPS /health 응답까지</th><td>중앙값 0.41 s (0.38~0.43 s, 8회)</td></tr>
+<tr><th scope="row">Docker 유휴 메모리 (5~60 s)</th><td>3.09~3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>2026-12-21에 다른 Hetzner Linux x86_64 서버에서 Plaintext v0.1.12로 진행한 이전 테스트(기존 Caddy 프록시 뒤에서 직접 <code>docker run</code>을 실행하는 대신 HTTPS 뒤의 관리형 Docker 배포 사용)와 로컬에서 측정한 정적 musl 바이너리(<code>plaintext-server</code> 및 <code>plaintext</code>) 결과입니다. 서버와 배포 방식이 다르므로 위의 더 짧은 시간을 Plaintext의 속도 향상으로 해석하지 마세요:</p>
 <table>
 <thead><tr><th scope="col">항목</th><th scope="col">측정값 (v0.1.12)</th></tr></thead>
 <tbody>

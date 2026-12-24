@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "セルフホスト型パスワードマネージャー", "item": "https://getplaintext.org/ja/docs/self-hosting/"}], "inLanguage": "ja"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintextのセルフホスト：セットアップ、実測時間とメモリ使用量", "description": "1つのDockerコマンドまたは静的Linuxバイナリで無料・MITライセンスのPlaintextパスワードマネージャーをセルフホスト。2026-12-21にPlaintext v0.1.12で検証済み。", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ja/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintextのセルフホスト：セットアップ、実測時間とメモリ使用量", "description": "1つのDockerコマンドまたは静的Linuxバイナリで無料・MITライセンスのPlaintextパスワードマネージャーをセルフホスト。2026-12-21にPlaintext v0.1.12、2026-12-24にv0.1.16で検証済み。", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ja/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; セルフホスト</p>
     <h1 data-calm>Dockerコマンド1つで、パスワードマネージャーをセルフホストする</h1>
-    <p data-calm>Plaintextは、外部データベースや別ワーカーを必要としない、SQLite上で動く単一の静的Rustバイナリの無料・MITライセンス自己ホスト型パスワードマネージャーです。2026-12-21にPlaintext v0.1.12で検証したところ、Dockerイメージは6.8秒でHTTPS配下にデプロイされ、待機時メモリは4.3 MiBでした。</p>
+    <p data-calm>Plaintextは、外部データベースや別ワーカーを必要としない、SQLite上で動く単一の静的Rustバイナリの無料・MITライセンス自己ホスト型パスワードマネージャーです。2026-12-24に稼働中のCaddy HTTPSプロキシ配下のHetzner Cloud cx23でPlaintext v0.1.16を検証したところ、下記のDockerコマンドは初回プルで中央値2.04秒（26回計測で1.88〜2.39 s）で<code>/health</code>に応答し、待機時メモリは3.1 MiBでした。2026-12-21に別のHetznerサーバーでv0.1.12をデプロイした際の計測はHTTPS配下で6.8秒、待機時4.3 MiBでした。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -134,7 +134,16 @@
 <p>最初に登録したアカウントは、コードを入力しなくても管理者になります。そのため、サーバーが起動したらすぐに、アプリか<code>plaintext signup</code>で自分のアカウントを作成してください。それ以降の人は、管理者が<code>plaintext user invite</code>で作る1回限りの招待が必要で、招待は7日間有効です。招待によって双方が互いに確認されるため、どちらも相手の鍵についてサーバーを信頼する必要はありません。サーバーはメールアドレスを保存しません。</p>
 
 <h2 id="tested">検証済みセットアップと実測値</h2>
-<p>2026-12-21にLinux x86_64でPlaintext v0.1.12を検証しました。Dockerイメージ（<code>ghcr.io/backmeupplz/plaintext-server</code>）をHetznerサーバー上のHTTPS配下にデプロイし、静的muslバイナリ（<code>plaintext-server</code>と<code>plaintext</code>）をローカルで計測しています。</p>
+<p>2026-12-24にHetzner Cloud cx23（2 vCPU x86_64、4 GB RAM、Ubuntu 24.04、Docker 29.10.2）上でPlaintext v0.1.16（<code>ghcr.io/backmeupplz/plaintext-server</code>、14.9 MBイメージ）を検証しました。TLS証明書取得済みで稼働中のCaddy 2.11.9プロキシ配下で上記の<code>docker run</code>コマンドを実行しています。</p>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">実測値 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">初回プルからHTTPS /health応答まで</th><td>中央値 2.04 s（1.88〜2.39 s、26回）</td></tr>
+<tr><th scope="row">キャッシュ済みイメージからHTTPS /health応答まで</th><td>中央値 0.41 s（0.38〜0.43 s、8回）</td></tr>
+<tr><th scope="row">Docker待機時メモリ（5〜60 s）</th><td>3.09〜3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>2026-12-21に別のHetzner Linux x86_64サーバーで行ったPlaintext v0.1.12の検証（稼働中のCaddyプロキシ配下での直接<code>docker run</code>ではなく、HTTPS配下のマネージドDockerデプロイを使用）と、ローカルで計測した静的muslバイナリ（<code>plaintext-server</code>と<code>plaintext</code>）の結果です。サーバーもデプロイ方式も異なるため、上記の短い時間をPlaintext自体の高速化とは見なさないでください。</p>
 <table>
 <thead><tr><th scope="col">項目</th><th scope="col">実測値 (v0.1.12)</th></tr></thead>
 <tbody>

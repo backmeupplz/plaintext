@@ -208,7 +208,7 @@ plaintext run --env-file app.env -- ./deploy
 plaintext inject -i config.tpl -o config.yml</code></pre>
 <p>Getestet am 2026-12-24 mit Plaintext v0.1.16 unter Linux x86_64 (statische musl-Binärdateien <code>plaintext-server</code> und <code>plaintext</code>, Prüfsummen verifiziert) gegen einen lokalen Server mit einem <code>Deploy</code>-Tresor und einem Login (<code>Prod DB</code>: Benutzername, Passwort, eigenes verborgenes Feld <code>API Token</code> und 6-stelliger Live-<code>totp</code>), auf den zwei Agenten zugreifen: <code>ci-runner</code> (<code>Deploy:use</code>) und <code>audit-reader</code> (<code>Deploy:see</code>).</p>
 <table>
-<thead><tr><th scope="col">Prüfung</th><th scope="col">Messwert (v0.1.16)</th></tr></thead>
+<thead><tr><th scope="col">Prüfung</th><th scope="col">gemessen (v0.1.16)</th></tr></thead>
 <tbody>
 <tr><th scope="row">run --env-file (4 Refs, /bin/true)</th><td>22.9 ms Median (5 Läufe)</td></tr>
 <tr><th scope="row">run inline / --env-file (Python)</th><td>62.4 ms / 52.6 ms Median</td></tr>

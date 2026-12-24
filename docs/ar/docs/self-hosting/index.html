@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المستندات", "item": "https://getplaintext.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "مدير كلمات مرور باستضافة ذاتية", "item": "https://getplaintext.org/ar/docs/self-hosting/"}], "inLanguage": "ar"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "الاستضافة الذاتية لـ Plaintext: الإعداد والأزمنة المقيسة واستهلاك الذاكرة", "description": "استضف مدير كلمات المرور المجاني Plaintext بترخيص MIT بأمر Docker واحد أو بملف Linux ثنائي ثابت، مُختبَر في 2026-12-21 مع Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ar/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "الاستضافة الذاتية لـ Plaintext: الإعداد والأزمنة المقيسة واستهلاك الذاكرة", "description": "استضف مدير كلمات المرور المجاني Plaintext بترخيص MIT بأمر Docker واحد أو بملف Linux ثنائي ثابت، مُختبَر في 2026-12-21 مع Plaintext v0.1.12 وفي 2026-12-24 مع v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ar/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ar"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>المستندات</b> &middot; الاستضافة الذاتية</p>
     <h1 data-calm>شغّل مدير كلمات مرور باستضافة ذاتية بأمر Docker واحد</h1>
-    <p data-calm>Plaintext مدير كلمات مرور مجاني بترخيص MIT للاستضافة الذاتية، مبني في ملف ثنائي ثابت واحد بلغة Rust فوق SQLite، بلا قاعدة بيانات خارجية ولا خدمة مساعدة لتشغيلها. في اختبار يوم 2026-12-21 مع Plaintext v0.1.12، نُشرت صورة Docker خلف HTTPS خلال 6.8 ثانية واستقرت في وضع الخمول عند 4.3 MiB من الذاكرة.</p>
+    <p data-calm>Plaintext مدير كلمات مرور مجاني بترخيص MIT للاستضافة الذاتية، مبني في ملف ثنائي ثابت واحد بلغة Rust فوق SQLite، بلا قاعدة بيانات خارجية ولا خدمة مساعدة لتشغيلها. في اختبار يوم 2026-12-24 مع Plaintext v0.1.16 على خادم Hetzner Cloud cx23 خلف وكيل Caddy HTTPS يعمل مسبقاً، أجاب أمر Docker أدناه على <code>/health</code> بوسيط 2.04 ثانية عند السحب البارد (من 1.88 إلى 2.39 s عبر 26 تجربة) واستقر في وضع الخمول عند 3.1 MiB من الذاكرة. وفي نشر سابق يوم 2026-12-21 مع v0.1.12 على خادم Hetzner مختلف، استغرق النشر خلف HTTPS مدة 6.8 ثانية واستقر في وضع الخمول عند 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="المستندات">
     <ol>
@@ -134,7 +134,16 @@
 <p>يصبح أول حساب يُنشأ هو المسؤول، دون أي رمز يجب كتابته، لذا أنشئ حسابك فور تشغيل الخادم، في أحد التطبيقات أو بالأمر <code>plaintext signup</code>. وكل من يأتي بعد ذلك يحتاج إلى دعوة صالحة لمرة واحدة من مسؤول، ينشئها <code>plaintext user invite</code> وتدوم سبعة أيام. وتتحقق الدعوة أيضًا من كلا الشخصين لبعضهما، فلا يضطر أيٌّ منهما إلى الوثوق بالخادم بشأن مفاتيح الآخر. ولا يخزّن الخادم أي عناوين بريد إلكتروني.</p>
 
 <h2 id="tested">إعداد مُختبَر وأرقام مقيسة</h2>
-<p>اختُبر في 2026-12-21 مع Plaintext v0.1.12 على Linux x86_64: نُشرت صورة Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) خلف HTTPS على خادم Hetzner، وقِيست الملفات الثنائية الثابتة المبنية بـ musl (<code>plaintext-server</code> و<code>plaintext</code>) محلياً.</p>
+<p>اختُبر في 2026-12-24 مع Plaintext v0.1.16 (صورة <code>ghcr.io/backmeupplz/plaintext-server</code> بحجم 14.9 MB) على خادم Hetzner Cloud cx23 (معالج 2 vCPU x86_64 وذاكرة 4 GB RAM ونظام Ubuntu 24.04 وDocker 29.10.2)، بتشغيل أمر <code>docker run</code> أعلاه خلف وكيل Caddy 2.11.9 يعمل مسبقاً بشهادة TLS الخاصة به:</p>
+<table>
+<thead><tr><th scope="col">المقياس</th><th scope="col">القيمة المقاسة (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">سحب بارد حتى HTTPS /health</th><td>الوسيط 2.04 s (من 1.88 إلى 2.39 s، 26 تجربة)</td></tr>
+<tr><th scope="row">صورة مخزنة مؤقتاً حتى HTTPS /health</th><td>الوسيط 0.41 s (من 0.38 إلى 0.43 s، 8 تجارب)</td></tr>
+<tr><th scope="row">ذاكرة Docker في وضع الخمول (من 5 إلى 60 s)</th><td>من 3.09 إلى 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>اختبار سابق في 2026-12-21 مع Plaintext v0.1.12 على خادم Hetzner مختلف بنظام Linux x86_64 (عبر نشر Docker مُدار خلف HTTPS بدلاً من تشغيل <code>docker run</code> مباشر خلف وكيل Caddy قائم)، إلى جانب قياس الملفات الثنائية الثابتة المبنية بـ musl (<code>plaintext-server</code> و<code>plaintext</code>) محلياً. ونظراً لاختلاف الخادمين وطريقتَي النشر، لا ينبغي اعتبار الأزمنة الأقل أعلاه تسريعاً في Plaintext:</p>
 <table>
 <thead><tr><th scope="col">المقياس</th><th scope="col">المُقاس (v0.1.12)</th></tr></thead>
 <tbody>

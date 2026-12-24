@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosted parola yöneticisi", "item": "https://getplaintext.org/tr/docs/self-hosting/"}], "inLanguage": "tr"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext kendi sunucunda: kurulum, test edilen süreler ve bellek kullanımı", "description": "Ücretsiz, MIT lisanslı Plaintext parola yöneticisini tek bir Docker komutuyla veya statik bir Linux ikilisiyle kendi sunucunuzda çalıştırın; 2026-12-21 tarihinde Plaintext v0.1.12 ile test edildi.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/tr/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "tr"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext kendi sunucunda: kurulum, test edilen süreler ve bellek kullanımı", "description": "Ücretsiz, MIT lisanslı Plaintext parola yöneticisini tek bir Docker komutuyla veya statik bir Linux ikilisiyle kendi sunucunuzda çalıştırın; 2026-12-21 tarihinde Plaintext v0.1.12 ve 2026-12-24 tarihinde v0.1.16 ile test edildi.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/tr/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "tr"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; kendi sunucunuzda barındırma</p>
     <h1 data-calm>Tek bir Docker komutuyla self-hosted parola yöneticisi çalıştırın</h1>
-    <p data-calm>Plaintext, harici bir veritabanı veya ayrı bir worker süreci gerektirmeden SQLite üzerinde tek bir statik Rust ikilisi olarak çalışan, ücretsiz ve MIT lisanslı kendi kendine barındırılan bir parola yöneticisidir. 2026-12-21 tarihinde Plaintext v0.1.12 ile test edildiğinde Docker imajı 6.8 saniyede HTTPS arkasında ayağa kalktı ve boşta 4.3 MiB bellek kullandı.</p>
+    <p data-calm>Plaintext, harici bir veritabanı veya ayrı bir worker süreci gerektirmeden SQLite üzerinde tek bir statik Rust ikilisi olarak çalışan, ücretsiz ve MIT lisanslı kendi kendine barındırılan bir parola yöneticisidir. 2026-12-24 tarihinde mevcut bir Caddy HTTPS vekili arkasındaki Hetzner Cloud cx23 sunucusunda Plaintext v0.1.16 ile test edildiğinde, aşağıdaki Docker komutu soğuk çekimde <code>/health</code> ucuna medyan 2.04 saniyede yanıt verdi (26 denemede 1.88 ila 2.39 s) ve boşta 3.1 MiB bellek kullandı. 2026-12-21 tarihinde başka bir Hetzner sunucusunda v0.1.12 ile yapılan önceki dağıtım HTTPS arkasında 6.8 saniye sürdü ve boşta 4.3 MiB bellek kullandı.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -134,7 +134,16 @@
 <p>İlk kaydolan hesap, yazılacak bir kod gerekmeden yönetici olur; bu yüzden sunucu çalışır çalışmaz kendi hesabınızı bir uygulamada ya da <code>plaintext signup</code> ile oluşturun. Sonraki herkes bir yöneticiden tek kullanımlık bir davete ihtiyaç duyar; daveti <code>plaintext user invite</code> oluşturur ve yedi gün geçerlidir. Davet ayrıca iki kişiyi birbirine karşı doğrular; böylece hiçbiri diğerinin anahtarları konusunda sunucuya güvenmek zorunda kalmaz. Sunucu hiçbir e-posta adresi saklamaz.</p>
 
 <h2 id="tested">Test edilen kurulum ve ölçülen değerler</h2>
-<p>2026-12-21 tarihinde Linux x86_64 üzerinde Plaintext v0.1.12 ile test edildi: Docker imajı (<code>ghcr.io/backmeupplz/plaintext-server</code>) bir Hetzner sunucusunda HTTPS arkasında dağıtıldı, statik musl ikilileri (<code>plaintext-server</code> ve <code>plaintext</code>) ise yerelde ölçüldü.</p>
+<p>2026-12-24 tarihinde Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) üzerinde Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB imaj) ile test edildi; yukarıdaki <code>docker run</code> komutu, TLS sertifikasıyla halihazırda çalışan bir Caddy 2.11.9 vekil sunucusu arkasında çalıştırıldı:</p>
+<table>
+<thead><tr><th scope="col">ölçüm</th><th scope="col">ölçülen (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Soğuk çekimden HTTPS /health yanıtına</th><td>2.04 s medyan (1.88 ila 2.39 s, 26 deneme)</td></tr>
+<tr><th scope="row">Önbellekli imajdan HTTPS /health yanıtına</th><td>0.41 s medyan (0.38 ila 0.43 s, 8 deneme)</td></tr>
+<tr><th scope="row">Docker’ın boştayken bellek kullanımı (5 ila 60 s)</th><td>3.09 ila 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>2026-12-21 tarihinde başka bir Hetzner Linux x86_64 sunucusunda Plaintext v0.1.12 ile yapılan önceki test (mevcut bir Caddy vekili arkasında doğrudan <code>docker run</code> yerine HTTPS arkasında yönetilen bir Docker dağıtımı kullanıldı) ve yerelde ölçülen statik musl ikilileri (<code>plaintext-server</code> ve <code>plaintext</code>). Sunucular ve dağıtım yöntemi farklı olduğundan yukarıdaki daha kısa süreleri Plaintext tarafında bir hızlanma olarak okumayın:</p>
 <table>
 <thead><tr><th scope="col">ölçüm</th><th scope="col">ölçülen (v0.1.12)</th></tr></thead>
 <tbody>

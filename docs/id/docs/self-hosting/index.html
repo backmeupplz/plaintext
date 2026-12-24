@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Pengelola kata sandi self-hosted", "item": "https://getplaintext.org/id/docs/self-hosting/"}], "inLanguage": "id"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: pengaturan, waktu teruji, dan pemakaian memori", "description": "Self-host pengelola kata sandi Plaintext gratis berlisensi MIT dengan satu perintah Docker atau biner Linux statis, diuji pada 2026-12-21 dengan Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/id/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: pengaturan, waktu teruji, dan pemakaian memori", "description": "Self-host pengelola kata sandi Plaintext gratis berlisensi MIT dengan satu perintah Docker atau biner Linux statis, diuji pada 2026-12-21 dengan Plaintext v0.1.12 dan pada 2026-12-24 dengan v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/id/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; hosting mandiri</p>
     <h1 data-calm>Jalankan pengelola kata sandi self-hosted dengan satu perintah Docker</h1>
-    <p data-calm>Plaintext adalah pengelola kata sandi self-hosted gratis berlisensi MIT yang dibuat sebagai satu biner Rust statis di atas SQLite, tanpa basis data eksternal atau proses worker terpisah. Diuji pada 2026-12-21 dengan Plaintext v0.1.12, image Docker terpasang di balik HTTPS dalam 6.8 detik dan diam di 4.3 MiB memori.</p>
+    <p data-calm>Plaintext adalah pengelola kata sandi self-hosted gratis berlisensi MIT yang dibuat sebagai satu biner Rust statis di atas SQLite, tanpa basis data eksternal atau proses worker terpisah. Diuji pada 2026-12-24 dengan Plaintext v0.1.16 di Hetzner Cloud cx23 di balik proxy HTTPS Caddy yang sudah berjalan, perintah Docker di bawah menjawab <code>/health</code> dalam median 2.04 detik pada pull dingin (1.88 hingga 2.39 s dari 26 pengujian) dan diam di 3.1 MiB memori. Pemasangan sebelumnya pada 2026-12-21 dengan v0.1.12 di server Hetzner lain memerlukan 6.8 detik di balik HTTPS dan diam di 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
     <ol>
@@ -134,7 +134,16 @@
 <p>Akun pertama yang mendaftar menjadi admin, tanpa kode yang perlu diketik, jadi buat akun Anda segera setelah server menyala, di aplikasi atau dengan <code>plaintext signup</code>. Semua orang setelahnya memerlukan undangan sekali pakai dari admin, yang dibuat dengan <code>plaintext user invite</code> dan berlaku selama tujuh hari. Undangan juga memverifikasi kedua orang satu sama lain, sehingga tidak ada yang perlu memercayai server soal kunci pihak lainnya. Server tidak menyimpan alamat email.</p>
 
 <h2 id="tested">Pengaturan teruji dan angka terukur</h2>
-<p>Diuji pada 2026-12-21 dengan Plaintext v0.1.12 di Linux x86_64: image Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) dipasang di balik HTTPS pada server Hetzner, dan biner musl statis (<code>plaintext-server</code> serta <code>plaintext</code>) diukur secara lokal.</p>
+<p>Diuji pada 2026-12-24 dengan Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, image 14.9 MB) di Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2), menjalankan perintah <code>docker run</code> di atas di balik proxy Caddy 2.11.9 yang sudah berjalan dengan sertifikat TLS-nya:</p>
+<table>
+<thead><tr><th scope="col">metrik</th><th scope="col">terukur (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pull dingin hingga HTTPS /health</th><td>median 2.04 s (1.88 hingga 2.39 s, 26 uji)</td></tr>
+<tr><th scope="row">Image cache hingga HTTPS /health</th><td>median 0.41 s (0.38 hingga 0.43 s, 8 uji)</td></tr>
+<tr><th scope="row">Memori diam Docker (5 hingga 60 s)</th><td>3.09 hingga 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Pengujian sebelumnya pada 2026-12-21 dengan Plaintext v0.1.12 di server Hetzner Linux x86_64 yang berbeda (menggunakan pemasangan Docker terkelola di balik HTTPS, bukan <code>docker run</code> langsung di balik proxy Caddy yang sudah berjalan), bersama biner musl statis (<code>plaintext-server</code> dan <code>plaintext</code>) yang diukur secara lokal. Karena server dan cara pemasangannya berbeda, jangan anggap waktu yang lebih singkat di atas sebagai peningkatan kecepatan Plaintext:</p>
 <table>
 <thead><tr><th scope="col">metrik</th><th scope="col">terukur (v0.1.12)</th></tr></thead>
 <tbody>

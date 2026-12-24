@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-pt/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-pt/docs/"}, {"@type": "ListItem", "position": 3, "name": "Gestor de palavras-passe auto-alojado", "item": "https://getplaintext.org/pt-pt/docs/self-hosting/"}], "inLanguage": "pt-PT"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Auto-alojar o Plaintext: instalação, tempos testados e memória", "description": "Auto-aloje o gestor de palavras-passe gratuito Plaintext sob licença MIT com um comando Docker ou um binário Linux estático, testado em 2026-12-21 com Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/pt-pt/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pt-PT"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Auto-alojar o Plaintext: instalação, tempos testados e memória", "description": "Auto-aloje o gestor de palavras-passe gratuito Plaintext sob licença MIT com um comando Docker ou um binário Linux estático, testado em 2026-12-21 com Plaintext v0.1.12 e em 2026-12-24 com v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/pt-pt/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pt-PT"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; auto-alojamento</p>
     <h1 data-calm>Execute um gestor de palavras-passe auto-alojado com um único comando Docker</h1>
-    <p data-calm>O Plaintext é um gestor de palavras-passe auto-alojado, gratuito e sob licença MIT, construído num único binário estático em Rust sobre SQLite, sem base de dados externa nem processos auxiliares. Testado em 2026-12-21 com Plaintext v0.1.12, a imagem Docker ficou ativa atrás de HTTPS em 6.8 segundos e manteve-se em repouso com 4.3 MiB de memória.</p>
+    <p data-calm>O Plaintext é um gestor de palavras-passe auto-alojado, gratuito e sob licença MIT, construído num único binário estático em Rust sobre SQLite, sem base de dados externa nem processos auxiliares. Testado em 2026-12-24 com Plaintext v0.1.16 num Hetzner Cloud cx23 atrás de um proxy HTTPS Caddy já em execução, o comando Docker abaixo respondeu em <code>/health</code> com mediana de 2.04 segundos num pull a frio (1.88 a 2.39 s em 26 execuções) e manteve-se em repouso com 3.1 MiB de memória. Uma implementação anterior em 2026-12-21 com v0.1.12 noutro servidor Hetzner demorou 6.8 segundos atrás de HTTPS e ficou em repouso com 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -134,7 +134,16 @@
 <p>A primeira conta a registar-se torna-se a do administrador, sem nenhum código para escrever, por isso crie a sua assim que o servidor estiver a funcionar, numa aplicação ou com <code>plaintext signup</code>. Todas as pessoas seguintes precisam de um convite de utilização única de um administrador, que o <code>plaintext user invite</code> cria e que dura sete dias. Um convite também verifica as duas pessoas uma perante a outra, por isso nenhuma precisa de confiar no servidor quanto às chaves da outra. O servidor não guarda endereços de email.</p>
 
 <h2 id="tested">Instalação testada e valores medidos</h2>
-<p>Testado em 2026-12-21 com Plaintext v0.1.12 em Linux x86_64: a imagem Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) implementada atrás de HTTPS num servidor Hetzner, e os binários estáticos musl (<code>plaintext-server</code> e <code>plaintext</code>) medidos localmente.</p>
+<p>Testado em 2026-12-24 com Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, imagem de 14.9 MB) num Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2), executando o comando <code>docker run</code> acima atrás de um proxy Caddy 2.11.9 já em execução com o respetivo certificado TLS:</p>
+<table>
+<thead><tr><th scope="col">métrica</th><th scope="col">medido (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pull a frio até HTTPS /health</th><td>mediana de 2.04 s (1.88 a 2.39 s, 26 execuções)</td></tr>
+<tr><th scope="row">Imagem em cache até HTTPS /health</th><td>mediana de 0.41 s (0.38 a 0.43 s, 8 execuções)</td></tr>
+<tr><th scope="row">Memória Docker em repouso (5 a 60 s)</th><td>3.09 a 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Teste anterior de 2026-12-21 com Plaintext v0.1.12 noutro servidor Hetzner Linux x86_64 (com uma implementação Docker gerida atrás de HTTPS em vez de um <code>docker run</code> direto atrás de um proxy Caddy já ativo), juntamente com os binários estáticos musl (<code>plaintext-server</code> e <code>plaintext</code>) medidos localmente. Como os servidores e o método de implementação diferem, não interprete os tempos mais baixos acima como uma aceleração do Plaintext:</p>
 <table>
 <thead><tr><th scope="col">métrica</th><th scope="col">medido (v0.1.12)</th></tr></thead>
 <tbody>

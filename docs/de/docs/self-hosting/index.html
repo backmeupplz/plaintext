@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Passwortmanager selbst hosten", "item": "https://getplaintext.org/de/docs/self-hosting/"}], "inLanguage": "de"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext selbst hosten: Setup, gemessene Zeiten und Speicherbedarf", "description": "Hoste den kostenlosen, MIT-lizenzierten Passwortmanager Plaintext mit einem Docker-Befehl oder einer statischen Linux-Binärdatei, getestet am 2026-12-21 mit Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/de/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "de"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext selbst hosten: Setup, gemessene Zeiten und Speicherbedarf", "description": "Hoste den kostenlosen, MIT-lizenzierten Passwortmanager Plaintext mit einem Docker-Befehl oder einer statischen Linux-Binärdatei, getestet am 2026-12-21 mit Plaintext v0.1.12 und am 2026-12-24 mit v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/de/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "de"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>doku</b> &middot; selbst-hosting</p>
     <h1 data-calm>Passwortmanager selbst hosten, mit einem einzigen Docker-Befehl</h1>
-    <p data-calm>Plaintext ist ein kostenloser, MIT-lizenzierter Passwortmanager zum Selbsthosten als einzelne statische Rust-Binärdatei auf SQLite, ohne externe Datenbank oder separaten Worker-Prozess. Getestet am 2026-12-21 mit Plaintext v0.1.12, lief das Docker-Image in 6.8 Sekunden hinter HTTPS und belegte im Leerlauf 4.3 MiB Arbeitsspeicher.</p>
+    <p data-calm>Plaintext ist ein kostenloser, MIT-lizenzierter Passwortmanager zum Selbsthosten als einzelne statische Rust-Binärdatei auf SQLite, ohne externe Datenbank oder separaten Worker-Prozess. Getestet am 2026-12-24 mit Plaintext v0.1.16 auf einem Hetzner Cloud cx23 hinter einem laufenden Caddy-HTTPS-Proxy, antwortete der Docker-Befehl unten bei einem Kalt-Pull im Median nach 2.04 Sekunden auf <code>/health</code> (1.88 bis 2.39 s über 26 Läufe) und belegte im Leerlauf 3.1 MiB Arbeitsspeicher. Ein früheres Deployment am 2026-12-21 mit v0.1.12 auf einem anderen Hetzner-Server dauerte hinter HTTPS 6.8 Sekunden und lag im Leerlauf bei 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Doku">
     <ol>
@@ -134,7 +134,16 @@
 <p>Das erste Konto, das sich registriert, wird ohne Code zum Admin. Erstelle deins also, sobald der Server läuft, in einer App oder mit <code>plaintext signup</code>. Alle danach brauchen eine einmalige Einladung von einem Admin, die <code>plaintext user invite</code> erstellt und die sieben Tage gilt. Eine Einladung verifiziert außerdem beide Personen gegenseitig, sodass keine von beiden dem Server bei den Schlüsseln der anderen vertrauen muss. Der Server speichert keine E-Mail-Adressen.</p>
 
 <h2 id="tested">Getestetes Setup und gemessene Werte</h2>
-<p>Getestet am 2026-12-21 mit Plaintext v0.1.12 unter Linux x86_64: das Docker-Image (<code>ghcr.io/backmeupplz/plaintext-server</code>) hinter HTTPS auf einem Hetzner-Server und die statischen musl-Binärdateien (<code>plaintext-server</code> und <code>plaintext</code>) lokal gemessen.</p>
+<p>Getestet am 2026-12-24 mit Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB Image) auf einem Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) mit dem <code>docker run</code>-Befehl oben hinter einem bereits laufenden Caddy 2.11.9-Proxy mit bestehendem TLS-Zertifikat:</p>
+<table>
+<thead><tr><th scope="col">Messwert</th><th scope="col">gemessen (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kalt-Pull bis HTTPS /health</th><td>2.04 s Median (1.88 bis 2.39 s, 26 Läufe)</td></tr>
+<tr><th scope="row">Image aus Cache bis HTTPS /health</th><td>0.41 s Median (0.38 bis 0.43 s, 8 Läufe)</td></tr>
+<tr><th scope="row">Docker-Speicher im Leerlauf (5 bis 60 s)</th><td>3.09 bis 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Früherer Test am 2026-12-21 mit Plaintext v0.1.12 auf einem anderen Hetzner-Server unter Linux x86_64 (über ein verwaltetes Docker-Deployment hinter HTTPS statt eines direkten <code>docker run</code> hinter einem laufenden Caddy-Proxy) sowie den lokal gemessenen statischen musl-Binärdateien (<code>plaintext-server</code> und <code>plaintext</code>). Da sich Server und Deployment-Weg unterscheiden, zeigen die kürzeren Zeiten oben keine Beschleunigung von Plaintext:</p>
 <table>
 <thead><tr><th scope="col">Messwert</th><th scope="col">gemessen (v0.1.12)</th></tr></thead>
 <tbody>

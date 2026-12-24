@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "सेल्फ़-होस्टेड पासवर्ड मैनेजर", "item": "https://getplaintext.org/hi/docs/self-hosting/"}], "inLanguage": "hi"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext सेल्फ-होस्ट करें: सेटअप, परीक्षित समय और मेमोरी उपयोग", "description": "एक Docker कमांड या स्टैटिक Linux बाइनरी से मुफ्त, MIT-लाइसेंस वाला Plaintext पासवर्ड मैनेजर सेल्फ-होस्ट करें, 2026-12-21 को Plaintext v0.1.12 के साथ परीक्षित।", "dateModified": "2026-12-21", "url": "https://getplaintext.org/hi/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext सेल्फ-होस्ट करें: सेटअप, परीक्षित समय और मेमोरी उपयोग", "description": "एक Docker कमांड या स्टैटिक Linux बाइनरी से मुफ्त, MIT-लाइसेंस वाला Plaintext पासवर्ड मैनेजर सेल्फ-होस्ट करें, 2026-12-21 को Plaintext v0.1.12 और 2026-12-24 को v0.1.16 के साथ परीक्षित।", "dateModified": "2026-12-24", "url": "https://getplaintext.org/hi/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; सेल्फ़-होस्टिंग</p>
     <h1 data-calm>एक Docker कमांड से सेल्फ़-होस्टेड पासवर्ड मैनेजर चलाएं</h1>
-    <p data-calm>Plaintext एक मुफ्त, MIT-लाइसेंस वाला सेल्फ-होस्टेड पासवर्ड मैनेजर है जो SQLite पर एक स्टैटिक Rust बाइनरी के रूप में चलता है, बिना किसी बाहरी डेटाबेस या अलग वर्कर प्रोसेस के। 2026-12-21 को Plaintext v0.1.12 के साथ परीक्षण में, Docker इमेज 6.8 सेकंड में HTTPS के पीछे डिप्लॉय हुई और निष्क्रिय अवस्था में 4.3 MiB मेमोरी पर रही।</p>
+    <p data-calm>Plaintext एक मुफ्त, MIT-लाइसेंस वाला सेल्फ-होस्टेड पासवर्ड मैनेजर है जो SQLite पर एक स्टैटिक Rust बाइनरी के रूप में चलता है, बिना किसी बाहरी डेटाबेस या अलग वर्कर प्रोसेस के। 2026-12-24 को Plaintext v0.1.16 के साथ पहले से चल रहे Caddy HTTPS प्रॉक्सी के पीछे Hetzner Cloud cx23 पर परीक्षण में, नीचे दिए गए Docker कमांड ने कोल्ड पुल पर 2.04 सेकंड की माध्यिका में <code>/health</code> का जवाब दिया (26 बार चलाने पर 1.88 से 2.39 s) और निष्क्रिय अवस्था में 3.1 MiB मेमोरी पर रहा। इससे पहले 2026-12-21 को v0.1.12 के साथ एक अलग Hetzner सर्वर पर डिप्लॉय में HTTPS के पीछे 6.8 सेकंड लगे और निष्क्रिय मेमोरी 4.3 MiB रही।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -134,7 +134,16 @@
 <p>साइन अप करने वाला पहला खाता बिना कोई कोड लिखे एडमिन बन जाता है, इसलिए सर्वर चालू होते ही अपना खाता किसी ऐप में या <code>plaintext signup</code> से बना लें। उसके बाद हर किसी को किसी एडमिन से एक बार इस्तेमाल होने वाला आमंत्रण चाहिए, जिसे <code>plaintext user invite</code> बनाता है और जो सात दिन तक चलता है। आमंत्रण दोनों लोगों को एक-दूसरे के लिए सत्यापित भी करता है, इसलिए किसी को भी दूसरे की कुंजियों के बारे में सर्वर पर भरोसा नहीं करना पड़ता। सर्वर कोई ईमेल पता स्टोर नहीं करता।</p>
 
 <h2 id="tested">परीक्षित सेटअप और मापे गए आँकड़े</h2>
-<p>2026-12-21 को Linux x86_64 पर Plaintext v0.1.12 के साथ परीक्षित: Docker इमेज (<code>ghcr.io/backmeupplz/plaintext-server</code>) को Hetzner सर्वर पर HTTPS के पीछे डिप्लॉय किया गया, और स्टैटिक musl बाइनरी (<code>plaintext-server</code> तथा <code>plaintext</code>) को लोकल मशीन पर मापा गया।</p>
+<p>2026-12-24 को Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB इमेज) के साथ Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) पर परीक्षित, जहाँ ऊपर दिया गया <code>docker run</code> कमांड अपने TLS प्रमाणपत्र के साथ पहले से चल रहे Caddy 2.11.9 प्रॉक्सी के पीछे चलाया गया:</p>
+<table>
+<thead><tr><th scope="col">मापदंड</th><th scope="col">मापा गया (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">कोल्ड पुल से HTTPS /health तक</th><td>2.04 s माध्यिका (1.88 से 2.39 s, 26 रन)</td></tr>
+<tr><th scope="row">कैश्ड इमेज से HTTPS /health तक</th><td>0.41 s माध्यिका (0.38 से 0.43 s, 8 रन)</td></tr>
+<tr><th scope="row">Docker निष्क्रिय मेमोरी (5 से 60 s)</th><td>3.09 से 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>2026-12-21 को एक अलग Hetzner Linux x86_64 सर्वर पर Plaintext v0.1.12 के साथ किया गया पुराना परीक्षण (जिसमें पहले से चल रहे Caddy प्रॉक्सी के पीछे सीधे <code>docker run</code> के बजाय HTTPS के पीछे मैनेज्ड Docker डिप्लॉय का उपयोग हुआ), साथ में लोकल मशीन पर मापे गए स्टैटिक musl बाइनरी (<code>plaintext-server</code> और <code>plaintext</code>)। चूंकि सर्वर और डिप्लॉय करने के तरीके अलग हैं, इसलिए ऊपर के कम समय को Plaintext की गति में सुधार न मानें:</p>
 <table>
 <thead><tr><th scope="col">मापदंड</th><th scope="col">मापा गया (v0.1.12)</th></tr></thead>
 <tbody>

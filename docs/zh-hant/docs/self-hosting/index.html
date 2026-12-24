@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "自架密碼管理工具", "item": "https://getplaintext.org/zh-hant/docs/self-hosting/"}], "inLanguage": "zh-Hant"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "自託管 Plaintext：設定流程、實測耗時與記憶體用量", "description": "用一行 Docker 指令或靜態 Linux 二進位檔自託管免費、MIT 授權的 Plaintext 密碼管理工具，於 2026-12-21 以 Plaintext v0.1.12 實測。", "dateModified": "2026-12-21", "url": "https://getplaintext.org/zh-hant/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "自託管 Plaintext：設定流程、實測耗時與記憶體用量", "description": "用一行 Docker 指令或靜態 Linux 二進位檔自託管免費、MIT 授權的 Plaintext 密碼管理工具，於 2026-12-21 以 Plaintext v0.1.12、於 2026-12-24 以 v0.1.16 實測。", "dateModified": "2026-12-24", "url": "https://getplaintext.org/zh-hant/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 自架</p>
     <h1 data-calm>用一個 Docker 指令執行自架的密碼管理工具</h1>
-    <p data-calm>Plaintext 是一款免費、採用 MIT 授權的自託管密碼管理工具，以單一建構於 SQLite 之上的靜態 Rust 二進位檔運行，不需要外部資料庫或額外背景行程。於 2026-12-21 使用 Plaintext v0.1.12 實測，Docker 映像檔在 6.8 秒內完成 HTTPS 部署，閒置記憶體僅佔 4.3 MiB。</p>
+    <p data-calm>Plaintext 是一款免費、採用 MIT 授權的自託管密碼管理工具，以單一建構於 SQLite 之上的靜態 Rust 二進位檔運行，不需要外部資料庫或額外背景行程。於 2026-12-24 在已運行 Caddy HTTPS 反向代理的 Hetzner Cloud cx23 上使用 Plaintext v0.1.16 實測，下方的 Docker 指令在冷拉取時讓 <code>/health</code> 回應中位數為 2.04 秒（26 次實測介於 1.88 至 2.39 s），閒置記憶體為 3.1 MiB。先前於 2026-12-21 在另一台 Hetzner 伺服器上以 v0.1.12 部署時，在 HTTPS 後方耗時 6.8 秒，閒置記憶體為 4.3 MiB。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -134,7 +134,16 @@
 <p>第一個註冊的帳號會成為管理員，不需要輸入任何代碼，所以伺服器一啟動，就請立即在應用程式中或用 <code>plaintext signup</code> 建立你的帳號。之後的每個人都需要管理員提供的一次性邀請，這個邀請由 <code>plaintext user invite</code> 產生，有效期為七天。邀請也會讓雙方互相驗證，所以任何一方都不必在對方的金鑰上信任伺服器。伺服器不會儲存任何電子郵件地址。</p>
 
 <h2 id="tested">實測部署與量測數據</h2>
-<p>於 2026-12-21 在 Linux x86_64 上使用 Plaintext v0.1.12 測試：在 Hetzner 伺服器的 HTTPS 後方部署 Docker 映像檔（<code>ghcr.io/backmeupplz/plaintext-server</code>），並於本機量測靜態 musl 二進位檔（<code>plaintext-server</code> 與 <code>plaintext</code>）。</p>
+<p>於 2026-12-24 在 Hetzner Cloud cx23（2 vCPU x86_64、4 GB RAM、Ubuntu 24.04、Docker 29.10.2）上使用 Plaintext v0.1.16（<code>ghcr.io/backmeupplz/plaintext-server</code>，14.9 MB 映像檔）測試，於已具備 TLS 憑證且運行中的 Caddy 2.11.9 反向代理後方執行上方 <code>docker run</code> 指令：</p>
+<table>
+<thead><tr><th scope="col">指標</th><th scope="col">實測數值 (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">冷拉取至 HTTPS /health</th><td>中位數 2.04 s（1.88 至 2.39 s，26 次）</td></tr>
+<tr><th scope="row">快取映像檔至 HTTPS /health</th><td>中位數 0.41 s（0.38 至 0.43 s，8 次）</td></tr>
+<tr><th scope="row">Docker 閒置記憶體（5 至 60 s）</th><td>3.09 至 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>先前於 2026-12-21 在另一台 Hetzner Linux x86_64 伺服器上使用 Plaintext v0.1.12 的測試（透過 HTTPS 後方的託管 Docker 部署，而非於既有 Caddy 代理後方直接執行 <code>docker run</code>），以及於本機量測的靜態 musl 二進位檔（<code>plaintext-server</code> 與 <code>plaintext</code>）。由於伺服器與部署方式皆不同，請勿將上方較短的時間解讀為 Plaintext 本身的提速：</p>
 <table>
 <thead><tr><th scope="col">指標</th><th scope="col">實測值 (v0.1.12)</th></tr></thead>
 <tbody>

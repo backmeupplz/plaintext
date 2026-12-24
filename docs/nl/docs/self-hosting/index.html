@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoordmanager zelf hosten", "item": "https://getplaintext.org/nl/docs/self-hosting/"}], "inLanguage": "nl"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext zelf hosten: installatie, geteste tijden en geheugengebruik", "description": "Host de gratis, MIT-gelicentieerde Plaintext-wachtwoordmanager zelf met één Docker-opdracht of een statische Linux-binary, getest op 2026-12-21 met Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/nl/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext zelf hosten: installatie, geteste tijden en geheugengebruik", "description": "Host de gratis, MIT-gelicentieerde Plaintext-wachtwoordmanager zelf met één Docker-opdracht of een statische Linux-binary, getest op 2026-12-21 met Plaintext v0.1.12 en op 2026-12-24 met v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/nl/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; zelf hosten</p>
     <h1 data-calm>Je wachtwoordmanager zelf hosten met één Docker-commando</h1>
-    <p data-calm>Plaintext is een gratis, MIT-gelicentieerde zelf-gehoste wachtwoordmanager als één statisch Rust-binaire bestand op SQLite, zonder externe database of apart workerproces. Getest op 2026-12-21 met Plaintext v0.1.12, stond het Docker-image in 6.8 seconden achter HTTPS en gebruikte het in rust 4.3 MiB geheugen.</p>
+    <p data-calm>Plaintext is een gratis, MIT-gelicentieerde zelf-gehoste wachtwoordmanager als één statisch Rust-binaire bestand op SQLite, zonder externe database of apart workerproces. Getest op 2026-12-24 met Plaintext v0.1.16 op een Hetzner Cloud cx23 achter een bestaande Caddy HTTPS-proxy, reageerde de Docker-opdracht hieronder op <code>/health</code> in een mediaan van 2.04 seconden bij een koude pull (1.88 tot 2.39 s over 26 runs) en gebruikte in rust 3.1 MiB geheugen. Een eerdere uitrol op 2026-12-21 met v0.1.12 op een andere Hetzner-server duurde 6.8 seconden achter HTTPS en gebruikte in rust 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -134,7 +134,16 @@
 <p>Het eerste account dat wordt aangemaakt, wordt de beheerder, zonder code om in te typen, dus maak het jouwe aan zodra de server draait, in een app of met <code>plaintext signup</code>. Iedereen daarna heeft een uitnodiging voor eenmalig gebruik van een beheerder nodig, die <code>plaintext user invite</code> aanmaakt en die zeven dagen geldig is. Een uitnodiging verifieert de twee personen ook bij elkaar, zodat geen van beiden de server hoeft te vertrouwen over de sleutels van de ander. De server bewaart geen e-mailadressen.</p>
 
 <h2 id="tested">Geteste opstelling en gemeten cijfers</h2>
-<p>Getest op 2026-12-21 met Plaintext v0.1.12 op Linux x86_64: het Docker-image (<code>ghcr.io/backmeupplz/plaintext-server</code>) achter HTTPS op een Hetzner-server, en de statische musl-binaries (<code>plaintext-server</code> en <code>plaintext</code>) lokaal gemeten.</p>
+<p>Getest op 2026-12-24 met Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB image) op een Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) met de <code>docker run</code>-opdracht hierboven achter een al draaiende Caddy 2.11.9-proxy met zijn TLS-certificaat:</p>
+<table>
+<thead><tr><th scope="col">meting</th><th scope="col">gemeten (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Koude pull tot HTTPS /health</th><td>2.04 s mediaan (1.88 tot 2.39 s, 26 runs)</td></tr>
+<tr><th scope="row">Image uit cache tot HTTPS /health</th><td>0.41 s mediaan (0.38 tot 0.43 s, 8 runs)</td></tr>
+<tr><th scope="row">Docker-geheugen in rust (5 tot 60 s)</th><td>3.09 tot 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Eerdere test op 2026-12-21 met Plaintext v0.1.12 op een andere Hetzner Linux x86_64-server (via een beheerde Docker-uitrol achter HTTPS in plaats van een directe <code>docker run</code> achter een bestaande Caddy-proxy), samen met de lokaal gemeten statische musl-binaries (<code>plaintext-server</code> en <code>plaintext</code>). Omdat de servers en uitrolmethode verschillen, zijn de kortere tijden hierboven geen versnelling van Plaintext:</p>
 <table>
 <thead><tr><th scope="col">meting</th><th scope="col">gemeten (v0.1.12)</th></tr></thead>
 <tbody>

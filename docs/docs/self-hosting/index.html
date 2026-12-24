@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Self-hosted password manager", "item": "https://getplaintext.org/docs/self-hosting/"}], "inLanguage": "en"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: setup, tested timings and memory use", "description": "Self-host the free, MIT-licensed Plaintext password manager with one Docker command or a static Linux binary, tested on 2026-12-21 with Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-host Plaintext: setup, tested timings and memory use", "description": "Self-host the free, MIT-licensed Plaintext password manager with one Docker command or a static Linux binary, tested on 2026-12-21 with Plaintext v0.1.12 and on 2026-12-24 with v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
 </script>
 </head>
 <body>
@@ -101,7 +101,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; self-hosting</p>
     <h1 data-calm>Run a self-hosted password manager with one Docker command</h1>
-    <p data-calm>Plaintext is a free, MIT-licensed self-hosted password manager built as one static Rust binary on SQLite, with no external database or worker process to run. Tested on 2026-12-21 with Plaintext v0.1.12, the Docker image deployed behind HTTPS in 6.8 seconds and sat idle at 4.3 MiB of memory.</p>
+    <p data-calm>Plaintext is a free, MIT-licensed self-hosted password manager built as one static Rust binary on SQLite, with no external database or worker process to run. Tested on 2026-12-24 with Plaintext v0.1.16 on a Hetzner Cloud cx23 behind an existing Caddy HTTPS proxy, the Docker command below answered <code>/health</code> in 2.04 seconds median on a cold pull (1.88 to 2.39 s across 26 runs) and sat idle at 3.1 MiB of memory. An earlier deploy on 2026-12-21 with v0.1.12 on a different Hetzner server took 6.8 seconds behind HTTPS and sat idle at 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -137,7 +137,16 @@
 <p>The first account to sign up becomes the admin, with no code to type, so create yours as soon as the server is up, in an app or with <code>plaintext signup</code>. Everyone after that needs a one-use invite from an admin, which <code>plaintext user invite</code> makes and which lasts seven days. An invite also verifies both people to each other, so neither has to trust the server about the other's keys. The server stores no email addresses.</p>
 
 <h2 id="tested">Tested setup and measured numbers</h2>
-<p>Tested on 2026-12-21 with Plaintext v0.1.12 on Linux x86_64: the Docker image (<code>ghcr.io/backmeupplz/plaintext-server</code>) deployed behind HTTPS on a Hetzner server, and the static musl binaries (<code>plaintext-server</code> and <code>plaintext</code>) measured locally.</p>
+<p>Tested on 2026-12-24 with Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB image) on a Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2), running the <code>docker run</code> command above behind a Caddy 2.11.9 proxy that was already running with its TLS certificate:</p>
+<table>
+<thead><tr><th scope="col">metric</th><th scope="col">measured (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Cold pull to HTTPS /health</th><td>2.04 s median (1.88 to 2.39 s, 26 runs)</td></tr>
+<tr><th scope="row">Cached image to HTTPS /health</th><td>0.41 s median (0.38 to 0.43 s, 8 runs)</td></tr>
+<tr><th scope="row">Docker idle memory (5 to 60 s)</th><td>3.09 to 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Earlier test on 2026-12-21 with Plaintext v0.1.12 on a different Hetzner Linux x86_64 server (using a managed Docker deploy behind HTTPS rather than a direct <code>docker run</code> behind an existing Caddy proxy), along with the static musl binaries (<code>plaintext-server</code> and <code>plaintext</code>) measured locally. Because the servers and deployment methods differ, do not read the lower timings above as a speed-up in Plaintext:</p>
 <table>
 <thead><tr><th scope="col">metric</th><th scope="col">measured (v0.1.12)</th></tr></thead>
 <tbody>

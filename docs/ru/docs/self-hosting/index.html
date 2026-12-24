@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://getplaintext.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Менеджер паролей на своем сервере", "item": "https://getplaintext.org/ru/docs/self-hosting/"}], "inLanguage": "ru"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Свой сервер Plaintext: установка, замеры времени и памяти", "description": "Разверните бесплатный менеджер паролей Plaintext под лицензией MIT одной командой Docker или статическим бинарником Linux, проверено 2026-12-21 на Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/ru/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ru"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Свой сервер Plaintext: установка, замеры времени и памяти", "description": "Разверните бесплатный менеджер паролей Plaintext под лицензией MIT одной командой Docker или статическим бинарником Linux, проверено 2026-12-21 на Plaintext v0.1.12 и 2026-12-24 на v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/ru/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ru"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>документация</b> &middot; собственный сервер</p>
     <h1 data-calm>Запустите менеджер паролей на своем сервере одной командой Docker</h1>
-    <p data-calm>Plaintext — бесплатный менеджер паролей под лицензией MIT для самостоятельного хостинга, собранный в один статический бинарник на Rust поверх SQLite без внешней базы данных и отдельных воркеров. В проверке 2026-12-21 на Plaintext v0.1.12 Docker-образ поднялся за HTTPS за 6.8 секунды и в простое занимал 4.3 MiB памяти.</p>
+    <p data-calm>Plaintext — бесплатный менеджер паролей под лицензией MIT для самостоятельного хостинга, собранный в один статический бинарник на Rust поверх SQLite без внешней базы данных и отдельных воркеров. В проверке 2026-12-24 на Plaintext v0.1.16 на сервере Hetzner Cloud cx23 за уже работающим HTTPS-прокси Caddy команда Docker ниже отвечала на <code>/health</code> за медианные 2.04 секунды при холодном pull (от 1.88 до 2.39 s в 26 запусках) и в простое занимала 3.1 MiB памяти. Более ранний деплой 2026-12-21 на v0.1.12 на другом сервере Hetzner занял 6.8 секунды за HTTPS и 4.3 MiB в простое.</p>
   </div>
   <nav class="toc" aria-label="Документация">
     <ol>
@@ -134,7 +134,16 @@
 <p>Первый зарегистрированный аккаунт становится администратором без всякого кода, поэтому создайте свой сразу после запуска сервера — в приложении или командой <code>plaintext signup</code>. Всем остальным нужно одноразовое приглашение от администратора: его создает <code>plaintext user invite</code>, и оно действует семь дней. Приглашение также взаимно проверяет обоих людей, так что никому не приходится доверять серверу в том, что касается ключей другого. Сервер не хранит адреса электронной почты.</p>
 
 <h2 id="tested">Проверенная установка и замеры</h2>
-<p>Проверено 2026-12-21 на Plaintext v0.1.12 под Linux x86_64: Docker-образ (<code>ghcr.io/backmeupplz/plaintext-server</code>) развёрнут за HTTPS на сервере Hetzner, а статические musl-бинарники (<code>plaintext-server</code> и <code>plaintext</code>) измерены локально.</p>
+<p>Проверено 2026-12-24 на Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, образ 14.9 MB) на Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) командой <code>docker run</code> выше за уже работающим прокси Caddy 2.11.9 с его TLS-сертификатом:</p>
+<table>
+<thead><tr><th scope="col">показатель</th><th scope="col">замер (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Холодный pull до HTTPS /health</th><td>2.04 s медиана (от 1.88 до 2.39 s, 26 запусков)</td></tr>
+<tr><th scope="row">Образ из кеша до HTTPS /health</th><td>0.41 s медиана (от 0.38 до 0.43 s, 8 запусков)</td></tr>
+<tr><th scope="row">Память Docker в простое (от 5 до 60 s)</th><td>от 3.09 до 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Более ранняя проверка 2026-12-21 на Plaintext v0.1.12 на другом сервере Hetzner под Linux x86_64 (через управляемый деплой Docker за HTTPS вместо прямого <code>docker run</code> за уже работающим прокси Caddy), а также локальные замеры статических musl-бинарников (<code>plaintext-server</code> и <code>plaintext</code>). Поскольку серверы и способ деплоя различаются, не стоит воспринимать меньшее время выше как ускорение самого Plaintext:</p>
 <table>
 <thead><tr><th scope="col">показатель</th><th scope="col">замер (v0.1.12)</th></tr></thead>
 <tbody>

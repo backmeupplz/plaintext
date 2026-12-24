@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Självhostad lösenordshanterare", "item": "https://getplaintext.org/sv/docs/self-hosting/"}], "inLanguage": "sv"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Självhosta Plaintext: installation, testade tider och minnesåtgång", "description": "Självhosta den kostnadsfria, MIT-licensierade lösenordshanteraren Plaintext med ett Docker-kommando eller en statisk Linux-binär, testad 2026-12-21 med Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/sv/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "sv"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Självhosta Plaintext: installation, testade tider och minnesåtgång", "description": "Självhosta den kostnadsfria, MIT-licensierade lösenordshanteraren Plaintext med ett Docker-kommando eller en statisk Linux-binär, testad 2026-12-21 med Plaintext v0.1.12 och 2026-12-24 med v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/sv/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "sv"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; egen server</p>
     <h1 data-calm>Kör en självhostad lösenordshanterare med ett enda Docker-kommando</h1>
-    <p data-calm>Plaintext är en kostnadsfri, MIT-licensierad självhostad lösenordshanterare byggd som en enda statisk Rust-binär på SQLite, utan extern databas eller separat bakgrundsprocess. Testad 2026-12-21 med Plaintext v0.1.12 startade Docker-avbildningen bakom HTTPS på 6.8 sekunder och låg i vila på 4.3 MiB minne.</p>
+    <p data-calm>Plaintext är en kostnadsfri, MIT-licensierad självhostad lösenordshanterare byggd som en enda statisk Rust-binär på SQLite, utan extern databas eller separat bakgrundsprocess. Testad 2026-12-24 med Plaintext v0.1.16 på en Hetzner Cloud cx23 bakom en befintlig Caddy HTTPS-proxy svarade Docker-kommandot nedan på <code>/health</code> på 2.04 sekunder i median vid kall pull (1.88 till 2.39 s över 26 körningar) och låg i vila på 3.1 MiB minne. En tidigare driftsättning 2026-12-21 med v0.1.12 på en annan Hetzner-server tog 6.8 sekunder bakom HTTPS och låg i vila på 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
     <ol>
@@ -134,7 +134,16 @@
 <p>Det första kontot som registreras blir administratör, utan någon kod att skriva in, så skapa ditt så snart servern är igång, i en app eller med <code>plaintext signup</code>. Alla därefter behöver en engångsinbjudan från en administratör, som <code>plaintext user invite</code> skapar och som gäller i sju dagar. En inbjudan verifierar också båda personerna för varandra, så att ingen av dem behöver lita på servern när det gäller den andras nycklar. Servern lagrar inga e-postadresser.</p>
 
 <h2 id="tested">Testad installation och uppmätta siffror</h2>
-<p>Testad 2026-12-21 med Plaintext v0.1.12 på Linux x86_64: Docker-avbildningen (<code>ghcr.io/backmeupplz/plaintext-server</code>) driftsatt bakom HTTPS på en Hetzner-server, och de statiska musl-binärerna (<code>plaintext-server</code> och <code>plaintext</code>) mätta lokalt.</p>
+<p>Testad 2026-12-24 med Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, 14.9 MB avbildning) på en Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2) med <code>docker run</code>-kommandot ovan bakom en Caddy 2.11.9-proxy som redan körde med sitt TLS-certifikat:</p>
+<table>
+<thead><tr><th scope="col">mått</th><th scope="col">uppmätt (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kall pull till HTTPS /health</th><td>2.04 s median (1.88 till 2.39 s, 26 körningar)</td></tr>
+<tr><th scope="row">Cachad avbildning till HTTPS /health</th><td>0.41 s median (0.38 till 0.43 s, 8 körningar)</td></tr>
+<tr><th scope="row">Docker-minne i vila (5 till 60 s)</th><td>3.09 till 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Tidigare test 2026-12-21 med Plaintext v0.1.12 på en annan Hetzner Linux x86_64-server (via en hanterad Docker-driftsättning bakom HTTPS i stället för en direkt <code>docker run</code> bakom en befintlig Caddy-proxy), tillsammans med de lokalt mätta statiska musl-binärerna (<code>plaintext-server</code> och <code>plaintext</code>). Eftersom servrarna och driftsättningsmetoden skiljer sig åt ska de lägre tiderna ovan inte läsas som en uppsnabbning av Plaintext:</p>
 <table>
 <thead><tr><th scope="col">mått</th><th scope="col">uppmätt (v0.1.12)</th></tr></thead>
 <tbody>

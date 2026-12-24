@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Menedżer haseł na własnym serwerze", "item": "https://getplaintext.org/pl/docs/self-hosting/"}], "inLanguage": "pl"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-hosting Plaintext: konfiguracja, zmierzone czasy i pamięć", "description": "Uruchom darmowy menedżer haseł Plaintext na licencji MIT jednym poleceniem Docker lub ze statycznej binarki Linux, przetestowany 2026-12-21 w wersji Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/pl/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pl"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Self-hosting Plaintext: konfiguracja, zmierzone czasy i pamięć", "description": "Uruchom darmowy menedżer haseł Plaintext na licencji MIT jednym poleceniem Docker lub ze statycznej binarki Linux, przetestowany 2026-12-21 w wersji Plaintext v0.1.12 oraz 2026-12-24 w wersji v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/pl/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pl"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; własny serwer</p>
     <h1 data-calm>Uruchom menedżer haseł na własnym serwerze jednym poleceniem Dockera</h1>
-    <p data-calm>Plaintext to darmowy menedżer haseł na licencji MIT do samodzielnego hostowania, zbudowany jako pojedynczy statyczny plik binarny Rust na SQLite, bez zewnętrznej bazy danych ani dodatkowych procesów. W teście z 2026-12-21 dla Plaintext v0.1.12 obraz Docker uruchomił się za HTTPS w 6.8 sekundy i w spoczynku zajmował 4.3 MiB pamięci.</p>
+    <p data-calm>Plaintext to darmowy menedżer haseł na licencji MIT do samodzielnego hostowania, zbudowany jako pojedynczy statyczny plik binarny Rust na SQLite, bez zewnętrznej bazy danych ani dodatkowych procesów. W teście z 2026-12-24 dla Plaintext v0.1.16 na serwerze Hetzner Cloud cx23 za działającym już proxy HTTPS Caddy poniższe polecenie Docker odpowiedziało na <code>/health</code> z medianą 2.04 sekundy przy pobraniu na zimno (1.88 do 2.39 s w 26 próbach) i w spoczynku zajmowało 3.1 MiB pamięci. Wcześniejsze wdrożenie z 2026-12-21 dla v0.1.12 na innym serwerze Hetzner zajęło 6.8 sekundy za HTTPS i w spoczynku zużywało 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -134,7 +134,16 @@
 <p>Pierwsze konto, które się zarejestruje, zostaje administratorem bez wpisywania żadnego kodu, więc utwórz swoje, gdy tylko serwer ruszy, w aplikacji lub poleceniem <code>plaintext signup</code>. Każdy kolejny potrzebuje jednorazowego zaproszenia od administratora, które tworzy <code>plaintext user invite</code> i które jest ważne siedem dni. Zaproszenie weryfikuje też obie osoby wzajemnie, więc żadna z nich nie musi ufać serwerowi co do kluczy drugiej. Serwer nie przechowuje adresów e-mail.</p>
 
 <h2 id="tested">Przetestowana konfiguracja i zmierzone wartości</h2>
-<p>Przetestowano 2026-12-21 na Plaintext v0.1.12 pod Linux x86_64: obraz Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) wdrożony za HTTPS na serwerze Hetzner oraz statyczne binaria musl (<code>plaintext-server</code> i <code>plaintext</code>) zmierzone lokalnie.</p>
+<p>Przetestowano 2026-12-24 na Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, obraz 14.9 MB) na serwerze Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2), uruchamiając powyższe polecenie <code>docker run</code> za działającym już proxy Caddy 2.11.9 z jego certyfikatem TLS:</p>
+<table>
+<thead><tr><th scope="col">parametr</th><th scope="col">zmierzone (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pobranie na zimno do HTTPS /health</th><td>2.04 s mediana (1.88 do 2.39 s, 26 prób)</td></tr>
+<tr><th scope="row">Obraz z pamięci podręcznej do HTTPS /health</th><td>0.41 s mediana (0.38 do 0.43 s, 8 prób)</td></tr>
+<tr><th scope="row">Pamięć Dockera w spoczynku (5 do 60 s)</th><td>3.09 do 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Wcześniejszy test z 2026-12-21 dla Plaintext v0.1.12 na innym serwerze Hetzner z Linux x86_64 (z zarządzanym wdrożeniem Docker za HTTPS zamiast bezpośredniego <code>docker run</code> za działającym proxy Caddy) oraz zmierzone lokalnie statyczne binaria musl (<code>plaintext-server</code> i <code>plaintext</code>). Ponieważ różnią się serwery i sposób wdrożenia, nie traktuj krótszych czasów powyżej jako przyspieszenia samego Plaintext:</p>
 <table>
 <thead><tr><th scope="col">parametr</th><th scope="col">wynik (v0.1.12)</th></tr></thead>
 <tbody>

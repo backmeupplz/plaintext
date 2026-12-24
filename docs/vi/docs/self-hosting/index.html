@@ -80,7 +80,7 @@
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Trình quản lý mật khẩu tự lưu trữ", "item": "https://getplaintext.org/vi/docs/self-hosting/"}], "inLanguage": "vi"}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Tự lưu trữ Plaintext: cài đặt, thời gian đo thực tế và mức bộ nhớ", "description": "Tự lưu trữ trình quản lý mật khẩu Plaintext miễn phí theo giấy phép MIT bằng một lệnh Docker hoặc tệp nhị phân Linux tĩnh, kiểm thử ngày 2026-12-21 với Plaintext v0.1.12.", "dateModified": "2026-12-21", "url": "https://getplaintext.org/vi/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "vi"}
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Tự lưu trữ Plaintext: cài đặt, thời gian đo thực tế và mức bộ nhớ", "description": "Tự lưu trữ trình quản lý mật khẩu Plaintext miễn phí theo giấy phép MIT bằng một lệnh Docker hoặc tệp nhị phân Linux tĩnh, kiểm thử ngày 2026-12-21 với Plaintext v0.1.12 và ngày 2026-12-24 với v0.1.16.", "dateModified": "2026-12-24", "url": "https://getplaintext.org/vi/docs/self-hosting/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "vi"}
 </script>
 </head>
 <body>
@@ -98,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; tự vận hành</p>
     <h1 data-calm>Chạy trình quản lý mật khẩu tự lưu trữ bằng một lệnh Docker</h1>
-    <p data-calm>Plaintext là trình quản lý mật khẩu tự lưu trữ miễn phí theo giấy phép MIT, đóng gói trong một tệp nhị phân Rust tĩnh duy nhất chạy trên SQLite, không cần cơ sở dữ liệu ngoài hay tiến trình phụ. Khi kiểm thử ngày 2026-12-21 với Plaintext v0.1.12, image Docker triển khai sau HTTPS trong 6.8 giây và ở trạng thái nghỉ chỉ dùng 4.3 MiB bộ nhớ.</p>
+    <p data-calm>Plaintext là trình quản lý mật khẩu tự lưu trữ miễn phí theo giấy phép MIT, đóng gói trong một tệp nhị phân Rust tĩnh duy nhất chạy trên SQLite, không cần cơ sở dữ liệu ngoài hay tiến trình phụ. Khi kiểm thử ngày 2026-12-24 với Plaintext v0.1.16 trên Hetzner Cloud cx23 sau proxy HTTPS Caddy đã chạy sẵn, lệnh Docker bên dưới phản hồi <code>/health</code> với trung vị 2.04 giây khi tải mới (1.88 đến 2.39 s qua 26 lần chạy) và ở trạng thái nghỉ dùng 3.1 MiB bộ nhớ. Lần triển khai trước đó ngày 2026-12-21 với v0.1.12 trên một máy chủ Hetzner khác đặt sau proxy HTTPS mất 6.8 giây và nghỉ ở mức 4.3 MiB.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -134,7 +134,16 @@
 <p>Tài khoản đầu tiên đăng ký sẽ trở thành quản trị viên mà không cần nhập mã nào, vì vậy hãy tạo tài khoản của bạn ngay khi máy chủ khởi động, trong một ứng dụng hoặc bằng <code>plaintext signup</code>. Mọi người sau đó cần một lời mời dùng một lần từ quản trị viên, do <code>plaintext user invite</code> tạo ra và có hiệu lực bảy ngày. Lời mời cũng xác minh hai người với nhau, nên không ai phải tin máy chủ về khóa của người kia. Máy chủ không lưu địa chỉ email nào.</p>
 
 <h2 id="tested">Cấu hình đã kiểm thử và số liệu đo được</h2>
-<p>Kiểm thử ngày 2026-12-21 với Plaintext v0.1.12 trên Linux x86_64: image Docker (<code>ghcr.io/backmeupplz/plaintext-server</code>) triển khai sau HTTPS trên máy chủ Hetzner, còn các tệp nhị phân musl tĩnh (<code>plaintext-server</code> và <code>plaintext</code>) được đo cục bộ.</p>
+<p>Kiểm thử ngày 2026-12-24 với Plaintext v0.1.16 (<code>ghcr.io/backmeupplz/plaintext-server</code>, image 14.9 MB) trên Hetzner Cloud cx23 (2 vCPU x86_64, 4 GB RAM, Ubuntu 24.04, Docker 29.10.2), chạy lệnh <code>docker run</code> ở trên sau proxy Caddy 2.11.9 vốn đã chạy sẵn kèm chứng chỉ TLS:</p>
+<table>
+<thead><tr><th scope="col">chỉ số</th><th scope="col">đo được (v0.1.16)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Tải mới đến khi HTTPS /health phản hồi</th><td>trung vị 2.04 s (1.88 đến 2.39 s, 26 lần)</td></tr>
+<tr><th scope="row">Image có cache đến khi HTTPS /health phản hồi</th><td>trung vị 0.41 s (0.38 đến 0.43 s, 8 lần)</td></tr>
+<tr><th scope="row">Bộ nhớ Docker ở trạng thái nghỉ (5 đến 60 s)</th><td>3.09 đến 3.13 MiB</td></tr>
+</tbody>
+</table>
+<p>Kiểm thử trước đó ngày 2026-12-21 với Plaintext v0.1.12 trên một máy chủ Hetzner Linux x86_64 khác (triển khai Docker được quản lý sau HTTPS thay vì chạy <code>docker run</code> trực tiếp sau proxy Caddy có sẵn), cùng các tệp nhị phân musl tĩnh (<code>plaintext-server</code> và <code>plaintext</code>) đo cục bộ. Vì máy chủ và cách triển khai khác nhau, đừng hiểu thời gian thấp hơn ở trên là Plaintext chạy nhanh hơn:</p>
 <table>
 <thead><tr><th scope="col">chỉ số</th><th scope="col">đo được (v0.1.12)</th></tr></thead>
 <tbody>
