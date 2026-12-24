@@ -594,7 +594,7 @@
  "Fill {title}?": "{title} ausfüllen?",
  "Fill {title}? It isn't saved for {host}.": "{title} ausfüllen? Es ist nicht für {host} gespeichert.",
  "Fill {title}? This app doesn't say which website it signs in to.": "{title} ausfüllen? Diese App gibt nicht an, bei welcher Website sie sich anmeldet.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Füllt und speichert Logins, auf deinen Geräten Post-Quanten-verschlüsselt, bevor Server sie sehen.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Passwortmanager: füllt und speichert Logins, auf dem Gerät Post-Quanten-verschlüsselt, bevor Server sie sehen.",
  "Fills anywhere on this site now.": "Füllt jetzt überall auf dieser Website aus.",
  "Fills in logins and passkeys.": "Füllt Logins und Passkeys aus.",
  "Fills on every subdomain of its site": "Füllt auf jeder Subdomain seiner Website aus",

@@ -638,7 +638,7 @@
  "Fill {title}?": "هل تريد ملء {title}؟",
  "Fill {title}? It isn't saved for {host}.": "هل تريد ملء {title}؟ إنه غير محفوظ لـ {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "هل تريد ملء {title}؟ لا يذكر هذا التطبيق الموقع الذي يسجّل الدخول إليه.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "يملأ ويحفظ بيانات تسجيل الدخول من خزنات Plaintext، مشفّرة بتشفير ما بعد الكم على أجهزتك قبل أن تراها الخوادم.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "مدير كلمات مرور يملأ بيانات تسجيل الدخول ويحفظها، مشفّرة بتشفير ما بعد الكم على أجهزتك قبل أن تراها الخوادم.",
  "Fills anywhere on this site now.": "يُملأ الآن في أي مكان على هذا الموقع.",
  "Fills in logins and passkeys.": "تملأ بيانات تسجيل الدخول ومفاتيح المرور.",
  "Fills on every subdomain of its site": "يملأ على كل النطاقات الفرعية لموقعه",

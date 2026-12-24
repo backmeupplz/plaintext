@@ -594,7 +594,7 @@
  "Fill {title}?": "Preencher {title}?",
  "Fill {title}? It isn't saved for {host}.": "Preencher {title}? Ele não está salvo para {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Preencher {title}? Este app não informa em qual site ele entra.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Preenche e salva logins com criptografia pós-quântica nos seus dispositivos, antes que algum servidor os veja.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Gerenciador de senhas: preenche e salva logins com criptografia pós-quântica local antes que o servidor os veja.",
  "Fills anywhere on this site now.": "Agora preenche em qualquer parte deste site.",
  "Fills in logins and passkeys.": "Preenche logins e chaves de acesso.",
  "Fills on every subdomain of its site": "Preenche em todos os subdomínios do site",

@@ -1,13 +1,13 @@
 # App Store listing (fr-FR), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext : mots de passe
+Plaintext Coffre mots de passe
 
 ## Subtitle (max 30)
 Gestionnaire post-quantique
 
 ## Keywords (max 100)
-mdp,coffre-fort,clé d’accès,passkey,remplissage,chiffrement,auto-hébergé,open source,2FA,sécurité
+mot,mdp,clé,fort,passkeys,remplissage,chiffrement,auto-hébergé,open,source,2fa,totp,identifiants
 
 ## Description (max 4000)
 Plaintext est un gestionnaire de mots de passe open source qui chiffre tout sur vos appareils avant qu’un serveur n’en voie quoi que ce soit, avec une cryptographie conçue pour résister aux ordinateurs quantiques.

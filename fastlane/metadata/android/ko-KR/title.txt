@@ -1,1 +1,1 @@
-Plaintext 비밀번호
+Plaintext: 비밀번호 관리자

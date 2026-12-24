@@ -1,1 +1,1 @@
-Plaintext: Senhas
+Plaintext: Cofre de senhas

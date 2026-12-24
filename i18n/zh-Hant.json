@@ -583,7 +583,7 @@
  "Fill {title}?": "要填入「{title}」嗎？",
  "Fill {title}? It isn't saved for {host}.": "要填入「{title}」嗎？它沒有為 {host} 儲存。",
  "Fill {title}? This app doesn't say which website it signs in to.": "要填入「{title}」嗎？這個應用程式沒有說明它要登入哪個網站。",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "從 Plaintext 保險庫填入和儲存登入資料，在伺服器看到之前就已在你的裝置上以後量子加密。",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "密碼管理工具：填入和儲存登入資料，在伺服器看到之前就已在你的裝置上以後量子加密。",
  "Fills anywhere on this site now.": "現在會在這個網站的任何地方填入。",
  "Fills in logins and passkeys.": "填入登入資料和密碼金鑰。",
  "Fills on every subdomain of its site": "在其網站的所有子網域上填入",

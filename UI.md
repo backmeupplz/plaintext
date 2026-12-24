@@ -245,6 +245,18 @@ The platform is one of iPhone, iPad, Mac, Android, Windows, Linux, Web, Extensio
 
 With no mail app to open it (Android without an app for `mailto:`, a desktop without a mail handler, an iPhone without Mail), the app copies the address, subject and details as plain text (not cleared like a secret) and its toast says so: "No mail app opened, so the address and details are copied: paste them into an email." A web page can't tell whether a mail app took the link, so the web app and the extension always follow it with a toast offering *Copy* for the same text. `plaintext feedback` prints the text and the link when nothing opens it.
 
+### Rating
+
+The apps from the App Store (iPhone, iPad and Mac) and Google Play ask for a rating with the store's own dialog and nothing in front of it, since both stores forbid sorting happy people from unhappy ones first. The store decides whether its dialog really shows, and never tells the app.
+
+It may come up only right after copying from an item or saving one has worked, once its toast is gone, and only when all of this holds:
+
+- it's at least 7 days since the first unlock (or signup) the app counted on this device (again from the next one once its last account has left), there are at least 10 items, and the app hasn't asked in the last 120 days;
+- the item list or an item is in front, with no editor, sheet or dialog over it, and the person hasn't left the app since;
+- no error is on the banner and no other toast is up, the app is unlocked, and none of its accounts is read-only.
+
+So it never comes at launch, after an unlock, during Autofill or after an error. The two dates it needs, the first unlock and the last time it asked, stay on the device: no server hears of either. The builds from outside the two stores (F-Droid's and the release's APK, the downloaded Mac app) never ask.
+
 ## Autofill and the browser extension
 
 - Extension popup: 360×560, search focused, the current site's matching logins first, one-click fill, copy buttons for the username, password and one-time code (the code as it is at the click; with a pointer they show only on the row it's over or that has the keyboard, so titles get the width, and Fill stays put at the row's end; on a touch screen they always show, under the text when it would get too little room), the generator one click away (Random or Words, as the apps' generators; the last choice is kept, and New login's password and the wand use it). Its third choice, Username, makes a new username and lists the Identity items' own, each with a button that fills it. Opened on a sign-up page, the popup starts on a new password when a new-password field has the focus, and on a new username when an empty username field does. The history button shows the generator history; paired with the desktop app or in Safari, it says the app has it. The keyboard shortcut (Cmd/Ctrl+Shift+L) fills the best match.

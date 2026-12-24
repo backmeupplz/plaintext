@@ -20,6 +20,16 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(Set(Bundle.main.localizations).intersection(languages.map(\.code)).count, languages.count)
     }
 
+    /// When the App Store's rating dialog may come up (UI.md "Rating"); Android's RatingPromptTest says the same.
+    @MainActor func testRatingPrompt() {
+        let day = 86_400.0, now = 1000 * day
+        XCTAssertTrue(RatingPrompt.due(now: now, first: now - 7 * day, last: nil, items: 10))
+        XCTAssertFalse(RatingPrompt.due(now: now, first: now - 6.9 * day, last: nil, items: 10))
+        XCTAssertFalse(RatingPrompt.due(now: now, first: now - 7 * day, last: nil, items: 9))
+        XCTAssertFalse(RatingPrompt.due(now: now, first: 0, last: now - 119 * day, items: 500))
+        XCTAssertTrue(RatingPrompt.due(now: now, first: 0, last: now - 120 * day, items: 500))
+    }
+
     /// Dates in the system's own format, kept in one (core::dates has the rest).
     func testDates() {
         for (region, day, month) in [("en_GB", "05/12/2027", "12/2027"), ("en_US", "12/05/2027", "12/2027"), ("de_DE", "05.12.2027", "12.2027"), ("sv_SE", "2027-12-05", "2027-12"), ("th_TH", "05/12/2027", "12/2027"), ("ar_SA", "05/12/2027", "12/2027"), ("ja_JP", "2027/12/05", "2027/12")] {

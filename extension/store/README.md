@@ -51,7 +51,7 @@ from AMO, which asks for it: turn on "Allow for all sites" in the add-on's Permi
 **Name:** Plaintext
 
 **Summary** (the manifest's description, which the Chrome Web Store shows; 132 characters at most):
-Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.
+Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.
 
 **Description:** `listing/en.txt`, and in every other language `listing/<language>.txt` (the codes of `i18n/`).
 The Firefox release job sends them to AMO with the summaries in `../_locales/` (AMO has no Arabic, Hindi, Indonesian

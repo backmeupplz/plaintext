@@ -368,6 +368,41 @@ final class AutoFillTests: XCTestCase {
         }
     }
 
+    /// The rating dialog (RATE=1, UI.md "Rating"), which a debug build always shows when asked for: not in an app first
+    /// unlocked today, then after a copy in one that says it was long ago, and not again.
+    func testRatingDialog() throws {
+        let dialog = { [self] (t: TimeInterval) in
+            let p = NSPredicate(format: "label BEGINSWITH 'Enjoying'"), end = Date().addingTimeInterval(t)
+            repeat {
+                if app.staticTexts.matching(p).firstMatch.exists || springboard.staticTexts.matching(p).firstMatch.exists { return true }
+                usleep(300_000)
+            } while Date() < end
+            return false
+        }
+        func copy() {
+            wait(app.staticTexts["alice@example.com"]).tap()
+            _ = wait(app.staticTexts["Username copied"], 10)
+        }
+        try signIn(autoFill: false)
+        wait(app.staticTexts["Local site"], 30).tap()
+        copy()
+        XCTAssertFalse(dialog(8), "asked on the first day")
+        app.terminate()
+        app.launchArguments += ["-rating.first", "0"]
+        app.launch()
+        wait(app.staticTexts["Local site"], 60).tap()
+        XCTAssertFalse(dialog(6), "asked before anything was done")
+        copy()
+        XCTAssertTrue(dialog(15), "didn't ask")
+        shot("rating-dialog")
+        let later = NSPredicate(format: "label == 'Not Now'")
+        for a in [app, springboard] where a.buttons.matching(later).firstMatch.exists { a.buttons.matching(later).firstMatch.tap(); break }
+        sleep(2)
+        copy()
+        XCTAssertFalse(dialog(8), "asked twice")
+        shot("rating-asked-once")
+    }
+
     /// App Store screenshots (STORE=1), on iPhone and iPad: the items, one login,
     /// Watchtower, and alice's plan with the App Store's Subscribe rows.
     func testStoreScreens() throws {

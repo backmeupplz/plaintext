@@ -36,6 +36,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Share-link page address setting | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | The web app (and the extension's full view) links to its own server's page. CLI: `PLAINTEXT_LINK_PAGE`. |
 | Website icons (brand logos, site icons, the setting) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The web app and the extension have the built-in logos only, and so no setting: a browser can't check where a site's name resolves or keep its cookies out before asking it for an icon, as DESIGN.md "Website icons" requires. Paired with an app the extension gets each row's logo from it. Safari's extension has no WebAssembly, so the Mac app also draws its tiles (`brandTile`, passed on by safari.js). The Apple apps' AutoFill lists (Mac, iPhone, iPad) show the built-in logos too. No icons in a terminal. |
 | Send feedback | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| Asks for a store rating | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — | Only the App Store's and Google Play's own dialogs, in the apps those stores installed (UI.md "Rating"). |
 | About: server version and post-quantum note | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every app (the extension in its full view) and the CLI (`whoami`) show each server's version. |
 | Admin: People (invite, disable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Emergency Kit again from Settings | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI: `plaintext kit`. |

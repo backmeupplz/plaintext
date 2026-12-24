@@ -1,13 +1,13 @@
 # App Store listing (id), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: Kata Sandi
+Plaintext: Pengelola Sandi
 
 ## Subtitle (max 30)
-Pengelola sandi pascakuantum
+Sumber terbuka, pascakuantum
 
 ## Keywords (max 100)
-password manager,passkey,kunci,brankas,isi otomatis,enkripsi,keamanan,2FA,sumber terbuka,self-hosted
+kata,password,manager,passkey,brankas,isi,otomatis,enkripsi,keamanan,login,2fa,totp,keluarga,kunci
 
 ## Description (max 4000)
 Plaintext adalah pengelola kata sandi sumber terbuka yang mengenkripsi semuanya di perangkat Anda sebelum server mana pun melihatnya, dengan kriptografi yang dirancang untuk tetap bertahan menghadapi komputer kuantum.

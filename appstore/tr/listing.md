@@ -1,13 +1,13 @@
 # App Store listing (tr), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext Parolalar
+Plaintext: Şifre Yöneticisi
 
 ## Subtitle (max 30)
-Kuantum sonrası parola kasası
+Açık kaynak, kuantum sonrası
 
 ## Keywords (max 100)
-şifre,yöneticisi,geçiş anahtarı,passkey,otomatik doldurma,şifreleme,açık kaynak,2FA,güvenlik,OTP
+parola,geçiş,anahtarı,passkey,otomatik,doldurma,şifreleme,güvenlik,2fa,totp,giriş,aile,password
 
 ## Description (max 4000)
 Plaintext, her şeyi herhangi bir sunucu görmeden önce cihazlarınızda şifreleyen ve kuantum bilgisayarlara karşı dayanacak şekilde tasarlanmış kriptografi kullanan açık kaynaklı bir parola yöneticisidir.

@@ -1,13 +1,13 @@
 # App Store listing (nl-NL), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext Wachtwoorden
+Plaintext: Wachtwoordmanager
 
 ## Subtitle (max 30)
-Post-kwantum wachtwoordmanager
+Open source en post-kwantum
 
 ## Keywords (max 100)
-password,passkeys,toegangssleutel,kluis,encryptie,automatisch invullen,zelf hosten,opensource,2FA
+wachtwoord,wachtwoorden,password,manager,kluis,passkeys,2fa,totp,versleuteld,inloggen,login,familie
 
 ## Description (max 4000)
 Plaintext is een opensource wachtwoordmanager die alles op je apparaten versleutelt voordat een server het te zien krijgt, met cryptografie die is gebouwd om stand te houden tegen kwantumcomputers.

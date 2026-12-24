@@ -583,7 +583,7 @@
  "Fill {title}?": "ป้อน {title} ใช่ไหม",
  "Fill {title}? It isn't saved for {host}.": "ป้อน {title} ใช่ไหม รายการนี้ไม่ได้บันทึกไว้สำหรับ {host}",
  "Fill {title}? This app doesn't say which website it signs in to.": "ป้อน {title} ใช่ไหม แอปนี้ไม่ได้ระบุว่าลงชื่อเข้าใช้เว็บไซต์ใด",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "ป้อนและบันทึกข้อมูลเข้าสู่ระบบจากตู้นิรภัย Plaintext ที่เข้ารหัสหลังควอนตัมบนอุปกรณ์ของคุณก่อนเซิร์ฟเวอร์จะเห็น",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "ตัวจัดการรหัสผ่านที่ป้อนและบันทึกข้อมูลเข้าสู่ระบบ เข้ารหัสหลังควอนตัมบนอุปกรณ์ก่อนเซิร์ฟเวอร์จะเห็น",
  "Fills anywhere on this site now.": "ตอนนี้ป้อนได้ทุกที่บนเว็บไซต์นี้",
  "Fills in logins and passkeys.": "ป้อนข้อมูลเข้าสู่ระบบและพาสคีย์",
  "Fills on every subdomain of its site": "ป้อนบนทุกโดเมนย่อยของเว็บไซต์",

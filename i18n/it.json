@@ -594,7 +594,7 @@
  "Fill {title}?": "Compilare {title}?",
  "Fill {title}? It isn't saved for {host}.": "Compilare {title}? Non è salvato per {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Compilare {title}? Questa app non indica a quale sito web accede.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Compila e salva login Plaintext, con crittografia post-quantistica sul dispositivo prima che i server li vedano.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Gestore di password: compila e salva i login, con crittografia post-quantistica prima che i server li vedano.",
  "Fills anywhere on this site now.": "Ora compila ovunque su questo sito.",
  "Fills in logins and passkeys.": "Compila login e passkey.",
  "Fills on every subdomain of its site": "Compila su ogni sottodominio del suo sito",

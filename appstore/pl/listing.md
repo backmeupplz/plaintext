@@ -1,13 +1,13 @@
 # App Store listing (pl), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: hasła
+Plaintext: Menedżer haseł
 
 ## Subtitle (max 30)
-Postkwantowy menedżer haseł
+Open source i postkwantowy
 
 ## Keywords (max 100)
-klucze dostępu,autouzupełnianie,szyfrowanie,sejf,2FA,własny serwer,open source,bezpieczeństwo,login
+hasła,hasło,menadżer,sejf,klucze,dostępu,passkeys,autouzupełnianie,szyfrowanie,2fa,totp,rodzina
 
 ## Description (max 4000)
 Plaintext to menedżer haseł o otwartym kodzie, który szyfruje wszystko na Twoich urządzeniach, zanim zobaczy to jakikolwiek serwer, a jego kryptografia jest zbudowana tak, by oprzeć się komputerom kwantowym.

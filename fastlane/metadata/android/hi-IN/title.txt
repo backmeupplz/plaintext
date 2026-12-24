@@ -1,1 +1,1 @@
-Plaintext पासवर्ड
+Plaintext: पासवर्ड मैनेजर

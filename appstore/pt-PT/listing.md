@@ -7,7 +7,7 @@ Plaintext: Palavras-passe
 Gestor pós-quântico
 
 ## Keywords (max 100)
-cofre,chave de acesso,passkey,password,encriptação,código aberto,2FA,autenticador,gerador,segurança
+password,senhas,cofre,chave,acesso,passkey,encriptação,código,aberto,2fa,totp,autenticador,família
 
 ## Description (max 4000)
 O Plaintext é um gestor de palavras-passe de código aberto que encripta tudo nos seus dispositivos antes de qualquer servidor o ver, com criptografia concebida para resistir aos computadores quânticos.

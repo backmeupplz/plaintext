@@ -616,7 +616,7 @@
  "Fill {title}?": "Wypełnić „{title}”?",
  "Fill {title}? It isn't saved for {host}.": "Wypełnić „{title}”? Ten element nie jest zapisany dla {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Wypełnić „{title}”? Ta aplikacja nie podaje, do której strony się loguje.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Wypełnia i zapisuje dane logowania z Plaintext, szyfrowane postkwantowo na urządzeniach, nim zobaczą je serwery.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Menedżer haseł: wypełnia i zapisuje dane logowania, szyfrując je postkwantowo na urządzeniu przed wysłaniem.",
  "Fills anywhere on this site now.": "Teraz wypełnia w całej witrynie.",
  "Fills in logins and passkeys.": "Wypełnia dane logowania i klucze dostępu.",
  "Fills on every subdomain of its site": "Wypełnia w każdej subdomenie swojej witryny",

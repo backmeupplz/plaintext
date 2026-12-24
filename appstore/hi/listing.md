@@ -1,13 +1,13 @@
 # App Store listing (hi), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext पासवर्ड
+Plaintext: पासवर्ड मैनेजर
 
 ## Subtitle (max 30)
-पोस्ट-क्वांटम पासवर्ड मैनेजर
+ओपन सोर्स और पोस्ट-क्वांटम
 
 ## Keywords (max 100)
-पासकी,ऑटोफ़िल,एन्क्रिप्शन,वॉल्ट,सुरक्षा,2FA,ओपन सोर्स,सेल्फ़-होस्टेड,password,passkey,autofill,vault
+password,manager,पासकी,passkey,ऑटोफ़िल,autofill,वॉल्ट,एन्क्रिप्शन,सुरक्षा,2fa,totp,लॉगिन,परिवार
 
 ## Description (max 4000)
 Plaintext एक ओपन-सोर्स पासवर्ड मैनेजर है, जो किसी भी सर्वर के देखने से पहले ही आपके डिवाइस पर सब कुछ एन्क्रिप्ट कर देता है, और इसकी क्रिप्टोग्राफ़ी क्वांटम कंप्यूटरों के सामने टिके रहने के लिए बनाई गई है।

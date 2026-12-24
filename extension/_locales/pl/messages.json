@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Wypełnia i zapisuje dane logowania z Plaintext, szyfrowane postkwantowo na urządzeniach, nim zobaczą je serwery."
+    "message": "Menedżer haseł: wypełnia i zapisuje dane logowania, szyfrując je postkwantowo na urządzeniu przed wysłaniem."
   },
   "fill": {
     "message": "Wypełnij najlepsze dane logowania dla tej strony"

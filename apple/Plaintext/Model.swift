@@ -147,6 +147,7 @@ enum Prefs {
         }
         for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
         AppGroup.applyNewExact()
+        RatingPrompt.forget()
         #if os(macOS)
         HotKey.apply() // the default shortcut again
         SSHAgent.shared.reset()
@@ -192,6 +193,7 @@ final class AppModel: ObservableObject {
             guard oldValue, !locked else { return }
             ownerGen = lockGen
             Activity.reset()
+            RatingPrompt.used()
         }
     }
     @Tracked var unlocking = false
@@ -283,7 +285,7 @@ final class AppModel: ObservableObject {
     /// The list of breached sites is here, so `watch` knows of them.
     @Tracked var sitesKnown = false
 
-    @Tracked var nav: Nav? = .all { didSet { searchHeld = false; if nav != oldValue { endSelection(keepOne: false); dragging = nil }; reload() } }
+    @Tracked var nav: Nav? = .all { didSet { searchHeld = false; if nav != oldValue { endSelection(keepOne: false); dragging = nil; rateTurn = 0 }; reload() } }
     @Tracked var query = "" { didSet { requery() } }
     /// The open item. Opening one (a click, ↑↓, a save, Quick Access) ends a selection of several.
     @Tracked var selection: String? = nil {
@@ -309,6 +311,9 @@ final class AppModel: ObservableObject {
     /// Of those, the ones this device refused (`MacDelegate` stays rather than quit).
     @Tracked var savesRefused = 0
     @Tracked var toast: Toast? = nil
+    /// Bumped by a finished copy or save (`wentWell`), 0 once the rating dialog was decided on: `RootView` asks once the
+    /// toast is gone.
+    @Tracked var rateTurn = 0
     @Tracked var banner: String? = nil
     /// Server notices dismissed in this run (`dismissNotice`), as "account/notice": one the
     /// server didn't hear about (offline, say) doesn't keep coming back until the next launch.
@@ -457,6 +462,17 @@ final class AppModel: ObservableObject {
         withAnimation(.easeOut(duration: 0.2)) { toast = Toast(text: text, icon: icon, undo: undo, long: long) }
     }
 
+    /// Something the person came for is done: the moment the rating dialog may follow (UI.md "Rating").
+    func wentWell() { rateTurn += 1 }
+
+    /// The toast of what went well is gone: whether the rating dialog may come up now. One answer for each `wentWell`.
+    func mayAskToRate() -> Bool {
+        guard rateTurn != 0 else { return false }
+        rateTurn = 0
+        return RatingPrompt.clear && !locked && !onboarding && !settingUp && editor == nil && banner == nil && toast == nil
+            && !accounts.contains { $0.plan?.lapsed == true } && RatingPrompt.ask(items: allItems.count)
+    }
+
     /// A code, a key or a link, or a value from Quick Access, which closes by itself. An item's own: `copyValue`.
     @discardableResult
     func copy(_ text: String, what: String) -> Bool {
@@ -469,6 +485,7 @@ final class AppModel: ObservableObject {
     /// so the person can paste at once. (An iPhone or iPad app can't minimize itself.)
     func copyValue(_ text: String, what: String) {
         let copied = copy(text, what: what)
+        if copied { wentWell() }
         #if os(macOS)
         if copied, UserDefaults.standard.bool(forKey: Prefs.minimizeAfterCopy) { MainWindow.stepAside() }
         #endif
@@ -794,6 +811,7 @@ final class AppModel: ObservableObject {
         editor = nil
         holding = []
         toast = nil
+        rateTurn = 0
         #if os(macOS)
         // Now, not once `locked` is seen to change: Quick Access opened by the very shortcut that found the idle time over
         // (`QuickAccess.show`) stays open, locked.

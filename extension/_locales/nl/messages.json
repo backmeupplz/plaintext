@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Vult en bewaart logins uit Plaintext-kluizen, post-kwantum versleuteld op je apparaten voordat servers ze zien."
+    "message": "Wachtwoordmanager die logins invult en bewaart, post-kwantum versleuteld op je apparaat voordat servers ze zien."
   },
   "fill": {
     "message": "De best passende login voor deze pagina invullen"

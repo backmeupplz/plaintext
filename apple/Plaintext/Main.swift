@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -63,6 +64,7 @@ struct RootView: View {
     /// Asked from the banner, which may go away before the person answers.
     @State private var leaving: AppModel.LeaveRequest?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.requestReview) private var requestReview
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -85,6 +87,12 @@ struct RootView: View {
         .onAppear { MainWindow.openNew = openWindow }
         #endif
         .task { Purchases.listen(model) }
+        // The App Store's rating dialog, once the toast of a copy or save is gone and nothing came over the items.
+        .task(id: model.rateTurn) {
+            guard model.rateTurn != 0 else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled, model.mayAskToRate() { requestReview() }
+        }
         #if DEBUG && os(macOS)
         .task { await ShotDriver.signIn(model) }
         #endif
@@ -248,7 +256,10 @@ enum Guard {
         }
         on(UIApplication.protectedDataWillBecomeUnavailableNotification) { _ in model.lock() }
         // The app switcher snapshot shows nothing, onboarding (the Secret Key) included.
-        on(UIScene.willDeactivateNotification) { n in PrivacyCover.set(n.object as? UIWindowScene, true) }
+        on(UIScene.willDeactivateNotification) { n in
+            PrivacyCover.set(n.object as? UIWindowScene, true)
+            model.rateTurn = 0 // the rating dialog never greets a return
+        }
         on(UIScene.didActivateNotification) { n in
             PrivacyCover.set(n.object as? UIWindowScene, PrivacyCover.capturedHidden)
             TouchWatcher.install() // a new iPad window too
@@ -288,6 +299,7 @@ enum Guard {
             NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in MainActor.assumeIsolated { model.lock() } }
         }
         on(NSApplication.didResignActiveNotification) { _ in
+            model.rateTurn = 0
             if autoLock == 0 && !model.external { model.lock(keepClipboard: MainWindow.leavingToPaste) }
             MainWindow.leavingToPaste = false
         }

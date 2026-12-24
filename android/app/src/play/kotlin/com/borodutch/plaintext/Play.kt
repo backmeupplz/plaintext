@@ -13,6 +13,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.google.android.play.core.review.ReviewManagerFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
@@ -142,6 +143,12 @@ class Play(private val model: Model) : PurchasesUpdatedListener {
      */
     fun resend() {
         model.scope.launch { hand(purchases().orEmpty().filter { !it.isAcknowledged }, loud = false) }
+    }
+
+    /** Google Play's own rating dialog, if [ready] once it answers (or doesn't: false); Google Play decides whether it shows, and never says. */
+    fun askToRate(activity: Activity, ready: (Boolean) -> Boolean) {
+        val reviews = ReviewManagerFactory.create(activity)
+        reviews.requestReviewFlow().addOnCompleteListener { if (ready(it.isSuccessful)) reviews.launchReviewFlow(activity, it.result) }
     }
 
     /**

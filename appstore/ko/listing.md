@@ -1,13 +1,13 @@
 # App Store listing (ko), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext 비밀번호
+Plaintext: 비밀번호 관리자
 
 ## Subtitle (max 30)
-포스트 양자 비밀번호 관리자
+오픈 소스와 포스트 양자 암호
 
 ## Keywords (max 100)
-패스워드,암호,패스키,자동완성,암호화,오픈소스,자체호스팅,보관함,2단계인증,OTP,인증,보안,계정,로그인,금고,프라이버시
+패스워드,비번,매니저,패스키,자동완성,암호화,자체호스팅,보관함,2단계인증,2fa,totp,otp,보안,계정,로그인,금고,가족,공유,프라이버시
 
 ## Description (max 4000)
 Plaintext는 어떤 서버가 보기도 전에 모든 것을 내 기기에서 암호화하는 오픈 소스 비밀번호 관리자예요. 양자 컴퓨터에도 버틸 수 있도록 만든 암호 기술을 사용해요.

@@ -594,7 +594,7 @@
  "Fill {title}?": "{title} भरें?",
  "Fill {title}? It isn't saved for {host}.": "{title} भरें? यह {host} के लिए सेव नहीं है।",
  "Fill {title}? This app doesn't say which website it signs in to.": "{title} भरें? यह ऐप नहीं बताता कि यह किस वेबसाइट में साइन इन करता है।",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Plaintext वॉल्ट से लॉगिन भरें और सेव करें, सर्वर के देखने से पहले आपके डिवाइस पर पोस्ट-क्वांटम एन्क्रिप्टेड।",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "पासवर्ड मैनेजर: लॉगिन भरें और सेव करें, सर्वर के देखने से पहले आपके डिवाइस पर पोस्ट-क्वांटम एन्क्रिप्टेड।",
  "Fills anywhere on this site now.": "अब इस साइट पर कहीं भी भरता है।",
  "Fills in logins and passkeys.": "लॉगिन और पासकी भरता है।",
  "Fills on every subdomain of its site": "अपनी साइट के हर सबडोमेन पर भरता है",

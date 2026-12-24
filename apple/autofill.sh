@@ -27,6 +27,7 @@
 # With REVEAL=1 it removes and moves revealed fields in the editor: the fields that take their places stay hidden.
 # With TEMPLATES=1 it makes an item template from a card and one from scratch, an item from it, then deletes the template.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
+# With RATE=1 it copies a username in an app first opened long ago, and iOS's rating dialog comes up, once.
 # With LINK=1 it makes a share link that shows only the password, then deletes it from Your share links.
 # With LANG_PICK=1 it picks Deutsch in Settings → Language and checks the app speaks German when it opens again.
 # With SHOT_LANG=<code> (and STORE=1 for its demo items) it takes screenshots in that language: first run, the items,
@@ -169,6 +170,9 @@ else
     link() { pt get "$1" --link | grep -o 'plaintext://[^[:space:]]*'; }
     export TEST_RUNNER_PT_SITE_LINK="$(link "Local site")" TEST_RUNNER_PT_VISA_LINK="$(link Visa)"
   fi
+  if [ "${RATE:-}" = 1 ]; then
+    for i in $(seq 8); do pt add "Site $i" --username alice --url "https://site$i.example" --generate >/dev/null; done
+  fi
   if [ "${SELECT:-}" = 1 ]; then
     pt add GitHub --username octo --url https://github.com --generate --tag work >/dev/null
     pt add Figma --username alice --url https://figma.com --generate --tag work >/dev/null
@@ -200,6 +204,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SELECT:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSelectMany
 [ "${LINK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testShareLinkFields
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
+[ "${RATE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRatingDialog
 [ "${HISTORY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testHistoryPasskeysAndDismiss
 [ "${NOTES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNotesAndWifiCode
 [ "${SSH:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSSHKeys

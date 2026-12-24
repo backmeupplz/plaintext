@@ -96,6 +96,15 @@ def missing(english, text):
     return out
 
 
+def check_keywords(path, texts, errors):
+    """The App Store searches the name and subtitle too and joins words itself: a keyword that repeats one, or a phrase, wastes room"""
+    said = set(re.split(r"[\s:：,，]+", f"{texts.get('Name', '')} {texts.get('Subtitle', '')}".lower()))
+    words = texts.get("Keywords", "").lower().split(",")
+    for w in sorted(set(words)):
+        if not w or re.search(r"\s", w) or w in said or words.count(w) > 1:
+            errors.append(f"{path}: keyword \"{w}\" is a phrase, padded, said twice, or in the name or subtitle")
+
+
 def check(language, errors):
     asc, play = STORES[language]
     english = sections(os.path.join(ROOT, "appstore/listing.md"))
@@ -116,6 +125,7 @@ def check(language, errors):
     for name, limit in OPTIONAL.items():
         if len(texts.get(name, "")) > limit:
             errors.append(f"appstore/{asc}/listing.md: {name} is {len(texts[name])} characters, over {limit}")
+    check_keywords(f"appstore/{asc}/listing.md", texts, errors)
     if set(texts) != set(english):
         errors.append(f"appstore/{asc}/listing.md: sections {sorted(texts)}, not {sorted(english)}")
     lost = missing(english["Description"], texts.get("Description", ""))
@@ -213,6 +223,7 @@ def check_english(errors):
     for name, limit in {**APPSTORE, **OPTIONAL}.items():
         if len(texts.get(name, "")) > limit:
             errors.append(f"appstore/listing.md: {name} is over {limit} characters")
+    check_keywords("appstore/listing.md", texts, errors)
     for f, limit in PLAY.items():
         if len(read(f"fastlane/metadata/android/en-US/{f}")) > limit:
             errors.append(f"fastlane/metadata/android/en-US/{f}: over {limit} characters")

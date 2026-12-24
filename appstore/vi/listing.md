@@ -1,13 +1,13 @@
 # App Store listing (vi), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: Mật khẩu
+Plaintext: Quản lý mật khẩu
 
 ## Subtitle (max 30)
-Quản lý mật khẩu hậu lượng tử
+Mã nguồn mở và hậu lượng tử
 
 ## Keywords (max 100)
-passkey,khóa truy cập,tự động điền,mã hóa,bảo mật,xác thực,2FA,OTP,mã nguồn mở,tự vận hành,password
+password,manager,trình,passkey,khóa,truy,cập,tự,động,điền,hóa,xác,thực,2fa,totp,két,gia,đình
 
 ## Description (max 4000)
 Plaintext là trình quản lý mật khẩu mã nguồn mở, mã hóa mọi thứ ngay trên thiết bị của bạn trước khi bất kỳ máy chủ nào nhìn thấy, với nền tảng mật mã được xây dựng để đứng vững trước máy tính lượng tử.

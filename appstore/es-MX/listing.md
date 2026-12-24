@@ -1,13 +1,13 @@
 # App Store listing (Spanish, es-ES and es-MX), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: contraseñas
+Plaintext: Gestor contraseñas
 
 ## Subtitle (max 30)
-Gestor poscuántico
+Código abierto y poscuántico
 
 ## Keywords (max 100)
-llaves de acceso,passkeys,autorrelleno,cifrado,autoalojado,código abierto,bóveda,2FA,claves
+administrador,contraseña,claves,bóveda,llaves,acceso,passkeys,autorrelleno,cifrado,2fa,totp,familia
 
 ## Description (max 4000)
 Plaintext es un gestor de contraseñas de código abierto que cifra todo en tus dispositivos antes de que ningún servidor lo vea, con una criptografía diseñada para resistir a las computadoras cuánticas.

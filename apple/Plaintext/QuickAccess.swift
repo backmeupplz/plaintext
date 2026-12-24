@@ -392,6 +392,8 @@ enum MainWindow {
     private static let windows = NSHashTable<NSWindow>.weakObjects()
     /// Opens a new one once they've all closed (SwiftUI's, kept from a view).
     static var openNew: OpenWindowAction?
+    /// The keyboard is in one of them, not in a sheet or another window.
+    static var isKey: Bool { NSApp.keyWindow.map { windows.contains($0) } ?? false }
 
     private static var started = false
     /// The app the person was in before this one, which `stepAside` goes back to.

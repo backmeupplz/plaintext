@@ -142,6 +142,7 @@ fun ItemEditor(r: Route.Edit) {
                 model.push(Route.Item(ItemRef(r.account, r.vault, newId)))
             }
             if (!cut) model.flash(t("Saved"))
+            if (!cut && !r.fresh) model.wentWell() // not after Autofill's
             val now = model.epoch
             // Offline it waits for the next sync; the server refusing it (out of storage, a vault now read-only) is said
             // on the banner, and the change stays here as an offline one does.

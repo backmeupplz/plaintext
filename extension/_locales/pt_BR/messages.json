@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Preenche e salva logins com criptografia pós-quântica nos seus dispositivos, antes que algum servidor os veja."
+    "message": "Gerenciador de senhas: preenche e salva logins com criptografia pós-quântica local antes que o servidor os veja."
   },
   "fill": {
     "message": "Preencher o melhor login para esta página"

@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Plaintext kasalarından giriş bilgisi doldurur, kaydeder. Sunucular görmeden cihazda kuantum sonrası şifrelenir."
+    "message": "Parola yöneticisi: giriş bilgilerini doldurur, kaydeder. Sunucular görmeden cihazda kuantum sonrası şifrelenir."
   },
   "fill": {
     "message": "Bu sayfa için en iyi giriş bilgisini doldur"

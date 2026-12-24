@@ -6,7 +6,7 @@ the package itself, which is how Windows builds get a trusted signature (#1318).
 ## The app in Partner Center
 
 The Partner Center account is Borodutch Labs' company account (publisher Borodutch Labs). The name
-Plaintext was taken, so the app is **Plaintext Passwords**, the App Store's name, reserved on 2026-12-16:
+Plaintext was taken, so the app is **Plaintext Passwords**, reserved on 2026-12-16:
 
 | | |
 | --- | --- |

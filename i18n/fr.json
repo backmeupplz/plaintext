@@ -594,7 +594,7 @@
  "Fill {title}?": "Remplir {title} ?",
  "Fill {title}? It isn't saved for {host}.": "Remplir {title} ? Il n’est pas enregistré pour {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Remplir {title} ? Cette app n’indique pas à quel site web elle se connecte.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Remplit et enregistre vos identifiants, chiffrés en post-quantique sur vos appareils avant envoi au serveur.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Gestionnaire de mots de passe : remplit et enregistre vos identifiants, chiffrés en post-quantique avant envoi.",
  "Fills anywhere on this site now.": "Remplit désormais partout sur ce site.",
  "Fills in logins and passkeys.": "Remplit les identifiants et les clés d’accès.",
  "Fills on every subdomain of its site": "Remplit sur tous les sous-domaines de son site",

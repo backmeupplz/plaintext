@@ -1,5 +1,6 @@
 package com.borodutch.plaintext
 
+import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -260,6 +261,9 @@ class Model(val context: Context) {
     val stack = mutableStateListOf<Route>()
 
     var toast by mutableStateOf<Toast?>(null)
+    /** Bumped by a finished copy or save ([wentWell]), 0 once the rating dialog was decided on: [Root] asks once the toast
+     *  is gone. */
+    var rateTurn by mutableIntStateOf(0)
     var banner by mutableStateOf<String?>(null)
     /** Server notices dismissed in this run ([dismissNotice]), as "account/notice": one the server didn't hear about
      *  (offline, say) doesn't keep coming back until the next launch. */
@@ -401,6 +405,31 @@ class Model(val context: Context) {
         flash(t("{label} copied", "label" to what))
     }
 
+    /** Something the person came for is done: the moment the rating dialog may follow (UI.md "Rating"). */
+    fun wentWell() { rateTurn++ }
+
+    /** The toast of what went well is gone: Google Play's rating dialog, if it may come up now. One try for each [wentWell]. */
+    fun askToRate(activity: Activity) {
+        val turn = rateTurn
+        val play = play
+        if (turn == 0) return
+        if (play == null || !mayRate(activity)) { rateTurn = 0; return }
+        // Google Play may take a while to answer: whatever came up, or a leave or lock (which end the turn), still stops it.
+        play.askToRate(activity) { answered ->
+            (answered && rateTurn == turn && mayRate(activity)).also {
+                if (it) RatingPrompt.asked(context)
+                if (rateTurn == turn) rateTurn = 0
+            }
+        }
+    }
+
+    /** The item list or an item is in front with nothing over it, and it's time ([RatingPrompt]). */
+    private fun mayRate(activity: Activity) =
+        // An open dialog, menu or notification shade has the window's focus.
+        activity.hasWindowFocus() && !locked && !onboarding && banner == null && toast == null &&
+            stack.all { it is Route.Item } && (stack.isNotEmpty() || tab == Tab.Items) &&
+            accounts.none { it.plan?.lapsed == true } && RatingPrompt.due(context, kinds.sumOf { it.second })
+
     /** The main screen, while it's in front: moves the app to the back, false when Android didn't. */
     var toBack: (() -> Boolean)? = null
     /** Out of the way to paste what was just copied: "Immediately" locks, but keeps the copy. */
@@ -410,6 +439,7 @@ class Model(val context: Context) {
      *  paste at once. */
     fun copyValue(text: String, what: String, sensitive: Boolean = true) {
         copy(text, what, sensitive)
+        wentWell()
         if (vault.minimizeAfterCopy) leavingToPaste = toBack?.invoke() == true
     }
 
@@ -907,6 +937,7 @@ class Model(val context: Context) {
 
     private fun unlocked() {
         locked = false
+        RatingPrompt.used(context)
         if (inboxNext) { inboxNext = false; tab = Tab.Inbox }
         touch()
         reload()
@@ -967,6 +998,7 @@ class Model(val context: Context) {
         started = maxOf(0, started - 1)
         // Rotated, or the other activity is still on screen: not in the background yet.
         if (changing || started > 0) return
+        rateTurn = 0 // the rating dialog never greets a return
         // A save from Autofill left unfinished: its password doesn't stay in memory. Not while the unlock waits on the browser (security key).
         if (!external) autofillSave = null
         val off = screenOff()
@@ -1070,6 +1102,7 @@ class Model(val context: Context) {
     /** What a lock leaves on screen: nothing open, nothing shown. */
     private fun clearScreen() {
         autofillSave = null
+        rateTurn = 0
         reviewing = null
         leaving = null
         purging = null
@@ -1124,6 +1157,7 @@ class Model(val context: Context) {
             toast = null
             epoch++
             Clipboard.clear(context)
+            RatingPrompt.forget(context)
             clearScreen()
         }
         withContext(Dispatchers.IO) {

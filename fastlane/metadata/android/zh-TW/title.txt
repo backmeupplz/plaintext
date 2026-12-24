@@ -1,1 +1,1 @@
-Plaintext 密碼
+Plaintext：密碼管理器

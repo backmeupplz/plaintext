@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Remplit et enregistre vos identifiants, chiffrés en post-quantique sur vos appareils avant envoi au serveur."
+    "message": "Gestionnaire de mots de passe : remplit et enregistre vos identifiants, chiffrés en post-quantique avant envoi."
   },
   "fill": {
     "message": "Remplir le meilleur identifiant pour cette page"

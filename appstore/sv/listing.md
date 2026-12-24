@@ -1,13 +1,13 @@
 # App Store listing (sv), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext Lösenord
+Plaintext: Lösenordshanterare
 
 ## Subtitle (max 30)
-Postkvant-lösenordshanterare
+Öppen källkod, postkvantkrypto
 
 ## Keywords (max 100)
-valv,lösennyckel,passkey,password,autofyll,kryptering,öppen källkod,2FA,tvåstegsverifiering,säkerhet
+lösenord,password,manager,valv,lösennyckel,passkey,autofyll,kryptering,2fa,totp,inloggning,familj
 
 ## Description (max 4000)
 Plaintext är en lösenordshanterare med öppen källkod som krypterar allt på dina enheter innan någon server ser det, med kryptografi som är byggd för att stå emot kvantdatorer.

@@ -583,7 +583,7 @@
  "Fill {title}?": "{title}を入力しますか？",
  "Fill {title}? It isn't saved for {host}.": "{title}を入力しますか？{host}用には保存されていません。",
  "Fill {title}? This app doesn't say which website it signs in to.": "{title}を入力しますか？このアプリは、どのウェブサイトにサインインするかを示していません。",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Plaintextの保管庫のログインを入力・保存します。保管庫はサーバーに届く前にデバイス上でポスト量子暗号化されます。",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "ログインを入力・保存するパスワード管理拡張機能です。サーバーに届く前に、お使いのデバイス上でポスト量子暗号化します。",
  "Fills anywhere on this site now.": "このサイト内のどこでも入力するようになりました。",
  "Fills in logins and passkeys.": "ログインとパスキーを入力します。",
  "Fills on every subdomain of its site": "サイトのすべてのサブドメインで入力",

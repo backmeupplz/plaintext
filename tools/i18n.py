@@ -67,7 +67,7 @@ EXACT = {"ar": ("zero", "one", "two")}
 # The extension's chrome.i18n messages (manifest, context menu, content script): name -> English. Its one {placeholder}
 # ({keys}, {site}) becomes $1.
 MESSAGES = {
-    "description": "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.",
+    "description": "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.",
     "fill": "Fill the best login for this page",
     "open": "Open Plaintext",
     "signIn": "Sign in with Plaintext",

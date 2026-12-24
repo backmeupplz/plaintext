@@ -1,13 +1,13 @@
 # App Store listing (pt-BR), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: Senhas
+Plaintext: Cofre de senhas
 
 ## Subtitle (max 30)
 Gerenciador pós-quântico
 
 ## Keywords (max 100)
-cofre,chave de acesso,passkey,preenchimento automático,criptografia,código aberto,2FA,autenticador
+senha,chave,acesso,passkey,preenchimento,automático,criptografia,2fa,totp,código,aberto,família
 
 ## Description (max 4000)
 O Plaintext é um gerenciador de senhas de código aberto que criptografa tudo nos seus dispositivos antes que qualquer servidor veja, com uma criptografia feita para resistir a computadores quânticos.

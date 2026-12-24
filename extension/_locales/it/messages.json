@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Compila e salva login Plaintext, con crittografia post-quantistica sul dispositivo prima che i server li vedano."
+    "message": "Gestore di password: compila e salva i login, con crittografia post-quantistica prima che i server li vedano."
   },
   "fill": {
     "message": "Compila il login migliore per questa pagina"

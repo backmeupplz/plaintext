@@ -594,7 +594,7 @@
  "Fill {title}?": "¿Rellenar {title}?",
  "Fill {title}? It isn't saved for {host}.": "¿Rellenar {title}? No está guardado para {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "¿Rellenar {title}? Esta app no indica en qué sitio web inicia sesión.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Rellena y guarda credenciales con cifrado poscuántico en tus dispositivos, antes de que las vea ningún servidor.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Gestor de contraseñas: rellena y guarda credenciales, con cifrado poscuántico local antes de llegar al servidor.",
  "Fills anywhere on this site now.": "Ahora se rellena en cualquier parte de este sitio.",
  "Fills in logins and passkeys.": "Rellena credenciales y llaves de acceso.",
  "Fills on every subdomain of its site": "Rellena en todos los subdominios de su sitio",

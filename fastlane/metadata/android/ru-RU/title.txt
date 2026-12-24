@@ -1,1 +1,1 @@
-Plaintext: пароли
+Plaintext: Менеджер паролей

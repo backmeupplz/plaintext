@@ -616,7 +616,7 @@
  "Fill {title}?": "Заповнити «{title}»?",
  "Fill {title}? It isn't saved for {host}.": "Заповнити «{title}»? Його не збережено для {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Заповнити «{title}»? Цей застосунок не повідомляє, на який вебсайт він виконує вхід.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Заповнює й зберігає логіни із сейфів Plaintext, постквантово зашифровані на ваших пристроях ще до серверів.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Менеджер паролів: заповнює та зберігає логіни, шифруючи їх постквантово на пристрої до надсилання на сервер.",
  "Fills anywhere on this site now.": "Тепер заповнюється будь-де на цьому сайті.",
  "Fills in logins and passkeys.": "Заповнює логіни та ключі доступу.",
  "Fills on every subdomain of its site": "Заповнюється на всіх субдоменах свого сайту",

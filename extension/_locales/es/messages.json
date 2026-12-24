@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Rellena y guarda credenciales con cifrado poscuántico en tus dispositivos, antes de que las vea ningún servidor."
+    "message": "Gestor de contraseñas: rellena y guarda credenciales, con cifrado poscuántico local antes de llegar al servidor."
   },
   "fill": {
     "message": "Rellenar la mejor credencial para esta página"

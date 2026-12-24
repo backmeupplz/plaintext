@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Fyller i och sparar inloggningar från Plaintext-valv, postkvantkrypterade på dina enheter innan servrar ser dem."
+    "message": "Lösenordshanterare som fyller i och sparar inloggningar, postkvantkrypterade på din enhet innan servrar ser dem."
   },
   "fill": {
     "message": "Fyll i den bästa inloggningen för sidan"

@@ -1,13 +1,13 @@
 # App Store listing (en-US), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext Passwords
+Plaintext: Password Manager
 
 ## Subtitle (max 30)
-Post-quantum password manager
+Open source and post-quantum
 
 ## Keywords (max 100)
-password manager,passkeys,autofill,encrypted,post-quantum,self-hosted,open source,vault,2FA,security
+passkeys,autofill,vault,2fa,totp,authenticator,self-hosted,encrypted,login,family,wallet,import
 
 ## Description (max 4000)
 Plaintext is an open-source password manager that encrypts everything on your devices before any server sees it, with cryptography built to hold up against quantum computers.

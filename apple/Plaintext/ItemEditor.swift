@@ -252,6 +252,7 @@ struct ItemEditor: View {
             if !cut {
                 model.open(ItemRef(account: a, vault: v, item: id ?? newId).id)
                 model.flash(t("Saved"))
+                model.wentWell()
             }
             let now = model.lockGen
             // Offline it waits for the next sync; the server refusing it (out of storage, a vault now read-only) is

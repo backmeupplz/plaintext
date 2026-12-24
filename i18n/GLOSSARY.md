@@ -1190,7 +1190,7 @@ What each term means in Plaintext. The tables give each language's word in this 
 | 2 | item | öğe |
 | 3 | login | giriş bilgisi |
 | 4 | username | kullanıcı adı |
-| 5 | password | parola (not şifre, which also means “cipher”) |
+| 5 | password | parola (not şifre, which also means “cipher”, except in the App Store's and Google Play's name, *Şifre Yöneticisi*, as people search for it) |
 | 6 | Secret Key | gizli anahtar |
 | 7 | Emergency Kit | acil durum kiti |
 | 8 | account | hesap |

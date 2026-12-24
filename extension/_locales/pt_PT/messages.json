@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Preenche e guarda credenciais, com encriptação pós-quântica no seu dispositivo antes de os servidores as verem."
+    "message": "Gestor de palavras-passe: preenche e guarda credenciais, com encriptação pós-quântica local antes do envio."
   },
   "fill": {
     "message": "Preencher a melhor credencial para esta página"

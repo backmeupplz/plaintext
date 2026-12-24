@@ -594,7 +594,7 @@
  "Fill {title}?": "Fyll i {title}?",
  "Fill {title}? It isn't saved for {host}.": "Fyll i {title}? Inloggningen är inte sparad för {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Fyll i {title}? Appen anger inte vilken webbplats den loggar in på.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Fyller i och sparar inloggningar från Plaintext-valv, postkvantkrypterade på dina enheter innan servrar ser dem.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Lösenordshanterare som fyller i och sparar inloggningar, postkvantkrypterade på din enhet innan servrar ser dem.",
  "Fills anywhere on this site now.": "Fyller nu i överallt på den här webbplatsen.",
  "Fills in logins and passkeys.": "Fyller i inloggningar och lösennycklar.",
  "Fills on every subdomain of its site": "Fylls i på alla underdomäner till sin webbplats",

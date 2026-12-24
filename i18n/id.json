@@ -583,7 +583,7 @@
  "Fill {title}?": "Isi {title}?",
  "Fill {title}? It isn't saved for {host}.": "Isi {title}? Item ini tidak disimpan untuk {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Isi {title}? Aplikasi ini tidak menyebutkan situs web tempatnya masuk.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Mengisi dan menyimpan info masuk brankas Plaintext, dienkripsi pascakuantum di perangkat sebelum dilihat server.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Pengelola kata sandi: isi dan simpan info masuk, dienkripsi pascakuantum di perangkat sebelum dilihat server.",
  "Fills anywhere on this site now.": "Kini mengisi di mana saja di situs ini.",
  "Fills in logins and passkeys.": "Mengisi info masuk dan kunci sandi.",
  "Fills on every subdomain of its site": "Mengisi di setiap subdomain situsnya",

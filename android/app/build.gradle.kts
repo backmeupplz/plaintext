@@ -36,7 +36,7 @@ android {
             keyPassword = keys.getProperty("keyPassword")
         }
     }
-    // play: Google Play's build, with its billing and Credential Exchange import (which runs in Play services).
+    // play: Google Play's build, with its billing, rating dialog and Credential Exchange import (which runs in Play services).
     // foss: everywhere else (F-Droid, the release's APK), without Google's libraries; pays through Stripe.
     flavorDimensions += "store"
     productFlavors {
@@ -82,6 +82,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     // Google Play's billing, used only when Google Play installed the app (src/play/…/Play.kt).
     "playImplementation"("com.android.billingclient:billing:9.2.1")
+    "playImplementation"("com.google.android.play:review:2.0.2") // Google Play's rating dialog
     implementation("com.google.zxing:core:3.5.4") // QR codes: draw and decode, no Play Services
     // Security keys over NFC and USB (CTAP), for adding one to sign in with; no Play Services, so GrapheneOS too.
     implementation("com.yubico.yubikit:android:3.4.0")

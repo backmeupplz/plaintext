@@ -9,4 +9,5 @@ class Play(@Suppress("unused") model: Model) {
     suspend fun offers(@Suppress("unused") products: List<String>): List<Offer> = emptyList()
     suspend fun buy(@Suppress("unused") activity: Activity, @Suppress("unused") offer: Offer, @Suppress("unused") buyer: String) {}
     fun resend() {}
+    fun askToRate(@Suppress("unused") activity: Activity, @Suppress("unused") ready: (Boolean) -> Boolean) {}
 }

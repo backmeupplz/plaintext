@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them."
+    "message": "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them."
   },
   "fill": {
     "message": "Fill the best login for this page"

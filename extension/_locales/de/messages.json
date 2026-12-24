@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Füllt und speichert Logins, auf deinen Geräten Post-Quanten-verschlüsselt, bevor Server sie sehen."
+    "message": "Passwortmanager: füllt und speichert Logins, auf dem Gerät Post-Quanten-verschlüsselt, bevor Server sie sehen."
   },
   "fill": {
     "message": "Das passendste Login für diese Seite ausfüllen"

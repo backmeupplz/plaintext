@@ -594,7 +594,7 @@
  "Fill {title}?": "{title} doldurulsun mu?",
  "Fill {title}? It isn't saved for {host}.": "{title} doldurulsun mu? {host} için kaydedilmemiş.",
  "Fill {title}? This app doesn't say which website it signs in to.": "{title} doldurulsun mu? Bu uygulama hangi web sitesinde oturum açtığını belirtmiyor.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Plaintext kasalarından giriş bilgisi doldurur, kaydeder. Sunucular görmeden cihazda kuantum sonrası şifrelenir.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Parola yöneticisi: giriş bilgilerini doldurur, kaydeder. Sunucular görmeden cihazda kuantum sonrası şifrelenir.",
  "Fills anywhere on this site now.": "Artık bu sitenin her yerinde doldurur.",
  "Fills in logins and passkeys.": "Giriş bilgilerini ve geçiş anahtarlarını doldurur.",
  "Fills on every subdomain of its site": "Sitesinin tüm alt alan adlarında doldurulur",

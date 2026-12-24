@@ -1,1 +1,1 @@
-Plaintext รหัสผ่าน
+Plaintext: ตัวจัดการรหัสผ่าน

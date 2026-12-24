@@ -594,7 +594,7 @@
  "Fill {title}?": "{title} invullen?",
  "Fill {title}? It isn't saved for {host}.": "{title} invullen? Het is niet opgeslagen voor {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "{title} invullen? Deze app geeft niet aan bij welke website hij inlogt.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Vult en bewaart logins uit Plaintext-kluizen, post-kwantum versleuteld op je apparaten voordat servers ze zien.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Wachtwoordmanager die logins invult en bewaart, post-kwantum versleuteld op je apparaat voordat servers ze zien.",
  "Fills anywhere on this site now.": "Vult nu overal op deze site in.",
  "Fills in logins and passkeys.": "Vult logins en toegangssleutels in.",
  "Fills on every subdomain of its site": "Vult in op elk subdomein van de site",

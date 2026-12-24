@@ -583,7 +583,7 @@
  "Fill {title}?": "填充“{title}”？",
  "Fill {title}? It isn't saved for {host}.": "填充“{title}”？它并未为 {host} 保存。",
  "Fill {title}? This app doesn't say which website it signs in to.": "填充“{title}”？此应用没有说明它登录的是哪个网站。",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "从 Plaintext 保险库填充和保存登录信息，在服务器看到之前就已在你的设备上进行后量子加密。",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "密码管理器：填充和保存登录信息，在服务器看到之前就已在你的设备上进行后量子加密。",
  "Fills anywhere on this site now.": "现在会在此网站的任何地方填充。",
  "Fills in logins and passkeys.": "填充登录信息和通行密钥。",
  "Fills on every subdomain of its site": "在其网站的所有子域名上填充",

@@ -1,1 +1,1 @@
-Plaintext: Mật khẩu
+Plaintext: Quản lý mật khẩu

@@ -58,8 +58,14 @@ struct HomeView: View {
                 }
             }
         }
-        .onChanged(of: tab) { _, _ in keepVersion() }
-        .onChanged(of: watchPath) { _, _ in keepVersion() }
+        .onChanged(of: tab) { _, _ in
+            keepVersion()
+            model.rateTurn = 0
+        }
+        .onChanged(of: watchPath) { _, _ in
+            keepVersion()
+            model.rateTurn = 0
+        }
         // An approval's notification was tapped (perhaps before the unlock that shows this).
         .onChanged(of: model.showInbox, initial: true) { _, go in
             guard go else { return }

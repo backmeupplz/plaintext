@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Mengisi dan menyimpan info masuk brankas Plaintext, dienkripsi pascakuantum di perangkat sebelum dilihat server."
+    "message": "Pengelola kata sandi: isi dan simpan info masuk, dienkripsi pascakuantum di perangkat sebelum dilihat server."
   },
   "fill": {
     "message": "Isi info masuk terbaik untuk halaman ini"

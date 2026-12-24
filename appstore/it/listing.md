@@ -1,13 +1,13 @@
 # App Store listing (it), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext: password
+Plaintext: Gestore password
 
 ## Subtitle (max 30)
-Gestore post-quantistico
+Open source e post-quantistico
 
 ## Keywords (max 100)
-passkey,autocompilazione,crittografia,open source,self-hosted,cassaforte,2FA,sicurezza,credenziali
+manager,passkey,cassaforte,autocompilazione,crittografia,credenziali,login,2fa,totp,famiglia
 
 ## Description (max 4000)
 Plaintext è un gestore di password open source che crittografa tutto sui tuoi dispositivi prima che qualsiasi server lo veda, con una crittografia progettata per resistere ai computer quantistici.

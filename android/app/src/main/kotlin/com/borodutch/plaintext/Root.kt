@@ -3,6 +3,7 @@ package com.borodutch.plaintext
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -86,6 +87,13 @@ fun Root() {
     val model = LocalContext.current.model
     LaunchedEffect(model.locked, model.autofillSave, model.version) { model.openAutofillSave() }
     LaunchedEffect(model.link, model.locked, model.onboarding, model.linkWaits) { model.followLink() }
+    // Google Play's rating dialog, once the toast of a copy or save is gone and nothing came over the items.
+    val activity = LocalActivity.current
+    LaunchedEffect(model.rateTurn) {
+        if (model.rateTurn == 0) return@LaunchedEffect
+        delay(3_000)
+        activity?.let(model::askToRate)
+    }
     Box(Modifier.fillMaxSize().background(P.bg)) {
         when {
             model.known.isEmpty() || model.onboarding -> Onboarding()

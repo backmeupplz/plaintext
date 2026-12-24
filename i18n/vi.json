@@ -583,7 +583,7 @@
  "Fill {title}?": "Điền {title}?",
  "Fill {title}? It isn't saved for {host}.": "Điền {title}? Mục này không được lưu cho {host}.",
  "Fill {title}? This app doesn't say which website it signs in to.": "Điền {title}? Ứng dụng này không cho biết nó đăng nhập vào trang web nào.",
- "Fills and saves logins from Plaintext vaults, post-quantum encrypted on your devices before servers see them.": "Điền và lưu thông tin đăng nhập từ kho Plaintext, mã hóa hậu lượng tử trên thiết bị trước khi máy chủ thấy.",
+ "Password manager that fills and saves logins, post-quantum encrypted on your devices before servers see them.": "Trình quản lý mật khẩu điền và lưu thông tin đăng nhập, mã hóa hậu lượng tử trên máy trước khi máy chủ thấy.",
  "Fills anywhere on this site now.": "Giờ điền ở mọi nơi trên trang web này.",
  "Fills in logins and passkeys.": "Điền thông tin đăng nhập và khóa truy cập.",
  "Fills on every subdomain of its site": "Điền trên mọi tên miền phụ của trang web",

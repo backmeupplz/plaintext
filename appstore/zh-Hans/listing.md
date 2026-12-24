@@ -1,13 +1,13 @@
 # App Store listing (zh-Hans), for the iPhone, iPad and Mac apps
 
 ## Name (max 30)
-Plaintext 密码
+Plaintext：密码管理器
 
 ## Subtitle (max 30)
-后量子密码管理器
+开源，后量子加密
 
 ## Keywords (max 100)
-通行密钥,自动填充,加密,保险库,双重认证,双重验证,两步验证,验证码,身份验证器,数据泄露,开源,自托管,端到端,安全,隐私,账号,2FA
+通行密钥,自动填充,保险库,保险箱,双重认证,两步验证,验证码,身份验证器,2fa,totp,自托管,端到端,安全,隐私,账号,登录,家庭,共享,记密码,数据泄露
 
 ## Description (max 4000)
 Plaintext 是一款开源密码管理器，会在任何服务器看到你的数据之前，先在你的设备上把一切加密，所用的密码学专为抵御量子计算机而设计。
