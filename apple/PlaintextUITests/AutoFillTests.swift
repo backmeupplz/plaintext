@@ -1334,4 +1334,58 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["example.com"].waitForExistence(timeout: 10))
         shot("items")
     }
+
+    /// On the real filekey.app, which makes its encryption keys from a passkey's PRF output: a passkey made in Apple's
+    /// Passwords, exported to Plaintext, gives FileKey the same identity from there.
+    func testFileKeyWithAPasskeyFromPasswords() throws {
+        let web = safari.webViews.firstMatch
+        func button(_ label: String) -> XCUIElement { web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@ AND elementType IN %@", label, [XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.link.rawValue])).firstMatch }
+        /// Unlocks FileKey and returns its fingerprint ("434D E5AB").
+        func unlock(_ tag: String) -> String {
+            openInSafari("https://filekey.app/web/")
+            wait(button("Unlock"), 60).tap()
+            sleep(3)
+            shot("\(tag)-sheet")
+            dump()
+            let menu = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Your FileKey'")).firstMatch
+            // The simulator never lists our passkeys itself (it says AutoFill is off).
+            let more = find("label == %@", "More from Plaintext…", timeout: tag == "plaintext" ? 15 : 3)
+            if tag == "plaintext" { XCTAssertNotNil(more, "the sheet isn't Plaintext's") } // else Apple's Passwords could answer again
+            if let more {
+                more.tap()
+                find("label == %@", "Continue", timeout: 3)?.tap()
+            }
+            through(menu, labels: ["Use Passkey", "Try again", "Sign in with the passkey for FileKey"])
+            wait(menu).tap()
+            let print = web.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9A-F]{4} [0-9A-F]{4}.*'")).firstMatch
+            let shown = String(wait(print).label.prefix(9))
+            shot("\(tag)-unlocked")
+            return shown
+        }
+        // Apple's Passwords makes the passkey, before Plaintext is signed in.
+        openInSafari("https://filekey.app/web/")
+        wait(button("Create"), 60).tap()
+        sleep(3)
+        shot("create-sheet")
+        dump()
+        let created = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Passkey created'")).firstMatch
+        through(created, labels: ["Continue", "Add Passkey", "Create Passkey", "Save"])
+        XCTAssertTrue(created.exists)
+        let apple = unlock("apple")
+
+        try signIn(onlyPlaintext: true)
+        let pw = XCUIApplication(bundleIdentifier: "com.apple.Passwords")
+        pw.launch()
+        // Its first-run screens: what it is, AutoFill (off by now), notifications.
+        for _ in 0..<20 where !(pw.buttons["More…"].exists && pw.buttons["More…"].isHittable) {
+            for b in [springboard.buttons["Don’t Allow"], pw.buttons["Not Now"], pw.buttons["Continue"]] where b.exists && b.isHittable { b.tap() }
+            sleep(1)
+        }
+        exportFromPasswords("filekey")
+        wait(app.buttons["Import"]).tap()
+        sleep(3)
+        shot("imported")
+
+        XCTAssertEqual(unlock("plaintext"), apple)
+    }
 }

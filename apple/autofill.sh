@@ -5,6 +5,9 @@
 # a passkey on a local WebAuthn page instead and signs in with it, both with PRF, whose outputs it then works out from the
 # passkey's secret. With CX=1 it
 # exports a login from Apple's Passwords app to Plaintext (Credential Exchange, iOS 26+).
+# With FILEKEY=1 it makes a passkey in Apple's Passwords app on the real filekey.app, exports it to Plaintext and checks
+# FileKey gets the same key from there (PRF, iOS 26.4+; needs the internet, and a freshly erased simulator: `simctl
+# erase`, as the test leaves Passwords' AutoFill off).
 # With BIO=1 it checks that Face ID unlocks after sign-in and after a relaunch.
 # With COPY=1 it checks that Copy in a revealed password takes all of it.
 # With INSERT=1 it inserts a card's number into a page's text field (AutoFill → Passwords in the field's menu, iOS 18).
@@ -207,6 +210,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SAVE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSavesANewLogin
 [ "${SHOTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testGeneratorScreens
 [ "${CX:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCredentialExchangeFromPasswords
+[ "${FILEKEY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFileKeyWithAPasskeyFromPasswords
 [ "${DELETE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testDeleteAccount
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
 [ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
