@@ -1,0 +1,10 @@
+Your templates, your way to unlock.
+
+• Unlock with your phone's screen lock.
+• Make your own item templates and name custom fields.
+• Watchtower finds duplicates, expiring items, breached sites and passkeys you can add.
+• Generate usernames and SSH keys. Get generated values back.
+• Wi-Fi QR codes, Markdown notes, related items.
+• See and delete your share links.
+• Fill only on one subdomain, or lock only with the phone.
+• Minimize after copying.
