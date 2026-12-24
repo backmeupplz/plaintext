@@ -24,6 +24,7 @@
 # (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
+# With REVEAL=1 it removes and moves revealed fields in the editor: the fields that take their places stay hidden.
 # With TEMPLATES=1 it makes an item template from a card and one from scratch, an item from it, then deletes the template.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
 # With LINK=1 it makes a share link that shows only the password, then deletes it from Your share links.
@@ -202,6 +203,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${HISTORY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testHistoryPasskeysAndDismiss
 [ "${NOTES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNotesAndWifiCode
 [ "${SSH:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSSHKeys
+[ "${REVEAL:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRevealStaysWithItsField
 [ "${TEMPLATES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testOwnTemplates
 [ "${RELATED:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRelatedItemsAndItemLinks
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker

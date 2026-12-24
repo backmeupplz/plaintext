@@ -720,6 +720,79 @@ final class AutoFillTests: XCTestCase {
         save()
     }
 
+    /// A field stays hidden when the revealed one before it is removed or moved below it, in the editor and on the item's
+    /// page after a Save, and one that's revealed stays so while an SSH key adds fields to its section (#1861).
+    func testRevealStaysWithItsField() throws {
+        try signIn(autoFill: false)
+        let options = app.buttons.matching(identifier: "Field options")
+        let reveal = app.buttons.matching(identifier: "Reveal")
+        func shown(_ value: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "value == %@ OR label == %@", value, value)).firstMatch }
+        func remove(_ i: Int) {
+            let before = options.count
+            options.element(boundBy: i).tap()
+            wait(app.buttons["Remove field"]).tap()
+            XCTAssertTrue(options.element(boundBy: before - 1).waitForNonExistence(timeout: 10))
+        }
+        func addPassword(_ value: String) {
+            // Its words open the menu, not the middle of the row.
+            app.buttons["Add field"].coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            wait(app.buttons["Password"]).tap()
+            let fields = app.secureTextFields
+            _ = wait(fields.element(boundBy: 0))
+            fields.element(boundBy: fields.count - 1).tap()
+            app.typeText(value + "\n")
+        }
+        wait(app.buttons["New item"]).tap()
+        let kind = wait(app.staticTexts["SSH Key"])
+        for _ in 0..<3 where !kind.isHittable { app.swipeUp() }
+        kind.tap()
+        wait(app.textFields["Title"]).tap()
+        app.typeText("Server\n")
+        // Its public key and fingerprint go, for the new key to add them again.
+        remove(2)
+        remove(1)
+        addPassword("one-secret")
+        addPassword("two-secret")
+        reveal.element(boundBy: 1).tap()
+        _ = wait(shown("one-secret"))
+        app.buttons["Generate key"].tap()
+        wait(app.buttons["Ed25519 (recommended)"]).tap()
+        _ = wait(app.staticTexts["Hidden"])
+        XCTAssertTrue(options.element(boundBy: 4).waitForExistence(timeout: 10), "the key's fields are added")
+        XCTAssertTrue(shown("one-secret").exists)
+        XCTAssertFalse(shown("two-secret").exists)
+        shot("reveal-key-made")
+        remove(1)
+        shot("reveal-removed")
+        XCTAssertFalse(shown("two-secret").exists, "removing a revealed field shows the next one")
+
+        addPassword("three-secret")
+        reveal.element(boundBy: 1).tap()
+        _ = wait(shown("two-secret"))
+        // By the row's edge: a long press on a text field selects in it.
+        let edge = { (i: Int, dy: CGFloat) in options.element(boundBy: i).coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30 - options.element(boundBy: i).frame.minX, dy: dy)) }
+        edge(1, 20).press(forDuration: 1.5, thenDragTo: edge(4, 40), withVelocity: .slow, thenHoldForDuration: 1)
+        sleep(1)
+        shot("reveal-moved")
+        XCTAssertGreaterThan(shown("two-secret").frame.minY, app.secureTextFields.firstMatch.frame.minY, "moved below")
+        XCTAssertFalse(shown("three-secret").exists, "moving a revealed field shows the one in its old place")
+
+        app.buttons["Save"].tap()
+        let page = app.buttons.matching(identifier: "Reveal password")
+        wait(page.element(boundBy: 1)).tap()
+        _ = wait(shown("two-secret"))
+        page.firstMatch.tap()
+        _ = wait(shown("three-secret"))
+        app.buttons["Edit"].firstMatch.tap()
+        _ = wait(options.element(boundBy: 4))
+        remove(3)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Save"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(shown("three-secret").waitForNonExistence(timeout: 10))
+        shot("reveal-page")
+        XCTAssertFalse(shown("two-secret").exists, "the page shows the field that took the revealed one's place")
+    }
+
     /// Two items made related from one's page and opened from each other's, and item links: copied, then opened from
     /// outside over the list, over an open editor (asking first), bad and unknown ones, and with the app not running, where
     /// Face ID comes first.

@@ -779,10 +779,11 @@ struct FieldRow: View {
     @Binding var largeType: String?
     /// Hidden notes: text that can be long and span lines, so no monospace and no large type.
     var prose = false
-    /// Revealed for the item it was revealed on (`revealOwner`): the Mac's item pane keeps its rows for the next item.
-    @State private var revealedFor: String?
+    /// Revealed for the value it was revealed on, and the item (`revealOwner`): rows go by their place, so an edit can put
+    /// another field here, and the Mac's item pane keeps its rows for the next item.
+    @State private var revealedFor: [String]?
     @Environment(\.revealOwner) private var owner
-    private var revealed: Bool { revealedFor == owner }
+    private var revealed: Bool { revealedFor == [owner, value] }
 
     private var secret: Bool { ["concealed", "ssh_key", "card_number"].contains(kind) }
     private var mono: Bool { !prose && (secret || ["otp", "card_number"].contains(kind)) }
@@ -811,7 +812,7 @@ struct FieldRow: View {
             }
             Spacer(minLength: 0)
             if secret {
-                Button { revealedFor = revealed ? nil : owner } label: { Image(systemName: revealed ? "eye.slash" : "eye") }
+                Button { revealedFor = revealed ? nil : [owner, value] } label: { Image(systemName: revealed ? "eye.slash" : "eye") }
                     .accessibilityLabel(revealed ? t("Hide {label}", ["label": lower(label)]) : t("Reveal {label}", ["label": lower(label)]))
             }
             if secret && !prose {
@@ -832,7 +833,7 @@ struct FieldRow: View {
         }
         .listRowBackground(Palette.surface)
         // Back on that item later, it's hidden again.
-        .onChanged(of: owner) { _, _ in revealedFor = nil }
+        .onChanged(of: [owner, value]) { _, _ in revealedFor = nil }
     }
 }
 

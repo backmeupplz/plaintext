@@ -7,6 +7,9 @@ struct ItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     let request: EditorRequest
     @State private var d: ItemData
+    /// Each field's id, in `d.sections`' order: a row goes by its field, not by its place, so whether it's revealed stays
+    /// with that field when another is removed or moved.
+    @State private var ids: [[UUID]]
     @State private var original: ItemData
     @State private var account: String
     @State private var vault: String
@@ -25,6 +28,7 @@ struct ItemEditor: View {
     init(request: EditorRequest) {
         self.request = request
         _d = State(initialValue: request.data)
+        _ids = State(initialValue: Self.ids(request.data.sections))
         _original = State(initialValue: request.original ?? request.data)
         _newId = State(initialValue: request.newId ?? newItemId())
         _error = State(initialValue: request.error)
@@ -130,19 +134,36 @@ struct ItemEditor: View {
             ForEach(d.sections.indices, id: \.self) { si in
                 Section {
                     TextField("Section name", text: $d.sections[si].title).font(.subheadline.weight(.semibold))
-                    ForEach(d.sections[si].fields.indices, id: \.self) { fi in
-                        FieldEditor(field: $d.sections[si].fields.element(fi, or: FieldData(label: "", kind: "text", value: "", extraJson: "")), site: site, making: $making, numbered: { d.sections = fillCardType(kind: d.kind, sections: d.sections) }, fill: { d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: $0, privateKey: $1) }) { d.sections[si].fields.remove(at: fi) }
+                    ForEach(ids[si], id: \.self) { id in
+                        FieldEditor(field: field(si, id), site: site, making: $making, numbered: { d.sections = fillCardType(kind: d.kind, sections: d.sections) }, fill: { was, key in
+                            guard let fi = ids[si].firstIndex(of: id) else { return }
+                            d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: was, privateKey: key)
+                            ids = Self.ids(d.sections, ids)
+                        }) {
+                            guard let fi = ids[si].firstIndex(of: id) else { return }
+                            ids[si].remove(at: fi)
+                            d.sections[si].fields.remove(at: fi)
+                        }
                     }
-                    .onMove { d.sections[si].fields.move(fromOffsets: $0, toOffset: $1) }
+                    .onMove {
+                        d.sections[si].fields.move(fromOffsets: $0, toOffset: $1)
+                        ids[si].move(fromOffsets: $0, toOffset: $1)
+                    }
                     Menu {
                         ForEach(FieldEditor.kinds, id: \.0) { k in
-                            Button(k.2) { d.sections[si].fields.append(FieldData(label: k.1, kind: k.0, value: "", extraJson: "")) }
+                            Button(k.2) {
+                                d.sections[si].fields.append(FieldData(label: k.1, kind: k.0, value: "", extraJson: ""))
+                                ids = Self.ids(d.sections, ids)
+                            }
                         }
                     } label: { Label("Add field", systemImage: "plus") }
                 }
             }
             Section {
-                Button { d.sections.append(SectionData(title: "", fields: [FieldData(label: "Label", kind: "text", value: "", extraJson: "")])) } label: {
+                Button {
+                    d.sections.append(SectionData(title: "", fields: [FieldData(label: "Label", kind: "text", value: "", extraJson: "")]))
+                    ids = Self.ids(d.sections, ids)
+                } label: {
                     Label("Add section", systemImage: "rectangle.stack.badge.plus")
                 }
             }
@@ -163,9 +184,28 @@ struct ItemEditor: View {
         }
     }
 
+    /// `had` with an id for every field that has none: new ones come last, in their section and in the item.
+    private static func ids(_ sections: [SectionData], _ had: [[UUID]] = []) -> [[UUID]] {
+        sections.enumerated().map { i, s in
+            let had = i < had.count ? had[i] : []
+            return had + s.fields.dropFirst(had.count).map { _ in UUID() }
+        }
+    }
+
+    /// The field with this id. A row that SwiftUI is still tearing down reads and writes its own once more: it's gone by
+    /// then, and the one in its place isn't it.
+    private func field(_ si: Int, _ id: UUID) -> Binding<FieldData> {
+        Binding(get: {
+            ids[si].firstIndex(of: id).map { d.sections[si].fields[$0] } ?? FieldData(label: "", kind: "text", value: "", extraJson: "")
+        }, set: {
+            if let fi = ids[si].firstIndex(of: id) { d.sections[si].fields[fi] = $0 }
+        })
+    }
+
     private func choose(_ new: ItemData) {
         let title = d.title
         d = new
+        ids = Self.ids(new.sections)
         d.title = title
         if new.kind == "login" || new.kind == "password" {
             d.password = generateFor(.item, prefill: true)
@@ -430,7 +470,7 @@ struct FieldEditor: View {
                     } else if field.kind == "date" || field.kind == "month_year" {
                         TextField("Value", text: day, prompt: Text(verbatim: dateHint(kind: field.kind, sample: dateSample())))
                     } else if field.kind == "card_number" {
-                        // In the typing itself: rows go by their place, so one that moves here changes the value too.
+                        // In the typing itself: a value that changes any other way leaves the Type alone.
                         TextField("Value", text: Binding(get: { field.value }, set: {
                             let was = field.value
                             field.value = $0
