@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Toegevoegd aan favorieten</string>
     <string name="t_ee418dc2aa84">Toegevoegd op {date}</string>
     <string name="t_d70f93df5e8f">Adres</string>
+    <string name="t_a81894723393">Adres of coördinaten</string>
     <string name="t_5318640882f2">Na 1 uur</string>
     <string name="t_47b44925778c">Na 1 minuut</string>
     <string name="t_d90b64b0be8e">Na 10 minuten</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Agents</string>
     <string name="t_6da0aec4d8a4">Alle items</string>
     <string name="t_3ad0e3698278">Toestaan</string>
+    <string name="t_f5d35bd5b493">Sta locatie toe voor Plaintext in de instellingen van dit apparaat en probeer het opnieuw. In de buurt gebruikt die alleen terwijl het open is, en Plaintext stuurt die nergens heen.</string>
     <string name="t_dbe5516e2e54">Sta deze sessie toe of wijs hem af in de Inbox van Plaintext.</string>
     <string name="t_4ad663e047b0">Goedkeuringspagina weer toestaan?</string>
     <string name="t_4b2f6996f61f">Al opgeslagen in Plaintext</string>
     <string name="t_25bdec56a4b8">Beëindigt ook de sessie van dit apparaat op de server</string>
     <string name="t_bc1db2cc400b">Ook uit {vaults} verwijderen (elke kluis krijgt een nieuwe sleutel)</string>
+    <string name="t_6b447040136c">Een adres alleen verschijnt niet in In de buurt. Gebruik je huidige locatie, of plak coördinaten of een link uit een kaarten-app.</string>
     <string name="t_735a770a53f3">Een agent is een account voor een script of een AI-assistent.\n\nHij kan alleen bij de kluizen die je hem geeft, en vraagt het je hier als hij meer nodig heeft.</string>
     <string name="t_35d6cfa3159e">Een uitnodiging werkt één keer. Er zit je sleutelvingerafdruk in, zodat jij en de persoon die je uitnodigt elkaar meteen hebben geverifieerd.</string>
     <string name="t_01a4c15c7633">Een andere app wordt over Plaintext heen weergegeven, dus die tik is genegeerd. Sluit die app of zet de overlay ervan uit, en probeer het opnieuw.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Wijzigingen die wachten op synchronisatie</string>
     <string name="t_b6f59f08fd6d">Tekens</string>
     <string name="t_d52142ae3216">Controleren op gelekte wachtwoorden en sites</string>
+    <string name="t_b300d7079ddf">Controleer of locatie aanstaat op dit apparaat en probeer het opnieuw.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">{n} item controleren…</item>
         <item quantity="other">{n} items controleren…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Kon het bestand daar niet opslaan. Probeer een andere plek.</string>
     <string name="t_a11052f25958">Kon deze beveiligingssleutel niet gebruiken ({error}). Probeer het opnieuw.</string>
     <string name="t_125a72c01a6e">Kon deze beveiligingssleutel niet gebruiken: {error}</string>
+    <string name="t_5b4cb77feb1d">Kan niet vinden waar je bent</string>
+    <string name="t_804fa41f49aa">Kan niet vinden waar je bent. Controleer of locatie aanstaat op dit apparaat en probeer het opnieuw.</string>
+    <string name="t_f39765c32064">Kan dat adres niet opzoeken. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="t_7a56d8ef67aa">Kon Have I Been Pwned niet bereiken, dus de controle op datalekken is niet afgerond. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="t_92c1012b556f">Kon dat bestand niet lezen. Controleer of je het kunt openen en probeer het opnieuw.</string>
     <string name="t_d523ebbd1014">Land</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Vult in op elk subdomein van de site</string>
     <string name="t_354c3887f869">Vult alleen in op het eigen subdomein</string>
     <string name="t_df251b06eefd">Zoeken</string>
+    <string name="t_8670d8bf70a4">Zoeken waar je bent…</string>
     <string name="t_fed4c9053d8c">Sleutelvingerafdruk</string>
     <string name="t_bd76e4f3a38c">Rond eerst het inloggen bij Plaintext af.</string>
     <string name="t_7e568a90221d">Voornaam</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Items die ermee worden gemaakt, zijn van de soort {kind}.</string>
     <string name="t_550c10902847">Items die ermee zijn gemaakt, blijven zoals ze zijn.</string>
     <string name="t_48ed1bb3eb9d">Items die anderen je sturen en verzoeken van je agents verschijnen hier.</string>
+    <string name="t_8375b584a50a">Items met een locatie binnen een kilometer van jou verschijnen hier.</string>
     <string name="t_2b9bbc858fe5">De subagent verdwijnt ook, met zijn kopieën.</string>
     <string name="t_b08f6a6847b7">De sleutel werkt dan nergens meer en de kopieën worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="t_a7ed42eedd76">De sleutel werkt dan nergens meer, en de subagent verdwijnt ook, met zijn kopieën. Dit kan niet ongedaan worden gemaakt; maak een nieuwe agent als je er weer een nodig hebt.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Link zonder titel</string>
     <string name="t_dfe60ca92e8c">Meer laden</string>
     <string name="t_33ce417454bf">Laden…</string>
+    <string name="t_d219c68101f5">Locatie</string>
     <string name="t_9217b30d55ad">Nu vergrendelen</string>
     <string name="t_a798882f1c31">Vergrendeld</string>
     <string name="t_c535f170dc84">Vergrendelde accounts zitten er niet in: {names}. Ontgrendel ze eerst om ze mee te nemen.</string>
     <string name="t_4e5a2893bdcc">Login</string>
     <string name="t_9a11f6c8d302">Logins</string>
+    <string name="t_c394e963c144">Opnieuw zoeken</string>
     <string name="t_c83d0c201562">Zoek naar Wachtwoorden, toegangssleutels en accounts in de systeeminstellingen en zet Plaintext daar aan.</string>
+    <string name="t_6d7049b88568">Opzoeken</string>
+    <string name="t_159664a5cb5f">Adres opzoeken…</string>
+    <string name="t_93066042b061">Dit adres opzoeken?</string>
     <string name="t_595d824f5a07">Kleine letters, cijfers, punten, streepjes of underscores. Met deze naam delen anderen kluizen met je.</string>
     <string name="t_2cacb9081128">Gemaakt door een oudere versie van Plaintext, dus wat hij laat zien is onbekend.</string>
     <string name="t_92379cbb8ecf">Post</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Naam rekeninghouder</string>
     <string name="t_eb06690a2cb5">Alleen namen</string>
     <string name="t_1969ead53749">Nationaliteit</string>
+    <string name="t_f1536c351720">In de buurt</string>
+    <string name="t_14fea51df360">In de buurt toont dit item als je binnen een kilometer van hier bent.</string>
     <string name="t_a5b4702201b4">Netwerknaam</string>
     <string name="t_dc570f2d19a6">Met netwerken waarop iedereen zelf inlogt (WPA Enterprise) kun je geen verbinding maken via een QR-code.</string>
     <string name="t_80c3052d33cc">Nooit</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">Nieuw: {kind}</string>
     <string name="t_c864fd9d1b4b">Volgende: {code}</string>
     <string name="t_078312c70926">Geen 2FA</string>
+    <string name="t_6deb6ed1502f">Geen app op dit apparaat opent kaarten.</string>
     <string name="t_a81299a42afd">Geen enkele app op deze telefoon kan de goedkeuringspagina openen. Installeer een webbrowser en probeer het opnieuw.</string>
     <string name="t_35dc5f2223ff">Geen enkele app op deze telefoon kan de betaalpagina openen. Installeer een webbrowser en probeer het opnieuw.</string>
     <string name="t_d11542c5f7ce">Geen enkele app op deze telefoon kan de abonnementspagina openen. Installeer een webbrowser en probeer het opnieuw.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">Er is geen mail-app geopend, dus het adres en de gegevens zijn gekopieerd: plak ze in een e-mail.</string>
     <string name="t_cd0af6cfca75">Geen resultaten</string>
     <string name="t_ca7d9e54b112">Geen toegangssleutel</string>
+    <string name="t_097d20b0fbac">Geen plek gevonden voor dat adres.</string>
     <string name="t_50224ddd712e">Geen plaats</string>
     <string name="t_0ebedf366f8e">Er zijn nu geen deellinks open. Open een item en kies Delen om er een te maken.</string>
     <string name="t_7199f93c9cd9">Geen kluizen</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Hier is nog niets. Wat je uit de generator kopieert of gebruikt, verschijnt hier.</string>
     <string name="t_e9d890d97357">Er is nog niets opgeslagen voor {name}. Zoek om een andere login in te vullen.</string>
     <string name="t_bf954793f22a">Niets gevonden voor “{query}”.</string>
+    <string name="t_b86f8010a9c9">Niets in de buurt</string>
     <string name="t_ab0ad98c7af0">Niets op te lossen. Mooi zo.</string>
     <string name="t_a306424a5f2c">Er is niets geïmporteerd.</string>
     <string name="t_e9da9deeb92d">Er was niets meer om weg te gooien</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Open Plaintext en log opnieuw in.</string>
     <string name="t_adc40633dcb5">Open Plaintext en log eerst in.</string>
     <string name="t_ef1fb3944d85">Open Plaintext met je {name} in plaats van elke keer je wachtwoord te typen. Je wachtwoord wordt hierbij niet bewaard; de sleutels blijven in de beveiligde hardware van deze telefoon.</string>
+    <string name="t_134635e9a2a6">Instellingen openen</string>
+    <string name="t_5f02d7461126">Openen in een kaarten-app</string>
     <string name="t_dc6c9d5d4976">Deze versie openen</string>
     <string name="t_b0b3950a249e">Opties voor {name}</string>
     <string name="t_26db1e94e3de">Of een herstelcode</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext kan dit type beveiliging met een wachtwoordzin niet openen. Bewaar een kopie zonder wachtwoordzin en importeer die.</string>
     <string name="t_003379f1f7f8">Plaintext kan deze privésleutel niet lezen.</string>
     <string name="t_290acb286f2f">Plaintext kan dit inlogverzoek niet lezen.</string>
+    <string name="t_a13836f466fd">Plaintext kan niet zien waar je bent</string>
+    <string name="t_220c1ee38289">Plaintext kan niet zien waar je bent. Sta locatie toe voor Plaintext in de instellingen van dit apparaat en probeer het opnieuw.</string>
     <string name="t_330ab93eb453">Plaintext kon geen toegangssleutel maken.</string>
     <string name="t_69bdcbcc4570">Plaintext kon geen login voor dit account opslaan in je accountkluis. Je kunt hem zelf toevoegen.</string>
     <string name="t_b6fea5edd489">Plaintext kon geen login voor dit account opslaan in je accountkluis. Bewaar de kit zoals gewoonlijk; je kunt de login later zelf toevoegen.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">Dit apparaat</string>
     <string name="t_c5afc2e76ee0">Dit apparaat vergeet het account en de kopieën ervan. Om opnieuw in te loggen heb je je noodkit nodig.</string>
     <string name="t_979e4a69b32d">Alleen dit apparaat heeft deze wijzigingen, dus als je ze weggooit, kunnen ze niet worden hersteld.</string>
+    <string name="t_87e710e89752">Dit apparaat weet maar tot op {distance} waar je bent, dus sommige van deze items zijn misschien verder weg.</string>
     <string name="t_44423857843f">Dit apparaat is zijn kopie van de geheime sleutel kwijt. Log opnieuw in met je noodkit.</string>
     <string name="t_c315216a451b">Dit apparaat is uitgelogd. Voer je wachtwoord in om opnieuw in te loggen.</string>
     <string name="t_86f6aa06140d">De kopie van de geheime sleutel op dit apparaat hoort niet bij dit account: log opnieuw in met je noodkit.</string>
     <string name="t_51e97723d3bc">De opgeslagen kopie op dit apparaat kon niet worden gelezen, dus is die vervangen door die van de server</string>
+    <string name="t_94077ec4aa16">De adresdienst van dit apparaat, meestal die van Google, krijgt het adres dat je hebt getypt. Verder komt die niets over het item te weten.</string>
     <string name="t_62ec70e39d26">Dit is verlopen op {date}. Werk het bij, of archiveer het als je het niet meer nodig hebt.</string>
     <string name="t_e3bc6c52e238">Dit verloopt op {date}.</string>
     <string name="t_0bb512910b96">Dit is verlopen.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Gebruiken</string>
     <string name="t_2c46f1f27ed5">getplaintext.org gebruiken</string>
     <string name="t_377f415dafbf">Zo gebruik je hem</string>
+    <string name="t_9aee0641931f">Mijn huidige locatie gebruiken</string>
     <string name="t_acd409db861f">Mijn beveiligingssleutel gebruiken</string>
     <string name="t_28cbb194a643">Wachtwoord gebruiken</string>
     <string name="t_bd005deb8efa">Gebruiken zonder te zien</string>

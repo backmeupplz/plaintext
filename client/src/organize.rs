@@ -859,7 +859,7 @@ mod tests {
     /// both histories and data kept from an import.
     fn loaded(kind: &str, n: usize) -> Item {
         let v = |what: &str| format!("{SENTINEL}-{what}-{n}");
-        let kinds = ["text", "concealed", "url", "email", "phone", "date", "month_year", "otp", "address", "menu", "card_number", "card_type", "ssh_key", "boolean", "password", "pin"];
+        let kinds = ["text", "concealed", "url", "email", "phone", "date", "month_year", "otp", "address", "location", "menu", "card_number", "card_type", "ssh_key", "boolean", "password", "pin"];
         let b = plaintext_core::api::B64(v("bytes").into_bytes());
         Item {
             kind: kind.into(),
@@ -988,7 +988,7 @@ mod tests {
         let (m, plan) = merged(&keep, &[(a, &older), (b, &newer)], 100);
         assert_eq!((m.password.as_str(), m.totp.as_str(), m.username.as_str()), ("keep-pw", "NEWTOTP", "alice"), "keep's, else the newest non-empty");
         assert!(m.urls.len() == 1 && m.tags == ["dev"] && m.passkeys.len() == 1 && m.files.len() == 1);
-        assert_eq!(m.sections[0].fields.len(), 16);
+        assert_eq!(m.sections[0].fields.len(), 17);
         assert_eq!(m.notes, "same\n\nMerged from GitHub old\nusername: user1\nold notes");
         assert!(m.password_history.iter().any(|p| p.password == "old-pw") && m.password_history.iter().any(|p| p.password.contains("oldpw")));
         assert_eq!((m.history.len(), m.history[0]["title"].as_str(), m.created), (1, Some("GitHub"), 3), "keep's earlier version is in its history");

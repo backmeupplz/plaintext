@@ -126,5 +126,5 @@ it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows' app mode, `PLAINTEXT_LANG=<code>` (`de`, `ar`, `zh-Hant`…) overrides Settings → Language and Windows' languages,
 and, in a build made with `build.ps1 -Screenshots` (never one to ship), `PLAINTEXT_SCREENSHOTS=<dir>` makes a file `shot.txt` (`quick.txt` for Quick Access) appearing there save the window as the PNG it
-names (XAML draws it, so it works where screen capture of WinUI windows comes out black), and `PLAINTEXT_NO_HELLO=1`
+names (XAML draws it, so it works where screen capture of WinUI windows comes out black), `PLAINTEXT_LOCATION=<lat>,<lon>` (or `denied`) stands in for where the PC is, and `PLAINTEXT_NO_HELLO=1`
 makes Windows Hello count as not set up, for a PC where nobody can answer its prompts.

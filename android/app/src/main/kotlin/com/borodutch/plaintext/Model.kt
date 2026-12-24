@@ -87,6 +87,8 @@ val VaultInfo.key get() = "$accountId/$id"
 sealed interface Filter {
     data object All : Filter
     data object Favorites : Filter
+    /** What's near this phone (DESIGN "Locations and Nearby"). */
+    data object Nearby : Filter
     data object Archive : Filter
     data object Trash : Filter
     data class Vault(val account: String, val id: String) : Filter
@@ -242,6 +244,17 @@ class Model(val context: Context) {
     /** For someone's own kinds in [kinds]: the icon their items have. */
     var ownIcons by mutableStateOf(mapOf<String, String>())
     var tags by mutableStateOf(listOf<Pair<String, Int>>())
+    /** An item outside Archive has a location Nearby could find it by: without one, the menu doesn't offer Nearby. */
+    var hasPlaces by mutableStateOf(false)
+    /** Nearby's position and how asking for it stands, only while that list is the one shown, and how far away its items
+     *  are. [nearTurn] goes up to look again. */
+    var fix by mutableStateOf(Fix.Looking)
+    var here by mutableStateOf<Position?>(null)
+    var distances by mutableStateOf(mapOf<ItemRef, Double>())
+    var nearTurn by mutableStateOf(0)
+    /** The [nearTurn] already looked for. */
+    var nearLooked = -1
+    private var looking: Job? = null
     /** Selecting many (UI.md "Selecting many"), and the items picked. */
     var selecting by mutableStateOf(false)
     var picked by mutableStateOf(setOf<ItemRef>())
@@ -450,7 +463,12 @@ class Model(val context: Context) {
     /** A screen opened from the list or Settings: on a wide screen they stay beside it, so it replaces what the
      *  other pane shows rather than piling up (on a phone the stack is empty whenever the list shows). */
     fun open(r: Route) { stack.clear(); stack.add(r) }
-    fun select(t: Tab) { tab = t; stack.clear() }
+    fun select(t: Tab) {
+        // Nearby holds no position under another tab, and looks again on the way back; after a no, only when asked to.
+        if (t != Tab.Items && filter == Filter.Nearby && fix != Fix.Denied) { leaveNearby(); requery() }
+        tab = t
+        stack.clear()
+    }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
     // ----- Item links and related items (DESIGN "Related items and item links") -----
@@ -1010,6 +1028,9 @@ class Model(val context: Context) {
         // Another screen than the one a hand-off waits for (the app itself, say): lock first.
         if (handoff != null) dropHandOff()
         external = false
+        // Perhaps somewhere else by now, or with the permission given in the system's settings.
+        // Not after a no: the system would put its question up again unasked.
+        if (filter == Filter.Nearby && (fix != Fix.Denied || mayLocate(context))) nearTurn++
         lockIfIdle()
         started++
         // Back from the browser after paying for a plan, say: pick up what changed meanwhile.
@@ -1120,6 +1141,8 @@ class Model(val context: Context) {
         imports.reset("")
         tab = Tab.Items
         filter = Filter.All
+        leaveNearby()
+        hasPlaces = false
         endSelection()
         moving = null
         query = ""
@@ -1211,10 +1234,12 @@ class Model(val context: Context) {
         val (k, tg) = kindsAndTags(every.map { it.kind to it.tags }, itemKinds().map { it.id })
         kinds = k
         tags = tg
+        hasPlaces = every.any { it.placed }
         // The last item of a kind or with a tag gone: back to every item.
         when (val f = filter) {
             is Filter.Kind -> if (k.none { it.first == f.id }) filter = Filter.All
             is Filter.Tag -> if (tg.none { it.first == f.name }) filter = Filter.All
+            Filter.Nearby -> if (!hasPlaces) filter = Filter.All
             else -> {}
         }
         requery(every)
@@ -1224,21 +1249,62 @@ class Model(val context: Context) {
      *  outside Archive, when [reload] has just read it. */
     fun requery(every: List<ItemSummary>? = null) {
         val all = { archived: Boolean -> if (!archived && every != null && query.isEmpty()) every else core.items(null, null, query, archived) }
+        if (filter != Filter.Nearby) leaveNearby()
         var list = when (val f = filter) {
             is Filter.Vault -> core.items(f.account, f.id, query, false)
             Filter.Archive -> all(true)
             Filter.Trash -> core.trashedItems(query)
             Filter.Favorites -> all(false).filter { it.favorite }
+            Filter.Nearby -> nearby()
             Filter.All -> all(false)
             is Filter.Kind -> all(false).filter { it.kind == f.id }
             is Filter.Tag -> all(false).filter { f.name in it.tags }
         }
-        if (vault.sortRecent && filter != Filter.Trash) list = list.sortedByDescending { it.updated }
+        if (vault.sortRecent && filter != Filter.Trash && filter != Filter.Nearby) list = list.sortedByDescending { it.updated }
         items = list
         // Picked items the list no longer shows (deleted, moved, not matching the search) aren't acted on.
         if (picked.isNotEmpty()) list.mapTo(HashSet()) { it.ref }.let { shown -> picked = picked.filterTo(HashSet()) { it in shown } }
         // A search key changes no item: an open one (a tablet's, beside the list) isn't read again.
         if (every != null) version++
+    }
+
+    /** Find where this phone is, once, for Nearby. What was near last time stays until there's an answer. */
+    fun lookNearby() {
+        looking?.cancel()
+        fix = Fix.Looking
+        looking = scope.launch {
+            val p = whereAmI(context)
+            if (locked || filter != Filter.Nearby) return@launch
+            here = p
+            fix = if (p == null) Fix.Failed else Fix.Found
+            requery()
+        }
+    }
+
+    fun nearbyDenied() {
+        forgetPosition()
+        fix = Fix.Denied
+        requery()
+    }
+
+    /** The list closed: where this phone was goes with it, and the next time it opens it looks. */
+    private fun leaveNearby() {
+        forgetPosition()
+        nearTurn = nearLooked + 1
+    }
+
+    private fun forgetPosition() {
+        looking?.cancel()
+        looking = null
+        here = null
+        distances = emptyMap()
+        fix = Fix.Looking
+    }
+
+    private fun nearby(): List<ItemSummary> {
+        val near = here?.let { core.nearby(it.lat, it.lon, it.accuracy, query) }.orEmpty()
+        distances = near.associate { it.item.ref to it.meters }
+        return near.map { it.item }
     }
 
     /** Show [f] in the list, out of a selection of many. */

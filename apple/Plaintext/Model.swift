@@ -36,7 +36,7 @@ extension VaultInfo {
 
 /// Sidebar sections (Mac and iPad) and the phone's vault picker.
 enum Nav: Hashable {
-    case all, favorites, archive, trash, watchtower, inbox, agents, vaults
+    case all, favorites, nearby, archive, trash, watchtower, inbox, agents, vaults
     case vault(account: String, id: String)
     /// One kind of item (`login`), or the items with one tag.
     case kind(String)
@@ -285,7 +285,19 @@ final class AppModel: ObservableObject {
     /// The list of breached sites is here, so `watch` knows of them.
     @Tracked var sitesKnown = false
 
-    @Tracked var nav: Nav? = .all { didSet { searchHeld = false; if nav != oldValue { endSelection(keepOne: false); dragging = nil; rateTurn = 0 }; reload() } }
+    @Tracked var nav: Nav? = .all { didSet { searchHeld = false; if nav != oldValue { endSelection(keepOne: false); dragging = nil; rateTurn = 0; if nav == .nearby { findNearby() } else { forgetPosition() } }; reload() } }
+    /// Nearby's position, only while that list is open.
+    let locator = Locator()
+    /// Another of the iPhone's tabs is over the list, so Nearby neither looks nor holds a position.
+    var listHidden = false {
+        didSet {
+            guard nav == .nearby, listHidden != oldValue, !locked else { return }
+            if listHidden { forgetPosition(); requery() } else { findNearby() }
+        }
+    }
+    private var here: (lat: Double, lon: Double, accuracy: Double)?
+    /// How far away Nearby's items are, by `ItemSummary.key`.
+    @Tracked private(set) var distances: [String: Double] = [:]
     @Tracked var query = "" { didSet { requery() } }
     /// The open item. Opening one (a click, ↑↓, a save, Quick Access) ends a selection of several.
     @Tracked var selection: String? = nil {
@@ -786,6 +798,7 @@ final class AppModel: ObservableObject {
         icons.clear()
         accounts = []
         items = []
+        forgetPosition()
         allItems = []
         vaults = []
         watch = []
@@ -923,6 +936,9 @@ final class AppModel: ObservableObject {
         switch nav {
         case .kind(let k)? where !kinds.contains(where: { $0.name == k }): nav = .all; return
         case .tag(let t)? where !tagCounts.contains(where: { $0.name == t }): nav = .all; return
+        case .nearby? where !hasPlaces: nav = .all; return
+        // Unlocked again with it open.
+        case .nearby? where locator.state == .off: findNearby()
         default: break
         }
         requery()
@@ -942,6 +958,33 @@ final class AppModel: ObservableObject {
     @Tracked private(set) var allItems: [ItemSummary] = [] { didSet { allByKey = Dictionary(allItems.map { ($0.key, $0) }) { a, _ in a } } }
     @Tracked private var allByKey: [String: ItemSummary] = [:]
 
+    /// Whether an item has a location Nearby could find it by: without one, no list offers Nearby.
+    var hasPlaces: Bool { allItems.contains(where: \.placed) }
+
+    /// Look (again) for what's near this device, for the list that shows it.
+    func findNearby() {
+        guard !listHidden else { return }
+        locator.find { [weak self] state in
+            guard let self else { return }
+            here = if case .found(let lat, let lon, let accuracy) = state { (lat, lon, accuracy) } else { nil }
+            requery()
+        }
+        // Until it answers, what was near last time stays.
+        requery()
+    }
+
+    private func forgetPosition() {
+        locator.stop()
+        (here, distances) = (nil, [:])
+    }
+
+    private func nearbyItems() -> [ItemSummary] {
+        guard let here else { distances = [:]; return [] }
+        let near = core.nearby(lat: here.lat, lon: here.lon, accuracy: here.accuracy, query: query)
+        distances = Dictionary(near.map { ($0.item.key, $0.meters) }) { a, _ in a }
+        return near.map(\.item)
+    }
+
     /// Re-read the list alone, for the search typed: nothing else `reload` reads changes with it.
     func requery() {
         let live = { [self] in query.isEmpty ? allItems : core.items(account: nil, vault: nil, query: query, archived: false) }
@@ -951,11 +994,12 @@ final class AppModel: ObservableObject {
         case .archive: list = core.items(account: nil, vault: nil, query: query, archived: true)
         case .trash: list = core.trashedItems(query: query)
         case .favorites: list = live().filter(\.favorite)
+        case .nearby: list = nearbyItems()
         case .kind(let k): list = live().filter { $0.kind == k }
         case .tag(let t): list = live().filter { $0.tags.contains(t) }
         default: list = live()
         }
-        if UserDefaults.standard.bool(forKey: Prefs.sortRecent), nav != .trash { list.sort { $0.updated > $1.updated } }
+        if UserDefaults.standard.bool(forKey: Prefs.sortRecent), nav != .trash, nav != .nearby { list.sort { $0.updated > $1.updated } }
         items = list
         // Picked items the list no longer shows (deleted, moved, not matching the search) aren't acted on.
         if !picked.isEmpty {
@@ -1161,6 +1205,7 @@ final class AppModel: ObservableObject {
         switch nav ?? .all {
         case .all: return t("All items")
         case .favorites: return t("Favorites")
+        case .nearby: return t("Nearby")
         case .archive: return t("Archive")
         case .trash: return t("Recently Deleted")
         case .vault(let a, let v): return vault(account: a, id: v).map { vaultName($0.name) } ?? t("Vault")

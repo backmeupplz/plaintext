@@ -24,6 +24,7 @@
 # (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
+# With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
 # With REVEAL=1 it removes and moves revealed fields in the editor: the fields that take their places stay hidden.
 # With TEMPLATES=1 it makes an item template from a card and one from scratch, an item from it, then deletes the template.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
@@ -161,6 +162,7 @@ else
     notes=$(printf '# In the hall\nReset it with a **pin**, _slowly_, then type `admin#1*`.\n- [manual](https://router.example/m)\n- lights:\n  green, then blue\n\nOld code: a*b*c_d_e\n<b>not html</b>')
     pt add "Guest network" --kind wifi --field "Network name=Café; \"5G\"" --field 'Wireless password=p;a:s,s\w"' --field Security=WPA2 --notes "$notes" >/dev/null
   fi
+  [ "${NEARBY:-}" = 1 ] && pt add "Gym locker" --kind note --location "Alexanderplatz 1, Berlin (52.5219, 13.4132)" >/dev/null
   if [ "${SSH:-}" = 1 ]; then
     ssh-keygen -q -t ed25519 -N 'open sesame' -C laptop -f "$tmp/id"
     TEST_RUNNER_PT_SSH_KEY=$(cat "$tmp/id")
@@ -210,6 +212,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SSH:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSSHKeys
 [ "${REVEAL:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRevealStaysWithItsField
 [ "${TEMPLATES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testOwnTemplates
+[ "${NEARBY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNearby
 [ "${RELATED:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRelatedItemsAndItemLinks
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker
 if [ -n "${STORE_LANGS:-}" ]; then

@@ -46,6 +46,11 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Nearby, and *Use my current location* on an item (Location.swift); the Mac reads the second key. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Plaintext uses your location only when you ask: to show the items saved near you, or to save where you are on an item. Your server never sees it.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Plaintext uses your location only when you ask: to show the items saved near you, or to save where you are on an item. Your server never sees it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Plaintext connects to the server you or your family run on your network.</string>
 </dict>

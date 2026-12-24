@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
@@ -252,10 +253,12 @@ fun ItemsScreen() {
             }
         },
     ) { pad ->
-        PullToRefreshBox(isRefreshing = model.syncing, onRefresh = { model.syncAll(asked = true) }, modifier = Modifier.padding(pad).fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = model.syncing, onRefresh = { if (model.filter == Filter.Nearby) model.nearTurn++; model.syncAll(asked = true) }, modifier = Modifier.padding(pad).fillMaxSize()) {
             if (model.items.isEmpty()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                    if (model.query.isEmpty() && model.filter == Filter.All) {
+                    if (model.query.isEmpty() && model.filter == Filter.Nearby) {
+                        NearbyEmpty()
+                    } else if (model.query.isEmpty() && model.filter == Filter.All) {
                         EmptyState(Icons.Rounded.Key, t("Add your first login, or import from 1Password or Bitwarden.")) {
                             Column(Modifier.widthIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PrimaryButton(t("Add a login"), { model.newItem("login") })
@@ -275,7 +278,7 @@ fun ItemsScreen() {
                     }
                 }
             } else {
-                val favorites = if (model.filter == Filter.Favorites || model.filter == Filter.Trash || model.vault.sortRecent) emptyList() else model.items.filter { it.favorite }
+                val favorites = if (model.filter == Filter.Favorites || model.filter == Filter.Trash || model.filter == Filter.Nearby || model.vault.sortRecent) emptyList() else model.items.filter { it.favorite }
                 // By the flag, not `!in favorites`: that compares every item with every favorite (an ANR at 20,000 favorites).
                 val rest = if (favorites.isEmpty()) model.items else model.items.filter { !it.favorite }
                 // The item open beside the list on a wide window (under the editor, if one is open over it).
@@ -287,11 +290,13 @@ fun ItemsScreen() {
                         item { SectionTitle(t("All items")) }
                     }
                     items(rest, key = { it.ref.key }) { ListRow(it, open) }
+                    if (model.filter == Filter.Nearby) item { NearbyNote() }
                     if (model.filter == Filter.Trash) item { Text(TRASH_NOTE, color = P.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp)) }
                 }
             }
         }
     }
+    if (model.filter == Filter.Nearby) NearbyLook()
     if (picking) KindPicker(onDismiss = { picking = false }) { data -> picking = false; model.newItem(data) }
     if (targeting) {
         val refs = model.picked.toList()
@@ -358,6 +363,7 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
     val title = when (val f = model.filter) {
         Filter.All -> t("All items")
         Filter.Favorites -> t("Favorites")
+        Filter.Nearby -> t("Nearby")
         Filter.Archive -> t("Archive")
         Filter.Trash -> t("Recently Deleted")
         is Filter.Vault -> model.vault(f.account, f.id)?.name?.let(::vaultName) ?: t("Vault")
@@ -376,6 +382,7 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             fun pick(f: Filter) { model.choose(f); open = false }
             DropdownMenuItem({ Text(t("All items")) }, { pick(Filter.All) }, leadingIcon = { Icon(Icons.Rounded.Key, null) })
             DropdownMenuItem({ Text(t("Favorites")) }, { pick(Filter.Favorites) }, leadingIcon = { Icon(Icons.Rounded.Star, null) })
+            if (model.hasPlaces) DropdownMenuItem({ Text(t("Nearby")) }, { pick(Filter.Nearby) }, leadingIcon = { Icon(Icons.Rounded.NearMe, null) })
             var categories by remember { mutableStateOf(model.vault.categoriesOpen) }
             if (model.kinds.isNotEmpty()) DropdownMenuItem(
                 { Text(t("Categories")) }, { categories = !categories; model.vault.categoriesOpen = categories },
@@ -441,7 +448,7 @@ fun ItemRow(s: ItemSummary, selected: Boolean = false, checked: Boolean? = null,
     val model = LocalContext.current.model
     var menu by remember { mutableStateOf(false) }
     val multi = model.accounts.size > 1 || model.vaults.size > 1
-    val secondary = if (model.filter is Filter.Vault || !multi) s.subtitle else listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+    val secondary = if (model.filter == Filter.Nearby) listOfNotNull(model.distances[s.ref]?.let(::distanceText), s.subtitle.ifEmpty { null }).joinToString(" · ") else if (model.filter is Filter.Vault || !multi) s.subtitle else listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
     val trashed = s.trashed > 0uL
     // Each flag change sends both flags as they are now: one waits for the other, or it would undo it.
     val flagging = "flags/${s.ref.key}" in model.running

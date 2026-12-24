@@ -18,7 +18,8 @@ sealed class Editor
     [
         ("text", /* i18n */ "Text"), ("concealed", /* i18n */ "Hidden"), ("url", /* i18n */ "Website"), ("email", /* i18n */ "Email"),
         ("phone", /* i18n */ "Phone"), ("date", /* i18n */ "Date"), ("month_year", /* i18n */ "Month and year"),
-        ("otp", /* i18n */ "One-time code"), ("address", /* i18n */ "Address"), ("ssh_key", /* i18n */ "SSH key"),
+        ("otp", /* i18n */ "One-time code"), ("address", /* i18n */ "Address"),
+        ("location", /* i18n */ "Location"), ("ssh_key", /* i18n */ "SSH key"),
     ];
 
     public readonly ItemRef? Ref;
@@ -265,11 +266,12 @@ sealed class Editor
             {
                 var (sample, shown) = (Text.DateSample, Text.FieldValue(f));
                 // The box also says it changed when it's first filled in, which isn't an edit.
-                var box = Field(Text.FieldName(f.Label), shown, v => { if (v != shown) { shown = v; Set(Ffi.DateTyped(f.Kind, v.ReplaceLineEndings("\n"), sample)); } }, Ffi.DateHint(f.Kind, sample), mono: f.Kind == "card_number");
+                var box = Field(Text.FieldName(f.Label), shown, v => { if (v != shown) { shown = v; Set(Ffi.DateTyped(f.Kind, v.ReplaceLineEndings("\n"), sample)); } }, f.Kind == "location" ? L("Address or coordinates") : Ffi.DateHint(f.Kind, sample), mono: f.Kind == "card_number");
                 // Without it, a value of several lines (an import's) would be cut to its first.
                 if (f.Kind == "address" || f.Value.Contains('\n')) { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
                 boxes[(si, index)] = box;
                 editor = Spread(box, rename, remove);
+                if (f.Kind == "location") editor = Col(6, editor, Location.Tools(model, box));
             }
             col.Children.Add(editor);
         }

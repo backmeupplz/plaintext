@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Favorilere eklendi</string>
     <string name="t_ee418dc2aa84">Eklenme: {date}</string>
     <string name="t_d70f93df5e8f">Adres</string>
+    <string name="t_a81894723393">Adres veya koordinatlar</string>
     <string name="t_5318640882f2">1 saat sonra</string>
     <string name="t_47b44925778c">1 dakika sonra</string>
     <string name="t_d90b64b0be8e">10 dakika sonra</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Ajanlar</string>
     <string name="t_6da0aec4d8a4">Tüm öğeler</string>
     <string name="t_3ad0e3698278">İzin ver</string>
+    <string name="t_f5d35bd5b493">Bu cihazın ayarlarında Plaintext için konuma izin verin, ardından tekrar deneyin. “Yakında” listesi konumu yalnızca açıkken kullanır ve Plaintext onu hiçbir yere göndermez.</string>
     <string name="t_dbe5516e2e54">Bu oturuma Plaintext’in Gelen Kutusu’nda izin verin ya da geri çevirin.</string>
     <string name="t_4ad663e047b0">Onay sayfasına yeniden izin verilsin mi?</string>
     <string name="t_4b2f6996f61f">Plaintext’te zaten kayıtlı</string>
     <string name="t_25bdec56a4b8">Bu cihazın sunucudaki oturumunu da sonlandırır</string>
     <string name="t_bc1db2cc400b">Ayrıca {vaults} kasalarından da çıkar (her biri yeni bir anahtar alır)</string>
+    <string name="t_6b447040136c">Tek başına bir adres “Yakında” listesinde görünmez. Geçerli konumunuzu kullanın ya da koordinatları veya bir harita uygulamasından bağlantı yapıştırın.</string>
     <string name="t_735a770a53f3">Ajan, bir betik veya yapay zekâ asistanı için bir hesaptır.\n\nYalnızca ona verdiğiniz kasalara ulaşır ve daha fazlasına ihtiyaç duyduğunda burada size sorar.</string>
     <string name="t_35d6cfa3159e">Bir davet bir kez çalışır. Anahtar parmak izinizi taşır, böylece davet ettiğiniz kişi ve siz birbirinize karşı doğrulanmış olursunuz.</string>
     <string name="t_01a4c15c7633">Başka bir uygulama Plaintext’in üzerinde gösteriliyor, bu yüzden o dokunma yok sayıldı. O uygulamayı kapatın ya da üst katmanını devre dışı bırakın, ardından tekrar deneyin.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Eşzamanlanmayı bekleyen değişiklikler</string>
     <string name="t_b6f59f08fd6d">Karakterler</string>
     <string name="t_d52142ae3216">Sızdırılmış parolaları ve siteleri kontrol et</string>
+    <string name="t_b300d7079ddf">Bu cihazda konumun açık olduğunu kontrol edip tekrar deneyin.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">{n} öğe kontrol ediliyor…</item>
         <item quantity="other">{n} öğe kontrol ediliyor…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Dosya oraya kaydedilemedi. Başka bir yer deneyin.</string>
     <string name="t_a11052f25958">Bu güvenlik anahtarı kullanılamadı ({error}). Tekrar deneyin.</string>
     <string name="t_125a72c01a6e">Bu güvenlik anahtarı kullanılamadı: {error}</string>
+    <string name="t_5b4cb77feb1d">Nerede olduğunuz bulunamadı</string>
+    <string name="t_804fa41f49aa">Nerede olduğunuz bulunamadı. Bu cihazda konumun açık olduğunu kontrol edip tekrar deneyin.</string>
+    <string name="t_f39765c32064">Bu adres sorgulanamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="t_7a56d8ef67aa">Have I Been Pwned’a ulaşılamadı, bu yüzden veri sızıntısı kontrolü tamamlanmadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="t_92c1012b556f">Bu dosya okunamadı. Dosyayı açabildiğinizi kontrol edip tekrar deneyin.</string>
     <string name="t_d523ebbd1014">Ülke</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Sitesinin tüm alt alan adlarında doldurulur</string>
     <string name="t_354c3887f869">Yalnızca kendi alt alan adında doldurulur</string>
     <string name="t_df251b06eefd">Bul</string>
+    <string name="t_8670d8bf70a4">Nerede olduğunuz bulunuyor…</string>
     <string name="t_fed4c9053d8c">Anahtar parmak izi</string>
     <string name="t_bd76e4f3a38c">Önce Plaintext’te oturum açmayı tamamlayın.</string>
     <string name="t_7e568a90221d">Ad</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Bu şablondan oluşturulan öğelerin türü: {kind}.</string>
     <string name="t_550c10902847">Bu şablondan oluşturulan öğeler olduğu gibi kalır.</string>
     <string name="t_48ed1bb3eb9d">Kişilerin size gönderdiği öğeler ve ajanlarınızın istekleri burada görünür.</string>
+    <string name="t_8375b584a50a">Konumu size en fazla bir kilometre uzakta olan öğeler burada görünür.</string>
     <string name="t_2b9bbc858fe5">Alt ajanı da kopyalarıyla birlikte gider.</string>
     <string name="t_b08f6a6847b7">Anahtarı her yerde çalışmayı bırakır ve kopyaları silinir. Bu işlem geri alınamaz.</string>
     <string name="t_a7ed42eedd76">Anahtarı her yerde çalışmayı bırakır ve alt ajanı da kopyalarıyla birlikte gider. Bu işlem geri alınamaz; yeniden ihtiyacınız olursa yeni bir ajan oluşturun.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Başlıksız bağlantı</string>
     <string name="t_dfe60ca92e8c">Daha fazla yükle</string>
     <string name="t_33ce417454bf">Yükleniyor…</string>
+    <string name="t_d219c68101f5">Konum</string>
     <string name="t_9217b30d55ad">Şimdi kilitle</string>
     <string name="t_a798882f1c31">Kilitli</string>
     <string name="t_c535f170dc84">Kilitli hesaplar buna dahil değil: {names}. Dahil etmek için önce kilitlerini açın.</string>
     <string name="t_4e5a2893bdcc">Giriş bilgisi</string>
     <string name="t_9a11f6c8d302">Giriş Bilgileri</string>
+    <string name="t_c394e963c144">Tekrar ara</string>
     <string name="t_c83d0c201562">Sistem ayarlarında “Şifreler, geçiş anahtarları ve hesaplar” seçeneğini bulun ve orada Plaintext’i açın.</string>
+    <string name="t_6d7049b88568">Sorgula</string>
+    <string name="t_159664a5cb5f">Adresi sorgula…</string>
+    <string name="t_93066042b061">Bu adres sorgulansın mı?</string>
     <string name="t_595d824f5a07">Küçük harfler, rakamlar, noktalar, kısa çizgiler veya alt çizgiler. Kişiler kasalarını sizinle bu adla paylaşır.</string>
     <string name="t_2cacb9081128">Plaintext’in daha eski bir sürümüyle oluşturulduğu için ne gösterdiği bilinmiyor.</string>
     <string name="t_92379cbb8ecf">Posta</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Hesap sahibinin adı</string>
     <string name="t_eb06690a2cb5">Yalnızca adlar</string>
     <string name="t_1969ead53749">Uyruk</string>
+    <string name="t_f1536c351720">Yakında</string>
+    <string name="t_14fea51df360">Buraya en fazla bir kilometre uzaktayken bu öğe “Yakında” listesinde görünür.</string>
     <string name="t_a5b4702201b4">Ağ adı</string>
     <string name="t_dc570f2d19a6">Her kişinin ayrı oturum açtığı ağlara (WPA Enterprise) QR koduyla katılınamaz.</string>
     <string name="t_80c3052d33cc">Hiçbir zaman</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">Yeni {kind}</string>
     <string name="t_c864fd9d1b4b">Sonraki: {code}</string>
     <string name="t_078312c70926">2FA yok</string>
+    <string name="t_6deb6ed1502f">Bu cihazdaki hiçbir uygulama harita açmıyor.</string>
     <string name="t_a81299a42afd">Bu telefondaki hiçbir uygulama onay sayfasını açamıyor. Bir web tarayıcısı yükleyin, ardından tekrar deneyin.</string>
     <string name="t_35dc5f2223ff">Bu telefondaki hiçbir uygulama ödeme sayfasını açamıyor. Bir web tarayıcısı yükleyin, ardından tekrar deneyin.</string>
     <string name="t_d11542c5f7ce">Bu telefondaki hiçbir uygulama abonelik sayfasını açamıyor. Bir web tarayıcısı yükleyin, ardından tekrar deneyin.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">Hiçbir e-posta uygulaması açılmadı, bu yüzden adres ve ayrıntılar kopyalandı: bunları bir e-postaya yapıştırın.</string>
     <string name="t_cd0af6cfca75">Eşleşme yok</string>
     <string name="t_ca7d9e54b112">Geçiş anahtarı yok</string>
+    <string name="t_097d20b0fbac">Bu adres için bir yer bulunamadı.</string>
     <string name="t_50224ddd712e">Koltuk yok</string>
     <string name="t_0ebedf366f8e">Şu anda açık paylaşım bağlantısı yok. Oluşturmak için bir öğeyi açıp Paylaş’ı seçin.</string>
     <string name="t_7199f93c9cd9">Kasa yok</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Henüz burada bir şey yok. Oluşturucudan kopyaladıklarınız veya kullandıklarınız burada görünür.</string>
     <string name="t_e9d890d97357">{name} için henüz hiçbir şey kaydedilmedi. Başka bir giriş bilgisini doldurmak için arayın.</string>
     <string name="t_bf954793f22a">“{query}” ile eşleşen bir şey yok.</string>
+    <string name="t_b86f8010a9c9">Yakında bir şey yok</string>
     <string name="t_ab0ad98c7af0">Düzeltilecek bir şey yok. Harika.</string>
     <string name="t_a306424a5f2c">Hiçbir şey içe aktarılmadı.</string>
     <string name="t_e9da9deeb92d">Atılacak bir şey kalmamıştı</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Plaintext’i açıp yeniden oturum açın.</string>
     <string name="t_adc40633dcb5">Önce Plaintext’i açıp oturum açın.</string>
     <string name="t_ef1fb3944d85">Parolanızı her seferinde yazmak yerine Plaintext’i {name} ile açın. Bu, parolanızı saklamaz; anahtarlar bu telefonun güvenli donanımında kalır.</string>
+    <string name="t_134635e9a2a6">Ayarları aç</string>
+    <string name="t_5f02d7461126">Bir harita uygulamasında aç</string>
     <string name="t_dc6c9d5d4976">Bu sürümü aç</string>
     <string name="t_b0b3950a249e">{name} seçenekleri</string>
     <string name="t_26db1e94e3de">Ya da bir kurtarma kodu</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext bu tür parola ifadesi korumasını açamaz. Parola ifadesi olmayan bir kopya kaydedin, sonra onu içe aktarın.</string>
     <string name="t_003379f1f7f8">Plaintext bu özel anahtarı okuyamıyor.</string>
     <string name="t_290acb286f2f">Plaintext bu oturum açma isteğini okuyamıyor.</string>
+    <string name="t_a13836f466fd">Plaintext nerede olduğunuzu göremiyor</string>
+    <string name="t_220c1ee38289">Plaintext nerede olduğunuzu göremiyor. Bu cihazın ayarlarında Plaintext için konuma izin verin, ardından tekrar deneyin.</string>
     <string name="t_330ab93eb453">Plaintext bir geçiş anahtarı oluşturamadı.</string>
     <string name="t_69bdcbcc4570">Plaintext, bu hesap için hesap kasanıza bir giriş bilgisi kaydedemedi. Kendiniz ekleyebilirsiniz.</string>
     <string name="t_b6fea5edd489">Plaintext, bu hesap için hesap kasanıza bir giriş bilgisi kaydedemedi. Kiti her zamanki gibi kaydedin; giriş bilgisini daha sonra kendiniz ekleyebilirsiniz.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">Bu cihaz</string>
     <string name="t_c5afc2e76ee0">Bu cihaz hesabı ve kopyalarını unutur. Yeniden oturum açmak için acil durum kitinize ihtiyacınız olacak.</string>
     <string name="t_979e4a69b32d">Bu değişikliklerin tek kopyası bu cihazda, bu yüzden atıldıktan sonra kurtarılamazlar.</string>
+    <string name="t_87e710e89752">Bu cihaz nerede olduğunuzu yalnızca {distance} hata payıyla biliyor, bu yüzden bunlardan bazıları daha uzakta olabilir.</string>
     <string name="t_44423857843f">Bu cihaz gizli anahtar kopyasını kaybetti. Acil durum kitinizle yeniden oturum açın.</string>
     <string name="t_c315216a451b">Bu cihazın oturumu kapatıldı. Yeniden oturum açmak için parolanızı girin.</string>
     <string name="t_86f6aa06140d">Bu cihazdaki gizli anahtar kopyası bu hesaba ait değil: acil durum kitinizle yeniden oturum açın.</string>
     <string name="t_51e97723d3bc">Bu cihazda kayıtlı kopya okunamadı, bu yüzden sunucudaki kopyayla değiştirildi</string>
+    <string name="t_94077ec4aa16">Yazdığınız adres, bu cihazın adres hizmetine, genellikle Google’ınkine gider. Hizmet, öğe hakkında başka hiçbir şey öğrenmez.</string>
     <string name="t_62ec70e39d26">Bunun süresi {date} tarihinde doldu. Güncelleyin veya artık gerekmiyorsa arşivleyin.</string>
     <string name="t_e3bc6c52e238">Bunun süresi {date} tarihinde doluyor.</string>
     <string name="t_0bb512910b96">Bunun süresi doldu.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Kullan</string>
     <string name="t_2c46f1f27ed5">getplaintext.org’u kullan</string>
     <string name="t_377f415dafbf">Kullanım</string>
+    <string name="t_9aee0641931f">Geçerli konumumu kullan</string>
     <string name="t_acd409db861f">Güvenlik anahtarımı kullan</string>
     <string name="t_28cbb194a643">Parolayı kullan</string>
     <string name="t_bd005deb8efa">Görmeden kullan</string>

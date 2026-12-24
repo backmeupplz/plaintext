@@ -58,6 +58,7 @@
     <string name="t_b585c872b101">تمت الإضافة إلى المفضلة</string>
     <string name="t_ee418dc2aa84">أُضيف في {date}</string>
     <string name="t_d70f93df5e8f">العنوان</string>
+    <string name="t_a81894723393">العنوان أو الإحداثيات</string>
     <string name="t_5318640882f2">بعد ساعة واحدة</string>
     <string name="t_47b44925778c">بعد دقيقة واحدة</string>
     <string name="t_d90b64b0be8e">بعد 10 دقائق</string>
@@ -70,11 +71,13 @@
     <string name="t_64acf7e2a759">الوكلاء</string>
     <string name="t_6da0aec4d8a4">كل العناصر</string>
     <string name="t_3ad0e3698278">السماح</string>
+    <string name="t_f5d35bd5b493">اسمح بالموقع لـ Plaintext في إعدادات هذا الجهاز، ثم حاول مرة أخرى. لا تستخدمه قائمة «بالقرب منك» إلا وهي مفتوحة، ولا يرسله Plaintext إلى أي مكان.</string>
     <string name="t_dbe5516e2e54">اسمح بهذه الجلسة أو ارفضها في صندوق الوارد في Plaintext.</string>
     <string name="t_4ad663e047b0">هل تريد السماح بصفحة الموافقة مجددًا؟</string>
     <string name="t_4b2f6996f61f">محفوظ بالفعل في Plaintext</string>
     <string name="t_25bdec56a4b8">يُنهي أيضًا جلسة هذا الجهاز على الخادم</string>
     <string name="t_bc1db2cc400b">إزالته أيضًا من {vaults} (تحصل كل خزنة على مفتاح جديد)</string>
+    <string name="t_6b447040136c">العنوان وحده لا يظهر في «بالقرب منك». استخدم موقعك الحالي، أو ألصق إحداثيات أو رابطًا من تطبيق خرائط.</string>
     <string name="t_735a770a53f3">الوكيل حساب لبرنامج نصي أو لمساعد ذكاء اصطناعي.\n\nلا يصل إلا إلى الخزنات التي تمنحه إياها، ويطلب منك هنا حين يحتاج إلى المزيد.</string>
     <string name="t_35d6cfa3159e">تعمل الدعوة مرة واحدة. وهي تحمل بصمة مفتاحك، فيكون كل منك ومن تدعوه قد تحقّق من الآخر.</string>
     <string name="t_01a4c15c7633">يعرض تطبيق آخر محتوى فوق Plaintext، لذا تم تجاهل تلك النقرة. أغلقه أو أوقف عرضه فوق التطبيقات، ثم حاول مرة أخرى.</string>
@@ -130,6 +133,7 @@
     <string name="t_a21cac4fdd03">تغييرات في انتظار المزامنة</string>
     <string name="t_b6f59f08fd6d">أحرف</string>
     <string name="t_d52142ae3216">البحث عن كلمات المرور والمواقع المسرّبة</string>
+    <string name="t_b300d7079ddf">تأكّد من تشغيل الموقع على هذا الجهاز، ثم حاول مرة أخرى.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="few">جارٍ فحص {n} عناصر…</item>
         <item quantity="many">جارٍ فحص {n} عنصرًا…</item>
@@ -204,6 +208,9 @@
     <string name="t_b62b58aa9aa2">تعذّر حفظ الملف هناك. جرّب مكانًا آخر.</string>
     <string name="t_a11052f25958">تعذّر استخدام مفتاح الأمان هذا ({error}). حاول مرة أخرى.</string>
     <string name="t_125a72c01a6e">تعذّر استخدام مفتاح الأمان هذا: {error}</string>
+    <string name="t_5b4cb77feb1d">تعذّر العثور على مكانك</string>
+    <string name="t_804fa41f49aa">تعذّر العثور على مكانك. تأكّد من تشغيل الموقع على هذا الجهاز، ثم حاول مرة أخرى.</string>
+    <string name="t_f39765c32064">تعذّر البحث عن موقع هذا العنوان. تحقّق من اتصالك، ثم حاول مرة أخرى.</string>
     <string name="t_7a56d8ef67aa">تعذّر الوصول إلى Have I Been Pwned، فلم يكتمل فحص التسريبات. تحقّق من اتصالك وحاول مرة أخرى.</string>
     <string name="t_92c1012b556f">تعذّرت قراءة ذلك الملف. تأكّد من أنك تستطيع فتحه، ثم حاول مرة أخرى.</string>
     <string name="t_d523ebbd1014">البلد</string>
@@ -327,6 +334,7 @@
     <string name="t_a7784b5ad1b2">يملأ على كل النطاقات الفرعية لموقعه</string>
     <string name="t_354c3887f869">يملأ على نطاقه الفرعي فقط</string>
     <string name="t_df251b06eefd">بحث</string>
+    <string name="t_8670d8bf70a4">جارٍ العثور على مكانك…</string>
     <string name="t_fed4c9053d8c">بصمة المفتاح</string>
     <string name="t_bd76e4f3a38c">أكمل تسجيل الدخول إلى Plaintext أولًا.</string>
     <string name="t_7e568a90221d">الاسم الأول</string>
@@ -442,6 +450,7 @@
     <string name="t_bcb67d390f8c">العناصر المنشأة منه من النوع {kind}.</string>
     <string name="t_550c10902847">العناصر المنشأة منه تبقى كما هي.</string>
     <string name="t_48ed1bb3eb9d">تظهر هنا العناصر التي يرسلها إليك الآخرون وطلبات وكلائك.</string>
+    <string name="t_8375b584a50a">تظهر هنا العناصر التي يقع موقعها ضمن كيلومتر واحد منك.</string>
     <string name="t_2b9bbc858fe5">ويُزال وكيله الفرعي أيضًا مع نسخه.</string>
     <string name="t_b08f6a6847b7">سيتوقف مفتاحه عن العمل في كل مكان وتُحذف نسخه. لا يمكن التراجع عن ذلك.</string>
     <string name="t_a7ed42eedd76">سيتوقف مفتاحه عن العمل في كل مكان، ويُزال وكيله الفرعي أيضًا مع نسخه. لا يمكن التراجع عن ذلك؛ أنشئ وكيلًا جديدًا إن احتجت إلى وكيل مرة أخرى.</string>
@@ -506,12 +515,17 @@
     <string name="t_2be4a1bdf915">رابط بلا عنوان</string>
     <string name="t_dfe60ca92e8c">تحميل المزيد</string>
     <string name="t_33ce417454bf">جارٍ التحميل…</string>
+    <string name="t_d219c68101f5">الموقع</string>
     <string name="t_9217b30d55ad">القفل الآن</string>
     <string name="t_a798882f1c31">مقفل</string>
     <string name="t_c535f170dc84">الحسابات المقفلة غير مضمّنة فيه: {names}. افتح قفلها أولًا لتضمينها.</string>
     <string name="t_4e5a2893bdcc">بيانات تسجيل دخول</string>
     <string name="t_9a11f6c8d302">بيانات تسجيل الدخول</string>
+    <string name="t_c394e963c144">البحث مجددًا</string>
     <string name="t_c83d0c201562">ابحث عن «كلمات المرور ومفاتيح المرور والحسابات» في إعدادات النظام، وفعّل Plaintext هناك.</string>
+    <string name="t_6d7049b88568">بحث</string>
+    <string name="t_159664a5cb5f">البحث عن موقع العنوان…</string>
+    <string name="t_93066042b061">هل تريد البحث عن موقع هذا العنوان؟</string>
     <string name="t_595d824f5a07">أحرف لاتينية صغيرة وأرقام ونقاط وشرطات وشرطات سفلية. يشاركك الآخرون الخزنات بهذا الاسم.</string>
     <string name="t_2cacb9081128">أنشأه إصدار أقدم من Plaintext، لذا فإن ما يعرضه غير معروف.</string>
     <string name="t_92379cbb8ecf">بريد</string>
@@ -580,6 +594,8 @@
     <string name="t_3ffc260813f0">اسم صاحب الحساب</string>
     <string name="t_eb06690a2cb5">الأسماء فقط</string>
     <string name="t_1969ead53749">الجنسية</string>
+    <string name="t_f1536c351720">بالقرب منك</string>
+    <string name="t_14fea51df360">تعرض قائمة «بالقرب منك» هذا العنصر عندما تكون ضمن كيلومتر واحد من هنا.</string>
     <string name="t_a5b4702201b4">اسم الشبكة</string>
     <string name="t_dc570f2d19a6">لا يمكن الانضمام برمز QR إلى الشبكات التي يسجّل فيها كل شخص دخوله بنفسه (WPA Enterprise).</string>
     <string name="t_80c3052d33cc">أبدًا</string>
@@ -597,6 +613,7 @@
     <string name="t_33b6b7f7b3e5">عنصر جديد: {kind}</string>
     <string name="t_c864fd9d1b4b">التالي: {code}</string>
     <string name="t_078312c70926">بلا مصادقة ثنائية</string>
+    <string name="t_6deb6ed1502f">لا يوجد تطبيق على هذا الجهاز يفتح الخرائط.</string>
     <string name="t_a81299a42afd">لا يوجد تطبيق على هذا الهاتف يستطيع فتح صفحة الموافقة. ثبّت متصفح ويب، ثم حاول مرة أخرى.</string>
     <string name="t_35dc5f2223ff">لا يوجد تطبيق على هذا الهاتف يستطيع فتح صفحة الدفع. ثبّت متصفح ويب، ثم حاول مرة أخرى.</string>
     <string name="t_d11542c5f7ce">لا يوجد تطبيق على هذا الهاتف يستطيع فتح صفحة الاشتراك. ثبّت متصفح ويب، ثم حاول مرة أخرى.</string>
@@ -608,6 +625,7 @@
     <string name="t_982419b33724">لم يُفتح أي تطبيق بريد، لذا نُسخ العنوان والتفاصيل: ألصقها في رسالة بريد إلكتروني.</string>
     <string name="t_cd0af6cfca75">لا نتائج مطابقة</string>
     <string name="t_ca7d9e54b112">بلا مفتاح مرور</string>
+    <string name="t_097d20b0fbac">لم يُعثر على مكان لهذا العنوان.</string>
     <string name="t_50224ddd712e">بلا مقعد</string>
     <string name="t_0ebedf366f8e">لا توجد روابط مشاركة مفتوحة الآن. لإنشاء رابط، افتح عنصرًا واختر «مشاركة».</string>
     <string name="t_7199f93c9cd9">لا خزنات</string>
@@ -629,6 +647,7 @@
     <string name="t_efcfdc0b84bd">لا شيء هنا بعد. يظهر هنا ما تنسخه أو تستخدمه من المولّد.</string>
     <string name="t_e9d890d97357">لا شيء محفوظ لـ {name} بعد. ابحث لملء بيانات تسجيل دخول أخرى.</string>
     <string name="t_bf954793f22a">لا شيء يطابق «{query}».</string>
+    <string name="t_b86f8010a9c9">لا شيء بالقرب منك</string>
     <string name="t_ab0ad98c7af0">لا شيء يحتاج إلى إصلاح. رائع.</string>
     <string name="t_a306424a5f2c">لم يُستورد أي شيء.</string>
     <string name="t_e9da9deeb92d">لم يتبقَّ شيء لتجاهله</string>
@@ -660,6 +679,8 @@
     <string name="t_f7efa82ae57c">افتح Plaintext وسجّل الدخول مجددًا.</string>
     <string name="t_adc40633dcb5">افتح Plaintext وسجّل الدخول أولًا.</string>
     <string name="t_ef1fb3944d85">افتح Plaintext باستخدام {name} بدلًا من كتابة كلمة مرورك في كل مرة. لا يحفظ هذا كلمة مرورك؛ تبقى المفاتيح في العتاد الآمن لهذا الهاتف.</string>
+    <string name="t_134635e9a2a6">فتح الإعدادات</string>
+    <string name="t_5f02d7461126">الفتح في تطبيق خرائط</string>
     <string name="t_dc6c9d5d4976">فتح هذه النسخة</string>
     <string name="t_b0b3950a249e">خيارات {name}</string>
     <string name="t_26db1e94e3de">أو رمز استرداد</string>
@@ -717,6 +738,8 @@
     <string name="t_754e72fbecc3">لا يستطيع Plaintext فتح هذا النوع من الحماية بعبارة مرور. احفظ نسخة من دون عبارة مرور، ثم استوردها.</string>
     <string name="t_003379f1f7f8">لا يستطيع Plaintext قراءة هذا المفتاح الخاص.</string>
     <string name="t_290acb286f2f">لا يستطيع Plaintext قراءة طلب تسجيل الدخول هذا.</string>
+    <string name="t_a13836f466fd">لا يستطيع Plaintext رؤية مكانك</string>
+    <string name="t_220c1ee38289">لا يستطيع Plaintext رؤية مكانك. اسمح بالموقع لـ Plaintext في إعدادات هذا الجهاز، ثم حاول مرة أخرى.</string>
     <string name="t_330ab93eb453">تعذّر على Plaintext إنشاء مفتاح مرور.</string>
     <string name="t_69bdcbcc4570">تعذّر على Plaintext حفظ بيانات تسجيل الدخول لهذا الحساب في خزنة الحساب. يمكنك إضافتها بنفسك.</string>
     <string name="t_b6fea5edd489">تعذّر على Plaintext حفظ بيانات تسجيل دخول لهذا الحساب في خزنة الحساب. احفظ المجموعة كالمعتاد؛ ويمكنك إضافة بيانات تسجيل الدخول بنفسك لاحقًا.</string>
@@ -1119,10 +1142,12 @@
     <string name="t_fa5a6dd9d249">هذا الجهاز</string>
     <string name="t_c5afc2e76ee0">سينسى هذا الجهاز الحساب ونُسخه. ستحتاج إلى مجموعة الطوارئ لتسجيل الدخول مجددًا.</string>
     <string name="t_979e4a69b32d">يحمل هذا الجهاز النسخة الوحيدة من هذه التغييرات، لذا لا يمكن استعادتها بعد تجاهلها.</string>
+    <string name="t_87e710e89752">لا يعرف هذا الجهاز مكانك إلا بهامش خطأ قدره {distance}، لذا قد يكون بعض هذه العناصر أبعد.</string>
     <string name="t_44423857843f">فقد هذا الجهاز نسخته من المفتاح السري. سجّل الدخول مجددًا بمجموعة الطوارئ.</string>
     <string name="t_c315216a451b">سُجّل خروج هذا الجهاز. أدخل كلمة مرورك لتسجيل الدخول مجددًا.</string>
     <string name="t_86f6aa06140d">نسخة المفتاح السري على هذا الجهاز لا تخص هذا الحساب: سجّل الدخول مجددًا بمجموعة الطوارئ.</string>
     <string name="t_51e97723d3bc">تعذّرت قراءة النسخة المحفوظة على هذا الجهاز، لذا استُبدلت بنسخة الخادم</string>
+    <string name="t_94077ec4aa16">تتلقى خدمة العناوين في هذا الجهاز، وهي عادةً خدمة Google، العنوان الذي كتبته. ولا تعرف أي شيء آخر عن العنصر.</string>
     <string name="t_62ec70e39d26">انتهت صلاحية هذا العنصر في {date}. حدّثه، أو انقله إلى الأرشيف إن لم تعد بحاجة إليه.</string>
     <string name="t_e3bc6c52e238">تنتهي صلاحية هذا العنصر في {date}.</string>
     <string name="t_0bb512910b96">انتهت صلاحية هذا.</string>
@@ -1248,6 +1273,7 @@
     <string name="t_1d4d43cc6f3a">استخدام</string>
     <string name="t_2c46f1f27ed5">استخدام getplaintext.org</string>
     <string name="t_377f415dafbf">استخدامه</string>
+    <string name="t_9aee0641931f">استخدام موقعي الحالي</string>
     <string name="t_acd409db861f">استخدام مفتاح الأمان الخاص بي</string>
     <string name="t_28cbb194a643">استخدام كلمة المرور</string>
     <string name="t_bd005deb8efa">الاستخدام دون رؤية</string>

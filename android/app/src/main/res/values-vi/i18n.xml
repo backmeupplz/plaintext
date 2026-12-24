@@ -53,6 +53,7 @@
     <string name="t_b585c872b101">Đã thêm vào mục ưa thích</string>
     <string name="t_ee418dc2aa84">Đã thêm {date}</string>
     <string name="t_d70f93df5e8f">Địa chỉ</string>
+    <string name="t_a81894723393">Địa chỉ hoặc tọa độ</string>
     <string name="t_5318640882f2">Sau 1 giờ</string>
     <string name="t_47b44925778c">Sau 1 phút</string>
     <string name="t_d90b64b0be8e">Sau 10 phút</string>
@@ -65,11 +66,13 @@
     <string name="t_64acf7e2a759">Tác nhân</string>
     <string name="t_6da0aec4d8a4">Tất cả mục</string>
     <string name="t_3ad0e3698278">Cho phép</string>
+    <string name="t_f5d35bd5b493">Hãy cho phép vị trí cho Plaintext trong phần cài đặt của thiết bị này, rồi thử lại. “Ở gần bạn” chỉ dùng vị trí khi đang mở, và Plaintext không gửi vị trí đi đâu cả.</string>
     <string name="t_dbe5516e2e54">Hãy cho phép hoặc từ chối phiên này trong Hộp thư đến của Plaintext.</string>
     <string name="t_4ad663e047b0">Cho phép lại trang phê duyệt?</string>
     <string name="t_4b2f6996f61f">Đã được lưu trong Plaintext</string>
     <string name="t_25bdec56a4b8">Đồng thời kết thúc phiên của thiết bị này trên máy chủ</string>
     <string name="t_bc1db2cc400b">Đồng thời gỡ họ khỏi {vaults} (mỗi kho sẽ nhận khóa mới)</string>
+    <string name="t_6b447040136c">Chỉ có địa chỉ thì mục không hiện trong “Ở gần bạn”. Hãy dùng vị trí hiện tại của bạn, hoặc dán tọa độ hay liên kết từ một ứng dụng bản đồ.</string>
     <string name="t_735a770a53f3">Tác nhân là một tài khoản cho script hoặc trợ lý AI.\n\nTác nhân chỉ truy cập được các kho bạn cấp, và sẽ hỏi bạn ở đây khi cần thêm.</string>
     <string name="t_35d6cfa3159e">Mỗi lời mời chỉ dùng được một lần. Lời mời mang dấu vân tay khóa của bạn, nên bạn và người được mời sẽ được xác minh với nhau.</string>
     <string name="t_01a4c15c7633">Một ứng dụng khác đang hiển thị đè lên Plaintext, nên lần nhấn đó đã bị bỏ qua. Hãy đóng ứng dụng đó hoặc tắt lớp phủ của nó, rồi thử lại.</string>
@@ -125,6 +128,7 @@
     <string name="t_a21cac4fdd03">Thay đổi đang chờ đồng bộ</string>
     <string name="t_b6f59f08fd6d">Ký tự</string>
     <string name="t_d52142ae3216">Kiểm tra mật khẩu và trang web bị lộ</string>
+    <string name="t_b300d7079ddf">Hãy kiểm tra xem vị trí đã được bật trên thiết bị này chưa, rồi thử lại.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="other">Đang kiểm tra {n} mục…</item>
     </plurals>
@@ -189,6 +193,9 @@
     <string name="t_b62b58aa9aa2">Không lưu được tệp vào đó. Hãy thử chỗ khác.</string>
     <string name="t_a11052f25958">Không dùng được khóa bảo mật này ({error}). Hãy thử lại.</string>
     <string name="t_125a72c01a6e">Không dùng được khóa bảo mật này: {error}</string>
+    <string name="t_5b4cb77feb1d">Không tìm được bạn đang ở đâu</string>
+    <string name="t_804fa41f49aa">Không tìm được bạn đang ở đâu. Hãy kiểm tra xem vị trí đã được bật trên thiết bị này chưa, rồi thử lại.</string>
+    <string name="t_f39765c32064">Không thể tra cứu địa chỉ đó. Hãy kiểm tra kết nối, rồi thử lại.</string>
     <string name="t_7a56d8ef67aa">Không kết nối được Have I Been Pwned, nên việc kiểm tra rò rỉ dữ liệu chưa xong. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="t_92c1012b556f">Không đọc được tệp đó. Hãy kiểm tra xem bạn có mở được tệp không, rồi thử lại.</string>
     <string name="t_d523ebbd1014">Quốc gia</string>
@@ -302,6 +309,7 @@
     <string name="t_a7784b5ad1b2">Điền trên mọi tên miền phụ của trang web</string>
     <string name="t_354c3887f869">Chỉ điền trên tên miền phụ của mục</string>
     <string name="t_df251b06eefd">Tìm</string>
+    <string name="t_8670d8bf70a4">Đang tìm xem bạn ở đâu…</string>
     <string name="t_fed4c9053d8c">Dấu vân tay khóa</string>
     <string name="t_bd76e4f3a38c">Hãy hoàn tất đăng nhập vào Plaintext trước.</string>
     <string name="t_7e568a90221d">Tên</string>
@@ -412,6 +420,7 @@
     <string name="t_bcb67d390f8c">Các mục tạo từ mẫu thuộc loại {kind}.</string>
     <string name="t_550c10902847">Các mục tạo từ mẫu vẫn giữ nguyên.</string>
     <string name="t_48ed1bb3eb9d">Các mục người khác gửi cho bạn và yêu cầu từ tác nhân của bạn sẽ hiện ở đây.</string>
+    <string name="t_8375b584a50a">Các mục có vị trí cách bạn không quá một kilômét sẽ hiện ở đây.</string>
     <string name="t_2b9bbc858fe5">Tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con.</string>
     <string name="t_b08f6a6847b7">Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi và các bản sao của nó sẽ bị xóa. Không thể hoàn tác việc này.</string>
     <string name="t_a7ed42eedd76">Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi, và tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con. Không thể hoàn tác việc này; hãy tạo tác nhân mới nếu bạn cần lại.</string>
@@ -466,12 +475,17 @@
     <string name="t_2be4a1bdf915">Liên kết không có tiêu đề</string>
     <string name="t_dfe60ca92e8c">Tải thêm</string>
     <string name="t_33ce417454bf">Đang tải…</string>
+    <string name="t_d219c68101f5">Vị trí</string>
     <string name="t_9217b30d55ad">Khóa ngay</string>
     <string name="t_a798882f1c31">Đã khóa</string>
     <string name="t_c535f170dc84">Tệp không gồm các tài khoản đang khóa: {names}. Hãy mở khóa các tài khoản đó trước để đưa vào.</string>
     <string name="t_4e5a2893bdcc">Thông tin đăng nhập</string>
     <string name="t_9a11f6c8d302">Thông tin đăng nhập</string>
+    <string name="t_c394e963c144">Tìm lại</string>
     <string name="t_c83d0c201562">Hãy tìm Mật khẩu, khóa truy cập và tài khoản trong phần cài đặt hệ thống, rồi bật Plaintext ở đó.</string>
+    <string name="t_6d7049b88568">Tra cứu</string>
+    <string name="t_159664a5cb5f">Tra cứu địa chỉ…</string>
+    <string name="t_93066042b061">Tra cứu địa chỉ này?</string>
     <string name="t_595d824f5a07">Chữ thường, chữ số, dấu chấm, gạch ngang hoặc gạch dưới. Mọi người chia sẻ kho với bạn qua tên này.</string>
     <string name="t_2cacb9081128">Được tạo bằng phiên bản Plaintext cũ hơn nên không rõ liên kết hiển thị những gì.</string>
     <string name="t_92379cbb8ecf">Thư</string>
@@ -520,6 +534,8 @@
     <string name="t_3ffc260813f0">Tên chủ tài khoản</string>
     <string name="t_eb06690a2cb5">Chỉ tên</string>
     <string name="t_1969ead53749">Quốc tịch</string>
+    <string name="t_f1536c351720">Ở gần bạn</string>
+    <string name="t_14fea51df360">Danh sách “Ở gần bạn” hiện mục này khi bạn cách nơi này không quá một kilômét.</string>
     <string name="t_a5b4702201b4">Tên mạng</string>
     <string name="t_dc570f2d19a6">Không thể dùng mã QR để kết nối các mạng mà mỗi người phải tự đăng nhập (WPA Enterprise).</string>
     <string name="t_80c3052d33cc">Không bao giờ</string>
@@ -537,6 +553,7 @@
     <string name="t_33b6b7f7b3e5">{kind} mới</string>
     <string name="t_c864fd9d1b4b">Tiếp theo: {code}</string>
     <string name="t_078312c70926">Chưa có 2FA</string>
+    <string name="t_6deb6ed1502f">Không có ứng dụng nào trên thiết bị này mở được bản đồ.</string>
     <string name="t_a81299a42afd">Không có ứng dụng nào trên điện thoại này mở được trang phê duyệt. Hãy cài đặt một trình duyệt web, rồi thử lại.</string>
     <string name="t_35dc5f2223ff">Không có ứng dụng nào trên điện thoại này mở được trang thanh toán. Hãy cài đặt một trình duyệt web, rồi thử lại.</string>
     <string name="t_d11542c5f7ce">Không có ứng dụng nào trên điện thoại này mở được trang gói đăng ký. Hãy cài đặt một trình duyệt web, rồi thử lại.</string>
@@ -548,6 +565,7 @@
     <string name="t_982419b33724">Không có ứng dụng thư nào mở ra, nên địa chỉ và thông tin chi tiết đã được sao chép: hãy dán vào email.</string>
     <string name="t_cd0af6cfca75">Không có kết quả khớp</string>
     <string name="t_ca7d9e54b112">Chưa có khóa truy cập</string>
+    <string name="t_097d20b0fbac">Không tìm thấy nơi nào cho địa chỉ đó.</string>
     <string name="t_50224ddd712e">Không có chỗ</string>
     <string name="t_0ebedf366f8e">Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.</string>
     <string name="t_7199f93c9cd9">Không có kho</string>
@@ -569,6 +587,7 @@
     <string name="t_efcfdc0b84bd">Chưa có gì ở đây. Những gì bạn sao chép hoặc dùng từ trình tạo sẽ hiện ở đây.</string>
     <string name="t_e9d890d97357">Chưa có gì được lưu cho {name}. Hãy tìm để điền một thông tin đăng nhập khác.</string>
     <string name="t_bf954793f22a">Không có gì khớp với “{query}”.</string>
+    <string name="t_b86f8010a9c9">Không có gì ở gần</string>
     <string name="t_ab0ad98c7af0">Không có gì cần sửa. Tuyệt vời.</string>
     <string name="t_a306424a5f2c">Chưa có gì được nhập.</string>
     <string name="t_e9da9deeb92d">Không còn gì để bỏ</string>
@@ -600,6 +619,8 @@
     <string name="t_f7efa82ae57c">Hãy mở Plaintext và đăng nhập lại.</string>
     <string name="t_adc40633dcb5">Hãy mở Plaintext và đăng nhập trước.</string>
     <string name="t_ef1fb3944d85">Mở Plaintext bằng {name} thay vì nhập mật khẩu mỗi lần. Tính năng này không lưu mật khẩu của bạn; các khóa nằm trong phần cứng bảo mật của điện thoại này.</string>
+    <string name="t_134635e9a2a6">Mở phần cài đặt</string>
+    <string name="t_5f02d7461126">Mở trong ứng dụng bản đồ</string>
     <string name="t_dc6c9d5d4976">Mở phiên bản này</string>
     <string name="t_b0b3950a249e">Tùy chọn cho {name}</string>
     <string name="t_26db1e94e3de">Hoặc mã khôi phục</string>
@@ -652,6 +673,8 @@
     <string name="t_754e72fbecc3">Plaintext không mở được kiểu bảo vệ bằng cụm mật khẩu này. Hãy lưu một bản sao không có cụm mật khẩu, rồi nhập bản sao đó.</string>
     <string name="t_003379f1f7f8">Plaintext không đọc được khóa riêng tư này.</string>
     <string name="t_290acb286f2f">Plaintext không đọc được yêu cầu đăng nhập này.</string>
+    <string name="t_a13836f466fd">Plaintext không thể thấy bạn đang ở đâu</string>
+    <string name="t_220c1ee38289">Plaintext không thể thấy bạn đang ở đâu. Hãy cho phép vị trí cho Plaintext trong phần cài đặt của thiết bị này, rồi thử lại.</string>
     <string name="t_330ab93eb453">Plaintext không tạo được khóa truy cập.</string>
     <string name="t_69bdcbcc4570">Plaintext không lưu được thông tin đăng nhập cho tài khoản này vào kho tài khoản. Bạn có thể tự thêm.</string>
     <string name="t_b6fea5edd489">Plaintext không lưu được thông tin đăng nhập của tài khoản này vào kho tài khoản. Hãy lưu bộ khẩn cấp như bình thường; bạn có thể tự thêm thông tin đăng nhập sau.</string>
@@ -1004,10 +1027,12 @@
     <string name="t_fa5a6dd9d249">Thiết bị này</string>
     <string name="t_c5afc2e76ee0">Thiết bị này sẽ quên tài khoản và các bản sao của nó. Bạn sẽ cần bộ khẩn cấp để đăng nhập lại.</string>
     <string name="t_979e4a69b32d">Thiết bị này giữ bản sao duy nhất của các thay đổi, nên một khi đã bỏ thì không thể khôi phục.</string>
+    <string name="t_87e710e89752">Thiết bị này chỉ biết vị trí của bạn với sai số {distance}, nên một số mục này có thể ở xa hơn.</string>
     <string name="t_44423857843f">Thiết bị này đã mất bản sao khóa bí mật. Hãy đăng nhập lại bằng bộ khẩn cấp.</string>
     <string name="t_c315216a451b">Thiết bị này đã bị đăng xuất. Hãy nhập mật khẩu để đăng nhập lại.</string>
     <string name="t_86f6aa06140d">Bản sao khóa bí mật trên thiết bị này không thuộc về tài khoản này: hãy đăng nhập lại bằng bộ khẩn cấp.</string>
     <string name="t_51e97723d3bc">Không đọc được bản sao đã lưu trên thiết bị này, nên đã thay bằng bản của máy chủ</string>
+    <string name="t_94077ec4aa16">Dịch vụ địa chỉ của thiết bị này, thường là của Google, sẽ nhận địa chỉ bạn đã nhập. Dịch vụ đó không biết gì khác về mục này.</string>
     <string name="t_62ec70e39d26">Mục này đã hết hạn vào {date}. Hãy cập nhật, hoặc lưu trữ nếu bạn không cần nữa.</string>
     <string name="t_e3bc6c52e238">Mục này hết hạn vào {date}.</string>
     <string name="t_0bb512910b96">Đã hết hạn.</string>
@@ -1113,6 +1138,7 @@
     <string name="t_1d4d43cc6f3a">Dùng</string>
     <string name="t_2c46f1f27ed5">Dùng getplaintext.org</string>
     <string name="t_377f415dafbf">Cách dùng</string>
+    <string name="t_9aee0641931f">Dùng vị trí hiện tại của tôi</string>
     <string name="t_acd409db861f">Dùng khóa bảo mật của tôi</string>
     <string name="t_28cbb194a643">Dùng mật khẩu</string>
     <string name="t_bd005deb8efa">Dùng mà không xem</string>

@@ -53,6 +53,7 @@
     <string name="t_b585c872b101">즐겨찾기에 추가됨</string>
     <string name="t_ee418dc2aa84">{date}에 추가됨</string>
     <string name="t_d70f93df5e8f">주소</string>
+    <string name="t_a81894723393">주소 또는 좌표</string>
     <string name="t_5318640882f2">1시간 후</string>
     <string name="t_47b44925778c">1분 후</string>
     <string name="t_d90b64b0be8e">10분 후</string>
@@ -65,11 +66,13 @@
     <string name="t_64acf7e2a759">에이전트</string>
     <string name="t_6da0aec4d8a4">모든 항목</string>
     <string name="t_3ad0e3698278">허용</string>
+    <string name="t_f5d35bd5b493">이 기기의 설정에서 Plaintext에 위치를 허용한 다음 다시 시도하세요. 주변은 열려 있는 동안에만 위치를 사용하고, Plaintext는 위치를 어디에도 보내지 않아요.</string>
     <string name="t_dbe5516e2e54">Plaintext 수신함에서 이 세션을 허용하거나 거절하세요.</string>
     <string name="t_4ad663e047b0">승인 페이지를 다시 허용할까요?</string>
     <string name="t_4b2f6996f61f">Plaintext에 이미 저장됨</string>
     <string name="t_25bdec56a4b8">서버에서 이 기기의 세션도 끝내요</string>
     <string name="t_bc1db2cc400b">{vaults}에서도 제거(각 보관함에 새 키 적용)</string>
+    <string name="t_6b447040136c">주소만으로는 주변에 표시되지 않아요. 현재 위치를 사용하거나, 좌표 또는 지도 앱의 링크를 붙여넣으세요.</string>
     <string name="t_735a770a53f3">에이전트는 스크립트나 AI 어시스턴트용 계정이에요.\n\n내가 허용한 보관함에만 접근할 수 있고, 더 필요하면 여기서 요청해요.</string>
     <string name="t_35d6cfa3159e">초대는 한 번만 사용할 수 있어요. 초대에 내 키 핑거프린트가 담겨 있어서 초대받은 사람과 내가 서로 확인된 상태가 돼요.</string>
     <string name="t_01a4c15c7633">다른 앱이 Plaintext 위에 표시되고 있어서 방금 탭이 무시되었어요. 그 앱을 닫거나 오버레이를 끈 다음 다시 시도하세요.</string>
@@ -125,6 +128,7 @@
     <string name="t_a21cac4fdd03">동기화 대기 중인 변경 사항</string>
     <string name="t_b6f59f08fd6d">문자</string>
     <string name="t_d52142ae3216">유출된 비밀번호와 사이트 확인</string>
+    <string name="t_b300d7079ddf">이 기기에서 위치가 켜져 있는지 확인한 다음 다시 시도하세요.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="other">항목 {n}개 확인 중…</item>
     </plurals>
@@ -189,6 +193,9 @@
     <string name="t_b62b58aa9aa2">그곳에 파일을 저장하지 못했어요. 다른 곳에 저장해 보세요.</string>
     <string name="t_a11052f25958">이 보안 키를 사용하지 못했어요({error}). 다시 시도하세요.</string>
     <string name="t_125a72c01a6e">이 보안 키를 사용하지 못했어요: {error}</string>
+    <string name="t_5b4cb77feb1d">현재 위치를 찾지 못했어요</string>
+    <string name="t_804fa41f49aa">현재 위치를 찾지 못했어요. 이 기기에서 위치가 켜져 있는지 확인한 다음 다시 시도하세요.</string>
+    <string name="t_f39765c32064">그 주소를 조회하지 못했어요. 연결을 확인한 다음 다시 시도하세요.</string>
     <string name="t_7a56d8ef67aa">Have I Been Pwned에 연결하지 못해서 유출 확인을 마치지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="t_92c1012b556f">그 파일을 읽지 못했어요. 파일이 열리는지 확인한 다음 다시 시도하세요.</string>
     <string name="t_d523ebbd1014">국가</string>
@@ -302,6 +309,7 @@
     <string name="t_a7784b5ad1b2">사이트의 모든 하위 도메인에서 채움</string>
     <string name="t_354c3887f869">해당 하위 도메인에서만 채움</string>
     <string name="t_df251b06eefd">찾기</string>
+    <string name="t_8670d8bf70a4">현재 위치를 찾는 중…</string>
     <string name="t_fed4c9053d8c">핑거프린트</string>
     <string name="t_bd76e4f3a38c">먼저 Plaintext에 로그인을 마치세요.</string>
     <string name="t_7e568a90221d">이름</string>
@@ -412,6 +420,7 @@
     <string name="t_bcb67d390f8c">이 템플릿으로 만든 항목의 종류는 {kind}예요.</string>
     <string name="t_550c10902847">이 템플릿으로 만든 항목은 그대로 남아요.</string>
     <string name="t_48ed1bb3eb9d">다른 사람이 보낸 항목과 내 에이전트의 요청이 여기에 표시돼요.</string>
+    <string name="t_8375b584a50a">현재 위치에서 1킬로미터 안에 있는 항목이 여기에 표시돼요.</string>
     <string name="t_2b9bbc858fe5">하위 에이전트도 사본과 함께 사라져요.</string>
     <string name="t_b08f6a6847b7">키가 모든 곳에서 작동하지 않게 되고 사본이 삭제돼요. 되돌릴 수 없어요.</string>
     <string name="t_a7ed42eedd76">키가 모든 곳에서 작동하지 않게 되고, 하위 에이전트도 사본과 함께 사라져요. 되돌릴 수 없으니, 다시 필요하면 새 에이전트를 만드세요.</string>
@@ -466,12 +475,17 @@
     <string name="t_2be4a1bdf915">제목 없는 링크</string>
     <string name="t_dfe60ca92e8c">더 불러오기</string>
     <string name="t_33ce417454bf">불러오는 중…</string>
+    <string name="t_d219c68101f5">위치</string>
     <string name="t_9217b30d55ad">지금 잠그기</string>
     <string name="t_a798882f1c31">잠김</string>
     <string name="t_c535f170dc84">잠긴 계정은 포함되지 않았어요: {names}. 포함하려면 먼저 잠금 해제하세요.</string>
     <string name="t_4e5a2893bdcc">로그인 정보</string>
     <string name="t_9a11f6c8d302">로그인 정보</string>
+    <string name="t_c394e963c144">다시 찾기</string>
     <string name="t_c83d0c201562">시스템 설정에서 “비밀번호, 패스키, 계정”을 찾아 Plaintext를 켜세요.</string>
+    <string name="t_6d7049b88568">조회</string>
+    <string name="t_159664a5cb5f">주소 조회…</string>
+    <string name="t_93066042b061">이 주소를 조회할까요?</string>
     <string name="t_595d824f5a07">영문 소문자, 숫자, 마침표, 하이픈, 밑줄을 쓸 수 있어요. 다른 사람들이 이 이름으로 보관함을 공유해요.</string>
     <string name="t_2cacb9081128">이전 버전의 Plaintext에서 만들어서 무엇을 표시하는지 알 수 없어요.</string>
     <string name="t_92379cbb8ecf">메일</string>
@@ -520,6 +534,8 @@
     <string name="t_3ffc260813f0">예금주</string>
     <string name="t_eb06690a2cb5">이름만</string>
     <string name="t_1969ead53749">국적</string>
+    <string name="t_f1536c351720">주변</string>
+    <string name="t_14fea51df360">여기에서 1킬로미터 안에 있으면 이 항목이 주변에 표시돼요.</string>
     <string name="t_a5b4702201b4">네트워크 이름</string>
     <string name="t_dc570f2d19a6">사람마다 따로 로그인하는 네트워크(WPA Enterprise)는 QR 코드로 연결할 수 없어요.</string>
     <string name="t_80c3052d33cc">만료 없음</string>
@@ -537,6 +553,7 @@
     <string name="t_33b6b7f7b3e5">새 {kind}</string>
     <string name="t_c864fd9d1b4b">다음: {code}</string>
     <string name="t_078312c70926">2FA 없음</string>
+    <string name="t_6deb6ed1502f">이 기기에는 지도를 여는 앱이 없어요.</string>
     <string name="t_a81299a42afd">이 휴대폰에는 승인 페이지를 열 수 있는 앱이 없어요. 웹 브라우저를 설치한 다음 다시 시도하세요.</string>
     <string name="t_35dc5f2223ff">이 휴대폰에는 결제 페이지를 열 수 있는 앱이 없어요. 웹 브라우저를 설치한 다음 다시 시도하세요.</string>
     <string name="t_d11542c5f7ce">이 휴대폰에는 구독 페이지를 열 수 있는 앱이 없어요. 웹 브라우저를 설치한 다음 다시 시도하세요.</string>
@@ -548,6 +565,7 @@
     <string name="t_982419b33724">메일 앱이 열리지 않아서 주소와 내용을 복사했어요. 이메일에 붙여넣으세요.</string>
     <string name="t_cd0af6cfca75">일치하는 항목 없음</string>
     <string name="t_ca7d9e54b112">패스키 없음</string>
+    <string name="t_097d20b0fbac">그 주소에 해당하는 장소를 찾지 못했어요.</string>
     <string name="t_50224ddd712e">좌석 없음</string>
     <string name="t_0ebedf366f8e">지금 열 수 있는 공유 링크가 없어요. 링크를 만들려면 항목을 열고 공유를 선택하세요.</string>
     <string name="t_7199f93c9cd9">보관함 없음</string>
@@ -569,6 +587,7 @@
     <string name="t_efcfdc0b84bd">아직 아무것도 없어요. 생성기에서 복사하거나 사용한 항목이 여기에 표시돼요.</string>
     <string name="t_e9d890d97357">{name}용으로 저장된 항목이 아직 없어요. 검색해서 다른 로그인 정보를 채우세요.</string>
     <string name="t_bf954793f22a">“{query}”와(과) 일치하는 항목이 없어요.</string>
+    <string name="t_b86f8010a9c9">주변에 아무것도 없어요</string>
     <string name="t_ab0ad98c7af0">고칠 것이 없어요. 좋아요.</string>
     <string name="t_a306424a5f2c">가져온 항목이 없어요.</string>
     <string name="t_e9da9deeb92d">폐기할 변경 사항이 없었어요</string>
@@ -600,6 +619,8 @@
     <string name="t_f7efa82ae57c">Plaintext를 열고 다시 로그인하세요.</string>
     <string name="t_adc40633dcb5">먼저 Plaintext를 열고 로그인하세요.</string>
     <string name="t_ef1fb3944d85">매번 비밀번호를 입력하는 대신 {name} 인식으로 Plaintext를 여세요. 비밀번호는 저장되지 않으며, 키는 이 휴대폰의 보안 하드웨어에 남아 있어요.</string>
+    <string name="t_134635e9a2a6">설정 열기</string>
+    <string name="t_5f02d7461126">지도 앱에서 열기</string>
     <string name="t_dc6c9d5d4976">이 버전 열기</string>
     <string name="t_b0b3950a249e">{name} 옵션</string>
     <string name="t_26db1e94e3de">또는 복구 코드</string>
@@ -652,6 +673,8 @@
     <string name="t_754e72fbecc3">Plaintext는 이런 종류의 암호 문구 보호를 열 수 없어요. 암호 문구가 없는 사본을 저장한 다음 그 사본을 가져오세요.</string>
     <string name="t_003379f1f7f8">Plaintext가 이 개인 키를 읽을 수 없어요.</string>
     <string name="t_290acb286f2f">Plaintext가 이 로그인 요청을 읽을 수 없어요.</string>
+    <string name="t_a13836f466fd">Plaintext가 현재 위치를 볼 수 없어요</string>
+    <string name="t_220c1ee38289">Plaintext가 현재 위치를 볼 수 없어요. 이 기기의 설정에서 Plaintext에 위치를 허용한 다음 다시 시도하세요.</string>
     <string name="t_330ab93eb453">Plaintext가 패스키를 만들지 못했어요.</string>
     <string name="t_69bdcbcc4570">Plaintext가 이 계정의 로그인 정보를 계정 보관함에 저장하지 못했어요. 직접 추가할 수 있어요.</string>
     <string name="t_b6fea5edd489">Plaintext가 이 계정의 로그인 정보를 계정 보관함에 저장하지 못했어요. 키트는 평소처럼 저장하세요. 로그인 정보는 나중에 직접 추가할 수 있어요.</string>
@@ -1004,10 +1027,12 @@
     <string name="t_fa5a6dd9d249">이 기기</string>
     <string name="t_c5afc2e76ee0">이 기기에서 계정과 그 사본이 지워져요. 다시 로그인하려면 비상 키트가 필요해요.</string>
     <string name="t_979e4a69b32d">이 변경 사항은 이 기기에만 있어서 버리면 복구할 수 없어요.</string>
+    <string name="t_87e710e89752">이 기기가 아는 현재 위치는 오차가 {distance}까지 날 수 있어서, 일부 항목은 더 멀리 있을 수 있어요.</string>
     <string name="t_44423857843f">이 기기에 저장된 비밀 키 사본이 사라졌어요. 비상 키트로 다시 로그인하세요.</string>
     <string name="t_c315216a451b">이 기기가 로그아웃되었어요. 다시 로그인하려면 비밀번호를 입력하세요.</string>
     <string name="t_86f6aa06140d">이 기기에 있는 비밀 키 사본이 이 계정의 것이 아니에요. 비상 키트로 다시 로그인하세요.</string>
     <string name="t_51e97723d3bc">이 기기에 저장된 사본을 읽지 못해서 서버의 사본으로 바꿨어요</string>
+    <string name="t_94077ec4aa16">이 기기의 주소 서비스(보통 Google의 서비스)가 입력한 주소를 받아요. 항목에 대해 그 밖의 것은 알 수 없어요.</string>
     <string name="t_62ec70e39d26">{date}에 만료되었어요. 업데이트하거나, 더 이상 필요 없으면 아카이브하세요.</string>
     <string name="t_e3bc6c52e238">{date}에 만료돼요.</string>
     <string name="t_0bb512910b96">만료되었어요.</string>
@@ -1113,6 +1138,7 @@
     <string name="t_1d4d43cc6f3a">사용</string>
     <string name="t_2c46f1f27ed5">getplaintext.org 사용</string>
     <string name="t_377f415dafbf">사용 방법</string>
+    <string name="t_9aee0641931f">현재 위치 사용</string>
     <string name="t_acd409db861f">내 보안 키 사용</string>
     <string name="t_28cbb194a643">비밀번호 사용</string>
     <string name="t_bd005deb8efa">보지 않고 사용</string>

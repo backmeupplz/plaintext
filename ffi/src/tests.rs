@@ -4001,3 +4001,37 @@ fn own_templates() {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// *Nearby* (DESIGN "Locations and Nearby"): what's saved at a place shows there and not elsewhere.
+#[test]
+fn nearby_shows_what_is_there() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (app, dir) = app();
+    let a = app.signup(url, "alice".into(), "pw".into(), None).unwrap().account.id;
+    let home = app.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let add = |title: &str, location: &str| {
+        let mut it = item_template("note".into());
+        it.title = title.into();
+        it.sections = vec![SectionData { title: String::new(), fields: vec![FieldData { label: "Location".into(), kind: "location".into(), value: location.into(), extra_json: String::new() }] }];
+        app.put_item(a.clone(), home.clone(), None, it).unwrap()
+    };
+    let locker = add("Locker", &location_moved("Gym".into(), 52.5219, 13.4132));
+    let office = add("Office", "geo:52.5265,13.4132");
+    let shop = add("Shop", "Main St 5, Berlin");
+    let near = |lat, lon, off, q: &str| app.nearby(lat, lon, off, q.into()).into_iter().map(|n| (n.item.title, n.meters.round() as u32)).collect::<Vec<_>>();
+    assert_eq!(near(52.5219, 13.4132, 5.0, ""), [("Locker".to_string(), 0), ("Office".into(), 511)]);
+    assert_eq!(near(52.5219, 13.4132, 5.0, "off"), [("Office".to_string(), 511)]);
+    assert!(near(48.1, 11.5, 5.0, "").is_empty() && near(48.1, 11.5, 1e9, "").is_empty());
+    // An editor's save made the map's address coordinates; an address alone can't be found.
+    let value = |id: &str| app.item(a.clone(), home.clone(), id.into()).unwrap().sections[0].fields[0].value.clone();
+    assert_eq!((value(&locker).as_str(), value(&office).as_str(), value(&shop).as_str()), ("Gym (52.52190, 13.41320)", "52.52650, 13.41320", "Main St 5, Berlin"));
+    let placed = |id: &str| app.items(None, None, String::new(), false).into_iter().find(|i| i.id == id).unwrap().placed;
+    assert!(placed(&locker) && placed(&office) && !placed(&shop));
+    // Neither from Archive nor from Recently Deleted.
+    app.set_flags(a.clone(), home.clone(), locker, false, true).unwrap();
+    app.trash_item(a.clone(), home.clone(), office).unwrap();
+    assert!(near(52.5219, 13.4132, 5.0, "").is_empty());
+    assert_eq!(location_parts("Gym (52.5219, 13.4132)".into()), LocationParts { address: "Gym".into(), lat: Some(52.5219), lon: Some(13.4132) });
+    assert_eq!(location_link("Gym".into(), "osm".into()).unwrap(), "https://www.openstreetmap.org/search?query=Gym");
+    let _ = std::fs::remove_dir_all(dir);
+}

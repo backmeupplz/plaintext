@@ -237,7 +237,7 @@ fun wholeSelection(old: TextFieldValue, new: TextFieldValue) =
 fun accountLabel(server: String, username: String) = "$username@${server.substringAfter("://")}"
 
 /** Dates in the app's language, which below Android 13 isn't the process's default locale. */
-private fun appLocale(): java.util.Locale = L10n.res?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
+fun appLocale(): java.util.Locale = L10n.res?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
 fun dateText(ms: Long): String = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, appLocale()).format(java.util.Date(ms))
 /** How the system's region writes 22 November 2033 as a short date, which tells the core the format of its dates
  *  ([uniffi.plaintext_ffi.dateShown], [uniffi.plaintext_ffi.dateTyped]). Not the app's language, which from Android 13 on is every locale the

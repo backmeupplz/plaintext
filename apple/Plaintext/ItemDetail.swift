@@ -786,6 +786,7 @@ struct FieldRow: View {
     private var revealed: Bool { revealedFor == [owner, value] }
 
     private var secret: Bool { ["concealed", "ssh_key", "card_number"].contains(kind) }
+    private var map: URL? { kind == "location" ? locationLink(value: value, maps: "apple").flatMap { URL(string: $0) } : nil }
     private var mono: Bool { !prose && (secret || ["otp", "card_number"].contains(kind)) }
     /// Isolated (FSI…PDI), so a value with no letters at its edges, like the password `123!`, keeps its order in
     /// Arabic (UI.md "Right-to-left"); a value in Arabic still reads right to left. Copy takes `value` itself.
@@ -802,6 +803,12 @@ struct FieldRow: View {
                         NotesText(notes: value, selectable: false)
                     } else if kind == "url" {
                         Text(shown).foregroundStyle(Palette.accent).accessibilityLabel(Text(verbatim: value))
+                    } else if let map {
+                        // Says who gets the place before it goes there.
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(shown).accessibilityLabel(Text(verbatim: value))
+                            Button { openURL(map) } label: { Label("Open in Apple Maps", systemImage: "map").font(.callout) }
+                        }
                     } else {
                         Text(shown).accessibilityLabel(Text(verbatim: value))
                     }

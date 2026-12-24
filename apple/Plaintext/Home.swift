@@ -188,6 +188,9 @@ struct PhoneHome: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(PhoneTab.settings)
         }
+        .onAppear { model.listHidden = tab != .items }
+        .onChanged(of: tab) { _, now in model.listHidden = now != .items }
+        .onDisappear { model.listHidden = false }
     }
 }
 
@@ -200,6 +203,7 @@ struct VaultMenu: View {
             Picker("Show", selection: model.binding(\.nav)) {
                 Label("All items", systemImage: "square.stack").tag(Nav?.some(.all))
                 Label("Favorites", systemImage: "star").tag(Nav?.some(.favorites))
+                if model.hasPlaces { Label("Nearby", systemImage: "location").tag(Nav?.some(.nearby)) }
             }
             if !model.kinds.isEmpty {
                 Menu {
@@ -535,6 +539,8 @@ struct Sidebar: View {
             Section {
                 Label("All items", systemImage: "square.stack").tag(Nav.all)
                 Label("Favorites", systemImage: "star").tag(Nav.favorites)
+                // What's near this device, once an item has a location with coordinates.
+                if model.hasPlaces { Label("Nearby", systemImage: "location").tag(Nav.nearby) }
                 // A row per kind the vaults hold, counting what's outside Archive.
                 if !model.kinds.isEmpty {
                     DisclosureGroup(isExpanded: $categoriesOpen) {
@@ -661,6 +667,8 @@ struct ItemList: View {
             Section(favorites.isEmpty ? "" : t("All items")) { ForEach(rest, id: \.key) { row($0) } }
             if model.nav == .trash {
                 Section {} footer: { Text(EmptyItems.trashNote) }
+            } else if model.nav == .nearby {
+                Section {} footer: { NearbyNote(locator: model.locator) }
             }
         }
         .listStyle(.insetGrouped)
@@ -695,7 +703,21 @@ struct ItemList: View {
             }
         }
         .modifier(PhoneSearch(enabled: !split, query: model.binding(\.query)))
-        .refreshable { await model.syncAll(quiet: false) }
+        // Back in the app, perhaps somewhere else, or with the permission given in Settings. On a Mac the system's own
+        // question brings the app back too, so not while it's asking.
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if model.nav == .nearby && !model.locked { model.findNearby() }
+        }
+        #else
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if model.nav == .nearby && !model.locked && model.locator.state != .finding { model.findNearby() }
+        }
+        #endif
+        .refreshable {
+            if model.nav == .nearby { model.findNearby() }
+            await model.syncAll(quiet: false)
+        }
         .navigationTitle(split ? model.navTitle : "")
         .modifier(ListToolbar(importing: $importing))
         .onChanged(of: model.focusSearch) { _, f in
@@ -767,6 +789,8 @@ struct ItemList: View {
                     ForEach(rest, id: \.key) { macRow($0) }
                     if model.nav == .trash {
                         Text(EmptyItems.trashNote).font(.footnote).foregroundStyle(Palette.muted).padding(.horizontal, 18).padding(.vertical, 12)
+                    } else if model.nav == .nearby {
+                        NearbyNote(locator: model.locator).font(.footnote).foregroundStyle(Palette.muted).padding(.horizontal, 18).padding(.vertical, 12)
                     }
                 }
                 .padding(.bottom, 8)
@@ -1096,6 +1120,9 @@ struct ItemRow: View, Equatable {
     }
 
     private var secondary: String {
+        if model.nav == .nearby, let m = model.distances[item.key] {
+            return [distanceText(m), item.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
         if case .vault = model.nav ?? .all { return item.subtitle }
         let multi = model.accounts.count > 1 || model.vaults.count > 1
         guard multi else { return item.subtitle }
@@ -1114,11 +1141,15 @@ struct EmptyItems: View {
     #endif
 
     var body: some View {
-        #if os(macOS)
-        desktop
-        #else
-        phone
-        #endif
+        if model.nav == .nearby && model.query.isEmpty {
+            NearbyEmpty(locator: model.locator)
+        } else {
+            #if os(macOS)
+            desktop
+            #else
+            phone
+            #endif
+        }
     }
 
     #if os(macOS)

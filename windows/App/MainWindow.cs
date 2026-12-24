@@ -78,6 +78,7 @@ sealed class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter op) { op.PreferredMinimumWidth = 360; op.PreferredMinimumHeight = 480; }
 
         Model = new Model(DataDir, Native.DeviceName, new Dpapi(), new WindowsHello(() => Hwnd, on => Model!.External = on), new WinClipboard());
+        Model.Locate = () => Location.Find(Model);
 
         root.Children.Add(host);
         root.Children.Add(progress);

@@ -3,6 +3,7 @@
 
 use crate::editor::{self, kind_icon, kind_name};
 use crate::l10n::{lookup, t, tf};
+use crate::location::Fix;
 use crate::model::{Filter, ItemRef, Model, Page, account_label, date_text, day_text};
 use crate::sharing::vault_name;
 use crate::ui::{self, boxed_list, hbox, label, vbox};
@@ -111,6 +112,17 @@ pub fn home(model: &Rc<Model>) -> Home {
     list_box.append(&setup.root);
     list_box.append(&watch.root);
     list_box.append(&list);
+    // Under Nearby's items: how rough the position is, when that's why something farther away is listed, and another look.
+    let near_note = vbox(6);
+    near_note.set_margin_top(12);
+    near_note.set_margin_bottom(12);
+    near_note.set_margin_start(12);
+    near_note.set_margin_end(12);
+    let near_rough = label("", &["muted", "caption"]);
+    near_note.append(&near_rough);
+    let near_again = look_again(model, false);
+    near_note.append(&near_again);
+    list_box.append(&near_note);
     list_sw.set_child(Some(&list_box));
     list_sw.set_vexpand(true);
     let empty = adw::StatusPage::new();
@@ -122,7 +134,11 @@ pub fn home(model: &Rc<Model>) -> Home {
     import.set_action_name(Some("win.import"));
     empty_actions.append(&first);
     empty_actions.append(&import);
-    empty.set_child(Some(&empty_actions));
+    let empty_box = vbox(0);
+    empty_box.append(&empty_actions);
+    let empty_again = look_again(model, true);
+    empty_box.append(&empty_again);
+    empty.set_child(Some(&empty_box));
     empty.set_vexpand(true);
     // A search that found nothing, while list and item are one page at a time (beside the list, the item pane says it).
     let nomatch = nomatch_page(model);
@@ -335,9 +351,10 @@ pub fn home(model: &Rc<Model>) -> Home {
             let categories = m.settings.borrow().categories_open;
             // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
             let sig = format!(
-                "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{unread}|{watch}",
+                "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{unread}|{watch}|{}",
                 accounts.iter().map(|a| (&a.id, &a.server, &a.username)).collect::<Vec<_>>(),
-                vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>()
+                vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>(),
+                m.has_places.get()
             );
             let toggled = m.categories_toggled.take();
             let focused = sidebar_list.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&sidebar_list));
@@ -383,6 +400,10 @@ pub fn home(model: &Rc<Model>) -> Home {
                 fs.push(Nav::Items(Filter::All));
                 sidebar_list.append(&row("starred-symbolic", t("Favorites"), None));
                 fs.push(Nav::Items(Filter::Favorites));
+                if m.has_places.get() {
+                    sidebar_list.append(&row("mark-location-symbolic", t("Nearby"), None));
+                    fs.push(Nav::Items(Filter::Nearby));
+                }
                 if !kinds.is_empty() {
                     let r = row("view-app-grid-symbolic", t("Categories"), None);
                     if let Some(h) = r.child().and_downcast::<gtk::Box>() {
@@ -497,7 +518,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             busy.sort();
             // Nothing selected, the pane may name the search.
             let q = if sel.is_none() { m.query.borrow().clone() } else { String::new() };
-            let key = format!("{sel:?}|{picked:?}|{}|{fine}|{:?}|{busy:?}|{q}", m.version.get(), m.open_version.borrow());
+            let key = format!("{sel:?}|{picked:?}|{}|{fine}|{:?}|{busy:?}|{q}|{:?}", m.version.get(), m.open_version.borrow(), sel.is_none().then(|| m.near.borrow().finding));
             if *shown.borrow() == key {
                 return;
             }
@@ -534,8 +555,12 @@ pub fn home(model: &Rc<Model>) -> Home {
                     } else if none {
                         // The list's empty state, while the search keeps the keyboard (it spans both panes otherwise).
                         let f = m.filter.borrow().clone();
-                        let (head, d) = empty_text(&f);
-                        let p = status("dialog-password-symbolic", head, d);
+                        let fix = m.near.borrow().finding;
+                        let (head, d) = empty_text(&f, fix);
+                        let p = status(empty_icon(&f), head, d);
+                        if f == Filter::Nearby && fix != Fix::Looking {
+                            p.set_child(Some(&look_again(&m, true)));
+                        }
                         if matches!(f, Filter::All | Filter::Vault(..)) {
                             let actions = hbox(10);
                             actions.set_halign(gtk::Align::Center);
@@ -560,6 +585,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     let fill_list = {
         let (m, list, refs, list_stack, empty, list_title, filling, watch, add_import) = (model.clone(), list.clone(), refs.clone(), list_stack.clone(), empty.clone(), list_title.clone(), filling.clone(), watch.clone(), add_import.clone());
         let (empty_actions, nomatch, span_title, setup, span_setup, content_w) = (empty_actions.clone(), nomatch.clone(), span_title.clone(), setup.clone(), span_setup.clone(), content.downgrade());
+        let (empty_again, near_note, near_rough, near_again) = (empty_again.clone(), near_note.clone(), near_rough.clone(), near_again.clone());
         let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
         let (syncing, limit, more) = (syncing.clone(), limit.clone(), more.clone());
@@ -720,6 +746,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             let (title, sub) = match &filter {
                 Filter::All => (t("All items").to_string(), String::new()),
                 Filter::Favorites => (t("Favorites").into(), String::new()),
+                Filter::Nearby => (t("Nearby").into(), String::new()),
                 Filter::Archive => (t("Archive").into(), String::new()),
                 Filter::Trash => (t("Recently Deleted").into(), t("Deleted items stay here for 30 days").into()),
                 Filter::Watchtower => (t("Watchtower").into(), String::new()),
@@ -746,13 +773,21 @@ pub fn home(model: &Rc<Model>) -> Home {
             let typing = search_w.upgrade().is_some_and(|s| s.is_mapped() && s.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&s)));
             let span = items.is_empty() && !searching && filter != Filter::Watchtower && !typing;
             if span {
-                empty.set_icon_name(Some("dialog-password-symbolic"));
-                let (t, d) = empty_text(&filter);
+                empty.set_icon_name(Some(empty_icon(&filter)));
+                let (t, d) = empty_text(&filter, m.near.borrow().finding);
                 empty.set_title(t);
                 empty.set_description(Some(d));
                 empty_actions.set_visible(matches!(filter, Filter::All | Filter::Vault(..)));
+                empty_again.set_visible(filter == Filter::Nearby && m.near.borrow().finding != Fix::Looking);
                 span_title.set_title(&title);
                 span_title.set_subtitle(&sub);
+            }
+            near_note.set_visible(filter == Filter::Nearby && !items.is_empty());
+            if filter == Filter::Nearby {
+                let near = m.near.borrow();
+                let rough = near.here.map(|p| p.accuracy).filter(|a| *a > 1000.0);
+                ui::set_note(&near_rough, rough.map(|a| tf("This device knows where you are only to within {distance}, so some of these may be farther away.", &[("distance", &crate::location::distance_text(a))])).as_deref());
+                near_again.set_sensitive(near.finding != Fix::Looking);
             }
             // Behind a page, the page stays.
             if let Some(c) = content_w.upgrade().filter(|_| !behind) {
@@ -794,6 +829,12 @@ pub fn home(model: &Rc<Model>) -> Home {
         Rc::new(move |p: Option<Page>| {
             let (Some(content), Some(page_host), Some(outer)) = (content.upgrade(), page_host.upgrade(), outer_w.upgrade()) else { return };
             m.page.set(p);
+            // Nearby knows where this computer is only while it's what the window shows.
+            if p.is_some() {
+                m.forget_position();
+            } else {
+                m.look_nearby();
+            }
             // A page's keys are its own: typing there doesn't search the items behind it.
             if let (Some(s), Some(b)) = (search_w.upgrade(), bin_w.upgrade()) {
                 s.set_key_capture_widget(if p.is_some() { None } else { Some(&b) });
@@ -929,7 +970,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             if *m.filter.borrow() == f && !was_page {
                 return;
             }
-            let watchtower = f == Filter::Watchtower;
+            let (watchtower, nearby) = (f == Filter::Watchtower, f == Filter::Nearby);
             *m.filter.borrow_mut() = f;
             *m.selected.borrow_mut() = None;
             if outer.is_collapsed() {
@@ -939,6 +980,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.reload();
             if watchtower {
                 m.breaches_wanted();
+            }
+            if nearby {
+                m.look_nearby();
             }
         });
     }
@@ -1574,13 +1618,32 @@ fn tag_menu(model: &Rc<Model>, list: &gtk::ListBox, row: &gtk::ListBoxRow, tag: 
 }
 
 /// An empty list's title and what to do about it.
-fn empty_text(filter: &Filter) -> (&'static str, &'static str) {
+fn empty_text(filter: &Filter, fix: Fix) -> (&'static str, &'static str) {
     match filter {
+        Filter::Nearby => match fix {
+            Fix::Looking => (t("Finding where you are…"), ""),
+            Fix::Denied => (t("Plaintext can’t see where you are"), t("Allow location for Plaintext in this device’s settings, then try again. Nearby uses it only while it’s open, and Plaintext sends it nowhere.")),
+            Fix::Failed => (t("Couldn’t find where you are"), t("Check that location is turned on for this device, then try again.")),
+            Fix::Found => (t("Nothing nearby"), t("Items with a location within a kilometer of you show here.")),
+        },
         Filter::Favorites => (t("No favorites yet"), t("Star an item to keep it here.")),
         Filter::Archive => (t("Nothing archived"), t("Archived items stay out of the way, but they're still here and in search.")),
         Filter::Trash => (t("Nothing deleted"), t("Deleted items stay here for 30 days.")),
         _ => (t("No items yet"), t("Add your first login, or import from 1Password or Bitwarden.")),
     }
+}
+
+fn empty_icon(filter: &Filter) -> &'static str {
+    if *filter == Filter::Nearby { "mark-location-symbolic" } else { "dialog-password-symbolic" }
+}
+
+/// Nearby's *Look again*.
+fn look_again(model: &Rc<Model>, pill: bool) -> gtk::Button {
+    let b = if pill { ui::pill(t("Look again"), false) } else { ui::button(t("Look again"), &[]) };
+    b.set_halign(gtk::Align::Center);
+    let m = Rc::downgrade(model);
+    b.connect_clicked(move |_| m.upgrade().into_iter().for_each(|m| m.look_nearby()));
+    b
 }
 
 /// A search that found nothing: says so, and offers a new item with the search as its title.
@@ -1793,6 +1856,9 @@ fn row_subtitle(model: &Model, s: &ItemSummary) -> String {
         tf("Deleted {date}", &[("date", &date_text(s.trashed))])
     } else if multi && *model.filter.borrow() == Filter::All && s.subtitle.is_empty() {
         vault_name(&s.vault_name).to_string()
+    } else if let Some(meters) = model.near.borrow().meters.get(&ItemRef::of(s).key()) {
+        let far = crate::location::distance_text(*meters);
+        if s.subtitle.is_empty() { far } else { format!("{far} · {}", s.subtitle) }
     } else {
         s.subtitle.clone()
     }
@@ -2113,6 +2179,7 @@ pub fn fields(model: &Rc<Model>, d: &ItemData, body: &gtk::Box) {
             g.append(&match f.kind.as_str() {
                 "otp" => ui::totp_row(model, &f.value, l),
                 "url" => ui::url_row(model, l, &f.value),
+                "location" => ui::location_row(model, l, &f.value),
                 k => ui::field_row(model, l, &plaintext_ffi::date_shown(f.kind.clone(), f.value.clone(), crate::model::date_sample()), ui::concealed(k), ui::concealed(k) || k == "card_number", true),
             });
         }

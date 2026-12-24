@@ -57,7 +57,8 @@ val fieldKinds get() = listOf(
     Triple("text", "Text", t("Text")), Triple("concealed", "Hidden", t("Hidden")), Triple("url", "Website", t("Website")),
     Triple("email", "Email", t("Email")), Triple("phone", "Phone", t("Phone")), Triple("date", "Date", t("Date")),
     Triple("month_year", "Month and year", t("Month and year")), Triple("otp", "One-time code", t("One-time code")),
-    Triple("address", "Address", t("Address")), Triple("ssh_key", "SSH key", t("SSH key")),
+    Triple("address", "Address", t("Address")), Triple("location", "Location", t("Location")),
+    Triple("ssh_key", "SSH key", t("SSH key")),
 )
 
 /** A field's name as it shows: a built-in one, stored in English, in the app's language. */
@@ -321,6 +322,10 @@ private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, m
                         SshKeyTools(f.value, scope, making, onMaking) { was, key -> onKey(fi, was, key) }
                     }
                     concealed(f.kind) || f.kind == "otp" -> SecretField(f, options) { set(f.copy(value = it)) }
+                    f.kind == "location" -> Column {
+                        Field(fieldName(f.label, t("Location")), f.value, { set(f.copy(value = it)) }, trailing = options, placeholder = t("Address or coordinates"))
+                        LocationTools(f.value) { set(f.copy(value = it)) }
+                    }
                     f.kind == "date" || f.kind == "month_year" -> DateField(f, options) { set(f.copy(value = it)) }
                     else -> Field(
                         fieldName(f.label), f.value, { set(f.copy(value = it)) },

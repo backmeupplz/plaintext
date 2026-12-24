@@ -145,6 +145,7 @@ sealed class ItemDetail
                 {
                     "otp" => TotpRow(f.Value, f.Label.Length == 0 ? L("One-time code") : Lookup(f.Label)),
                     "url" => UrlRow(f.Value, f.Label.Length == 0 ? L("Website") : Lookup(f.Label)),
+                    "location" => LocationRow(f.Value, Text.FieldName(f.Label, "Location")),
                     _ => FieldRow(Text.FieldName(f.Label), Text.FieldValue(f), Text.Concealed(f.Kind), Text.Concealed(f.Kind) || f.Kind == "card_number"),
                 });
             }
@@ -511,6 +512,15 @@ sealed class ItemDetail
             Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.CopyValue(url, label, sensitive: false)),
             Icon(Symbol.Globe, Lf("Open {name}", ("name", label)), () => _ = OpenUrl(url)));
         return Clickable(row, () => _ = OpenUrl(url));
+    }
+
+    /// <summary>A location: its text to copy, and a button that says which map gets it before it goes there. Windows has
+    /// no maps app of its own any more, so that's OpenStreetMap in the browser.</summary>
+    UIElement LocationRow(string value, string label)
+    {
+        var row = FieldRow(label, value, secret: false, mono: false);
+        if (Ffi.LocationLink(value, "osm") is not { } link) return row;
+        return Col(0, row, Secondary(L("Open on OpenStreetMap"), () => _ = OpenUrl(link)).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(12, 0, 0, 8); }));
     }
 
     public static async Task OpenUrl(string url)

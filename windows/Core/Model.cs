@@ -54,6 +54,8 @@ internal abstract record Filter
 {
     public sealed record All : Filter;
     public sealed record Favorites : Filter;
+    /// <summary>What's near this PC (DESIGN "Locations and Nearby").</summary>
+    public sealed record Nearby : Filter;
     public sealed record Archive : Filter;
     public sealed record Trash : Filter;
     public sealed record Vault(string Account, string Id) : Filter;
@@ -62,6 +64,12 @@ internal abstract record Filter
     /// <summary>Every item with one tag, outside Archive.</summary>
     public sealed record Tag(string Name) : Filter;
 }
+
+/// <summary>A position: degrees, and how far off it may be in meters.</summary>
+internal sealed record Position(double Lat, double Lon, double Accuracy);
+
+/// <summary>How asking where this PC is stands.</summary>
+internal enum Fix { Looking, Denied, Failed, Found }
 
 /// <summary><paramref name="Long"/>: a sentence to read and act on (Send feedback's), shown as long as an undo.</summary>
 internal sealed record Toast(string Message, Action? Undo, long Id, bool Long = false);
@@ -691,6 +699,8 @@ internal sealed partial class Model
     {
         Approving = false;
         if (!Locked && DateTime.UtcNow - lastSync > TimeSpan.FromSeconds(30)) SyncAll();
+        // Perhaps somewhere else by now. Not while Windows is asking the person, nor after a no.
+        if (Fix is Fix.Found or Fix.Failed) LookNearby();
     }
 
     /// <summary>The window was minimized or lost the focus: lock now if set to.</summary>
@@ -734,6 +744,7 @@ internal sealed partial class Model
         BreachChecked = false;
         breachSeen.Clear();
         BreachError = null;
+        ForgetPosition();
         breachRun++; // a check still running stops, and the next unlock may start its own
         BreachChecking = false;
         // Opened attachments go with any lock but switching apps, which is how one gets opened (as a copied secret stays),
@@ -957,7 +968,7 @@ internal sealed partial class Model
 
     // ----- Data -----
 
-    public void SetFilter(Filter f) { Filter = f; Reload(); }
+    public void SetFilter(Filter f) { Filter = f; Reload(); if (f is Filter.Nearby) LookNearby(); }
     public void SetQuery(string q) { Query = q; Requery(); }
 
     /// <summary>The sidebar's kinds of item (in the order New item lists them) and tags (A to Z), each with how many items outside Archive have it.</summary>
@@ -965,6 +976,49 @@ internal sealed partial class Model
     public (string Tag, int Count)[] Tags { get; private set; } = [];
     /// <summary>How many items there are outside Archive and Recently Deleted (Getting started's import step goes at 20).</summary>
     public int Total { get; private set; }
+
+    /// <summary>An item outside Archive has a location Nearby could find it by: without one, the sidebar doesn't offer Nearby.</summary>
+    public bool HasPlaces { get; private set; }
+    /// <summary>Asks Windows where this PC is, on the caller's thread (the app sets it; the tests say).</summary>
+    public Func<Task<(Fix, Position?)>> Locate { get; set; } = () => Task.FromResult<(Fix, Position?)>((Fix.Failed, null));
+    /// <summary>Nearby's position and how asking for it stands, only while its list is the one shown.</summary>
+    public Fix Fix { get; private set; }
+    public Position? Here { get; private set; }
+    /// <summary>How far away Nearby's items are, in meters, by <see cref="ItemRef.Key"/>.</summary>
+    public IReadOnlyDictionary<string, double> Meters { get; private set; } = new Dictionary<string, double>();
+    int look;
+
+    /// <summary>Find where this PC is, once, for Nearby. What was near last time stays until there's an answer.</summary>
+    public async void LookNearby()
+    {
+        if (Locked || listHidden || Filter is not Filter.Nearby) return;
+        var mine = ++look;
+        Fix = Fix.Looking;
+        Notify();
+        var (fix, at) = await Locate();
+        if (mine != look) return; // another look, another list or a lock since
+        (Fix, Here) = (fix, at);
+        Requery();
+    }
+
+    /// <summary>Whether the window shows the list, or a page in its place: Nearby neither looks nor holds a position then.</summary>
+    public void ShowList(bool shown)
+    {
+        if (listHidden != shown) return;
+        listHidden = !shown;
+        if (Filter is not Filter.Nearby) return;
+        if (shown) { LookNearby(); return; }
+        ForgetPosition();
+        Requery();
+    }
+    bool listHidden;
+
+    /// <summary>Nearby's list closed: where this PC was goes with it.</summary>
+    void ForgetPosition()
+    {
+        look++;
+        (Fix, Here, Meters) = (Fix.Looking, null, new Dictionary<string, double>());
+    }
 
     /// <summary>Re-read lists from Rust's in-memory copies: cheap, no network.</summary>
     public void Reload()
@@ -977,8 +1031,9 @@ internal sealed partial class Model
         var every = Core.Items(null, null, "", false);
         (Kinds, Tags) = KindsAndTags(every, KindOrder);
         Total = every.Length;
+        HasPlaces = every.Any(i => i.Placed);
         // The last item of a kind or with a tag gone: back to every item.
-        if ((Filter is Filter.Kind fk && !Kinds.Any(k => k.Kind == fk.Id)) || (Filter is Filter.Tag ft && !Tags.Any(t => t.Tag == ft.Name))) Filter = new Filter.All();
+        if ((Filter is Filter.Kind fk && !Kinds.Any(k => k.Kind == fk.Id)) || (Filter is Filter.Tag ft && !Tags.Any(t => t.Tag == ft.Name)) || (Filter is Filter.Nearby && !HasPlaces)) Filter = new Filter.All();
         // Not in Requery: a search key changes no item, so the open one isn't drawn again.
         Version++;
         Requery();
@@ -1067,17 +1122,21 @@ internal sealed partial class Model
     public void Requery()
     {
         ItemSummary[] All(bool archived) => Core.Items(null, null, Query, archived);
+        if (Filter is not Filter.Nearby) ForgetPosition();
+        var near = Here is { } h ? Core.Nearby(h.Lat, h.Lon, h.Accuracy, Query) : [];
+        Meters = near.ToDictionary(n => new ItemRef(n.Item.AccountId, n.Item.VaultId, n.Item.Id).Key, n => n.Meters);
         IEnumerable<ItemSummary> list = Filter switch
         {
             Filter.Vault v => Core.Items(v.Account, v.Id, Query, false),
             Filter.Archive => All(true),
             Filter.Trash => Core.TrashedItems(Query),
             Filter.Favorites => All(false).Where(i => i.Favorite),
+            Filter.Nearby => near.Select(n => n.Item),
             Filter.Kind k => All(false).Where(i => i.Kind == k.Id),
             Filter.Tag t => All(false).Where(i => i.Tags.Contains(t.Name)),
             _ => All(false),
         };
-        if (Store.SortRecent && Filter is not Filter.Trash) list = list.OrderByDescending(i => i.Updated);
+        if (Store.SortRecent && Filter is not (Filter.Trash or Filter.Nearby)) list = list.OrderByDescending(i => i.Updated);
         Items = [.. list];
         Notify();
     }

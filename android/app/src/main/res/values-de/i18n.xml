@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Zu Favoriten hinzugefügt</string>
     <string name="t_ee418dc2aa84">Hinzugefügt am {date}</string>
     <string name="t_d70f93df5e8f">Adresse</string>
+    <string name="t_a81894723393">Adresse oder Koordinaten</string>
     <string name="t_5318640882f2">Nach 1 Stunde</string>
     <string name="t_47b44925778c">Nach 1 Minute</string>
     <string name="t_d90b64b0be8e">Nach 10 Minuten</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Agenten</string>
     <string name="t_6da0aec4d8a4">Alle Einträge</string>
     <string name="t_3ad0e3698278">Erlauben</string>
+    <string name="t_f5d35bd5b493">Erlaube Plaintext in den Einstellungen dieses Geräts den Standort und versuch es dann noch einmal. „In der Nähe“ verwendet ihn nur, solange es geöffnet ist, und Plaintext sendet ihn nirgendwohin.</string>
     <string name="t_dbe5516e2e54">Erlaube oder lehne diese Sitzung im Posteingang von Plaintext ab.</string>
     <string name="t_4ad663e047b0">Freigabeseite wieder erlauben?</string>
     <string name="t_4b2f6996f61f">Bereits in Plaintext gespeichert</string>
     <string name="t_25bdec56a4b8">Beendet auch die Sitzung dieses Geräts auf dem Server</string>
     <string name="t_bc1db2cc400b">Auch aus {vaults} entfernen (jeder bekommt einen neuen Schlüssel)</string>
+    <string name="t_6b447040136c">Eine Adresse allein erscheint nicht in „In der Nähe“. Verwende deinen aktuellen Standort oder füge Koordinaten oder einen Link aus einer Karten-App ein.</string>
     <string name="t_735a770a53f3">Ein Agent ist ein Konto für ein Skript oder einen KI-Assistenten.\n\nEr erreicht nur die Tresore, die du ihm gibst, und fragt dich hier, wenn er mehr braucht.</string>
     <string name="t_35d6cfa3159e">Eine Einladung funktioniert einmal. Sie enthält deinen Schlüssel-Fingerabdruck, sodass du und die eingeladene Person gegenseitig verifiziert seid.</string>
     <string name="t_01a4c15c7633">Eine andere App wird über Plaintext angezeigt, deshalb wurde das Tippen ignoriert. Schließ sie oder schalte ihr Overlay aus und versuch es dann noch einmal.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Änderungen warten auf Synchronisierung</string>
     <string name="t_b6f59f08fd6d">Zeichen</string>
     <string name="t_d52142ae3216">Nach kompromittierten Passwörtern und Websites suchen</string>
+    <string name="t_b300d7079ddf">Prüfe, ob der Standort auf diesem Gerät eingeschaltet ist, und versuch es dann noch einmal.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">{n} Eintrag wird geprüft…</item>
         <item quantity="other">{n} Einträge werden geprüft…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Die Datei konnte dort nicht gespeichert werden. Versuch einen anderen Ort.</string>
     <string name="t_a11052f25958">Dieser Sicherheitsschlüssel konnte nicht verwendet werden ({error}). Versuch es noch einmal.</string>
     <string name="t_125a72c01a6e">Dieser Sicherheitsschlüssel konnte nicht verwendet werden: {error}</string>
+    <string name="t_5b4cb77feb1d">Dein Standort ließ sich nicht ermitteln</string>
+    <string name="t_804fa41f49aa">Dein Standort ließ sich nicht ermitteln. Prüfe, ob der Standort auf diesem Gerät eingeschaltet ist, und versuch es dann noch einmal.</string>
+    <string name="t_f39765c32064">Diese Adresse ließ sich nicht nachschlagen. Prüfe deine Verbindung und versuch es dann noch einmal.</string>
     <string name="t_7a56d8ef67aa">Have I Been Pwned war nicht erreichbar, deshalb wurde die Prüfung auf Datenlecks nicht abgeschlossen. Prüfe deine Verbindung und versuch es noch einmal.</string>
     <string name="t_92c1012b556f">Diese Datei konnte nicht gelesen werden. Prüfe, ob du sie öffnen kannst, und versuch es dann noch einmal.</string>
     <string name="t_d523ebbd1014">Land</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Füllt auf jeder Subdomain seiner Website aus</string>
     <string name="t_354c3887f869">Füllt nur auf seiner Subdomain aus</string>
     <string name="t_df251b06eefd">Suchen</string>
+    <string name="t_8670d8bf70a4">Dein Standort wird ermittelt…</string>
     <string name="t_fed4c9053d8c">Schlüssel-Fingerabdruck</string>
     <string name="t_bd76e4f3a38c">Schließ zuerst die Anmeldung bei Plaintext ab.</string>
     <string name="t_7e568a90221d">Vorname</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Daraus erstellte Einträge sind von der Art {kind}.</string>
     <string name="t_550c10902847">Einträge, die daraus erstellt wurden, bleiben, wie sie sind.</string>
     <string name="t_48ed1bb3eb9d">Einträge, die andere dir senden, und Anfragen deiner Agenten erscheinen hier.</string>
+    <string name="t_8375b584a50a">Hier erscheinen Einträge, deren Ort höchstens einen Kilometer von dir entfernt ist.</string>
     <string name="t_2b9bbc858fe5">Sein Unteragent verschwindet ebenfalls, mitsamt seinen Kopien.</string>
     <string name="t_b08f6a6847b7">Sein Schlüssel funktioniert dann nirgends mehr, und seine Kopien werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="t_a7ed42eedd76">Sein Schlüssel funktioniert dann nirgends mehr, und sein Unteragent verschwindet mitsamt seinen Kopien. Das lässt sich nicht rückgängig machen; erstelle einen neuen Agenten, wenn du wieder einen brauchst.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Link ohne Titel</string>
     <string name="t_dfe60ca92e8c">Mehr laden</string>
     <string name="t_33ce417454bf">Wird geladen…</string>
+    <string name="t_d219c68101f5">Ort</string>
     <string name="t_9217b30d55ad">Jetzt sperren</string>
     <string name="t_a798882f1c31">Gesperrt</string>
     <string name="t_c535f170dc84">Gesperrte Konten sind nicht enthalten: {names}. Entsperre sie zuerst, um sie einzuschließen.</string>
     <string name="t_4e5a2893bdcc">Login</string>
     <string name="t_9a11f6c8d302">Logins</string>
+    <string name="t_c394e963c144">Noch einmal suchen</string>
     <string name="t_c83d0c201562">Suche in den Systemeinstellungen nach „Passwörter, Passkeys und Konten“ und schalte dort Plaintext ein.</string>
+    <string name="t_6d7049b88568">Nachschlagen</string>
+    <string name="t_159664a5cb5f">Adresse nachschlagen…</string>
+    <string name="t_93066042b061">Diese Adresse nachschlagen?</string>
     <string name="t_595d824f5a07">Kleinbuchstaben, Ziffern, Punkte, Bindestriche oder Unterstriche. Unter diesem Namen teilen andere Tresore mit dir.</string>
     <string name="t_2cacb9081128">Von einer älteren Version von Plaintext erstellt, daher ist unbekannt, was er zeigt.</string>
     <string name="t_92379cbb8ecf">Post</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Kontoinhaber</string>
     <string name="t_eb06690a2cb5">Nur Namen</string>
     <string name="t_1969ead53749">Staatsangehörigkeit</string>
+    <string name="t_f1536c351720">In der Nähe</string>
+    <string name="t_14fea51df360">„In der Nähe“ zeigt diesen Eintrag, wenn du höchstens einen Kilometer von hier entfernt bist.</string>
     <string name="t_a5b4702201b4">Netzwerkname</string>
     <string name="t_dc570f2d19a6">Netzwerken, bei denen sich jede Person einzeln anmeldet (WPA Enterprise), kann man nicht per QR-Code beitreten.</string>
     <string name="t_80c3052d33cc">Nie</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">Neu: {kind}</string>
     <string name="t_c864fd9d1b4b">Nächster: {code}</string>
     <string name="t_078312c70926">Ohne 2FA</string>
+    <string name="t_6deb6ed1502f">Keine App auf diesem Gerät öffnet Karten.</string>
     <string name="t_a81299a42afd">Keine App auf diesem Handy kann die Freigabeseite öffnen. Installiere einen Webbrowser und versuch es dann noch einmal.</string>
     <string name="t_35dc5f2223ff">Keine App auf diesem Handy kann die Zahlungsseite öffnen. Installiere einen Webbrowser und versuch es dann noch einmal.</string>
     <string name="t_d11542c5f7ce">Keine App auf diesem Handy kann die Abo-Seite öffnen. Installiere einen Webbrowser und versuch es dann noch einmal.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">Es hat sich keine Mail-App geöffnet, deshalb wurden Adresse und Details kopiert: Füge sie in eine E-Mail ein.</string>
     <string name="t_cd0af6cfca75">Keine Treffer</string>
     <string name="t_ca7d9e54b112">Ohne Passkey</string>
+    <string name="t_097d20b0fbac">Zu dieser Adresse wurde kein Ort gefunden.</string>
     <string name="t_50224ddd712e">Kein Platz</string>
     <string name="t_0ebedf366f8e">Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.</string>
     <string name="t_7199f93c9cd9">Keine Tresore</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Hier ist noch nichts. Was du aus dem Generator kopierst oder verwendest, erscheint hier.</string>
     <string name="t_e9d890d97357">Für {name} ist noch nichts gespeichert. Suche, um ein anderes Login auszufüllen.</string>
     <string name="t_bf954793f22a">Keine Treffer für „{query}“.</string>
+    <string name="t_b86f8010a9c9">Nichts in der Nähe</string>
     <string name="t_ab0ad98c7af0">Nichts zu tun. Sehr gut.</string>
     <string name="t_a306424a5f2c">Es wurde nichts importiert.</string>
     <string name="t_e9da9deeb92d">Es war nichts mehr zu verwerfen</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Öffne Plaintext und melde dich erneut an.</string>
     <string name="t_adc40633dcb5">Öffne Plaintext und melde dich zuerst an.</string>
     <string name="t_ef1fb3944d85">Öffne Plaintext mit deinem {name}, statt jedes Mal dein Passwort einzugeben. Dabei wird dein Passwort nicht gespeichert; die Schlüssel bleiben in der sicheren Hardware dieses Handys.</string>
+    <string name="t_134635e9a2a6">Einstellungen öffnen</string>
+    <string name="t_5f02d7461126">In einer Karten-App öffnen</string>
     <string name="t_dc6c9d5d4976">Diese Version öffnen</string>
     <string name="t_b0b3950a249e">Optionen für {name}</string>
     <string name="t_26db1e94e3de">Oder ein Wiederherstellungscode</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext kann diese Art von Passphrasenschutz nicht öffnen. Speichere eine Kopie ohne Passphrase und importiere dann diese.</string>
     <string name="t_003379f1f7f8">Plaintext kann diesen privaten Schlüssel nicht lesen.</string>
     <string name="t_290acb286f2f">Plaintext kann diese Anmeldeanfrage nicht lesen.</string>
+    <string name="t_a13836f466fd">Plaintext kann nicht sehen, wo du bist</string>
+    <string name="t_220c1ee38289">Plaintext kann nicht sehen, wo du bist. Erlaube Plaintext in den Einstellungen dieses Geräts den Standort und versuch es dann noch einmal.</string>
     <string name="t_330ab93eb453">Plaintext konnte keinen Passkey erstellen.</string>
     <string name="t_69bdcbcc4570">Plaintext konnte kein Login für dieses Konto in deinem Konto-Tresor speichern. Du kannst es selbst hinzufügen.</string>
     <string name="t_b6fea5edd489">Plaintext konnte für dieses Konto kein Login in deinem Konto-Tresor speichern. Sichere das Kit wie gewohnt; das Login kannst du später selbst hinzufügen.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">Dieses Gerät</string>
     <string name="t_c5afc2e76ee0">Dieses Gerät vergisst das Konto und seine Kopien. Um dich erneut anzumelden, brauchst du dein Notfall-Kit.</string>
     <string name="t_979e4a69b32d">Nur dieses Gerät hat diese Änderungen, deshalb lassen sie sich nach dem Verwerfen nicht wiederherstellen.</string>
+    <string name="t_87e710e89752">Dieses Gerät kennt deinen Standort nur auf {distance} genau, deshalb können manche dieser Einträge weiter weg sein.</string>
     <string name="t_44423857843f">Dieses Gerät hat seine Kopie des Geheimschlüssels verloren. Melde dich mit deinem Notfall-Kit erneut an.</string>
     <string name="t_c315216a451b">Dieses Gerät wurde abgemeldet. Gib dein Passwort ein, um dich erneut anzumelden.</string>
     <string name="t_86f6aa06140d">Die Kopie des Geheimschlüssels auf diesem Gerät gehört nicht zu diesem Konto: Melde dich mit deinem Notfall-Kit erneut an.</string>
     <string name="t_51e97723d3bc">Die gespeicherte Kopie auf diesem Gerät konnte nicht gelesen werden, deshalb wurde sie durch die des Servers ersetzt</string>
+    <string name="t_94077ec4aa16">Der Adressdienst dieses Geräts, meist der von Google, bekommt die eingegebene Adresse. Mehr erfährt er über den Eintrag nicht.</string>
     <string name="t_62ec70e39d26">Das ist am {date} abgelaufen. Aktualisiere den Eintrag oder archiviere ihn, wenn du ihn nicht mehr brauchst.</string>
     <string name="t_e3bc6c52e238">Das läuft am {date} ab.</string>
     <string name="t_0bb512910b96">Das ist abgelaufen.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Verwenden</string>
     <string name="t_2c46f1f27ed5">getplaintext.org verwenden</string>
     <string name="t_377f415dafbf">So verwendest du ihn</string>
+    <string name="t_9aee0641931f">Meinen aktuellen Standort verwenden</string>
     <string name="t_acd409db861f">Meinen Sicherheitsschlüssel verwenden</string>
     <string name="t_28cbb194a643">Passwort verwenden</string>
     <string name="t_bd005deb8efa">Nutzen, ohne zu sehen</string>

@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Added to Favorites</string>
     <string name="t_ee418dc2aa84">Added {date}</string>
     <string name="t_d70f93df5e8f">Address</string>
+    <string name="t_a81894723393">Address or coordinates</string>
     <string name="t_5318640882f2">After 1 hour</string>
     <string name="t_47b44925778c">After 1 minute</string>
     <string name="t_d90b64b0be8e">After 10 minutes</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Agents</string>
     <string name="t_6da0aec4d8a4">All items</string>
     <string name="t_3ad0e3698278">Allow</string>
+    <string name="t_f5d35bd5b493">Allow location for Plaintext in this device’s settings, then try again. Nearby uses it only while it’s open, and Plaintext sends it nowhere.</string>
     <string name="t_dbe5516e2e54">Allow or turn down this session in Plaintext\'s Inbox.</string>
     <string name="t_4ad663e047b0">Allow the approval page again?</string>
     <string name="t_4b2f6996f61f">Already saved in Plaintext</string>
     <string name="t_25bdec56a4b8">Also ends this device\'s session on the server</string>
     <string name="t_bc1db2cc400b">Also remove them from {vaults} (each gets a new key)</string>
+    <string name="t_6b447040136c">An address alone doesn’t show in Nearby. Use your current location, or paste coordinates or a link from a maps app.</string>
     <string name="t_735a770a53f3">An agent is an account for a script or an AI assistant.\n\nIt reaches only the vaults you give it, and asks you here when it needs more.</string>
     <string name="t_35d6cfa3159e">An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.</string>
     <string name="t_01a4c15c7633">Another app is drawing over Plaintext, so that tap was ignored. Close it or turn off its overlay, then try again.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Changes waiting to sync</string>
     <string name="t_b6f59f08fd6d">Characters</string>
     <string name="t_d52142ae3216">Check for breached passwords and sites</string>
+    <string name="t_b300d7079ddf">Check that location is turned on for this device, then try again.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">Checking {n} item…</item>
         <item quantity="other">Checking {n} items…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Couldn\'t save the file there. Try another place.</string>
     <string name="t_a11052f25958">Couldn\'t use this key ({error}). Try again.</string>
     <string name="t_125a72c01a6e">Couldn\'t use this key: {error}</string>
+    <string name="t_5b4cb77feb1d">Couldn’t find where you are</string>
+    <string name="t_804fa41f49aa">Couldn’t find where you are. Check that location is turned on for this device, then try again.</string>
+    <string name="t_f39765c32064">Couldn’t look up that address. Check your connection, then try again.</string>
     <string name="t_7a56d8ef67aa">Couldn’t reach Have I Been Pwned, so the breach check didn’t finish. Check your connection and try again.</string>
     <string name="t_92c1012b556f">Couldn’t read that file. Check that you can open it, then try again.</string>
     <string name="t_d523ebbd1014">Country</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Fills on every subdomain of its site</string>
     <string name="t_354c3887f869">Fills only on its subdomain</string>
     <string name="t_df251b06eefd">Find</string>
+    <string name="t_8670d8bf70a4">Finding where you are…</string>
     <string name="t_fed4c9053d8c">Fingerprint</string>
     <string name="t_bd76e4f3a38c">Finish signing in to Plaintext first.</string>
     <string name="t_7e568a90221d">First name</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Items made from it are of the kind {kind}.</string>
     <string name="t_550c10902847">Items made from it stay as they are.</string>
     <string name="t_48ed1bb3eb9d">Items people send you and your agents’ requests show up here.</string>
+    <string name="t_8375b584a50a">Items with a location within a kilometer of you show here.</string>
     <string name="t_2b9bbc858fe5">Its child agent goes too, with its copies.</string>
     <string name="t_b08f6a6847b7">Its key stops working everywhere and its copies are deleted. This can\'t be undone.</string>
     <string name="t_a7ed42eedd76">Its key stops working everywhere, and its child agent goes too, with its copies. This can\'t be undone; make a new agent if you need one again.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Link without a title</string>
     <string name="t_dfe60ca92e8c">Load more</string>
     <string name="t_33ce417454bf">Loading…</string>
+    <string name="t_d219c68101f5">Location</string>
     <string name="t_9217b30d55ad">Lock now</string>
     <string name="t_a798882f1c31">Locked</string>
     <string name="t_c535f170dc84">Locked accounts aren\'t in it: {names}. Unlock them first to include them.</string>
     <string name="t_4e5a2893bdcc">Login</string>
     <string name="t_9a11f6c8d302">Logins</string>
+    <string name="t_c394e963c144">Look again</string>
     <string name="t_c83d0c201562">Look for Passwords, passkeys and accounts in the system settings, and turn on Plaintext there.</string>
+    <string name="t_6d7049b88568">Look up</string>
+    <string name="t_159664a5cb5f">Look up the address…</string>
+    <string name="t_93066042b061">Look up this address?</string>
     <string name="t_595d824f5a07">Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.</string>
     <string name="t_2cacb9081128">Made by an older version of Plaintext, so what it shows is unknown.</string>
     <string name="t_92379cbb8ecf">Mail</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Name on account</string>
     <string name="t_eb06690a2cb5">Names only</string>
     <string name="t_1969ead53749">Nationality</string>
+    <string name="t_f1536c351720">Nearby</string>
+    <string name="t_14fea51df360">Nearby shows this item when you’re within a kilometer of here.</string>
     <string name="t_a5b4702201b4">Network name</string>
     <string name="t_dc570f2d19a6">Networks that sign each person in (WPA Enterprise) can\'t be joined with a QR code.</string>
     <string name="t_80c3052d33cc">Never</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">New {kind}</string>
     <string name="t_c864fd9d1b4b">Next: {code}</string>
     <string name="t_078312c70926">No 2FA</string>
+    <string name="t_6deb6ed1502f">No app on this device opens maps.</string>
     <string name="t_a81299a42afd">No app on this phone can open the approval page. Install a web browser, then try again.</string>
     <string name="t_35dc5f2223ff">No app on this phone can open the payment page. Install a web browser, then try again.</string>
     <string name="t_d11542c5f7ce">No app on this phone can open the subscription page. Install a web browser, then try again.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">No mail app opened, so the address and details are copied: paste them into an email.</string>
     <string name="t_cd0af6cfca75">No matches</string>
     <string name="t_ca7d9e54b112">No passkey</string>
+    <string name="t_097d20b0fbac">No place found for that address.</string>
     <string name="t_50224ddd712e">No seat</string>
     <string name="t_0ebedf366f8e">No share links are open right now. To make one, open an item and choose Share.</string>
     <string name="t_7199f93c9cd9">No vaults</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Nothing here yet. What you copy or use from the generator shows up here.</string>
     <string name="t_e9d890d97357">Nothing is saved for {name} yet. Search to fill another login.</string>
     <string name="t_bf954793f22a">Nothing matches “{query}”.</string>
+    <string name="t_b86f8010a9c9">Nothing nearby</string>
     <string name="t_ab0ad98c7af0">Nothing to fix. Nice.</string>
     <string name="t_a306424a5f2c">Nothing was imported.</string>
     <string name="t_e9da9deeb92d">Nothing was left to drop</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Open Plaintext and sign in again.</string>
     <string name="t_adc40633dcb5">Open Plaintext and sign in first.</string>
     <string name="t_ef1fb3944d85">Open Plaintext with your {name} instead of typing your password each time. This doesn\'t store your password; the keys stay in this phone\'s secure hardware.</string>
+    <string name="t_134635e9a2a6">Open Settings</string>
+    <string name="t_5f02d7461126">Open in a maps app</string>
     <string name="t_dc6c9d5d4976">Open this version</string>
     <string name="t_b0b3950a249e">Options for {name}</string>
     <string name="t_26db1e94e3de">Or a recovery code</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext can\'t open this kind of passphrase protection. Save a copy without a passphrase, then import that.</string>
     <string name="t_003379f1f7f8">Plaintext can\'t read this private key.</string>
     <string name="t_290acb286f2f">Plaintext can\'t read this sign-in request.</string>
+    <string name="t_a13836f466fd">Plaintext can’t see where you are</string>
+    <string name="t_220c1ee38289">Plaintext can’t see where you are. Allow location for Plaintext in this device’s settings, then try again.</string>
     <string name="t_330ab93eb453">Plaintext couldn\'t make a passkey.</string>
     <string name="t_69bdcbcc4570">Plaintext couldn\'t save a login for this account in your Account vault. You can add it yourself.</string>
     <string name="t_b6fea5edd489">Plaintext couldn’t save a login for this account in your Account vault. Save the kit as usual; you can add the login yourself later.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">This device</string>
     <string name="t_c5afc2e76ee0">This device forgets the account and its copies. You\'ll need your Emergency Kit to sign in again.</string>
     <string name="t_979e4a69b32d">This device has the only copy of these changes, so they can\'t be recovered once dropped.</string>
+    <string name="t_87e710e89752">This device knows where you are only to within {distance}, so some of these may be farther away.</string>
     <string name="t_44423857843f">This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.</string>
     <string name="t_c315216a451b">This device was signed out. Enter your password to sign in again.</string>
     <string name="t_86f6aa06140d">This device\'s copy of the Secret Key isn\'t this account\'s: sign in again with your Emergency Kit.</string>
     <string name="t_51e97723d3bc">This device\'s saved copy couldn\'t be read, so it was replaced with the server\'s</string>
+    <string name="t_94077ec4aa16">This device’s address service, usually Google’s, gets the address you typed. It learns nothing else about the item.</string>
     <string name="t_62ec70e39d26">This expired on {date}. Update it, or archive it if you don’t need it any more.</string>
     <string name="t_e3bc6c52e238">This expires on {date}.</string>
     <string name="t_0bb512910b96">This has expired.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Use</string>
     <string name="t_2c46f1f27ed5">Use getplaintext.org</string>
     <string name="t_377f415dafbf">Use it</string>
+    <string name="t_9aee0641931f">Use my current location</string>
     <string name="t_acd409db861f">Use my security key</string>
     <string name="t_28cbb194a643">Use password</string>
     <string name="t_bd005deb8efa">Use without seeing</string>

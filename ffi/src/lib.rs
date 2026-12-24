@@ -575,13 +575,23 @@ pub struct ItemSummary {
     /// Where its website icon comes from (`site_icon`), or "": no website to ask, or a vault a stranger shared
     /// (`VaultInfo::trusted`).
     pub icon_host: String,
+    /// It has a location with coordinates, so `nearby` can find it. Offer *Nearby* once an item in a list has.
+    #[uniffi(default = false)]
+    pub placed: bool,
+}
+
+/// An item near a position (`nearby`), and how far it is.
+#[derive(uniffi::Record, Clone)]
+pub struct NearbyItem {
+    pub item: ItemSummary,
+    pub meters: f64,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
 pub struct FieldData {
     pub label: String,
     /// `text`, `concealed`, `url`, `email`, `phone`, `date`, `month_year`, `otp`,
-    /// `address`, `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
+    /// `address`, `location`, `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
     pub kind: String,
     pub value: String,
     /// Unknown properties from newer apps, kept as they were. Pass back unchanged.
@@ -1595,6 +1605,36 @@ pub fn wifi_code(item: ItemData) -> Option<WifiCode> {
         core::wifi::Code::Text(text) => WifiCode::Code { text },
         core::wifi::Code::Enterprise => WifiCode::Enterprise,
     })
+}
+
+// ---------- Locations (DESIGN "Locations and Nearby") ----------
+
+/// A `location` field's value moved to a position: its address stays, and its coordinates are these.
+#[uniffi::export]
+pub fn location_moved(value: String, lat: f64, lon: f64) -> String {
+    core::place::moved(&value, lat, lon)
+}
+
+/// A `location` field's value, taken apart.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct LocationParts {
+    pub address: String,
+    /// Latitude and longitude, both or neither. Without them it can't be in *Nearby*.
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+}
+
+#[uniffi::export]
+pub fn location_parts(value: String) -> LocationParts {
+    let (address, at) = core::place::parse(&value);
+    LocationParts { address: address.into(), lat: at.map(|a| a.0), lon: at.map(|a| a.1) }
+}
+
+/// The address that shows a `location` field on a map, for the app to open when asked: `maps` is `apple`, `android`,
+/// `geo` (only with coordinates) or `osm` (`core::place::link`). None when it's empty.
+#[uniffi::export]
+pub fn location_link(value: String, maps: String) -> Option<String> {
+    core::place::link(&value, &maps)
 }
 
 // ---------- SSH keys (DESIGN "SSH keys") ----------
@@ -2754,6 +2794,21 @@ impl PlaintextApp {
         out
     }
 
+    /// *Nearby* (DESIGN "Locations and Nearby"): the items matching `query` whose location is within a kilometer of `lat`,
+    /// `lon`, the closest first, not the archived ones. `accuracy` is how far off the position may be, in meters, which
+    /// counts too. Worked out here, and the position is kept nowhere.
+    pub fn nearby(&self, lat: f64, lon: f64, accuracy: f64, query: String) -> Vec<NearbyItem> {
+        let rows = self.rows.read().expect("lock");
+        let q = link::Query::new(&query);
+        let mut out: Vec<NearbyItem> = rows
+            .iter()
+            .filter(|r| !r.item.is_trashed() && !r.item.archived && q.finds(&r.vault, &r.id, &r.item))
+            .filter_map(|r| Some(NearbyItem { meters: core::place::near(&r.item, (lat, lon), accuracy)?, item: summary(r) }))
+            .collect();
+        out.sort_by(|a, b| a.meters.total_cmp(&b.meters));
+        out
+    }
+
     /// The items the breach check asks about: live, not archived, with a password, except those whose password is
     /// an unlocked account's own login's (`Session::own_passwords`): the account password guards everything, so not
     /// even 5 characters of its hash leave, for that login or any item that shares it.
@@ -3817,6 +3872,7 @@ fn summary(r: &Row) -> ItemSummary {
         updated: i.updated,
         brand: site_icons::brand_of(i),
         icon_host: if r.trusted { site_icons::icon_host(&i.urls) } else { String::new() },
+        placed: core::place::placed(i),
     }
 }
 

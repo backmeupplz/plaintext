@@ -22,7 +22,7 @@ use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
 use plaintext_client::plaintext_core::template::{self, Template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
-use plaintext_client::plaintext_core::{Content, card, new_item_id};
+use plaintext_client::plaintext_core::{Content, card, new_item_id, place};
 use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
 use state::{Config, Res, S};
 use zeroize::Zeroizing;
@@ -194,6 +194,10 @@ enum Cmd {
         /// By title (the default), or the most recently changed first
         #[arg(long, value_parser = ["title", "changed"], default_value = "title")]
         sort: String,
+        /// Only items with a location within a kilometer of this place, the closest first: coordinates
+        /// ("52.5219, 13.4132") or a map link that has them. A terminal doesn't know where it is, so you say it
+        #[arg(long, value_name = "PLACE", conflicts_with_all = ["sort", "archived", "deleted"], allow_hyphen_values = true)]
+        near: Option<String>,
     },
     /// Show an item, or one field of it
     Get {
@@ -640,6 +644,11 @@ struct Fields {
     /// A hidden field: its label (you're asked for the value), or label=value, either one with Section/ in front
     #[arg(long)]
     concealed: Vec<String>,
+    /// Where it belongs, which `ls --near` finds it by and the apps' Nearby shows it by: an address, coordinates
+    /// ("52.5219, 13.4132"), a map link that has them, or an address with coordinates in parentheses after it. It
+    /// replaces the item's location, and "" clears it
+    #[arg(long, value_name = "PLACE", allow_hyphen_values = true)]
+    location: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -765,7 +774,7 @@ enum TemplateCmd {
         #[arg(long)]
         icon: Option<String>,
         /// A field, as Label=type or Section/Label=type: text (the default), concealed, email, url, phone, date,
-        /// month_year, address, otp, card_number or ssh_key
+        /// month_year, address, location, otp, card_number or ssh_key
         #[arg(long, value_name = "LABEL=TYPE")]
         field: Vec<String>,
         #[arg(long)]
@@ -1069,7 +1078,7 @@ fn vault_opt(s: &S, v: &Option<String>) -> Res<Option<Hex>> {
 /// With names only, a value it chose could be compared with the others' (`find_duplicates`, a merge's "(from …)"
 /// fields and notes), so it may set only what it sees there, and a password only generated.
 fn chosen_password(s: &S, vid: &Hex, f: &Fields) -> Res<()> {
-    let chose = f.password || f.totp || f.import_key.is_some() || f.notes.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
+    let chose = f.password || f.totp || f.import_key.is_some() || f.notes.is_some() || f.location.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
     if chose && s.policy(vid).contents == Contents::Names {
         return Err(format!(
             "{} sees names only in {}: it may set the title, username, URLs and tags there, and --generate makes a password or an SSH key without it seeing it",
@@ -1136,6 +1145,22 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
             item.sections[s].fields[f].extra.remove(card::FROM_NUMBER);
         }
     }
+    if let Some(l) = &f.location {
+        match item.sections.iter_mut().flat_map(|s| &mut s.fields).find(|f| f.kind == place::KIND) {
+            Some(f) => f.value = l.clone(),
+            None if l.trim().is_empty() => {}
+            None => {
+                let field = Field { label: "Location".into(), kind: place::KIND.into(), value: l.clone(), ..Default::default() };
+                match item.sections.iter_mut().find(|s| s.title.is_empty()) {
+                    Some(s) => s.fields.push(field),
+                    None => item.sections.push(Section { title: String::new(), fields: vec![field] }),
+                }
+            }
+        }
+    }
+    for f in item.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == place::KIND) {
+        f.value = place::tidy(&f.value);
+    }
     if card::number(item) != number {
         card::fill_type(&item.kind, &mut item.sections);
     }
@@ -1173,7 +1198,7 @@ fn same_name<'a>(vault: &str, name: &str, ids: impl Iterator<Item = &'a Hex>) ->
 }
 
 /// The types a template's field can have, as the apps' editors offer them.
-const FIELD_TYPES: &[&str] = &["text", "concealed", "email", "url", "phone", "date", "month_year", "address", "otp", "card_number", "ssh_key"];
+const FIELD_TYPES: &[&str] = &["text", "concealed", "email", "url", "phone", "date", "month_year", "address", place::KIND, "otp", "card_number", "ssh_key"];
 
 /// `template new` and `edit`: the fields to take off, then `Label=type` or `Section/Label=type` for each to add or change.
 fn template_fields(t: &mut Template, add: &[String], remove: &[String]) -> Res<()> {
@@ -1895,7 +1920,8 @@ fn run(cli: Cli) -> Res<()> {
             })?;
             say!("{} is signing in: type your password there.", req.device);
         }
-        Cmd::Ls { query, vault, json, deleted, archived, favorites, kind, tag, sort } => {
+        Cmd::Ls { query, vault, json, deleted, archived, favorites, kind, tag, sort, near } => {
+            let here = near.map(|p| place::parse(&p).1.ok_or(format!("{p} has no coordinates in it: give them as \"52.5219, 13.4132\", or a map link that has them"))).transpose()?;
             let s = state::open()?;
             let v = vault_opt(&s, &vault)?;
             let keep = |i: &Item| listed(i, deleted || archived, favorites, kind.as_deref(), tag.as_deref());
@@ -1906,6 +1932,12 @@ fn run(cli: Cli) -> Res<()> {
             rows.sort_by_key(|(_, _, i)| i.title.to_lowercase());
             if sort == "changed" {
                 rows.sort_by_key(|(_, _, i)| std::cmp::Reverse(i.updated));
+            }
+            // A location is a field's value, so where an agent sees names only this says nothing about it.
+            let far = |vid: &Hex, i: &Item| here.filter(|_| s.policy(vid).contents > Contents::Names).and_then(|h| place::near(i, h, 0.0));
+            if here.is_some() {
+                rows.retain(|(v, _, i)| far(v, i).is_some());
+                rows.sort_by(|a, b| far(&a.0, a.2).partial_cmp(&far(&b.0, b.2)).expect("numbers"));
             }
             used_vaults(&s, v.as_ref());
             report(&s, "cli:ls");
@@ -1920,6 +1952,9 @@ fn run(cli: Cli) -> Res<()> {
                             fps["fields"] = i.sections.iter().flat_map(|x| &x.fields).zip(fields).map(|(f, x)| serde_json::json!({"label": f.label, "fingerprint": x})).collect();
                             row["fingerprints"] = fps;
                         }
+                        if let Some(m) = far(vid, i) {
+                            row["meters"] = (m.round() as u64).into();
+                        }
                         organize::with_history(row, i)
                     })
                     .collect();
@@ -1929,7 +1964,8 @@ fn run(cli: Cli) -> Res<()> {
                     // A card's network and last four digits, as the apps' lists have them, only for who may see its number.
                     let card = i.kind == "card" && i.username.is_empty() && s.policy(&vid).contents == Contents::See;
                     let who = if card { i.subtitle() } else { i.username.clone() };
-                    say!("{}  {:<32} {:<24} {}", &id.to_string()[..8], i.title, who, s.vaults[&vid].meta.name);
+                    let far = far(&vid, i).map(|m| format!("{:>4.0} m  ", m)).unwrap_or_default();
+                    say!("{}  {far}{:<32} {:<24} {}", &id.to_string()[..8], i.title, who, s.vaults[&vid].meta.name);
                 }
             }
         }

@@ -67,7 +67,7 @@ fn is_cloud(server: &str) -> bool {
 }
 
 /// Percent-encodes all but RFC 3986's unreserved characters, as `encodeURIComponent` does and `mailto:` needs.
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (b as char).to_string(),

@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">पसंदीदा में जोड़ा गया</string>
     <string name="t_ee418dc2aa84">{date} को जोड़ी गई</string>
     <string name="t_d70f93df5e8f">पता</string>
+    <string name="t_a81894723393">पता या निर्देशांक</string>
     <string name="t_5318640882f2">1 घंटे के बाद</string>
     <string name="t_47b44925778c">1 मिनट के बाद</string>
     <string name="t_d90b64b0be8e">10 मिनट के बाद</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">एजेंट</string>
     <string name="t_6da0aec4d8a4">सभी आइटम</string>
     <string name="t_3ad0e3698278">अनुमति दें</string>
+    <string name="t_f5d35bd5b493">इस डिवाइस की सेटिंग में Plaintext के लिए लोकेशन की अनुमति दें, फिर से कोशिश करें। “आस-पास” इसे सिर्फ़ खुले रहने पर इस्तेमाल करता है, और Plaintext इसे कहीं नहीं भेजता।</string>
     <string name="t_dbe5516e2e54">Plaintext के इनबॉक्स में इस सेशन को अनुमति दें या मना करें।</string>
     <string name="t_4ad663e047b0">मंज़ूरी पेज को फिर से अनुमति दें?</string>
     <string name="t_4b2f6996f61f">Plaintext में पहले से सेव है</string>
     <string name="t_25bdec56a4b8">सर्वर पर इस डिवाइस का सेशन भी खत्म करता है</string>
     <string name="t_bc1db2cc400b">उन्हें {vaults} से भी हटाएं (हर एक को नई कुंजी मिलेगी)</string>
+    <string name="t_6b447040136c">सिर्फ़ पता होने पर आइटम “आस-पास” में नहीं दिखता। अपनी मौजूदा लोकेशन इस्तेमाल करें, या निर्देशांक या किसी मैप ऐप का लिंक चिपकाएं।</string>
     <string name="t_735a770a53f3">एजेंट किसी स्क्रिप्ट या AI असिस्टेंट का खाता होता है।\n\nयह सिर्फ़ उन्हीं वॉल्ट तक पहुंचता है जो आप इसे देते हैं, और ज़्यादा की ज़रूरत होने पर यहां आपसे पूछता है।</string>
     <string name="t_35d6cfa3159e">आमंत्रण एक ही बार काम करता है। इसमें आपका कुंजी फ़िंगरप्रिंट होता है, इसलिए आप और आपका आमंत्रित व्यक्ति एक-दूसरे के लिए सत्यापित हो जाते हैं।</string>
     <string name="t_01a4c15c7633">कोई दूसरा ऐप Plaintext के ऊपर दिख रहा है, इसलिए वह टैप अनदेखा कर दिया गया। उसे बंद करें या उसका ओवरले बंद करें, फिर से कोशिश करें।</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">सिंक होने का इंतज़ार कर रहे बदलाव</string>
     <string name="t_b6f59f08fd6d">अक्षर</string>
     <string name="t_d52142ae3216">लीक हुए पासवर्ड और साइटों की जांच करें</string>
+    <string name="t_b300d7079ddf">जांचें कि इस डिवाइस पर लोकेशन चालू है, फिर से कोशिश करें।</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">{n} आइटम की जांच हो रही है…</item>
         <item quantity="other">{n} आइटम की जांच हो रही है…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">फ़ाइल वहां सेव नहीं हो सकी। कोई दूसरी जगह आज़माएं।</string>
     <string name="t_a11052f25958">यह सुरक्षा कुंजी इस्तेमाल नहीं हो सकी ({error})। फिर से कोशिश करें।</string>
     <string name="t_125a72c01a6e">यह सुरक्षा कुंजी इस्तेमाल नहीं हो सकी: {error}</string>
+    <string name="t_5b4cb77feb1d">पता नहीं चला कि आप कहां हैं</string>
+    <string name="t_804fa41f49aa">पता नहीं चला कि आप कहां हैं। जांचें कि इस डिवाइस पर लोकेशन चालू है, फिर से कोशिश करें।</string>
+    <string name="t_f39765c32064">उस पते की जगह नहीं खोजी जा सकी। अपना कनेक्शन जांचें, फिर से कोशिश करें।</string>
     <string name="t_7a56d8ef67aa">Have I Been Pwned तक नहीं पहुंच सके, इसलिए डेटा लीक की जांच पूरी नहीं हुई। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>
     <string name="t_92c1012b556f">वह फ़ाइल पढ़ी नहीं जा सकी। जांचें कि आप उसे खोल सकते हैं, फिर से कोशिश करें।</string>
     <string name="t_d523ebbd1014">देश</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">अपनी साइट के हर सबडोमेन पर भरता है</string>
     <string name="t_354c3887f869">सिर्फ़ अपने सबडोमेन पर भरता है</string>
     <string name="t_df251b06eefd">ढूंढें</string>
+    <string name="t_8670d8bf70a4">पता लगाया जा रहा है कि आप कहां हैं…</string>
     <string name="t_fed4c9053d8c">कुंजी फ़िंगरप्रिंट</string>
     <string name="t_bd76e4f3a38c">पहले Plaintext में साइन इन पूरा करें।</string>
     <string name="t_7e568a90221d">पहला नाम</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">इससे बने आइटम {kind} प्रकार के होते हैं।</string>
     <string name="t_550c10902847">इससे बने आइटम वैसे ही रहेंगे।</string>
     <string name="t_48ed1bb3eb9d">लोग आपको जो आइटम भेजते हैं और आपके एजेंटों के अनुरोध यहां दिखते हैं।</string>
+    <string name="t_8375b584a50a">आपसे एक किलोमीटर के अंदर की लोकेशन वाले आइटम यहां दिखते हैं।</string>
     <string name="t_2b9bbc858fe5">इसका चाइल्ड एजेंट भी अपनी कॉपियों के साथ हट जाएगा।</string>
     <string name="t_b08f6a6847b7">इसकी कुंजी हर जगह काम करना बंद कर देगी और इसकी कॉपियां मिटा दी जाएंगी। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="t_a7ed42eedd76">इसकी कुंजी हर जगह काम करना बंद कर देगी, और इसका चाइल्ड एजेंट भी अपनी कॉपियों के साथ हट जाएगा। इसे पहले जैसा नहीं किया जा सकता; फिर ज़रूरत हो तो नया एजेंट बनाएं।</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">बिना शीर्षक वाला लिंक</string>
     <string name="t_dfe60ca92e8c">और लोड करें</string>
     <string name="t_33ce417454bf">लोड हो रहा है…</string>
+    <string name="t_d219c68101f5">लोकेशन</string>
     <string name="t_9217b30d55ad">अभी लॉक करें</string>
     <string name="t_a798882f1c31">लॉक है</string>
     <string name="t_c535f170dc84">लॉक खाते इसमें शामिल नहीं हैं: {names}। उन्हें शामिल करने के लिए पहले उन्हें अनलॉक करें।</string>
     <string name="t_4e5a2893bdcc">लॉगिन</string>
     <string name="t_9a11f6c8d302">लॉगिन</string>
+    <string name="t_c394e963c144">फिर से खोजें</string>
     <string name="t_c83d0c201562">सिस्टम सेटिंग में पासवर्ड, पासकी और खाते ढूंढें, और वहां Plaintext चालू करें।</string>
+    <string name="t_6d7049b88568">खोजें</string>
+    <string name="t_159664a5cb5f">पते की जगह खोजें…</string>
+    <string name="t_93066042b061">इस पते की जगह खोजें?</string>
     <string name="t_595d824f5a07">छोटे अक्षर, अंक, डॉट, डैश या अंडरस्कोर। लोग इसी नाम से आपके साथ वॉल्ट शेयर करते हैं।</string>
     <string name="t_2cacb9081128">इसे Plaintext के पुराने वर्शन ने बनाया था, इसलिए पता नहीं कि इसमें क्या दिखता है।</string>
     <string name="t_92379cbb8ecf">मेल</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">खाताधारक का नाम</string>
     <string name="t_eb06690a2cb5">सिर्फ़ नाम</string>
     <string name="t_1969ead53749">राष्ट्रीयता</string>
+    <string name="t_f1536c351720">आस-पास</string>
+    <string name="t_14fea51df360">जब आप यहां से एक किलोमीटर के अंदर होते हैं, तब “आस-पास” में यह आइटम दिखता है।</string>
     <string name="t_a5b4702201b4">नेटवर्क का नाम</string>
     <string name="t_dc570f2d19a6">जिन नेटवर्क में हर व्यक्ति अलग से साइन इन करता है (WPA Enterprise), उनसे QR कोड से नहीं जुड़ा जा सकता।</string>
     <string name="t_80c3052d33cc">कभी नहीं</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">नया आइटम: {kind}</string>
     <string name="t_c864fd9d1b4b">अगला: {code}</string>
     <string name="t_078312c70926">2FA नहीं</string>
+    <string name="t_6deb6ed1502f">इस डिवाइस पर कोई ऐप मैप नहीं खोलता।</string>
     <string name="t_a81299a42afd">इस फ़ोन पर कोई भी ऐप मंज़ूरी पेज नहीं खोल सकता। कोई वेब ब्राउज़र इंस्टॉल करें, फिर से कोशिश करें।</string>
     <string name="t_35dc5f2223ff">इस फ़ोन पर कोई भी ऐप भुगतान पेज नहीं खोल सकता। कोई वेब ब्राउज़र इंस्टॉल करें, फिर से कोशिश करें।</string>
     <string name="t_d11542c5f7ce">इस फ़ोन पर कोई भी ऐप सब्सक्रिप्शन पेज नहीं खोल सकता। कोई वेब ब्राउज़र इंस्टॉल करें, फिर से कोशिश करें।</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">कोई मेल ऐप नहीं खुला, इसलिए पता और जानकारी कॉपी कर दी गई है: इन्हें किसी ईमेल में पेस्ट करें।</string>
     <string name="t_cd0af6cfca75">कोई मेल नहीं मिला</string>
     <string name="t_ca7d9e54b112">पासकी नहीं</string>
+    <string name="t_097d20b0fbac">उस पते के लिए कोई जगह नहीं मिली।</string>
     <string name="t_50224ddd712e">कोई सीट नहीं</string>
     <string name="t_0ebedf366f8e">अभी कोई शेयर लिंक खुला नहीं है। लिंक बनाने के लिए कोई आइटम खोलें और “शेयर करें” चुनें।</string>
     <string name="t_7199f93c9cd9">कोई वॉल्ट नहीं</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">यहां अभी कुछ नहीं है। जनरेटर से आप जो कॉपी या इस्तेमाल करते हैं, वह यहां दिखता है।</string>
     <string name="t_e9d890d97357">{name} के लिए अभी कुछ सेव नहीं है। कोई दूसरा लॉगिन भरने के लिए खोजें।</string>
     <string name="t_bf954793f22a">“{query}” से कुछ भी मेल नहीं खाता।</string>
+    <string name="t_b86f8010a9c9">आस-पास कुछ नहीं है</string>
     <string name="t_ab0ad98c7af0">ठीक करने को कुछ नहीं है। बढ़िया।</string>
     <string name="t_a306424a5f2c">कुछ भी इंपोर्ट नहीं हुआ।</string>
     <string name="t_e9da9deeb92d">छोड़ने को कुछ नहीं बचा था</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Plaintext खोलें और फिर से साइन इन करें।</string>
     <string name="t_adc40633dcb5">पहले Plaintext खोलें और साइन इन करें।</string>
     <string name="t_ef1fb3944d85">हर बार अपना पासवर्ड लिखने के बजाय {name} इस्तेमाल करके Plaintext खोलें। इससे आपका पासवर्ड स्टोर नहीं होता; कुंजियां इस फ़ोन के सुरक्षित हार्डवेयर में रहती हैं।</string>
+    <string name="t_134635e9a2a6">सेटिंग खोलें</string>
+    <string name="t_5f02d7461126">मैप ऐप में खोलें</string>
     <string name="t_dc6c9d5d4976">यह वर्शन खोलें</string>
     <string name="t_b0b3950a249e">{name} के विकल्प</string>
     <string name="t_26db1e94e3de">या रिकवरी कोड</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext इस तरह की पासफ़्रेज़ सुरक्षा नहीं खोल सकता। बिना पासफ़्रेज़ वाली कॉपी सेव करें, फिर उसे इंपोर्ट करें।</string>
     <string name="t_003379f1f7f8">Plaintext यह प्राइवेट कुंजी नहीं पढ़ सकता।</string>
     <string name="t_290acb286f2f">Plaintext यह साइन-इन अनुरोध पढ़ नहीं सकता।</string>
+    <string name="t_a13836f466fd">Plaintext नहीं देख सकता कि आप कहां हैं</string>
+    <string name="t_220c1ee38289">Plaintext नहीं देख सकता कि आप कहां हैं। इस डिवाइस की सेटिंग में Plaintext के लिए लोकेशन की अनुमति दें, फिर से कोशिश करें।</string>
     <string name="t_330ab93eb453">Plaintext पासकी नहीं बना सका।</string>
     <string name="t_69bdcbcc4570">Plaintext आपके खाता वॉल्ट में इस खाते का लॉगिन सेव नहीं कर सका। आप इसे खुद जोड़ सकते हैं।</string>
     <string name="t_b6fea5edd489">Plaintext आपके खाता वॉल्ट में इस खाते का लॉगिन सेव नहीं कर सका। किट को हमेशा की तरह सेव करें; लॉगिन आप बाद में खुद जोड़ सकते हैं।</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">यह डिवाइस</string>
     <string name="t_c5afc2e76ee0">यह डिवाइस खाते और उसकी कॉपियों को भूल जाएगा। फिर से साइन इन करने के लिए आपको अपनी इमरजेंसी किट की ज़रूरत होगी।</string>
     <string name="t_979e4a69b32d">इन बदलावों की इकलौती कॉपी इसी डिवाइस पर है, इसलिए छोड़ने के बाद इन्हें रिकवर नहीं किया जा सकता।</string>
+    <string name="t_87e710e89752">यह डिवाइस आपकी जगह सिर्फ़ {distance} तक की सटीकता से जानता है, इसलिए इनमें से कुछ ज़्यादा दूर हो सकते हैं।</string>
     <string name="t_44423857843f">इस डिवाइस पर सीक्रेट कुंजी की कॉपी नहीं रही। अपनी इमरजेंसी किट से फिर से साइन इन करें।</string>
     <string name="t_c315216a451b">यह डिवाइस साइन आउट हो गया। फिर से साइन इन करने के लिए अपना पासवर्ड लिखें।</string>
     <string name="t_86f6aa06140d">इस डिवाइस पर सीक्रेट कुंजी की कॉपी इस खाते की नहीं है: अपनी इमरजेंसी किट से फिर से साइन इन करें।</string>
     <string name="t_51e97723d3bc">इस डिवाइस पर सेव की गई कॉपी पढ़ी नहीं जा सकी, इसलिए उसे सर्वर की कॉपी से बदल दिया गया</string>
+    <string name="t_94077ec4aa16">इस डिवाइस की पता सेवा को, जो आम तौर पर Google की होती है, आपका टाइप किया हुआ पता मिलता है। उसे आइटम के बारे में और कुछ पता नहीं चलता।</string>
     <string name="t_62ec70e39d26">यह {date} को समाप्त हो गया। इसे अपडेट करें, या अगर अब इसकी ज़रूरत नहीं है तो आर्काइव करें।</string>
     <string name="t_e3bc6c52e238">यह {date} को समाप्त होगा।</string>
     <string name="t_0bb512910b96">इसकी समय-सीमा खत्म हो गई है।</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">इस्तेमाल करें</string>
     <string name="t_2c46f1f27ed5">getplaintext.org इस्तेमाल करें</string>
     <string name="t_377f415dafbf">इसे इस्तेमाल करें</string>
+    <string name="t_9aee0641931f">मेरी मौजूदा लोकेशन इस्तेमाल करें</string>
     <string name="t_acd409db861f">मेरी सुरक्षा कुंजी इस्तेमाल करें</string>
     <string name="t_28cbb194a643">पासवर्ड इस्तेमाल करें</string>
     <string name="t_bd005deb8efa">बिना देखे इस्तेमाल करें</string>

@@ -87,7 +87,10 @@ payments without the Store's commerce system.
     another way to keep its memory out of crash reports, and keeps its data in the package: not shared with the portable
     zip, and deleted with the app, vaults and Secret Keys included. Check there too that other apps can still open
     attachments (`Plaintext\open`).
-- **Device capability:** webcam, to scan the Emergency Kit's QR code or another device's when signing in.
+- **Device capabilities:** webcam, to scan the Emergency Kit's QR code or another device's when signing in, and
+  location, to list the items saved near the person (Nearby) and to save where they are on an item. The position is
+  asked for only while either is used, is compared with the items on the PC, and leaves the PC only inside an item the person puts it in and
+  saves, end-to-end encrypted.
 - **Notes for certification** live on the app's Additional Testing Information page in Partner Center, not in the
   submission: a description of how to sign in (Sign in, Plaintext Cloud, the username, Enter Secret Key, the password,
   then Not now on the Windows Hello prompt) and three credentials, Username, Secret Key and Password. They are the

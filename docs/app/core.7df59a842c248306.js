@@ -25,13 +25,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, brandTile, BreachedSites, checkPassword, dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, wifiCode }
+export { dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, strength, templateFromItem, templateIcons, totp, wifiCode }
 /** An item's sections as its page shows them: a card's Type says its number's network (DESIGN "Payment cards"). */
 export const shownSections = (it) => (it.kind === 'card' ? JSON.parse(shownFor(it.kind, JSON.stringify(it.sections ?? []))) : (it.sections ?? []))
 
@@ -1000,10 +1000,15 @@ const handlers = {
 
   /** Rows from every unlocked account (or one vault), each with its account's `key`. `which` is also `favorites`,
    *  `kind` or `tag` (with `kind` or `tag` naming which), all three outside Archive; `recent` sorts by the last change
-   *  instead of the title, favorites first either way. */
-  items({ query = '', which = 'all', key, vault, kind, tag, recent = false }) {
+   *  instead of the title, favorites first either way. `nearby` is what's within a kilometer of `near` (`{lat, lon,
+   *  accuracy}`), the closest first, each row with its `meters`; nothing without one. */
+  items({ query = '', which = 'all', key, vault, kind, tag, near, recent = false }) {
     return serial(() => {
       const rows = []
+      if (which === 'nearby') {
+        if (near) for (const [k, a] of open) rows.push(...JSON.parse(a.nearby(near.lat, near.lon, near.accuracy, query)).map((r) => ({ ...r, key: k })))
+        return rows.sort((a, b) => a.meters - b.meters)
+      }
       const keep = which === 'favorites' ? (r) => r.favorite : which === 'kind' ? (r) => r.kind === kind : which === 'tag' ? (r) => r.tags.includes(tag) : () => true
       const core = ['archive', 'deleted'].includes(which) ? which : 'all'
       for (const [k, a] of open) if (!key || k === key) rows.push(...JSON.parse(a.items(query, core, vault ?? null)).filter(keep).map((r) => ({ ...r, key: k })))

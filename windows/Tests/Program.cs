@@ -237,6 +237,39 @@ Check(TypeOf(visa) == "Visa" && TypeOf(Ffi.FillCardType("card", Typed(visa, "car
     && TypeOf(Ffi.FillCardType("card", Typed(Typed(card.Sections, "card_type", "Company"), "card_number", "5555555555554444"))) == "Company"
     && TypeOf(Ffi.ShownSections("card", Typed(card.Sections, "card_number", "378282246310005"))) == "American Express"
     && Ffi.ItemBrand("Daily", [], "card", visa) == "visa" && Text.KindName("card") == L("Payment Card"), "a payment card's network comes from its number, unless somebody said another");
+// Nearby: at the place, somewhere else, with location refused, and once the list closed.
+var gym = Ffi.ItemTemplate("note") with { Title = "Gym locker", Sections = [new SectionData("", [flight.Sections[0].Fields[0] with { Kind = "location", Label = "Where", Value = "Alexanderplatz 1, Berlin (52.52190, 13.41320)" }])] };
+var gymId = Ffi.NewItemId();
+await m.Save(acct, vault, null, gymId, gym);
+var where = (Fix.Found, (Position?)new Position(52.5230, 13.4140, 20));
+m.Locate = () => Task.FromResult(where);
+m.SetFilter(new Filter.Nearby());
+Check(m.HasPlaces && m.Items is [{ Title: "Gym locker" }] && m.Meters.Values.Single() is > 100 and < 200, "an item saved at a place shows in Nearby there");
+where = (Fix.Found, new Position(48.8584, 2.2945, 20));
+m.LookNearby();
+Check(m.Items.Length == 0 && m.Fix == Fix.Found, "and not elsewhere");
+where = (Fix.Denied, null);
+m.LookNearby();
+Check(m.Items.Length == 0 && m.Fix == Fix.Denied, "Nearby knows when location is refused");
+where = (Fix.Found, new Position(52.5230, 13.4140, 20));
+m.LookNearby();
+m.SetFilter(new Filter.All());
+Check(m.Here == null && m.Meters.Count == 0 && m.Items.Any(i => i.Title == "Gym locker"), "leaving Nearby forgets where the PC was");
+// An answer that comes after the list closed, or while a page is in its place, is nobody's.
+var late = new TaskCompletionSource<(Fix, Position?)>();
+m.Locate = () => late.Task;
+m.SetFilter(new Filter.Nearby());
+m.ShowList(false);
+late.SetResult(where);
+Check(m.Here == null && m.Items.Length == 0, "a page in the list's place ends Nearby's look");
+m.LookNearby();
+Check(m.Here == null, "and nothing looks behind it");
+m.ShowList(true);
+Check(m.Here != null && m.Items is [{ Title: "Gym locker" }], "back on the list, Nearby looks again");
+m.SetFilter(new Filter.All());
+m.Core.DeleteItem(acct, vault, gymId);
+m.Reload();
+Check(!m.HasPlaces, "with no locations there's no Nearby");
 Check(m.Templates.Length == 0 && flight.Kind == "Boarding pass" && flight.Sections[0].Fields[1].Kind == "concealed" && m.Kinds[^1] == ("Boarding pass", 1, "plane") && Text.KindName(flight.Kind) == "Boarding pass", "deleted, its item stays, of its own kind");
 Check(Ffi.TemplateFromItem(flight with { Sections = [new SectionData("", [new FieldData("Gate", "text", "B12", "")])] }).Sections[0].Fields[0].Value == "", "a template from an item has none of its values");
 m.Delete(new ItemRef(acct, vault, flightId), "Rome");

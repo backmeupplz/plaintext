@@ -2267,3 +2267,36 @@ fn new_logins_fill_only_on_their_subdomain() {
 }
 
 mod golden;
+
+/// A location (`place`) is an ordinary field: in the picker of what a share shows, taken out with its value for an agent
+/// that sees names only, and to an app that doesn't know the type a line of text it keeps, coordinates and all.
+#[test]
+fn a_location_is_a_field() {
+    use crate::item::{Field, Item, Section, template};
+    let field = |kind: &str| Field { label: "Location".into(), kind: kind.into(), value: "Gym (52.52190, 13.41320)".into(), ..Default::default() };
+    let mut it = Item { title: "Locker".into(), ..template("password") };
+    it.sections = vec![Section { title: String::new(), fields: vec![field(place::KIND)] }];
+
+    assert_eq!(it.share_parts().iter().map(|p| (p.label.as_str(), p.secret)).collect::<Vec<_>>(), [("Location", false)]);
+    assert_eq!(it.shareable(), it);
+    assert!(it.shareable_parts(&[]).unwrap().sections.is_empty());
+    let id = crate::new_item_id();
+    let copy = |level| it.child_copy(id, id, level).sections[0].fields[0].value.clone();
+    assert_eq!((copy(api::Contents::Names), copy(api::Contents::Use)), (String::new(), it.sections[0].fields[0].value.clone()));
+    assert_eq!(it.subtitle(), "Gym");
+
+    // An app from before it is this one with a type it doesn't know: an edit of something else saves the field as it was.
+    let mut old = it.clone();
+    old.sections[0].fields[0] = field("place_of_the_future");
+    let edited = old.edited(Item { title: "Locker 12".into(), ..old.clone() });
+    assert_eq!((edited.title.as_str(), &edited.sections), ("Locker 12", &old.sections));
+    let back: Item = serde_json::from_str(&serde_json::to_string(&edited).unwrap()).unwrap();
+    assert_eq!(back.sections, old.sections);
+    // And its one-line editor adds or takes nothing: no line break to lose the coordinates at.
+    assert!(!place::moved("Main St 5\nBerlin", 52.5, 13.4).contains('\n'));
+
+    // An editor's save tidies it.
+    let mut next = it.clone();
+    next.sections[0].fields[0].value = "geo:52.5219,13.4132".into();
+    assert_eq!(it.edited(next).sections[0].fields[0].value, "52.52190, 13.41320");
+}

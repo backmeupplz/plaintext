@@ -304,7 +304,7 @@ fn type_from_number(d: &RefCell<ItemData>, rows: &Rows) {
 
 /// Each type of field: its id, and the name it goes by in the menu and starts with (kept in English, like every
 /// built-in label).
-pub const FIELD_KINDS: [(&str, &str); 10] = [
+pub const FIELD_KINDS: [(&str, &str); 11] = [
     ("text", /* i18n */ "Text"),
     ("concealed", /* i18n */ "Hidden"),
     ("url", /* i18n */ "Website"),
@@ -314,6 +314,7 @@ pub const FIELD_KINDS: [(&str, &str); 10] = [
     ("month_year", /* i18n */ "Month and year"),
     ("otp", /* i18n */ "One-time code"),
     ("address", /* i18n */ "Address"),
+    ("location", /* i18n */ "Location"),
     ("ssh_key", /* i18n */ "SSH key"),
 ];
 
@@ -870,7 +871,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                     let e: adw::EntryRow = if ui::concealed(&f.kind) || f.kind == "otp" { adw::PasswordEntryRow::new().upcast() } else { adw::EntryRow::new() };
                     // Row titles are markup; a label like "Q&A" must show as typed.
                     let sample = crate::model::date_sample();
-                    let hint = plaintext_ffi::date_hint(f.kind.clone(), sample.clone());
+                    let hint = if f.kind == "location" { t("Address or coordinates").to_string() } else { plaintext_ffi::date_hint(f.kind.clone(), sample.clone()) };
                     e.set_title(&glib::markup_escape_text(&if hint.is_empty() { title.clone() } else { format!("{title} ({hint})") }));
                     e.set_text(&plaintext_ffi::date_shown(f.kind.clone(), f.value.clone(), sample.clone()));
                     if f.kind == "card_number" || f.kind == "otp" {
@@ -899,6 +900,9 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                     });
                     e.add_suffix(&more);
                     v.add(&e);
+                    if f.kind == "location" {
+                        v.add(&crate::location::tools(&e));
+                    }
                 }
                 page.add(&v);
                 groups.borrow_mut().push(v);

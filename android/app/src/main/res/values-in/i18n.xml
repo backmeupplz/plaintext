@@ -53,6 +53,7 @@
     <string name="t_b585c872b101">Ditambahkan ke Favorit</string>
     <string name="t_ee418dc2aa84">Ditambahkan {date}</string>
     <string name="t_d70f93df5e8f">Alamat</string>
+    <string name="t_a81894723393">Alamat atau koordinat</string>
     <string name="t_5318640882f2">Setelah 1 jam</string>
     <string name="t_47b44925778c">Setelah 1 menit</string>
     <string name="t_d90b64b0be8e">Setelah 10 menit</string>
@@ -65,11 +66,13 @@
     <string name="t_64acf7e2a759">Agen</string>
     <string name="t_6da0aec4d8a4">Semua item</string>
     <string name="t_3ad0e3698278">Izinkan</string>
+    <string name="t_f5d35bd5b493">Izinkan lokasi untuk Plaintext di pengaturan perangkat ini, lalu coba lagi. Di sekitar memakainya hanya selama terbuka, dan Plaintext tidak mengirimkannya ke mana pun.</string>
     <string name="t_dbe5516e2e54">Izinkan atau tolak sesi ini di Kotak Masuk Plaintext.</string>
     <string name="t_4ad663e047b0">Izinkan halaman persetujuan lagi?</string>
     <string name="t_4b2f6996f61f">Sudah tersimpan di Plaintext</string>
     <string name="t_25bdec56a4b8">Juga mengakhiri sesi perangkat ini di server</string>
     <string name="t_bc1db2cc400b">Keluarkan juga dari {vaults} (masing-masing mendapat kunci baru)</string>
+    <string name="t_6b447040136c">Alamat saja tidak muncul di Di sekitar. Gunakan lokasi Anda saat ini, atau tempel koordinat atau tautan dari aplikasi peta.</string>
     <string name="t_735a770a53f3">Agen adalah akun untuk skrip atau asisten AI.\n\nAgen hanya dapat mengakses brankas yang Anda berikan, dan meminta kepada Anda di sini saat memerlukan lebih banyak.</string>
     <string name="t_35d6cfa3159e">Undangan hanya berlaku sekali. Undangan memuat sidik jari kunci Anda, jadi Anda dan orang yang Anda undang saling terverifikasi.</string>
     <string name="t_01a4c15c7633">Aplikasi lain sedang tampil di atas Plaintext, jadi ketukan itu diabaikan. Tutup aplikasi itu atau nonaktifkan overlay-nya, lalu coba lagi.</string>
@@ -125,6 +128,7 @@
     <string name="t_a21cac4fdd03">Perubahan yang menunggu disinkronkan</string>
     <string name="t_b6f59f08fd6d">Karakter</string>
     <string name="t_d52142ae3216">Periksa kata sandi dan situs yang bocor</string>
+    <string name="t_b300d7079ddf">Pastikan lokasi aktif untuk perangkat ini, lalu coba lagi.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="other">Memeriksa {n} item…</item>
     </plurals>
@@ -189,6 +193,9 @@
     <string name="t_b62b58aa9aa2">Tidak dapat menyimpan file di sana. Coba tempat lain.</string>
     <string name="t_a11052f25958">Tidak dapat menggunakan kunci keamanan ini ({error}). Coba lagi.</string>
     <string name="t_125a72c01a6e">Tidak dapat menggunakan kunci keamanan ini: {error}</string>
+    <string name="t_5b4cb77feb1d">Tidak dapat menemukan posisi Anda</string>
+    <string name="t_804fa41f49aa">Tidak dapat menemukan posisi Anda. Pastikan lokasi aktif untuk perangkat ini, lalu coba lagi.</string>
+    <string name="t_f39765c32064">Tidak dapat mencari alamat itu. Periksa koneksi Anda, lalu coba lagi.</string>
     <string name="t_7a56d8ef67aa">Tidak dapat menghubungi Have I Been Pwned, jadi pemeriksaan kebocoran data tidak selesai. Periksa koneksi Anda dan coba lagi.</string>
     <string name="t_92c1012b556f">Tidak dapat membaca file itu. Pastikan Anda dapat membukanya, lalu coba lagi.</string>
     <string name="t_d523ebbd1014">Negara</string>
@@ -302,6 +309,7 @@
     <string name="t_a7784b5ad1b2">Mengisi di setiap subdomain situsnya</string>
     <string name="t_354c3887f869">Hanya mengisi di subdomainnya</string>
     <string name="t_df251b06eefd">Cari</string>
+    <string name="t_8670d8bf70a4">Mencari posisi Anda…</string>
     <string name="t_fed4c9053d8c">Sidik jari kunci</string>
     <string name="t_bd76e4f3a38c">Selesaikan proses masuk ke Plaintext terlebih dahulu.</string>
     <string name="t_7e568a90221d">Nama depan</string>
@@ -412,6 +420,7 @@
     <string name="t_bcb67d390f8c">Item yang dibuat darinya berjenis {kind}.</string>
     <string name="t_550c10902847">Item yang dibuat darinya tetap seperti semula.</string>
     <string name="t_48ed1bb3eb9d">Item yang dikirim orang kepada Anda dan permintaan dari agen Anda muncul di sini.</string>
+    <string name="t_8375b584a50a">Item dengan lokasi dalam jarak satu kilometer dari Anda muncul di sini.</string>
     <string name="t_2b9bbc858fe5">Agen turunannya ikut dihapus, beserta salinannya.</string>
     <string name="t_b08f6a6847b7">Kuncinya berhenti berfungsi di mana pun dan salinannya dihapus. Ini tidak dapat diurungkan.</string>
     <string name="t_a7ed42eedd76">Kuncinya berhenti berfungsi di mana pun, dan agen turunannya ikut dihapus, beserta salinannya. Ini tidak dapat diurungkan; buat agen baru jika Anda memerlukannya lagi.</string>
@@ -466,12 +475,17 @@
     <string name="t_2be4a1bdf915">Tautan tanpa judul</string>
     <string name="t_dfe60ca92e8c">Muat lebih banyak</string>
     <string name="t_33ce417454bf">Memuat…</string>
+    <string name="t_d219c68101f5">Lokasi</string>
     <string name="t_9217b30d55ad">Kunci sekarang</string>
     <string name="t_a798882f1c31">Terkunci</string>
     <string name="t_c535f170dc84">Akun yang terkunci tidak disertakan: {names}. Buka kuncinya terlebih dahulu untuk menyertakannya.</string>
     <string name="t_4e5a2893bdcc">Info masuk</string>
     <string name="t_9a11f6c8d302">Info Masuk</string>
+    <string name="t_c394e963c144">Cari lagi</string>
     <string name="t_c83d0c201562">Cari Kata sandi, kunci sandi, dan akun di pengaturan sistem, lalu aktifkan Plaintext di sana.</string>
+    <string name="t_6d7049b88568">Cari</string>
+    <string name="t_159664a5cb5f">Cari alamat ini…</string>
+    <string name="t_93066042b061">Cari alamat ini?</string>
     <string name="t_595d824f5a07">Huruf kecil, angka, titik, tanda hubung, atau garis bawah. Orang lain membagikan brankas kepada Anda dengan nama ini.</string>
     <string name="t_2cacb9081128">Dibuat oleh versi Plaintext yang lebih lama, jadi isi yang ditampilkannya tidak diketahui.</string>
     <string name="t_92379cbb8ecf">Surat</string>
@@ -520,6 +534,8 @@
     <string name="t_3ffc260813f0">Nama pemilik rekening</string>
     <string name="t_eb06690a2cb5">Hanya nama</string>
     <string name="t_1969ead53749">Kewarganegaraan</string>
+    <string name="t_f1536c351720">Di sekitar</string>
+    <string name="t_14fea51df360">Di sekitar menampilkan item ini saat Anda berada dalam jarak satu kilometer dari sini.</string>
     <string name="t_a5b4702201b4">Nama jaringan</string>
     <string name="t_dc570f2d19a6">Jaringan yang meminta setiap orang masuk sendiri (WPA Enterprise) tidak dapat dimasuki dengan kode QR.</string>
     <string name="t_80c3052d33cc">Tidak pernah</string>
@@ -537,6 +553,7 @@
     <string name="t_33b6b7f7b3e5">{kind} baru</string>
     <string name="t_c864fd9d1b4b">Berikutnya: {code}</string>
     <string name="t_078312c70926">Tanpa 2FA</string>
+    <string name="t_6deb6ed1502f">Tidak ada aplikasi di perangkat ini yang membuka peta.</string>
     <string name="t_a81299a42afd">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman persetujuan. Pasang browser web, lalu coba lagi.</string>
     <string name="t_35dc5f2223ff">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman pembayaran. Pasang browser web, lalu coba lagi.</string>
     <string name="t_d11542c5f7ce">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman langganan. Pasang browser web, lalu coba lagi.</string>
@@ -548,6 +565,7 @@
     <string name="t_982419b33724">Tidak ada aplikasi email yang terbuka, jadi alamat dan detailnya disalin: tempel ke email.</string>
     <string name="t_cd0af6cfca75">Tidak ada yang cocok</string>
     <string name="t_ca7d9e54b112">Tanpa kunci sandi</string>
+    <string name="t_097d20b0fbac">Tidak ada tempat yang ditemukan untuk alamat itu.</string>
     <string name="t_50224ddd712e">Tanpa kursi</string>
     <string name="t_0ebedf366f8e">Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.</string>
     <string name="t_7199f93c9cd9">Tanpa brankas</string>
@@ -569,6 +587,7 @@
     <string name="t_efcfdc0b84bd">Belum ada apa-apa di sini. Yang Anda salin atau gunakan dari pembuat kata sandi akan muncul di sini.</string>
     <string name="t_e9d890d97357">Belum ada yang disimpan untuk {name}. Cari untuk mengisi info masuk lain.</string>
     <string name="t_bf954793f22a">Tidak ada yang cocok dengan “{query}”.</string>
+    <string name="t_b86f8010a9c9">Tidak ada apa pun di sekitar</string>
     <string name="t_ab0ad98c7af0">Tidak ada yang perlu diperbaiki. Bagus.</string>
     <string name="t_a306424a5f2c">Tidak ada yang diimpor.</string>
     <string name="t_e9da9deeb92d">Tidak ada lagi yang perlu dibuang</string>
@@ -600,6 +619,8 @@
     <string name="t_f7efa82ae57c">Buka Plaintext dan masuk lagi.</string>
     <string name="t_adc40633dcb5">Buka Plaintext dan masuk terlebih dahulu.</string>
     <string name="t_ef1fb3944d85">Buka Plaintext dengan {name} alih-alih mengetik kata sandi Anda setiap kali. Ini tidak menyimpan kata sandi Anda; kuncinya tetap berada di perangkat keras aman ponsel ini.</string>
+    <string name="t_134635e9a2a6">Buka pengaturan</string>
+    <string name="t_5f02d7461126">Buka di aplikasi peta</string>
     <string name="t_dc6c9d5d4976">Buka versi ini</string>
     <string name="t_b0b3950a249e">Opsi untuk {name}</string>
     <string name="t_26db1e94e3de">Atau kode pemulihan</string>
@@ -652,6 +673,8 @@
     <string name="t_754e72fbecc3">Plaintext tidak dapat membuka jenis perlindungan frasa sandi ini. Simpan salinan tanpa frasa sandi, lalu impor salinan itu.</string>
     <string name="t_003379f1f7f8">Plaintext tidak dapat membaca kunci privat ini.</string>
     <string name="t_290acb286f2f">Plaintext tidak dapat membaca permintaan masuk ini.</string>
+    <string name="t_a13836f466fd">Plaintext tidak dapat melihat posisi Anda</string>
+    <string name="t_220c1ee38289">Plaintext tidak dapat melihat posisi Anda. Izinkan lokasi untuk Plaintext di pengaturan perangkat ini, lalu coba lagi.</string>
     <string name="t_330ab93eb453">Plaintext tidak dapat membuat kunci sandi.</string>
     <string name="t_69bdcbcc4570">Plaintext tidak dapat menyimpan info masuk untuk akun ini di brankas akun Anda. Anda dapat menambahkannya sendiri.</string>
     <string name="t_b6fea5edd489">Plaintext tidak dapat menyimpan info masuk untuk akun ini di brankas akun Anda. Simpan kit seperti biasa; Anda dapat menambahkan info masuknya sendiri nanti.</string>
@@ -1004,10 +1027,12 @@
     <string name="t_fa5a6dd9d249">Perangkat ini</string>
     <string name="t_c5afc2e76ee0">Perangkat ini melupakan akun dan salinannya. Anda memerlukan Kit Darurat untuk masuk lagi.</string>
     <string name="t_979e4a69b32d">Hanya perangkat ini yang memiliki salinan perubahan ini, jadi perubahan tidak dapat dipulihkan setelah dibuang.</string>
+    <string name="t_87e710e89752">Perangkat ini hanya mengetahui posisi Anda dengan ketelitian {distance}, jadi sebagian item ini mungkin lebih jauh.</string>
     <string name="t_44423857843f">Perangkat ini kehilangan salinan kunci rahasia. Masuk lagi dengan Kit Darurat Anda.</string>
     <string name="t_c315216a451b">Perangkat ini telah dikeluarkan. Masukkan kata sandi Anda untuk masuk lagi.</string>
     <string name="t_86f6aa06140d">Salinan kunci rahasia di perangkat ini bukan milik akun ini: masuk lagi dengan Kit Darurat Anda.</string>
     <string name="t_51e97723d3bc">Salinan tersimpan di perangkat ini tidak dapat dibaca, jadi diganti dengan salinan dari server</string>
+    <string name="t_94077ec4aa16">Layanan alamat perangkat ini, biasanya milik Google, menerima alamat yang Anda ketik. Layanan itu tidak mengetahui hal lain tentang item ini.</string>
     <string name="t_62ec70e39d26">Ini kedaluwarsa pada {date}. Perbarui, atau arsipkan jika Anda tidak memerlukannya lagi.</string>
     <string name="t_e3bc6c52e238">Ini akan kedaluwarsa pada {date}.</string>
     <string name="t_0bb512910b96">Ini sudah kedaluwarsa.</string>
@@ -1113,6 +1138,7 @@
     <string name="t_1d4d43cc6f3a">Gunakan</string>
     <string name="t_2c46f1f27ed5">Gunakan getplaintext.org</string>
     <string name="t_377f415dafbf">Cara memakainya</string>
+    <string name="t_9aee0641931f">Gunakan lokasi saya saat ini</string>
     <string name="t_acd409db861f">Gunakan kunci keamanan saya</string>
     <string name="t_28cbb194a643">Gunakan kata sandi</string>
     <string name="t_bd005deb8efa">Pakai tanpa melihat</string>

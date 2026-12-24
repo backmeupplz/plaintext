@@ -271,6 +271,8 @@ sealed class HomeScreen : IScreen
         Grid.SetColumnSpan(listPane, narrow || span ? 2 : 1);
         if (narrow) Grid.SetColumn(detailPane, 1); else Grid.SetColumn(detailPane, 2);
         Grid.SetColumnSpan(detailPane, narrow ? 2 : 1);
+        // An item opened from the list hides it in a narrow window, and comes back to it: it still counts as shown.
+        model.ShowList(listPane.Visibility == Visibility.Visible || pane is Pane.Item or Pane.Edit);
         // Back appears in narrow windows. Not on every resize: that would take a page down and up again (an account page
         // reading its devices, the camera on the sign-in step).
         // Widened with an item picked but not opened (Ctrl+click one page at a time): it shows beside the list.
@@ -328,6 +330,7 @@ sealed class HomeScreen : IScreen
     string FilterName(Filter f) => f switch
     {
         Filter.Favorites => L("Favorites"),
+        Filter.Nearby => L("Nearby"),
         Filter.Archive => L("Archive"),
         Filter.Trash => L("Recently Deleted"),
         Filter.Vault v => model.Vault(v.Account, v.Id) is { } x ? Text.VaultName(x.Name) : L("Vault"),
@@ -369,6 +372,7 @@ sealed class HomeScreen : IScreen
     {
         yield return (new Filter.All(), L("All items"), "\uE8D7", null);
         yield return (new Filter.Favorites(), L("Favorites"), "\uE734", null);
+        if (model.HasPlaces) yield return (new Filter.Nearby(), L("Nearby"), "\uE81D", null);
         foreach (var (kind, n, icon) in model.Kinds) yield return (new Filter.Kind(kind), KindPlural(kind), KindGlyph(kind, icon), n);
         foreach (var a in model.Accounts)
         {
@@ -712,7 +716,7 @@ sealed class HomeScreen : IScreen
             return;
         }
         listHost.Child = list;
-        var favorites = model.Filter is Filter.Favorites or Filter.Trash || model.Store.SortRecent ? [] : items.Where(i => i.Favorite).ToArray();
+        var favorites = model.Filter is Filter.Favorites or Filter.Nearby or Filter.Trash || model.Store.SortRecent ? [] : items.Where(i => i.Favorite).ToArray();
         var rows = new List<ItemRef?>();
         // A few screens of rows (MoreRows): the same list drawn again (a sync, a save) keeps as many as it had.
         if ((model.Filter, model.Query) != drawnFor) (drawnFor, drawnRows) = ((model.Filter, model.Query), ListPage);
@@ -884,6 +888,18 @@ sealed class HomeScreen : IScreen
         switch (model.Filter)
         {
             case Filter.Favorites: (glyph, title, text) = ("\uE734", L("No favorites yet"), L("Star an item to keep it here.")); break;
+            case Filter.Nearby:
+                (title, text) = model.Fix switch
+                {
+                    Fix.Looking => (L("Finding where you are…"), ""),
+                    Fix.Denied => (L("Plaintext can’t see where you are"), L("Allow location for Plaintext in this device’s settings, then try again. Nearby uses it only while it’s open, and Plaintext sends it nowhere.")),
+                    Fix.Failed => (L("Couldn’t find where you are"), L("Check that location is turned on for this device, then try again.")),
+                    _ => (L("Nothing nearby"), L("Items with a location within a kilometer of you show here.")),
+                };
+                glyph = "\uE81D";
+                if (model.Fix != Fix.Looking)
+                    actions = Row(10, model.Fix == Fix.Denied ? Primary(L("Open Settings"), Location.OpenSettings) : null, Secondary(L("Look again"), model.LookNearby)).Also(r => r.HorizontalAlignment = HorizontalAlignment.Center);
+                break;
             case Filter.Archive: (glyph, title, text) = ("\uE7B8", L("Nothing archived"), L("Archived items stay out of the way, but they're still here and in search.")); break;
             case Filter.Trash: (glyph, title, text) = ("\uE74D", L("Nothing deleted"), TrashNote); break;
             default:
@@ -932,6 +948,14 @@ sealed class HomeScreen : IScreen
         var shown = model.Query.Length == 0 && model.Filter is Filter.All or Filter.Vault or Filter.Kind or Filter.Tag;
         var paired = MainWindow.Instance.Pipe?.Clients.Paired.Any(p => !p.Cli) ?? false;
         var (import, browser) = shown ? Model.SetupSteps(model.Store, model.Total, paired, offerImport: model.Items.Length > 0) : (false, false);
+        // Over Nearby's items: how rough the position is, when that's why something farther away is listed, and another look.
+        if (model.Filter is Filter.Nearby && model.Items.Length > 0)
+        {
+            setupHost.Tag = "nearby";
+            var rough = model.Here?.Accuracy > 1000 ? Muted(Lf("This device knows where you are only to within {distance}, so some of these may be farther away.", ("distance", Text.Distance(model.Here.Accuracy))), 12) : null;
+            setupHost.Child = Col(6, rough, Secondary(L("Look again"), model.LookNearby, enabled: model.Fix != Fix.Looking).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left)).Also(c => c.Margin = new Thickness(16, 0, 16, 8));
+            return;
+        }
         var key = import ? "import" : browser ? "browser" : null;
         if ((setupHost.Tag as string) == key) return;
         setupHost.Tag = key;
@@ -982,6 +1006,7 @@ sealed class HomeScreen : IScreen
         var r = new ItemRef(s.AccountId, s.VaultId, s.Id);
         var multi = model.Accounts.Length > 1 || model.Vaults.Length > 1;
         var secondary = model.Filter is Filter.Vault || !multi ? s.Subtitle : string.Join(" · ", new[] { s.Subtitle, s.VaultName.Length > 0 ? Text.VaultName(s.VaultName) : "" }.Where(x => x.Length > 0));
+        if (model.Meters.TryGetValue(r.Key, out var meters)) secondary = string.Join(" · ", new[] { Text.Distance(meters), secondary }.Where(x => x.Length > 0));
         var titleText = T(Text.Untitled(s.Title), 14, semibold: true, wrap: false);
         titleText.IsTextTrimmedChanged += (t, _) => ToolTipService.SetToolTip(t, t.IsTextTrimmed ? t.Text : null);
         var title = Row(4, titleText,

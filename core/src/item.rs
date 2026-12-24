@@ -139,7 +139,7 @@ pub struct Section {
 pub struct Field {
     pub label: String,
     /// `text`, `concealed`, `url`, `email`, `phone`, `date`, `month_year`, `otp`,
-    /// `address`, `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
+    /// `address`, `location` (`place`), `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
     #[serde(rename = "type", default)]
     pub kind: String,
     #[serde(default)]
@@ -672,13 +672,17 @@ impl Item {
         .or_else(|| {
             // Nor a date, which says little without its label and shows in each system's own format.
             let skipped = |k: &str| SECRET_KINDS.contains(&k) || matches!(k, "date" | "month_year");
-            i.sections.iter().flat_map(|s| &s.fields).find(|f| !skipped(&f.kind) && !f.value.is_empty() && !(i.kind == "card" && long(&f.value))).map(|f| f.value.chars().take(80).collect())
+            i.sections.iter().flat_map(|s| &s.fields).find(|f| !skipped(&f.kind) && !f.value.is_empty() && !(i.kind == "card" && long(&f.value))).map(|f| {
+                // A location's address, without the coordinates after it.
+                let address = if f.kind == crate::place::KIND { crate::place::parse(&f.value).0 } else { "" };
+                (if address.is_empty() { &f.value } else { address }).chars().take(80).collect()
+            })
         })
         .unwrap_or_default()
     }
 
     /// What an editor's save makes of this item: its editable fields from
-    /// `next` (URLs and tags trimmed, empty ones and empty sections dropped, the
+    /// `next` (URLs, tags and locations tidied, empty ones and empty sections dropped, the
     /// exact-host setting), and everything else (attachments, passkeys, unknown
     /// fields, Recently Deleted) as it is here. Attachments and related items change only on their
     /// own, so an editor open meanwhile can't drop a file another device just attached.
@@ -698,6 +702,9 @@ impl Item {
         it.notes = next.notes;
         it.conceal_notes = next.conceal_notes;
         it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty() || !s.title.is_empty()).collect();
+        for f in it.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == crate::place::KIND) {
+            f.value = crate::place::tidy(&f.value);
+        }
         it.tags = next.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
         it.favorite = next.favorite;
         it.set_archived(archived);

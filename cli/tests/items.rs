@@ -413,3 +413,46 @@ fn own_kinds() {
         assert!(!fine && out.contains("only people make, change and delete templates"), "{args:?}: {out}");
     }
 }
+
+/// `--location` and `ls --near` (DESIGN "Locations and Nearby").
+#[test]
+fn locations() {
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let work = alice.create_vault("Work").unwrap();
+    let level = |contents, changes| Policy { contents, changes, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("helper", &[(work, level(Contents::See, Changes::Delete))], false, None, |e| e.to_string()).unwrap();
+    let (blind, _) = alice.new_agent_with("blind", &[(work, level(Contents::Names, Changes::Edit))], false, None, |e| e.to_string()).unwrap();
+    let place = |s: &mut Session<Http>, title: &str| find(s, &work, title).unwrap().field("location").map(String::from);
+
+    // A map's address as coordinates; an address and coordinates as they are.
+    ok(&url, &key, &["add", "Locker", "--kind", "password", "--vault", "Work", "--location", "https://www.openstreetmap.org/?mlat=52.5219&mlon=13.4132#map=17/52.5/13.4"]);
+    ok(&url, &key, &["add", "Office", "--kind", "note", "--vault", "Work", "--location", "Main St 5 (52.52650, 13.41320)"]);
+    ok(&url, &key, &["add", "Cabin", "--kind", "note", "--vault", "Work", "--location", "-33.8568, 151.2153"]);
+    ok(&url, &key, &["add", "Shop", "--kind", "note", "--vault", "Work", "--location", "Main St 7"]);
+    assert_eq!((place(&mut alice, "Locker").as_deref(), place(&mut alice, "Office").as_deref()), (Some("52.52190, 13.41320"), Some("Main St 5 (52.52650, 13.41320)")));
+
+    // There, the closest first; elsewhere, not. An address alone is nowhere.
+    let near = |p: &str| ok(&url, &key, &["ls", "--near", p]).lines().map(|l| l.split_whitespace().skip(1).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+    assert_eq!(near("52.5219, 13.4132"), ["0 m Locker Work", "511 m Office Work"]);
+    assert_eq!(near("geo:-33.8568,151.2153"), ["0 m Cabin Work"]);
+    assert!(near("48.1, 11.5").is_empty());
+    let json: serde_json::Value = serde_json::from_str(&ok(&url, &key, &["ls", "office", "--near", "52.5219,13.4132", "--json"])).unwrap();
+    assert_eq!((json.as_array().unwrap().len(), &json[0]["meters"]), (1, &serde_json::json!(511)));
+    let (fine, out) = cli(&url, &key, &["ls", "--near", "Main St 5"]);
+    assert!(!fine && out.contains("has no coordinates"), "{out}");
+
+    // It replaces the item's one, wherever that is, and clears it.
+    ok(&url, &key, &["edit", "Office", "--location", "48.1, 11.5"]);
+    assert_eq!(place(&mut alice, "Office").as_deref(), Some("48.10000, 11.50000"));
+    ok(&url, &key, &["edit", "Office", "--location", ""]);
+    assert_eq!(place(&mut alice, "Office").as_deref(), Some(""));
+
+    // A value like any other: with names only, neither shown, nor found by, nor set.
+    let out = ok(&url, &blind, &["ls", "--json"]) + &ok(&url, &blind, &["get", "Locker", "--json"]);
+    assert!(out.contains("Location") && !out.contains("52.5"), "{out}");
+    assert_eq!(ok(&url, &blind, &["ls", "--near", "52.5219, 13.4132"]).trim(), "");
+    assert!(!cli(&url, &blind, &["edit", "Locker", "--location", "1.5, 2.5"]).0);
+}

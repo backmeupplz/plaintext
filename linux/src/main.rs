@@ -17,6 +17,7 @@ mod icons;
 mod inbox;
 mod kit;
 mod l10n;
+mod location;
 mod model;
 mod native;
 mod onboarding;
@@ -320,6 +321,12 @@ fn build(app: &adw::Application) -> Rc<Model> {
         }
         if w.is_active() && !m.locked.get() {
             m.sync_on_focus();
+            // Perhaps somewhere else by now. Not while the desktop's own question is up, nor after a no: it would come
+            // right back.
+            let finding = m.near.borrow().finding;
+            if matches!(finding, location::Fix::Found | location::Fix::Failed) {
+                m.look_nearby();
+            }
         }
     });
     watch_screen_lock(&model);

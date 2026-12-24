@@ -3,6 +3,7 @@
 
 use crate::fprint;
 use crate::l10n::{t, tf};
+use crate::location::{Fix, Look, Position};
 use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
@@ -66,6 +67,8 @@ pub enum Offer {
 pub enum Filter {
     All,
     Favorites,
+    /// What's near this computer (DESIGN "Locations and Nearby").
+    Nearby,
     Archive,
     Trash,
     Watchtower,
@@ -73,6 +76,16 @@ pub enum Filter {
     /// One kind of item (`login`, `card`…), or one tag, outside Archive.
     Kind(String),
     Tag(String),
+}
+
+/// *Nearby*'s position and how asking for it stands, only while its list is the one shown.
+#[derive(Default)]
+pub struct Near {
+    pub finding: Fix,
+    pub here: Option<Position>,
+    /// How far away its items are, in meters, by `ItemRef::key`.
+    pub meters: HashMap<String, f64>,
+    look: Look,
 }
 
 /// The sidebar's pages that aren't item lists: they take the list and detail panes' place.
@@ -187,6 +200,9 @@ pub struct Model {
     pub kinds: RefCell<Vec<(String, u32, String)>>,
     pub tags: RefCell<Vec<(String, u32)>>,
     pub total: Cell<usize>,
+    /// An item has a location Nearby could find it by: without one, the sidebar doesn't offer Nearby.
+    pub has_places: Cell<bool>,
+    pub near: RefCell<Near>,
     pub watch: RefCell<Vec<WatchItem>>,
     /// Items with a Watchtower finding dismissed, which would show otherwise (`findings` are the dismissed ones).
     pub dismissed: RefCell<Vec<WatchItem>>,
@@ -322,6 +338,8 @@ impl Model {
             kinds: RefCell::default(),
             tags: RefCell::default(),
             total: Cell::new(0),
+            has_places: Cell::new(false),
+            near: RefCell::default(),
             watch: RefCell::default(),
             dismissed: RefCell::default(),
             duplicates: RefCell::default(),
@@ -1192,6 +1210,7 @@ impl Model {
         *self.closed_version.borrow_mut() = None;
         self.picked.borrow_mut().clear();
         *self.filter.borrow_mut() = Filter::All;
+        self.forget_position();
         self.page.set(None);
         self.inbox.borrow_mut().clear();
         withdraw(self.approvals.take().into_values().flatten());
@@ -1306,6 +1325,11 @@ impl Model {
         if matches!(&*self.filter.borrow(), Filter::Kind(k) if !kinds.iter().any(|(x, ..)| x == k)) || matches!(&*self.filter.borrow(), Filter::Tag(t) if !tags.iter().any(|(x, _)| x == t)) {
             *self.filter.borrow_mut() = Filter::All;
         }
+        // The last item with a location Nearby could find it by.
+        self.has_places.set(every.iter().any(|i| i.placed));
+        if !self.has_places.get() && *self.filter.borrow() == Filter::Nearby {
+            *self.filter.borrow_mut() = Filter::All;
+        }
         *self.kinds.borrow_mut() = kinds;
         *self.tags.borrow_mut() = tags;
         let breached = !self.breached.borrow().is_empty();
@@ -1345,12 +1369,21 @@ impl Model {
     pub fn search(&self) {
         let q = self.query.borrow().clone();
         let filter = self.filter.borrow().clone();
+        if filter != Filter::Nearby {
+            self.forget_position();
+        }
         let all = |archived: bool| self.core.items(None, None, q.clone(), archived);
         let mut list = match &filter {
             Filter::Vault(a, v) => self.core.items(Some(a.clone()), Some(v.clone()), q.clone(), false),
             Filter::Archive => all(true),
             Filter::Trash => self.core.trashed_items(q.clone()),
             Filter::Favorites => all(false).into_iter().filter(|i| i.favorite).collect(),
+            Filter::Nearby => {
+                let here = self.near.borrow().here;
+                let found = here.map(|p| self.core.nearby(p.lat, p.lon, p.accuracy, q.clone())).unwrap_or_default();
+                self.near.borrow_mut().meters = found.iter().map(|n| (ItemRef::of(&n.item).key(), n.meters)).collect();
+                found.into_iter().map(|n| n.item).collect()
+            }
             Filter::Watchtower => {
                 let (watch, dismissed, breached) = (self.watch.borrow(), self.dismissed.borrow(), self.breached.borrow());
                 let flagged: HashSet<(&str, &str, &str)> = watch.iter().chain(dismissed.iter()).map(|w| (w.account_id.as_str(), w.vault_id.as_str(), w.id.as_str())).collect();
@@ -1363,11 +1396,51 @@ impl Model {
             Filter::Kind(k) => all(false).into_iter().filter(|i| &i.kind == k).collect(),
             Filter::Tag(t) => all(false).into_iter().filter(|i| i.tags.contains(t)).collect(),
         };
-        if self.settings.borrow().sort_recent && filter != Filter::Trash {
+        if self.settings.borrow().sort_recent && filter != Filter::Trash && filter != Filter::Nearby {
             list.sort_by_key(|i| std::cmp::Reverse(i.updated));
         }
         *self.items.borrow_mut() = list;
         self.redraw();
+    }
+
+    /// Find where this computer is, once, while Nearby is what the window shows. What was near last time stays until
+    /// there's an answer.
+    pub fn look_nearby(self: &Rc<Self>) {
+        if self.locked.get() || self.page.get().is_some() || *self.filter.borrow() != Filter::Nearby {
+            return;
+        }
+        let look = Look::default();
+        {
+            let mut near = self.near.borrow_mut();
+            near.look.take();
+            near.look = look.clone();
+            near.finding = Fix::Looking;
+        }
+        self.redraw();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            // Another look, another list or a lock since: nothing is asked, and an answer is nobody's.
+            let current = || Rc::ptr_eq(&this.near.borrow().look, &look);
+            if !current() {
+                return;
+            }
+            let found = crate::location::where_am_i(look.clone()).await;
+            if !current() {
+                return;
+            }
+            {
+                let mut near = this.near.borrow_mut();
+                near.here = found.ok();
+                near.finding = found.err().unwrap_or(Fix::Found);
+            }
+            this.requery();
+        });
+    }
+
+    /// Nearby's list closed: where this computer was goes with it.
+    pub fn forget_position(&self) {
+        let near = self.near.take();
+        near.look.take();
     }
 
     /// Sync every open account; `asked` (a refresh by hand) also says when the server can't be reached, and shows it's
@@ -2557,6 +2630,7 @@ mod tests {
     #[test]
     fn breach_staleness_ignores_order() {
         let item = |id: &str, updated| ItemSummary {
+            placed: false,
             account_id: "acc".into(),
             vault_id: "v".into(),
             vault_name: String::new(),
@@ -2584,6 +2658,7 @@ mod tests {
     #[test]
     fn kinds_in_picker_order_tags_by_name() {
         let item = |kind: &str, tags: &[&str]| ItemSummary {
+            placed: false,
             account_id: "acc".into(),
             vault_id: "v".into(),
             vault_name: String::new(),

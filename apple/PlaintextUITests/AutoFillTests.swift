@@ -637,6 +637,72 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 10), "a link opens in the browser")
     }
 
+    /// Nearby (NEARBY=1), on iPhone and iPad, with the position given as PT_LOCATION: at the item's place, somewhere else and
+    /// refused, then *Use my current location* on another item, and the map only after its question.
+    func testNearby() throws {
+        app.launchEnvironment["PT_LOCATION"] = "52.5230,13.4140"
+        try signIn(autoFill: false)
+        func nearby() {
+            let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vault: '")).firstMatch
+            guard menu.waitForExistence(timeout: 5) else { return sidebar("Nearby") }
+            menu.tap()
+            wait(app.buttons["Nearby"].firstMatch).tap()
+        }
+        func text(_ part: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch }
+        nearby()
+        _ = wait(app.buttons["Look again"])
+        XCTAssertTrue(app.staticTexts["Gym locker"].exists, "the item saved there")
+        XCTAssertFalse(app.staticTexts["Local site"].exists, "and only that")
+        shot("nearby")
+        // A phone's other tab lets the position go, and Nearby looks again on the way back.
+        let items = app.tabBars.buttons["Items"]
+        if items.exists {
+            app.tabBars.buttons["Settings"].tap()
+            wait(items).tap()
+            _ = wait(app.staticTexts["Gym locker"])
+        }
+        app.staticTexts["Gym locker"].firstMatch.tap()
+        _ = wait(app.buttons["Open in Apple Maps"])
+        shot("nearby-item")
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Alexanderplatz 1'")).firstMatch.tap()
+        _ = wait(text("copied"))
+        XCTAssertEqual(app.state, .runningForeground, "a tap copies the place, and only the button sends it to a map")
+
+        for (at, says) in [("48.8584,2.2945", "Nothing nearby"), ("denied", "Plaintext can’t see where you are")] {
+            app.terminate()
+            app.launchEnvironment["PT_LOCATION"] = at
+            app.launch()
+            _ = wait(app.buttons["New item"], 30)
+            nearby()
+            _ = wait(app.staticTexts[says])
+            XCTAssertFalse(app.staticTexts["Gym locker"].exists)
+            shot("nearby-" + (at == "denied" ? "denied" : "elsewhere"))
+        }
+
+        app.terminate()
+        app.launchEnvironment["PT_LOCATION"] = "52.5230,13.4140"
+        app.launch()
+        _ = wait(app.buttons["New item"], 30)
+        wait(app.staticTexts["Gym locker"]).tap()
+        wait(app.buttons["Edit"]).tap()
+        let here = wait(app.buttons["Use my current location"])
+        for _ in 0..<4 where !here.isHittable { app.swipeUp() }
+        here.tap()
+        _ = wait(app.textFields.matching(NSPredicate(format: "value == 'Alexanderplatz 1, Berlin (52.52300, 13.41400)'")).firstMatch)
+        shot("location-edit")
+        app.buttons["Pick on a map…"].tap()
+        _ = wait(text("Apple draws this map"))
+        XCTAssertFalse(app.maps.firstMatch.exists, "no map before it's asked for")
+        shot("map-asks")
+        app.buttons["Show the map"].tap()
+        _ = wait(app.buttons["Use this place"])
+        sleep(3)
+        shot("map")
+        app.buttons["Use this place"].tap()
+        app.buttons["Save"].tap()
+        _ = wait(app.buttons["Open in Apple Maps"])
+    }
+
     /// Your own item templates (TEMPLATES=1): one from an item, one from scratch, an item from it, and the template deleted.
     func testOwnTemplates() throws {
         try signIn(autoFill: false)

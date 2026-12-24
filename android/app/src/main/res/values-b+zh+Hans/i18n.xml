@@ -53,6 +53,7 @@
     <string name="t_b585c872b101">已添加到收藏</string>
     <string name="t_ee418dc2aa84">添加于 {date}</string>
     <string name="t_d70f93df5e8f">地址</string>
+    <string name="t_a81894723393">地址或坐标</string>
     <string name="t_5318640882f2">1 小时后</string>
     <string name="t_47b44925778c">1 分钟后</string>
     <string name="t_d90b64b0be8e">10 分钟后</string>
@@ -65,11 +66,13 @@
     <string name="t_64acf7e2a759">智能体</string>
     <string name="t_6da0aec4d8a4">所有项目</string>
     <string name="t_3ad0e3698278">允许</string>
+    <string name="t_f5d35bd5b493">请在此设备的设置中允许 Plaintext 使用位置信息，然后重试。“附近”仅在打开时使用位置信息，Plaintext 不会把它发送到任何地方。</string>
     <string name="t_dbe5516e2e54">请在 Plaintext 的收件箱中允许或拒绝此会话。</string>
     <string name="t_4ad663e047b0">再次允许批准页面？</string>
     <string name="t_4b2f6996f61f">已保存在 Plaintext 中</string>
     <string name="t_25bdec56a4b8">同时结束此设备在服务器上的会话</string>
     <string name="t_bc1db2cc400b">同时将对方从 {vaults} 中移除（每个保险库都会换用新密钥）</string>
+    <string name="t_6b447040136c">只有地址的项目不会显示在“附近”中。请使用你的当前位置，或粘贴坐标或地图应用中的链接。</string>
     <string name="t_735a770a53f3">智能体是供脚本或 AI 助手使用的账户。\n\n它只能访问你授予它的保险库，需要更多权限时会在这里向你请求。</string>
     <string name="t_35d6cfa3159e">每个邀请只能使用一次。它带有你的密钥指纹，因此你和受邀者会互相验证。</string>
     <string name="t_01a4c15c7633">另一个应用正在 Plaintext 上层显示内容，因此刚才的点按已被忽略。请关闭该应用或关闭其悬浮窗，然后重试。</string>
@@ -125,6 +128,7 @@
     <string name="t_a21cac4fdd03">等待同步的更改</string>
     <string name="t_b6f59f08fd6d">字符</string>
     <string name="t_d52142ae3216">检查已泄露的密码和网站</string>
+    <string name="t_b300d7079ddf">请检查此设备是否已开启位置信息，然后重试。</string>
     <plurals name="t_b507d55673ac">
         <item quantity="other">正在检查 {n} 个项目…</item>
     </plurals>
@@ -189,6 +193,9 @@
     <string name="t_b62b58aa9aa2">无法将文件保存到那里。请换个位置。</string>
     <string name="t_a11052f25958">无法使用此安全密钥（{error}）。请重试。</string>
     <string name="t_125a72c01a6e">无法使用此安全密钥：{error}</string>
+    <string name="t_5b4cb77feb1d">找不到你的位置</string>
+    <string name="t_804fa41f49aa">找不到你的位置。请检查此设备是否已开启位置信息，然后重试。</string>
+    <string name="t_f39765c32064">无法查找该地址。请检查网络连接，然后重试。</string>
     <string name="t_7a56d8ef67aa">无法连接 Have I Been Pwned，因此泄露检查未能完成。请检查网络连接后重试。</string>
     <string name="t_92c1012b556f">无法读取该文件。请确认你能打开它，然后重试。</string>
     <string name="t_d523ebbd1014">国家/地区</string>
@@ -302,6 +309,7 @@
     <string name="t_a7784b5ad1b2">在其网站的所有子域名上填充</string>
     <string name="t_354c3887f869">仅在其子域名上填充</string>
     <string name="t_df251b06eefd">查找</string>
+    <string name="t_8670d8bf70a4">正在查找你的位置…</string>
     <string name="t_fed4c9053d8c">密钥指纹</string>
     <string name="t_bd76e4f3a38c">请先完成 Plaintext 的登录。</string>
     <string name="t_7e568a90221d">名</string>
@@ -412,6 +420,7 @@
     <string name="t_bcb67d390f8c">用它创建的项目类型为{kind}。</string>
     <string name="t_550c10902847">用它创建的项目保持不变。</string>
     <string name="t_48ed1bb3eb9d">别人发给你的项目和你的智能体的请求会显示在这里。</string>
+    <string name="t_8375b584a50a">位置在你周围一公里以内的项目会显示在这里。</string>
     <string name="t_2b9bbc858fe5">它的子智能体及其副本也会一并移除。</string>
     <string name="t_b08f6a6847b7">它的密钥将在所有地方失效，它的副本也会被删除。此操作无法撤销。</string>
     <string name="t_a7ed42eedd76">它的密钥将在所有地方失效，它的子智能体及其副本也会一并移除。此操作无法撤销；如果以后还需要，请新建一个智能体。</string>
@@ -466,12 +475,17 @@
     <string name="t_2be4a1bdf915">无标题的链接</string>
     <string name="t_dfe60ca92e8c">加载更多</string>
     <string name="t_33ce417454bf">正在加载…</string>
+    <string name="t_d219c68101f5">位置</string>
     <string name="t_9217b30d55ad">立即锁定</string>
     <string name="t_a798882f1c31">已锁定</string>
     <string name="t_c535f170dc84">其中不包括已锁定的账户：{names}。请先解锁它们，才能将其包含在内。</string>
     <string name="t_4e5a2893bdcc">登录信息</string>
     <string name="t_9a11f6c8d302">登录信息</string>
+    <string name="t_c394e963c144">重新查找</string>
     <string name="t_c83d0c201562">请在系统设置中查找“密码、通行密钥和账号”，并在那里开启 Plaintext。</string>
+    <string name="t_6d7049b88568">查找</string>
+    <string name="t_159664a5cb5f">查找地址…</string>
+    <string name="t_93066042b061">查找此地址？</string>
     <string name="t_595d824f5a07">小写字母、数字、点、短横线或下划线。别人会通过这个名字与你共享保险库。</string>
     <string name="t_2cacb9081128">由旧版 Plaintext 创建，因此无法得知它显示的内容。</string>
     <string name="t_92379cbb8ecf">邮件</string>
@@ -520,6 +534,8 @@
     <string name="t_3ffc260813f0">账户持有人</string>
     <string name="t_eb06690a2cb5">仅名称</string>
     <string name="t_1969ead53749">国籍</string>
+    <string name="t_f1536c351720">附近</string>
+    <string name="t_14fea51df360">当你在距这里一公里以内时，“附近”会显示此项目。</string>
     <string name="t_a5b4702201b4">网络名称</string>
     <string name="t_dc570f2d19a6">需要每个人单独登录的网络（WPA Enterprise）无法通过 QR 码加入。</string>
     <string name="t_80c3052d33cc">永不</string>
@@ -537,6 +553,7 @@
     <string name="t_33b6b7f7b3e5">新建{kind}</string>
     <string name="t_c864fd9d1b4b">下一个：{code}</string>
     <string name="t_078312c70926">无双重验证</string>
+    <string name="t_6deb6ed1502f">此设备上没有可以打开地图的应用。</string>
     <string name="t_a81299a42afd">此手机上没有可以打开批准页面的应用。请安装网页浏览器，然后重试。</string>
     <string name="t_35dc5f2223ff">此手机上没有可以打开付款页面的应用。请安装网页浏览器，然后重试。</string>
     <string name="t_d11542c5f7ce">此手机上没有可以打开订阅页面的应用。请安装网页浏览器，然后重试。</string>
@@ -548,6 +565,7 @@
     <string name="t_982419b33724">没有打开邮件应用，所以已复制地址和详细信息：请将它们粘贴到邮件中。</string>
     <string name="t_cd0af6cfca75">没有匹配项</string>
     <string name="t_ca7d9e54b112">无通行密钥</string>
+    <string name="t_097d20b0fbac">找不到该地址对应的地点。</string>
     <string name="t_50224ddd712e">无席位</string>
     <string name="t_0ebedf366f8e">目前没有可打开的共享链接。要创建链接，请打开一个项目并选择“共享”。</string>
     <string name="t_7199f93c9cd9">无保险库</string>
@@ -569,6 +587,7 @@
     <string name="t_efcfdc0b84bd">这里还没有内容。你从生成器复制或使用的内容会显示在这里。</string>
     <string name="t_e9d890d97357">还没有为 {name} 保存任何内容。可搜索并填充其他登录信息。</string>
     <string name="t_bf954793f22a">没有与“{query}”匹配的内容。</string>
+    <string name="t_b86f8010a9c9">附近没有项目</string>
     <string name="t_ab0ad98c7af0">没有需要修复的问题。很好。</string>
     <string name="t_a306424a5f2c">没有导入任何内容。</string>
     <string name="t_e9da9deeb92d">没有可丢弃的内容了</string>
@@ -600,6 +619,8 @@
     <string name="t_f7efa82ae57c">请打开 Plaintext 并重新登录。</string>
     <string name="t_adc40633dcb5">请先打开 Plaintext 并登录。</string>
     <string name="t_ef1fb3944d85">用{name}打开 Plaintext，无需每次输入密码。这不会存储你的密码；密钥保存在此手机的安全硬件中。</string>
+    <string name="t_134635e9a2a6">打开设置</string>
+    <string name="t_5f02d7461126">在地图应用中打开</string>
     <string name="t_dc6c9d5d4976">打开此版本</string>
     <string name="t_b0b3950a249e">“{name}”的选项</string>
     <string name="t_26db1e94e3de">或使用恢复码</string>
@@ -652,6 +673,8 @@
     <string name="t_754e72fbecc3">Plaintext 无法打开这种密码短语保护。请保存一份不带密码短语的副本，然后导入该副本。</string>
     <string name="t_003379f1f7f8">Plaintext 无法读取此私钥。</string>
     <string name="t_290acb286f2f">Plaintext 无法读取此登录请求。</string>
+    <string name="t_a13836f466fd">Plaintext 看不到你在哪里</string>
+    <string name="t_220c1ee38289">Plaintext 看不到你在哪里。请在此设备的设置中允许 Plaintext 使用位置信息，然后重试。</string>
     <string name="t_330ab93eb453">Plaintext 未能创建通行密钥。</string>
     <string name="t_69bdcbcc4570">Plaintext 未能在你的账户保险库中保存此账户的登录信息。你可以自行添加。</string>
     <string name="t_b6fea5edd489">Plaintext 未能在你的账户保险库中保存此账户的登录信息。请照常保存工具包；你可以稍后自行添加这条登录信息。</string>
@@ -1004,10 +1027,12 @@
     <string name="t_fa5a6dd9d249">此设备</string>
     <string name="t_c5afc2e76ee0">此设备将忘记该账户及其副本。重新登录时需要你的紧急工具包。</string>
     <string name="t_979e4a69b32d">这些更改只存在于此设备上，一旦丢弃就无法恢复。</string>
+    <string name="t_87e710e89752">此设备只能以 {distance} 的误差确定你的位置，因此其中一些可能离得更远。</string>
     <string name="t_44423857843f">此设备丢失了秘密密钥的副本。请用你的紧急工具包重新登录。</string>
     <string name="t_c315216a451b">此设备已退出登录。请输入密码以重新登录。</string>
     <string name="t_86f6aa06140d">此设备上的秘密密钥副本不属于此账户：请用你的紧急工具包重新登录。</string>
     <string name="t_51e97723d3bc">无法读取此设备上保存的副本，因此已将其替换为服务器上的副本</string>
+    <string name="t_94077ec4aa16">此设备的地址服务（通常由 Google 提供）会收到你输入的地址。它不会得知有关该项目的其他任何信息。</string>
     <string name="t_62ec70e39d26">此项目已于 {date} 到期。请更新它；如果不再需要，请将它归档。</string>
     <string name="t_e3bc6c52e238">此项目将于 {date} 到期。</string>
     <string name="t_0bb512910b96">已过期。</string>
@@ -1113,6 +1138,7 @@
     <string name="t_1d4d43cc6f3a">使用</string>
     <string name="t_2c46f1f27ed5">使用 getplaintext.org</string>
     <string name="t_377f415dafbf">使用方法</string>
+    <string name="t_9aee0641931f">使用我的当前位置</string>
     <string name="t_acd409db861f">使用我的安全密钥</string>
     <string name="t_28cbb194a643">使用密码</string>
     <string name="t_bd005deb8efa">使用但不可查看</string>

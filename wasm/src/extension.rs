@@ -495,8 +495,27 @@ fn row(v: &Vault, vid: &Hex, iid: &Hex, it: &Item, writable: bool) -> Value {
         "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind, "icon": it.icon, "title": it.title,
         "subtitle": it.subtitle(), "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "writable": writable,
         "brand": brand(it), "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "trashed": it.trashed, "updated": it.updated,
-        "tags": it.tags,
+        "tags": it.tags, "placed": core::place::placed(it),
     })
+}
+
+/// *Nearby*: the items matching `query`, as in `items`, whose location is within a kilometer of a position (and the
+/// `accuracy` it may be off by, in meters), the closest first, each with its distance in `meters`.
+pub fn nearby<T: AsyncTransport>(s: &Session<T>, lat: f64, lon: f64, accuracy: f64, query: &str) -> Vec<Value> {
+    let query = core::link::Query::new(query);
+    let mut out: Vec<(f64, Value)> = vec![];
+    for (vid, v) in &s.vaults {
+        let writable = writable(s, v);
+        for (iid, it) in v.items().filter(|(iid, it)| !it.archived && query.finds(vid, iid, it)) {
+            if let Some(m) = core::place::near(it, (lat, lon), accuracy) {
+                let mut r = row(v, vid, iid, it, writable);
+                r["meters"] = json!(m);
+                out.push((m, r));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out.into_iter().map(|(_, r)| r).collect()
 }
 
 /// The items that belong with this one (`Session::related`), linked from either end, by title, each as in `items`
@@ -2045,6 +2064,11 @@ impl Account {
         self.with(|s| json!(items(s, &query, &which, vault.as_deref())).to_string())
     }
 
+    /// See `nearby`, as JSON.
+    pub fn nearby(&self, lat: f64, lon: f64, accuracy: f64, query: String) -> Result<String, JsValue> {
+        self.with(|s| json!(nearby(s, lat, lon, accuracy, &query)).to_string())
+    }
+
     /// See `related`, as JSON.
     pub fn related(&self, vault: String, id: String) -> Result<String, JsValue> {
         self.with(|s| related(s, &vault, &id))?.map(|v| v.to_string()).map_err(js_err)
@@ -3101,6 +3125,24 @@ pub fn wifi_code(item: &str) -> Option<String> {
         core::wifi::Code::Text(text) => json!({ "text": text }),
         core::wifi::Code::Enterprise => json!({}),
     }.to_string())
+}
+
+/// `core::place::moved`: a location field's value with these coordinates instead of its own.
+#[wasm_bindgen(js_name = locationMoved)]
+pub fn location_moved(value: &str, lat: f64, lon: f64) -> String {
+    core::place::moved(value, lat, lon)
+}
+
+/// Whether a location field's value has coordinates, which *Nearby* goes by.
+#[wasm_bindgen(js_name = locationPlaced)]
+pub fn location_placed(value: &str) -> bool {
+    core::place::parse(value).1.is_some()
+}
+
+/// The location's page on openstreetmap.org, to open when asked. Null when it's empty.
+#[wasm_bindgen(js_name = locationLink)]
+pub fn location_link(value: &str) -> Option<String> {
+    core::place::link(value, "osm")
 }
 
 /// A new Ed25519 key as an OpenSSH file. RSA comes from the browser (web/core.js): made here it would hold the page up for

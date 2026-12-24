@@ -112,6 +112,10 @@ allows scripts from the extension itself only.
 vaults. It is sent only to the Plaintext server the person signs in to, end-to-end encrypted, to sync their vaults.
 If the person turns on Watchtower's breach check, the first five characters of each password's SHA-1 hash go to Have
 I Been Pwned's Pwned Passwords range API (k-anonymity: never a password or a full hash).
+Location isn't ticked: the full view asks the browser for the position only when the person opens Nearby or presses
+*Use my current location*, behind the browser's own question (the manifest has no `geolocation` permission), compares
+it with the items there, and sends it nowhere, except inside an item the person puts it in and saves, encrypted like
+the rest of the item.
 Certify all three: not sold to third parties, not used or transferred for purposes unrelated to the single
 purpose, not used to determine creditworthiness or for lending. **Firefox** (the manifest's
 `data_collection_permissions`): `authenticationInfo`, required.

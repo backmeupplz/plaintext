@@ -982,6 +982,33 @@ pub fn url_row(model: &Rc<Model>, label_text: &str, url: &str) -> gtk::ListBoxRo
     row.upcast()
 }
 
+/// A location: its text to copy, and a button that says which map gets it before it goes there.
+pub fn location_row(model: &Rc<Model>, label_text: &str, value: &str) -> gtk::ListBoxRow {
+    let row = adw::ActionRow::new();
+    row.set_title(&glib::markup_escape_text(label_text));
+    row.set_subtitle(&glib::markup_escape_text(value));
+    row.add_css_class("property");
+    if let Some((text, link)) = crate::location::map_link(value) {
+        let open = button(text, &["flat"]);
+        open.set_valign(gtk::Align::Center);
+        open.connect_clicked(move |b| {
+            if link.starts_with("geo:") {
+                launch(b, &link, |_| {});
+            } else {
+                open_url(b, &link);
+            }
+        });
+        row.add_suffix(&open);
+    }
+    let copy = icon_button("edit-copy-symbolic", &tf("Copy {label}", &[("label", &label_text)]));
+    let (m, v, lt) = (model.clone(), value.to_string(), label_text.to_string());
+    copy.connect_clicked(move |_| m.copy(&v, &lt, false));
+    row.add_suffix(&copy);
+    let (m, v, lt) = (model.clone(), value.to_string(), label_text.to_string());
+    on_activate(row.upcast_ref(), move || m.copy(&v, &lt, false));
+    row.upcast()
+}
+
 /// *Send feedback…* (UI.md "Feedback"): the mail app with the email filled in. Where nothing opens `mailto:`, the
 /// address and details go on the clipboard instead (a plain copy: nothing in them is secret), and a toast says so.
 pub fn send_feedback(w: &impl IsA<gtk::Widget>, model: &Rc<Model>) {

@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Adicionado aos Favoritos</string>
     <string name="t_ee418dc2aa84">Adicionada em {date}</string>
     <string name="t_d70f93df5e8f">Endereço</string>
+    <string name="t_a81894723393">Endereço ou coordenadas</string>
     <string name="t_5318640882f2">Depois de 1 hora</string>
     <string name="t_47b44925778c">Depois de 1 minuto</string>
     <string name="t_d90b64b0be8e">Depois de 10 minutos</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Agentes</string>
     <string name="t_6da0aec4d8a4">Todos os itens</string>
     <string name="t_3ad0e3698278">Permitir</string>
+    <string name="t_f5d35bd5b493">Permita a localização para o Plaintext nas configurações deste dispositivo e tente de novo. Por perto só a usa enquanto está aberto, e o Plaintext não a envia para lugar nenhum.</string>
     <string name="t_dbe5516e2e54">Permita ou recuse esta sessão na Caixa de entrada do Plaintext.</string>
     <string name="t_4ad663e047b0">Permitir a página de aprovação de novo?</string>
     <string name="t_4b2f6996f61f">Já está salvo no Plaintext</string>
     <string name="t_25bdec56a4b8">Também encerra a sessão deste dispositivo no servidor</string>
     <string name="t_bc1db2cc400b">Remover também de {vaults} (cada um recebe uma chave nova)</string>
+    <string name="t_6b447040136c">Só um endereço não aparece em Por perto. Use sua localização atual, ou cole coordenadas ou um link de um app de mapas.</string>
     <string name="t_735a770a53f3">Um agente é uma conta para um script ou um assistente de IA.\n\nEle só acessa os cofres que você dá a ele e pede aqui quando precisa de mais.</string>
     <string name="t_35d6cfa3159e">Um convite funciona uma vez. Ele leva a impressão digital da sua chave, então você e a pessoa convidada ficam verificados um para o outro.</string>
     <string name="t_01a4c15c7633">Outro app está se sobrepondo ao Plaintext, então esse toque foi ignorado. Feche-o ou desative a sobreposição dele e tente de novo.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Alterações aguardando sincronização</string>
     <string name="t_b6f59f08fd6d">Caracteres</string>
     <string name="t_d52142ae3216">Procurar senhas e sites vazados</string>
+    <string name="t_b300d7079ddf">Verifique se a localização está ativada neste dispositivo e tente de novo.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">Verificando {n} item…</item>
         <item quantity="other">Verificando {n} itens…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Não foi possível salvar o arquivo aí. Tente outro lugar.</string>
     <string name="t_a11052f25958">Não foi possível usar esta chave de segurança ({error}). Tente de novo.</string>
     <string name="t_125a72c01a6e">Não foi possível usar esta chave de segurança: {error}</string>
+    <string name="t_5b4cb77feb1d">Não foi possível encontrar onde você está</string>
+    <string name="t_804fa41f49aa">Não foi possível encontrar onde você está. Verifique se a localização está ativada neste dispositivo e tente de novo.</string>
+    <string name="t_f39765c32064">Não foi possível pesquisar esse endereço. Verifique sua conexão e tente de novo.</string>
     <string name="t_7a56d8ef67aa">Não foi possível acessar o Have I Been Pwned, então a busca por vazamentos não terminou. Verifique sua conexão e tente de novo.</string>
     <string name="t_92c1012b556f">Não foi possível ler esse arquivo. Confira se você consegue abri-lo e tente de novo.</string>
     <string name="t_d523ebbd1014">País</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Preenche em todos os subdomínios do site</string>
     <string name="t_354c3887f869">Preenche só no próprio subdomínio</string>
     <string name="t_df251b06eefd">Buscar</string>
+    <string name="t_8670d8bf70a4">Procurando onde você está…</string>
     <string name="t_fed4c9053d8c">Impressão digital da chave</string>
     <string name="t_bd76e4f3a38c">Primeiro, termine de entrar no Plaintext.</string>
     <string name="t_7e568a90221d">Nome</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Os itens criados com ele são do tipo {kind}.</string>
     <string name="t_550c10902847">Os itens criados com ele ficam como estão.</string>
     <string name="t_48ed1bb3eb9d">Os itens que as pessoas enviam para você e os pedidos dos seus agentes aparecem aqui.</string>
+    <string name="t_8375b584a50a">Os itens com uma localização a até um quilômetro de você aparecem aqui.</string>
     <string name="t_2b9bbc858fe5">O agente filho dele também é removido, com as cópias dele.</string>
     <string name="t_b08f6a6847b7">A chave dele deixa de funcionar em todos os lugares e as cópias dele são apagadas. Não é possível desfazer.</string>
     <string name="t_a7ed42eedd76">A chave dele deixa de funcionar em todos os lugares, e o agente filho dele também é removido, com as cópias dele. Não é possível desfazer; crie um agente novo se precisar de novo.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Link sem título</string>
     <string name="t_dfe60ca92e8c">Carregar mais</string>
     <string name="t_33ce417454bf">Carregando…</string>
+    <string name="t_d219c68101f5">Localização</string>
     <string name="t_9217b30d55ad">Bloquear agora</string>
     <string name="t_a798882f1c31">Bloqueada</string>
     <string name="t_c535f170dc84">As contas bloqueadas ficaram de fora: {names}. Desbloqueie-as primeiro para incluí-las.</string>
     <string name="t_4e5a2893bdcc">Login</string>
     <string name="t_9a11f6c8d302">Logins</string>
+    <string name="t_c394e963c144">Procurar de novo</string>
     <string name="t_c83d0c201562">Procure Senhas, chaves de acesso e contas nas configurações do sistema e ative o Plaintext lá.</string>
+    <string name="t_6d7049b88568">Pesquisar</string>
+    <string name="t_159664a5cb5f">Pesquisar o endereço…</string>
+    <string name="t_93066042b061">Pesquisar este endereço?</string>
     <string name="t_595d824f5a07">Letras minúsculas, números, pontos, hifens ou sublinhados. As pessoas compartilham cofres com você por esse nome.</string>
     <string name="t_2cacb9081128">Criado por uma versão mais antiga do Plaintext, então não se sabe o que ele mostra.</string>
     <string name="t_92379cbb8ecf">Correio</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Titular da conta</string>
     <string name="t_eb06690a2cb5">Só nomes</string>
     <string name="t_1969ead53749">Nacionalidade</string>
+    <string name="t_f1536c351720">Por perto</string>
+    <string name="t_14fea51df360">Por perto mostra este item quando você está a até um quilômetro daqui.</string>
     <string name="t_a5b4702201b4">Nome da rede</string>
     <string name="t_dc570f2d19a6">Não é possível entrar com um código QR em redes nas quais cada pessoa faz login (WPA Enterprise).</string>
     <string name="t_80c3052d33cc">Nunca</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">Novo item: {kind}</string>
     <string name="t_c864fd9d1b4b">Próximo: {code}</string>
     <string name="t_078312c70926">Sem 2FA</string>
+    <string name="t_6deb6ed1502f">Nenhum app neste dispositivo abre mapas.</string>
     <string name="t_a81299a42afd">Nenhum app neste celular consegue abrir a página de aprovação. Instale um navegador e tente de novo.</string>
     <string name="t_35dc5f2223ff">Nenhum app neste celular consegue abrir a página de pagamento. Instale um navegador e tente de novo.</string>
     <string name="t_d11542c5f7ce">Nenhum app neste celular consegue abrir a página de assinatura. Instale um navegador e tente de novo.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">Nenhum app de e-mail abriu, então o endereço e os detalhes foram copiados: cole-os em um e-mail.</string>
     <string name="t_cd0af6cfca75">Nenhum resultado</string>
     <string name="t_ca7d9e54b112">Sem chave de acesso</string>
+    <string name="t_097d20b0fbac">Nenhum lugar encontrado para esse endereço.</string>
     <string name="t_50224ddd712e">Sem vaga</string>
     <string name="t_0ebedf366f8e">Não há links de compartilhamento abertos no momento. Para criar um, abra um item e escolha Compartilhar.</string>
     <string name="t_7199f93c9cd9">Sem cofres</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Nada aqui ainda. O que você copiar ou usar do gerador aparece aqui.</string>
     <string name="t_e9d890d97357">Ainda não há nada salvo para {name}. Pesquise para preencher outro login.</string>
     <string name="t_bf954793f22a">Nada corresponde a “{query}”.</string>
+    <string name="t_b86f8010a9c9">Nada por perto</string>
     <string name="t_ab0ad98c7af0">Nada para corrigir. Muito bem.</string>
     <string name="t_a306424a5f2c">Nada foi importado.</string>
     <string name="t_e9da9deeb92d">Não havia nada para descartar</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Abra o Plaintext e entre de novo.</string>
     <string name="t_adc40633dcb5">Abra o Plaintext e entre primeiro.</string>
     <string name="t_ef1fb3944d85">Abra o Plaintext com {name} em vez de digitar sua senha toda vez. Isso não guarda sua senha; as chaves ficam no hardware seguro deste celular.</string>
+    <string name="t_134635e9a2a6">Abrir as configurações</string>
+    <string name="t_5f02d7461126">Abrir em um app de mapas</string>
     <string name="t_dc6c9d5d4976">Abrir esta versão</string>
     <string name="t_b0b3950a249e">Opções de {name}</string>
     <string name="t_26db1e94e3de">Ou um código de recuperação</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">O Plaintext não consegue abrir esse tipo de proteção por frase secreta. Salve uma cópia sem frase secreta e depois importe essa cópia.</string>
     <string name="t_003379f1f7f8">O Plaintext não consegue ler esta chave privada.</string>
     <string name="t_290acb286f2f">O Plaintext não consegue ler esta solicitação de entrada.</string>
+    <string name="t_a13836f466fd">O Plaintext não consegue ver onde você está</string>
+    <string name="t_220c1ee38289">O Plaintext não consegue ver onde você está. Permita a localização para o Plaintext nas configurações deste dispositivo e tente de novo.</string>
     <string name="t_330ab93eb453">O Plaintext não conseguiu criar uma chave de acesso.</string>
     <string name="t_69bdcbcc4570">O Plaintext não conseguiu salvar um login desta conta no seu cofre da conta. Você mesmo pode adicioná-lo.</string>
     <string name="t_b6fea5edd489">O Plaintext não conseguiu salvar um login desta conta no seu cofre da conta. Salve o kit como sempre; você pode adicionar o login depois.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">Este dispositivo</string>
     <string name="t_c5afc2e76ee0">Este dispositivo esquece a conta e as cópias dela. Você vai precisar do seu kit de emergência para entrar de novo.</string>
     <string name="t_979e4a69b32d">Este dispositivo tem a única cópia destas alterações, então elas não podem ser recuperadas depois de descartadas.</string>
+    <string name="t_87e710e89752">Este dispositivo só sabe onde você está com margem de {distance}, então alguns destes podem estar mais longe.</string>
     <string name="t_44423857843f">Este dispositivo perdeu a cópia da chave secreta. Entre de novo com seu kit de emergência.</string>
     <string name="t_c315216a451b">Este dispositivo foi desconectado. Digite sua senha para entrar de novo.</string>
     <string name="t_86f6aa06140d">A cópia da chave secreta neste dispositivo não é desta conta: entre de novo com seu kit de emergência.</string>
     <string name="t_51e97723d3bc">Não foi possível ler a cópia salva neste dispositivo, então ela foi substituída pela do servidor</string>
+    <string name="t_94077ec4aa16">O serviço de endereços deste dispositivo, normalmente o do Google, recebe o endereço que você digitou. Ele não fica sabendo mais nada sobre o item.</string>
     <string name="t_62ec70e39d26">Isto expirou em {date}. Atualize, ou arquive se não precisar mais.</string>
     <string name="t_e3bc6c52e238">Isto expira em {date}.</string>
     <string name="t_0bb512910b96">Isto expirou.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Usar</string>
     <string name="t_2c46f1f27ed5">Usar getplaintext.org</string>
     <string name="t_377f415dafbf">Como usar</string>
+    <string name="t_9aee0641931f">Usar minha localização atual</string>
     <string name="t_acd409db861f">Usar minha chave de segurança</string>
     <string name="t_28cbb194a643">Usar senha</string>
     <string name="t_bd005deb8efa">Usar sem ver</string>

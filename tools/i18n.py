@@ -101,7 +101,8 @@ SWIFTUI = re.compile(r"(?:(?<![\w.])(?:Text|Button|Label|Toggle|Section|TextFiel
                      r"\(\s*(\"(?:[^\"\\\n]|\\.)*\")")
 SWIFT_T = re.compile(r"(?<![\w.])t\(\s*(\"(?:[^\"\\\n]|\\.)*\")")
 # The usage strings iOS and macOS show when the app asks for a permission (Info.plist and the project's INFOPLIST_KEY_s).
-PLIST_KEYS = ("NSCameraUsageDescription", "NSFaceIDUsageDescription", "NFCReaderUsageDescription", "NSLocalNetworkUsageDescription")
+PLIST_KEYS = ("NSCameraUsageDescription", "NSFaceIDUsageDescription", "NFCReaderUsageDescription", "NSLocalNetworkUsageDescription",
+              "NSLocationWhenInUseUsageDescription", "NSLocationUsageDescription")
 
 KOTLIN = ["android/app/src/main/kotlin/com/borodutch/plaintext", "android/app/src/play/kotlin/com/borodutch/plaintext",
           "android/app/src/foss/kotlin/com/borodutch/plaintext"]

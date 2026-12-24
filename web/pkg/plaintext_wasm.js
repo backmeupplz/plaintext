@@ -1046,6 +1046,37 @@ export class Account {
         return ret;
     }
     /**
+     * See `nearby`, as JSON.
+     * @param {number} lat
+     * @param {number} lon
+     * @param {number} accuracy
+     * @param {string} query
+     * @returns {string}
+     */
+    nearby(lat, lon, accuracy, query) {
+        let deferred6_0;
+        let deferred6_1;
+        try {
+            const val2 = +lat;
+            const val3 = +lon;
+            const val4 = +accuracy;
+            const ptr0 = passStringToWasm0(query, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.account_nearby(this.__wbg_ptr, val2, val3, val4, ptr0, len0);
+            var ptr5 = ret[0];
+            var len5 = ret[1];
+            if (ret[3]) {
+                ptr5 = 0; len5 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred6_0 = ptr5;
+            deferred6_1 = len5;
+            return getStringFromWasm0(ptr5, len5);
+        } finally {
+            wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+        }
+    }
+    /**
      * The server's notice as of the last sync, `{id, text, url}` (`url` may be
      * null), or null: show it once, as plain text from the server, and
      * `dismissNotice` when the person has read it.
@@ -3262,6 +3293,59 @@ export function itemTemplate(kind) {
 }
 
 /**
+ * The location's page on openstreetmap.org, to open when asked. Null when it's empty.
+ * @param {string} value
+ * @returns {string | undefined}
+ */
+export function locationLink(value) {
+    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.locationLink(ptr0, len0);
+    let v2;
+    if (ret[0] !== 0) {
+        v2 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v2;
+}
+
+/**
+ * `core::place::moved`: a location field's value with these coordinates instead of its own.
+ * @param {string} value
+ * @param {number} lat
+ * @param {number} lon
+ * @returns {string}
+ */
+export function locationMoved(value, lat, lon) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +lat;
+        const val3 = +lon;
+        const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.locationMoved(ptr0, len0, val2, val3);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Whether a location field's value has coordinates, which *Nearby* goes by.
+ * @param {string} value
+ * @returns {boolean}
+ */
+export function locationPlaced(value) {
+    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.locationPlaced(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * The largest file `attachFile` takes, in bytes.
  * @returns {number}
  */
@@ -4155,7 +4239,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 85, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 86, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_8b2cccb8a4205336___convert__closures_____invoke___wasm_bindgen_8b2cccb8a4205336___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_8b2cccb8a4205336___JsError___true_);
             return ret;
         },

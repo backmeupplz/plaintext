@@ -90,6 +90,9 @@ internal static partial class Text
     /// <summary>A built-in kind's name in the app's language; someone's own as they typed it.</summary>
     public static string KindName(string kind) => Ffi.OwnKind(kind) ?? Lookup(Ffi.ItemKinds().First(k => k.Id == kind).Name);
 
+    /// <summary>Meters as this language writes them: "120 m", "1.4 km".</summary>
+    public static string Distance(double meters) => meters < 999.5 ? Lf("{meters} m", ("meters", meters.ToString("0"))) : Lf("{km} km", ("km", (meters / 1000).ToString("0.#")));
+
     /// <summary>Field kinds whose values are secrets: dots until revealed, copied as sensitive.</summary>
     public static bool Concealed(string kind) => kind is "concealed" or "ssh_key";
 

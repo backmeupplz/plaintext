@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -34,9 +34,9 @@ function campaignFor(server) {
 }
 const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'])
 
-/** What the home page shows: which list (`all`, `favorites`, `kind` or `tag` with `kind` or `tag`, `archive`,
+/** What the home page shows: which list (`all`, `favorites`, `nearby` (`near`), `kind` or `tag` with `kind` or `tag`, `archive`,
  *  `deleted`; `all` with `key` and `vault` is a vault's), the search, the selected item, and sync problems. */
-const ui = { accounts: [], which: 'all', kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, rows: [], problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null }
+const ui = { accounts: [], which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, rows: [], problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null }
 /** Settings, Watchtower, Agents, Vaults and sharing, and the Inbox: pages of their own, with no list beside them. */
 const page = () => ['settings', 'watchtower', 'agents', 'inbox', 'sharing'].includes(ui.which)
 /** The list and the item side by side (UI.md "Desktop selection"), as the layout in style.css has them. */
@@ -205,7 +205,7 @@ function forgetPage() {
   dragged = null
   clearInterval(approvalTimer)
   approvalRun++ // an Inbox read still running is dropped
-  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null, every: null })
+  Object.assign(ui, { which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null, every: null })
   badge()
 }
 
@@ -1189,7 +1189,42 @@ function go(sel) {
   renderList()
   renderDetail()
   if (sel.which === 'inbox') loadInbox()
+  if (sel.which === 'nearby') findNearby()
 }
+
+// ---------- Nearby (DESIGN "Locations and Nearby") ----------
+
+/** Where this device is, as the browser says, asked now and kept nowhere: `{lat, lon, accuracy}`, or `{refused}`:
+ *  `denied`, `insecure` (a page over plain http isn't told) or `failed`. */
+const whereAmI = () =>
+  new Promise((done) => {
+    if (!isSecureContext) return done({ refused: 'insecure' })
+    if (!navigator.geolocation) return done({ refused: 'failed' })
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: c }) => done({ lat: c.latitude, lon: c.longitude, accuracy: c.accuracy }),
+      (e) => done({ refused: e.code === 1 ? 'denied' : 'failed' }),
+      { enableHighAccuracy: true, timeout: 20_000 },
+    )
+  })
+
+/** Look (again) for what's near, for the list that shows it. What was near last time stays until there's an answer. */
+async function findNearby() {
+  const asked = (ui.near = { ...(ui.near?.refused ? null : ui.near), finding: true })
+  renderList()
+  const at = await whereAmI()
+  if (ui.near !== asked) return // another list, a lock, or asked again
+  ui.near = at
+  renderList()
+}
+
+/** Why the browser didn't say where this is, and what to do about it. */
+const refusal = (why) =>
+  why === 'denied' ? t('Allow location for this page in your browser, then try again.')
+  : why === 'insecure' ? t('Browsers tell a page where it is only over https://.')
+  : t('Check that location is turned on for this device, then try again.')
+
+/** Meters as this language writes them. */
+const distance = (m) => new Intl.NumberFormat(LOCALE, m < 1000 ? { style: 'unit', unit: 'meter', maximumFractionDigits: 0 } : { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 }).format(m < 1000 ? m : m / 1000)
 
 /** Without a count to show, a thin bar that fills a step a few times a second, slower as it goes, never every frame,
  *  and not at all when animations are off, under what it says (UI.md "Loading"). `stop()` ends it. */
@@ -1358,7 +1393,8 @@ function renderSide() {
       for (const g of r.tags) tags.set(g, (tags.get(g) ?? 0) + 1)
     }
     // (Quietly, under an editor too: it stays open, and the item it was showing stays selected.)
-    if ((ui.which === 'kind' && !kinds.has(ui.kind)) || (ui.which === 'tag' && !tags.has(ui.tag))) {
+    const placed = rows.some((r) => r.placed)
+    if ((ui.which === 'kind' && !kinds.has(ui.kind)) || (ui.which === 'tag' && !tags.has(ui.tag)) || (ui.which === 'nearby' && !placed)) {
       Object.assign(ui, { which: 'all', kind: null, tag: null })
       renderList()
     }
@@ -1382,6 +1418,8 @@ function renderSide() {
       wordmark('side-mark'),
       entry(t('All items'), 'layers', { which: 'all' }),
       entry(t('Favorites'), 'star', { which: 'favorites' }),
+      // Once an item has a location with coordinates.
+      placed && entry(t('Nearby'), 'map-pin', { which: 'nearby' }),
       kinds.size > 0 && categoriesButton(),
       el('div', { class: 'kinds', hidden: !local.get('categories') }, [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n))),
       list.map((a) => el('div', { class: 'group' }, el('p', { class: 'group-label' }, several ? t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) : t('Vaults')), a.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(a, v))))),
@@ -1453,6 +1491,7 @@ function fillRows() {
 
 async function renderList(top = false) {
   if (!listBox) return
+  if (ui.which !== 'nearby') ui.near = null
   moreRows = () => false
   renderVaultBar()
   const run = ++listRun
@@ -1470,7 +1509,7 @@ async function renderList(top = false) {
   // The first load since the unlock: its rows' shape if it takes a while (a sync can hold it up).
   const slow = !listBox.dataset.drawn && setTimeout(() => run === listRun && listBox && listBox.replaceChildren(skeleton()), 200)
   const box = listBox
-  const want = { query: ui.query, which: ui.which, key: ui.key, vault: ui.vault, kind: ui.kind, tag: ui.tag, recent: !!ui.settings?.sortRecent }
+  const want = { query: ui.query, which: ui.which, key: ui.key, vault: ui.vault, kind: ui.kind, tag: ui.tag, near: ui.near?.accuracy != null ? ui.near : null, recent: !!ui.settings?.sortRecent }
   const card = !ui.query && ['all', 'kind', 'tag'].includes(ui.which)
   // The setup card's count of every item is this list's own when it lists them all.
   const all = ui.which === 'all' && !ui.key
@@ -1492,7 +1531,8 @@ async function renderList(top = false) {
   clearTimeout(slow)
   if (!listBox || listBox !== box || run !== listRun) return
   listBox.dataset.drawn = '1'
-  if (!ui.query) ui.every = { scope, rows: rows0 }
+  // Not Nearby's, whose scope and rows would keep where you are.
+  if (!ui.query && ui.which !== 'nearby') ui.every = { scope, rows: rows0 }
   ui.rows = rows0
   // Selected items a sync, a search or a move took out of the list are out of the selection too.
   const kept = ui.picked.filter((p) => ui.rows.some((r) => same(r, p)))
@@ -1551,7 +1591,7 @@ async function renderList(top = false) {
       },
       monogram(r.title, r.brand),
       // The title gets the row's width, and shows whole in a tooltip when it's cut short.
-      el('span', { class: 'row-text' }, el('span', { class: 'title', title }, el('span', { class: 'name' }, title), r.favorite && el('span', { class: 'star', 'aria-label': t('Favorite') }, icon('star'))), el('span', { class: 'sub' }, r.subtitle || kindName(r.kind))),
+      el('span', { class: 'row-text' }, el('span', { class: 'title', title }, el('span', { class: 'name' }, title), r.favorite && el('span', { class: 'star', 'aria-label': t('Favorite') }, icon('star'))), el('span', { class: 'sub' }, r.meters == null ? r.subtitle || kindName(r.kind) : `${distance(r.meters)} · ${r.subtitle || kindName(r.kind)}`)),
       quick,
     )
     swipes(row, r)
@@ -1564,7 +1604,7 @@ async function renderList(top = false) {
   }
   if (rows0.length) {
     shell.classList.remove('nothing')
-    fill(setupBox, card && setupCard(false, total))
+    fill(setupBox, card && setupCard(false, total), ui.which === 'nearby' && nearbyNote())
     listBox.replaceChildren(...rows0.slice(0, listShown).map(row))
     fillRows()
     if (picked) renderDetail()
@@ -1584,18 +1624,26 @@ async function renderList(top = false) {
     return
   }
   // Nothing in this list and no search: its empty state takes the list's and the item's place.
+  const near = ui.which === 'nearby' && (ui.near ?? { finding: true })
   const [head, line] =
     ui.which === 'deleted' ? [null, t('Nothing here. Deleted items stay here for 30 days, then they’re gone for good.')]
     : ui.which === 'archive' ? [null, t('Nothing archived. Archived items stay out of your list and autofill.')]
     : ui.which === 'favorites' ? [t('No favorites yet'), t('Star an item to keep it here.')]
+    : near?.refused ? [near.refused === 'failed' ? t('Couldn’t find where you are') : t('Plaintext can’t see where you are'), refusal(near.refused)]
+    : near?.finding ? [null, t('Finding where you are…')]
+    : near ? [t('Nothing nearby'), t('Items with a location within a kilometer of you show here.')]
     : [t('No items yet'), t('Add your first login, or import from 1Password or Bitwarden.')]
-  const start = canAdd() && el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'button', onclick: () => newItem() }, icon('plus'), t('New item')), el('button', { type: 'button', onclick: () => importSheet() }, t('Import…')))
+  const start = near ? !near.finding && el('div', { class: 'actions' }, el('button', { type: 'button', onclick: findNearby }, t('Look again'))) : canAdd() && el('div', { class: 'actions' }, el('button', { class: 'primary', type: 'button', onclick: () => newItem() }, icon('plus'), t('New item')), el('button', { type: 'button', onclick: () => importSheet() }, t('Import…')))
   // (Not while a new item's editor is open beside it.)
   shell.classList.toggle('nothing', !ui.editing)
   if (!ui.editing) (ui.selected = null), shell.classList.remove('detail-open')
   fill(setupBox, ui.which === 'all' && setupCard(true, 0))
   listBox.replaceChildren(el('div', { class: 'empty' }, head && el('h2', {}, head), el('p', { class: 'muted' }, line), start))
 }
+
+/** Over Nearby's list: how rough the position is, when that's why something farther away is listed, and a way to look again. */
+const nearbyNote = () =>
+  el('div', { class: 'near-note' }, ui.near?.accuracy > 1000 && el('p', { class: 'note' }, t('This device knows where you are only to within {distance}, so some of these may be farther away.', { distance: distance(ui.near.accuracy) })), el('button', { type: 'button', class: 'link', disabled: !!ui.near?.finding, onclick: findNearby }, t('Look again')))
 
 /** The edge between the list and the item (UI.md "List width"): it drags (or takes ← →) to make the list wider or
  *  narrower, from 300 px up to what leaves the item 360, and the width is remembered on this browser. Never dragged,
@@ -2079,7 +2127,7 @@ function itemFields(it) {
   if (it.totp) fields.push(otpRow(it.totp))
   for (const u of it.urls ?? []) fields.push(urlRow(u))
   for (const sec of shownSections(it)) {
-    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : valueRow(f.label, dateText(f.type, f.value))))
+    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : f.type === 'location' ? locationRow(f.label, f.value) : valueRow(f.label, dateText(f.type, f.value))))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, t(sec.title)), rows))
   }
   fields.push(wifiQr(it), sshKeyRows(it))
@@ -2418,6 +2466,14 @@ const lower = (label) => lowerWord(t(label))
 
 function valueRow(label, value) {
   return el('div', { class: 'field-view' }, el('span', { class: 'label' }, t(label)), el('div', { class: 'value-row' }, el('span', { class: 'value' }, value), iconButton('copy', t('Copy {label}', { label: lower(label) }), () => copy(value))))
+}
+
+/** A location, and its place on a map in a new tab: the button says who gets it before it goes there. */
+function locationRow(label, value) {
+  const row = valueRow(label, value)
+  const link = locationLink(value)
+  if (link) row.append(el('a', { href: link, target: '_blank', rel: 'noopener noreferrer', class: 'map-link' }, t('Open on OpenStreetMap')))
+  return row
 }
 
 /** `view`: what draws the revealed value when it's more than its text (`notesView`). */
@@ -2838,9 +2894,31 @@ const FIELD_TYPES = [
   ['date', /* i18n */ 'Date'],
   ['month_year', /* i18n */ 'Month and year'],
   ['address', /* i18n */ 'Address'],
+  ['location', /* i18n */ 'Location'],
   ['otp', /* i18n */ 'One-time code'],
   ['ssh_key', /* i18n */ 'SSH key'],
 ]
+
+/** *Use my current location* under a location's field `f`, whose box is `box`, and what Nearby needs of it. */
+function locationTools(f, box) {
+  const note = el('p', { class: 'note', role: 'status' })
+  const say = () => (note.textContent = !f.value ? '' : locationPlaced(f.value) ? t('Nearby shows this item when you’re within a kilometer of here.') : t('An address alone doesn’t show in Nearby. Use your current location, or paste coordinates or a link from a maps app.'))
+  const here = el('button', {
+    type: 'button',
+    onclick: async () => {
+      busy(here, true, t('Finding where you are…'))
+      const at = await whereAmI()
+      busy(here, false)
+      if (!here.isConnected) return
+      if (at.refused) return (note.textContent = refusal(at.refused))
+      box.value = locationMoved(box.value, at.lat, at.lon)
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+  }, icon('map-pin'), t('Use my current location'))
+  box.addEventListener('input', say)
+  say()
+  return [el('div', { class: 'actions' }, here), note]
+}
 
 /** *Generate key* and *Import key* under a private key's field (DESIGN "SSH keys"): `now()` is what it holds, and
  *  `put(was, key, from)` takes what the new key, an OpenSSH file, is in place of, and the button that had the focus. */
@@ -2993,7 +3071,7 @@ function sectionEditor(it, sec, si, redraw, dirty) {
               } }).box
             : kind === 'date' || kind === 'month_year'
               ? dateField(f, props)
-              : input({ ...props, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
+              : input({ ...props, placeholder: kind === 'location' ? t('Address or coordinates') : null, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
       // A built-in label shows in this language and is kept in English until someone changes it.
       const label = f.label
       return el(
@@ -3001,6 +3079,7 @@ function sectionEditor(it, sec, si, redraw, dirty) {
         { class: 'field-edit' },
         input({ class: 'label-input', value: label && t(label), 'aria-label': t('Field name'), oninput: (x) => (f.label = label && x.target.value === t(label) ? label : x.target.value) }),
         el('div', { class: 'inline' }, control, iconButton('x', f.label ? t('Remove {label}', { label: t(f.label) }) : t('Remove this field'), () => (sec.fields.splice(fi, 1), sec.fields.length || sec.title || it.sections.splice(si, 1), dirty(), redraw()))),
+        kind === 'location' && locationTools(f, control),
         kind === 'ssh_key' &&
           sshKeyTools(
             () => it.sections[si]?.fields[fi]?.value ?? '',

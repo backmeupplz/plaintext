@@ -548,6 +548,280 @@
           }
         }
       }
+    },
+    "NSLocationUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستخدم Plaintext موقعك إلا عندما تطلب ذلك: لعرض العناصر المحفوظة بالقرب منك، أو لحفظ مكانك في عنصر. لا يراه خادمك أبدًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext verwendet deinen Standort nur, wenn du es verlangst: um die in deiner Nähe gespeicherten Einträge zu zeigen oder um in einem Eintrag zu speichern, wo du bist. Dein Server sieht ihn nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext uses your location only when you ask: to show the items saved near you, or to save where you are on an item. Your server never sees it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext usa tu ubicación solo cuando lo pides: para mostrar los elementos guardados cerca de ti o para guardar en un elemento dónde estás. Tu servidor nunca la ve."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext n’utilise votre position que lorsque vous le demandez : pour afficher les éléments enregistrés près de vous, ou pour enregistrer dans un élément l’endroit où vous êtes. Votre serveur ne la voit jamais."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext आपकी लोकेशन सिर्फ़ तब इस्तेमाल करता है जब आप कहते हैं: आपके आस-पास सेव किए गए आइटम दिखाने के लिए, या आप जहां हैं उसे किसी आइटम में सेव करने के लिए। आपका सर्वर इसे कभी नहीं देखता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext memakai lokasi Anda hanya saat Anda memintanya: untuk menampilkan item yang disimpan di dekat Anda, atau untuk menyimpan posisi Anda di sebuah item. Server Anda tidak pernah melihatnya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext usa la tua posizione solo quando lo chiedi: per mostrare gli elementi salvati vicino a te o per salvare in un elemento dove sei. Il tuo server non la vede mai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintextが位置情報を使うのは、求められたときだけです。近くに保存したアイテムを表示するとき、または現在地をアイテムに保存するときに使います。サーバーが位置情報を見ることは決してありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext는 요청할 때만 위치를 사용해요. 가까이에 저장된 항목을 표시하거나 항목에 현재 위치를 저장할 때예요. 서버는 위치를 절대 볼 수 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext gebruikt je locatie alleen als je erom vraagt: om de items te tonen die bij jou in de buurt zijn bewaard, of om in een item te bewaren waar je bent. Je server ziet die nooit."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext używa twojej lokalizacji tylko na twoje żądanie: aby pokazać elementy zapisane w pobliżu albo zapisać w elemencie, gdzie jesteś. Twój serwer nigdy jej nie widzi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext usa sua localização só quando você pede: para mostrar os itens salvos perto de você ou para salvar em um item onde você está. Seu servidor nunca a vê."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext só usa a sua localização quando o pede: para mostrar os itens guardados perto de si ou para guardar num item o local onde está. O seu servidor nunca a vê."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext использует вашу геопозицию, только когда вы об этом просите: чтобы показать записи, сохраненные рядом с вами, или сохранить в записи, где вы находитесь. Ваш сервер никогда ее не видит."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext använder din plats bara när du ber om det: för att visa objekten som är sparade nära dig eller för att spara i ett objekt var du är. Din server ser den aldrig."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext ใช้ตำแหน่งของคุณเฉพาะเมื่อคุณขอเท่านั้น เพื่อแสดงรายการที่บันทึกไว้ใกล้คุณ หรือเพื่อบันทึกว่าคุณอยู่ที่ไหนลงในรายการ เซิร์ฟเวอร์ของคุณไม่มีวันเห็นตำแหน่งนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext konumunuzu yalnızca siz istediğinizde kullanır: yakınınızda kayıtlı öğeleri göstermek veya bir öğeye nerede olduğunuzu kaydetmek için. Sunucunuz onu asla görmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext використовує вашу геопозицію, лише коли ви про це просите: щоб показати записи, збережені поруч із вами, або зберегти в записі, де ви. Ваш сервер ніколи її не бачить."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext chỉ dùng vị trí của bạn khi bạn yêu cầu: để hiện các mục được lưu gần bạn, hoặc để lưu nơi bạn đang ở vào một mục. Máy chủ của bạn không bao giờ thấy vị trí đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 仅在你要求时使用你的位置：用于显示保存在你附近的项目，或将你所在的位置保存到项目中。你的服务器永远看不到它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 只在你要求時使用你的位置：用來顯示儲存在你附近的項目，或將你所在的位置儲存到項目中。你的伺服器永遠看不到它。"
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستخدم Plaintext موقعك إلا عندما تطلب ذلك: لعرض العناصر المحفوظة بالقرب منك، أو لحفظ مكانك في عنصر. لا يراه خادمك أبدًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext verwendet deinen Standort nur, wenn du es verlangst: um die in deiner Nähe gespeicherten Einträge zu zeigen oder um in einem Eintrag zu speichern, wo du bist. Dein Server sieht ihn nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext uses your location only when you ask: to show the items saved near you, or to save where you are on an item. Your server never sees it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext usa tu ubicación solo cuando lo pides: para mostrar los elementos guardados cerca de ti o para guardar en un elemento dónde estás. Tu servidor nunca la ve."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext n’utilise votre position que lorsque vous le demandez : pour afficher les éléments enregistrés près de vous, ou pour enregistrer dans un élément l’endroit où vous êtes. Votre serveur ne la voit jamais."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext आपकी लोकेशन सिर्फ़ तब इस्तेमाल करता है जब आप कहते हैं: आपके आस-पास सेव किए गए आइटम दिखाने के लिए, या आप जहां हैं उसे किसी आइटम में सेव करने के लिए। आपका सर्वर इसे कभी नहीं देखता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext memakai lokasi Anda hanya saat Anda memintanya: untuk menampilkan item yang disimpan di dekat Anda, atau untuk menyimpan posisi Anda di sebuah item. Server Anda tidak pernah melihatnya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext usa la tua posizione solo quando lo chiedi: per mostrare gli elementi salvati vicino a te o per salvare in un elemento dove sei. Il tuo server non la vede mai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintextが位置情報を使うのは、求められたときだけです。近くに保存したアイテムを表示するとき、または現在地をアイテムに保存するときに使います。サーバーが位置情報を見ることは決してありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext는 요청할 때만 위치를 사용해요. 가까이에 저장된 항목을 표시하거나 항목에 현재 위치를 저장할 때예요. 서버는 위치를 절대 볼 수 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext gebruikt je locatie alleen als je erom vraagt: om de items te tonen die bij jou in de buurt zijn bewaard, of om in een item te bewaren waar je bent. Je server ziet die nooit."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext używa twojej lokalizacji tylko na twoje żądanie: aby pokazać elementy zapisane w pobliżu albo zapisać w elemencie, gdzie jesteś. Twój serwer nigdy jej nie widzi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext usa sua localização só quando você pede: para mostrar os itens salvos perto de você ou para salvar em um item onde você está. Seu servidor nunca a vê."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Plaintext só usa a sua localização quando o pede: para mostrar os itens guardados perto de si ou para guardar num item o local onde está. O seu servidor nunca a vê."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext использует вашу геопозицию, только когда вы об этом просите: чтобы показать записи, сохраненные рядом с вами, или сохранить в записи, где вы находитесь. Ваш сервер никогда ее не видит."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext använder din plats bara när du ber om det: för att visa objekten som är sparade nära dig eller för att spara i ett objekt var du är. Din server ser den aldrig."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext ใช้ตำแหน่งของคุณเฉพาะเมื่อคุณขอเท่านั้น เพื่อแสดงรายการที่บันทึกไว้ใกล้คุณ หรือเพื่อบันทึกว่าคุณอยู่ที่ไหนลงในรายการ เซิร์ฟเวอร์ของคุณไม่มีวันเห็นตำแหน่งนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext konumunuzu yalnızca siz istediğinizde kullanır: yakınınızda kayıtlı öğeleri göstermek veya bir öğeye nerede olduğunuzu kaydetmek için. Sunucunuz onu asla görmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext використовує вашу геопозицію, лише коли ви про це просите: щоб показати записи, збережені поруч із вами, або зберегти в записі, де ви. Ваш сервер ніколи її не бачить."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext chỉ dùng vị trí của bạn khi bạn yêu cầu: để hiện các mục được lưu gần bạn, hoặc để lưu nơi bạn đang ở vào một mục. Máy chủ của bạn không bao giờ thấy vị trí đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 仅在你要求时使用你的位置：用于显示保存在你附近的项目，或将你所在的位置保存到项目中。你的服务器永远看不到它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 只在你要求時使用你的位置：用來顯示儲存在你附近的項目，或將你所在的位置儲存到項目中。你的伺服器永遠看不到它。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -54,6 +54,7 @@
     <string name="t_b585c872b101">Tillagt i favoriter</string>
     <string name="t_ee418dc2aa84">Tillagd {date}</string>
     <string name="t_d70f93df5e8f">Adress</string>
+    <string name="t_a81894723393">Adress eller koordinater</string>
     <string name="t_5318640882f2">Efter 1 timme</string>
     <string name="t_47b44925778c">Efter 1 minut</string>
     <string name="t_d90b64b0be8e">Efter 10 minuter</string>
@@ -66,11 +67,13 @@
     <string name="t_64acf7e2a759">Agenter</string>
     <string name="t_6da0aec4d8a4">Alla objekt</string>
     <string name="t_3ad0e3698278">Tillåt</string>
+    <string name="t_f5d35bd5b493">Tillåt plats för Plaintext i den här enhetens inställningar och försök sedan igen. I närheten använder den bara medan listan är öppen, och Plaintext skickar den ingenstans.</string>
     <string name="t_dbe5516e2e54">Tillåt eller avvisa den här sessionen i Plaintexts inkorg.</string>
     <string name="t_4ad663e047b0">Tillåt godkännandesidan igen?</string>
     <string name="t_4b2f6996f61f">Redan sparad i Plaintext</string>
     <string name="t_25bdec56a4b8">Avslutar också enhetens session på servern</string>
     <string name="t_bc1db2cc400b">Ta även bort personen från {vaults} (varje valv får en ny nyckel)</string>
+    <string name="t_6b447040136c">Bara en adress visas inte i I närheten. Använd din nuvarande plats, eller klistra in koordinater eller en länk från en kartapp.</string>
     <string name="t_735a770a53f3">En agent är ett konto för ett skript eller en AI-assistent.\n\nDen når bara de valv du ger den, och frågar dig här när den behöver mer.</string>
     <string name="t_35d6cfa3159e">En inbjudan fungerar en gång. Den innehåller ditt nyckelfingeravtryck, så att du och personen du bjuder in blir verifierade för varandra.</string>
     <string name="t_01a4c15c7633">En annan app ritar över Plaintext, så trycket ignorerades. Stäng den eller stäng av dess överlägg och försök sedan igen.</string>
@@ -126,6 +129,7 @@
     <string name="t_a21cac4fdd03">Ändringar som väntar på synkronisering</string>
     <string name="t_b6f59f08fd6d">Tecken</string>
     <string name="t_d52142ae3216">Sök efter läckta lösenord och webbplatser</string>
+    <string name="t_b300d7079ddf">Kontrollera att plats är på för den här enheten och försök sedan igen.</string>
     <plurals name="t_b507d55673ac">
         <item quantity="one">Kontrollerar {n} objekt…</item>
         <item quantity="other">Kontrollerar {n} objekt…</item>
@@ -192,6 +196,9 @@
     <string name="t_b62b58aa9aa2">Det gick inte att spara filen där. Försök med en annan plats.</string>
     <string name="t_a11052f25958">Det gick inte att använda säkerhetsnyckeln ({error}). Försök igen.</string>
     <string name="t_125a72c01a6e">Det gick inte att använda säkerhetsnyckeln: {error}</string>
+    <string name="t_5b4cb77feb1d">Det gick inte att hitta var du är</string>
+    <string name="t_804fa41f49aa">Det gick inte att hitta var du är. Kontrollera att plats är på för den här enheten och försök sedan igen.</string>
+    <string name="t_f39765c32064">Det gick inte att slå upp adressen. Kontrollera anslutningen och försök sedan igen.</string>
     <string name="t_7a56d8ef67aa">Det gick inte att nå Have I Been Pwned, så kontrollen av dataläckor blev inte klar. Kontrollera anslutningen och försök igen.</string>
     <string name="t_92c1012b556f">Det gick inte att läsa filen. Kontrollera att du kan öppna den och försök sedan igen.</string>
     <string name="t_d523ebbd1014">Land</string>
@@ -307,6 +314,7 @@
     <string name="t_a7784b5ad1b2">Fylls i på alla underdomäner till sin webbplats</string>
     <string name="t_354c3887f869">Fylls bara i på sin underdomän</string>
     <string name="t_df251b06eefd">Sök</string>
+    <string name="t_8670d8bf70a4">Tar reda på var du är…</string>
     <string name="t_fed4c9053d8c">Nyckelfingeravtryck</string>
     <string name="t_bd76e4f3a38c">Slutför inloggningen i Plaintext först.</string>
     <string name="t_7e568a90221d">Förnamn</string>
@@ -418,6 +426,7 @@
     <string name="t_bcb67d390f8c">Objekt som skapas från den är av typen {kind}.</string>
     <string name="t_550c10902847">Objekt som skapats från den förblir som de är.</string>
     <string name="t_48ed1bb3eb9d">Objekt som andra skickar till dig och dina agenters förfrågningar visas här.</string>
+    <string name="t_8375b584a50a">Objekt med en plats inom en kilometer från dig visas här.</string>
     <string name="t_2b9bbc858fe5">Dess underagent försvinner också, med sina kopior.</string>
     <string name="t_b08f6a6847b7">Dess nyckel slutar fungera överallt och dess kopior raderas. Det går inte att ångra.</string>
     <string name="t_a7ed42eedd76">Dess nyckel slutar fungera överallt, och dess underagent försvinner också, med sina kopior. Det går inte att ångra; skapa en ny agent om du behöver en igen.</string>
@@ -474,12 +483,17 @@
     <string name="t_2be4a1bdf915">Länk utan titel</string>
     <string name="t_dfe60ca92e8c">Läs in fler</string>
     <string name="t_33ce417454bf">Läser in…</string>
+    <string name="t_d219c68101f5">Plats</string>
     <string name="t_9217b30d55ad">Lås nu</string>
     <string name="t_a798882f1c31">Låst</string>
     <string name="t_c535f170dc84">Låsta konton ingår inte: {names}. Lås upp dem först för att ta med dem.</string>
     <string name="t_4e5a2893bdcc">Inloggning</string>
     <string name="t_9a11f6c8d302">Inloggningar</string>
+    <string name="t_c394e963c144">Leta igen</string>
     <string name="t_c83d0c201562">Leta efter Lösenord, lösennycklar och konton i systeminställningarna och slå på Plaintext där.</string>
+    <string name="t_6d7049b88568">Slå upp</string>
+    <string name="t_159664a5cb5f">Slå upp adressen…</string>
+    <string name="t_93066042b061">Slå upp den här adressen?</string>
     <string name="t_595d824f5a07">Gemener, siffror, punkter, bindestreck eller understreck. Andra delar valv med dig via det här namnet.</string>
     <string name="t_2cacb9081128">Skapad av en äldre version av Plaintext, så det är okänt vad den visar.</string>
     <string name="t_92379cbb8ecf">Post</string>
@@ -532,6 +546,8 @@
     <string name="t_3ffc260813f0">Kontoinnehavare</string>
     <string name="t_eb06690a2cb5">Bara namn</string>
     <string name="t_1969ead53749">Medborgarskap</string>
+    <string name="t_f1536c351720">I närheten</string>
+    <string name="t_14fea51df360">I närheten visar det här objektet när du är inom en kilometer härifrån.</string>
     <string name="t_a5b4702201b4">Nätverksnamn</string>
     <string name="t_dc570f2d19a6">Det går inte att ansluta med QR-kod till nätverk där varje person loggar in (WPA Enterprise).</string>
     <string name="t_80c3052d33cc">Aldrig</string>
@@ -549,6 +565,7 @@
     <string name="t_33b6b7f7b3e5">Nytt objekt: {kind}</string>
     <string name="t_c864fd9d1b4b">Nästa: {code}</string>
     <string name="t_078312c70926">Ingen 2FA</string>
+    <string name="t_6deb6ed1502f">Ingen app på den här enheten öppnar kartor.</string>
     <string name="t_a81299a42afd">Ingen app på telefonen kan öppna godkännandesidan. Installera en webbläsare och försök sedan igen.</string>
     <string name="t_35dc5f2223ff">Ingen app på telefonen kan öppna betalningssidan. Installera en webbläsare och försök sedan igen.</string>
     <string name="t_d11542c5f7ce">Ingen app på telefonen kan öppna prenumerationssidan. Installera en webbläsare och försök sedan igen.</string>
@@ -560,6 +577,7 @@
     <string name="t_982419b33724">Ingen e-postapp öppnades, så adressen och uppgifterna har kopierats: klistra in dem i ett e-postmeddelande.</string>
     <string name="t_cd0af6cfca75">Inga träffar</string>
     <string name="t_ca7d9e54b112">Ingen lösennyckel</string>
+    <string name="t_097d20b0fbac">Ingen plats hittades för den adressen.</string>
     <string name="t_50224ddd712e">Ingen plats</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
     <string name="t_7199f93c9cd9">Inga valv</string>
@@ -581,6 +599,7 @@
     <string name="t_efcfdc0b84bd">Inget här än. Det du kopierar eller använder från generatorn visas här.</string>
     <string name="t_e9d890d97357">Inget har sparats för {name} än. Sök för att fylla i en annan inloggning.</string>
     <string name="t_bf954793f22a">Inget matchar ”{query}”.</string>
+    <string name="t_b86f8010a9c9">Inget i närheten</string>
     <string name="t_ab0ad98c7af0">Inget att åtgärda. Snyggt.</string>
     <string name="t_a306424a5f2c">Inget importerades.</string>
     <string name="t_e9da9deeb92d">Det fanns inget kvar att slänga</string>
@@ -612,6 +631,8 @@
     <string name="t_f7efa82ae57c">Öppna Plaintext och logga in igen.</string>
     <string name="t_adc40633dcb5">Öppna Plaintext och logga in först.</string>
     <string name="t_ef1fb3944d85">Öppna Plaintext med ditt {name} i stället för att skriva ditt lösenord varje gång. Det här sparar inte ditt lösenord; nycklarna stannar i telefonens säkra maskinvara.</string>
+    <string name="t_134635e9a2a6">Öppna inställningarna</string>
+    <string name="t_5f02d7461126">Öppna i en kartapp</string>
     <string name="t_dc6c9d5d4976">Öppna den här versionen</string>
     <string name="t_b0b3950a249e">Alternativ för {name}</string>
     <string name="t_26db1e94e3de">Eller en återställningskod</string>
@@ -665,6 +686,8 @@
     <string name="t_754e72fbecc3">Plaintext kan inte öppna den här typen av lösenfrasskydd. Spara en kopia utan lösenfras och importera den.</string>
     <string name="t_003379f1f7f8">Plaintext kan inte läsa den här privata nyckeln.</string>
     <string name="t_290acb286f2f">Plaintext kan inte läsa den här inloggningsbegäran.</string>
+    <string name="t_a13836f466fd">Plaintext kan inte se var du är</string>
+    <string name="t_220c1ee38289">Plaintext kan inte se var du är. Tillåt plats för Plaintext i den här enhetens inställningar och försök sedan igen.</string>
     <string name="t_330ab93eb453">Plaintext kunde inte skapa en lösennyckel.</string>
     <string name="t_69bdcbcc4570">Plaintext kunde inte spara en inloggning för det här kontot i ditt kontovalv. Du kan lägga till den själv.</string>
     <string name="t_b6fea5edd489">Plaintext kunde inte spara en inloggning för det här kontot i ditt kontovalv. Spara kitet som vanligt; du kan lägga till inloggningen själv senare.</string>
@@ -1027,10 +1050,12 @@
     <string name="t_fa5a6dd9d249">Den här enheten</string>
     <string name="t_c5afc2e76ee0">Den här enheten glömmer kontot och dess kopior. Du behöver ditt nödkit för att logga in igen.</string>
     <string name="t_979e4a69b32d">Den här enheten har den enda kopian av ändringarna, så de kan inte återställas när de har slängts.</string>
+    <string name="t_87e710e89752">Den här enheten vet bara var du är inom {distance}, så några av dem kan vara längre bort.</string>
     <string name="t_44423857843f">Den här enheten har förlorat sin kopia av den hemliga nyckeln. Logga in igen med ditt nödkit.</string>
     <string name="t_c315216a451b">Den här enheten loggades ut. Ange ditt lösenord för att logga in igen.</string>
     <string name="t_86f6aa06140d">Den här enhetens kopia av den hemliga nyckeln tillhör inte det här kontot: logga in igen med ditt nödkit.</string>
     <string name="t_51e97723d3bc">Den sparade kopian på den här enheten kunde inte läsas, så den ersattes med serverns</string>
+    <string name="t_94077ec4aa16">Den här enhetens adresstjänst, oftast Googles, får adressen du skrev. Den får inte veta något mer om objektet.</string>
     <string name="t_62ec70e39d26">Detta gick ut {date}. Uppdatera det, eller arkivera det om du inte behöver det längre.</string>
     <string name="t_e3bc6c52e238">Detta går ut {date}.</string>
     <string name="t_0bb512910b96">Det här har gått ut.</string>
@@ -1140,6 +1165,7 @@
     <string name="t_1d4d43cc6f3a">Använd</string>
     <string name="t_2c46f1f27ed5">Använd getplaintext.org</string>
     <string name="t_377f415dafbf">Använd den</string>
+    <string name="t_9aee0641931f">Använd min nuvarande plats</string>
     <string name="t_acd409db861f">Använd min säkerhetsnyckel</string>
     <string name="t_28cbb194a643">Använd lösenord</string>
     <string name="t_bd005deb8efa">Använd utan att se</string>

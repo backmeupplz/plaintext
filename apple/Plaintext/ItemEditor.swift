@@ -404,7 +404,7 @@ struct FieldEditor: View {
     static let kinds: [(String, String, String)] = [
         ("text", "Text", t("Text")), ("concealed", "Password", t("Password")), ("email", "Email", t("Email")), ("url", "URL", t("URL")),
         ("phone", "Phone", t("Phone")), ("date", "Date", t("Date")), ("month_year", "Month and year", t("Month and year")),
-        ("address", "Address", t("Address")), ("otp", "One-time code", t("One-time code")), ("card_number", "Card number", t("Card number")),
+        ("address", "Address", t("Address")), ("location", "Location", t("Location")), ("otp", "One-time code", t("One-time code")), ("card_number", "Card number", t("Card number")),
         ("ssh_key", "SSH key", t("SSH key")),
     ]
 
@@ -478,7 +478,7 @@ struct FieldEditor: View {
                             if $0 != was { numbered() }
                         }))
                     } else {
-                        TextField("Value", text: $field.value)
+                        TextField(field.kind == "location" ? t("Address or coordinates") : t("Value"), text: $field.value)
                     }
                 }
                 .plainInput()
@@ -496,6 +496,7 @@ struct FieldEditor: View {
                     }
                 }
             }
+            if field.kind == "location" { LocationTools(value: $field.value) }
             if field.kind == "ssh_key" { SSHKeyTools(now: field.value, making: $making, put: fill) }
         }
     }

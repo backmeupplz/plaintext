@@ -53,6 +53,7 @@
     <string name="t_b585c872b101">お気に入りに追加</string>
     <string name="t_ee418dc2aa84">{date}に追加</string>
     <string name="t_d70f93df5e8f">住所</string>
+    <string name="t_a81894723393">住所または座標</string>
     <string name="t_5318640882f2">1時間後</string>
     <string name="t_47b44925778c">1分後</string>
     <string name="t_d90b64b0be8e">10分後</string>
@@ -65,11 +66,13 @@
     <string name="t_64acf7e2a759">エージェント</string>
     <string name="t_6da0aec4d8a4">すべてのアイテム</string>
     <string name="t_3ad0e3698278">許可</string>
+    <string name="t_f5d35bd5b493">このデバイスの設定でPlaintextに位置情報を許可してから、もう一度お試しください。「近くのアイテム」が位置情報を使うのは開いている間だけで、Plaintextはどこにも送信しません。</string>
     <string name="t_dbe5516e2e54">このセッションを許可するか拒否するかは、Plaintextの受信トレイで選んでください。</string>
     <string name="t_4ad663e047b0">承認ページをもう一度許可しますか？</string>
     <string name="t_4b2f6996f61f">Plaintextに保存済み</string>
     <string name="t_25bdec56a4b8">サーバー上のこのデバイスのセッションも終了します</string>
     <string name="t_bc1db2cc400b">{vaults}からも外す（それぞれに新しい鍵が設定されます）</string>
+    <string name="t_6b447040136c">住所だけでは「近くのアイテム」に表示されません。現在地を使うか、座標または地図アプリのリンクを貼り付けてください。</string>
     <string name="t_735a770a53f3">エージェントは、スクリプトやAIアシスタント用のアカウントです。\n\nアクセスできるのは許可した保管庫だけで、さらにアクセスが必要になったときはここで確認を求めます。</string>
     <string name="t_35d6cfa3159e">招待は1回だけ使えます。招待にはあなたの鍵のフィンガープリントが含まれるため、招待した相手とあなたは互いに確認済みになります。</string>
     <string name="t_01a4c15c7633">別のアプリがPlaintextの上に表示されているため、今のタップは無視されました。そのアプリを閉じるかオーバーレイをオフにしてから、もう一度お試しください。</string>
@@ -125,6 +128,7 @@
     <string name="t_a21cac4fdd03">同期待ちの変更</string>
     <string name="t_b6f59f08fd6d">文字</string>
     <string name="t_d52142ae3216">漏洩したパスワードとサイトをチェック</string>
+    <string name="t_b300d7079ddf">このデバイスの位置情報がオンになっているか確認してから、もう一度お試しください。</string>
     <plurals name="t_b507d55673ac">
         <item quantity="other">{n}件のアイテムをチェックしています…</item>
     </plurals>
@@ -189,6 +193,9 @@
     <string name="t_b62b58aa9aa2">そこにファイルを保存できませんでした。別の場所でお試しください。</string>
     <string name="t_a11052f25958">このセキュリティキーを使用できませんでした（{error}）。もう一度お試しください。</string>
     <string name="t_125a72c01a6e">このセキュリティキーを使用できませんでした：{error}</string>
+    <string name="t_5b4cb77feb1d">現在地がわかりませんでした</string>
+    <string name="t_804fa41f49aa">現在地がわかりませんでした。このデバイスの位置情報がオンになっているか確認してから、もう一度お試しください。</string>
+    <string name="t_f39765c32064">その住所を調べられませんでした。接続を確認してから、もう一度お試しください。</string>
     <string name="t_7a56d8ef67aa">Have I Been Pwnedに接続できなかったため、漏洩チェックを完了できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="t_92c1012b556f">そのファイルを読み取れませんでした。ファイルを開けるか確認してから、もう一度お試しください。</string>
     <string name="t_d523ebbd1014">国</string>
@@ -302,6 +309,7 @@
     <string name="t_a7784b5ad1b2">サイトのすべてのサブドメインで入力</string>
     <string name="t_354c3887f869">そのサブドメインでのみ入力</string>
     <string name="t_df251b06eefd">検索</string>
+    <string name="t_8670d8bf70a4">現在地を確認しています…</string>
     <string name="t_fed4c9053d8c">フィンガープリント</string>
     <string name="t_bd76e4f3a38c">先にPlaintextへのサインインを完了してください。</string>
     <string name="t_7e568a90221d">名</string>
@@ -412,6 +420,7 @@
     <string name="t_bcb67d390f8c">このテンプレートから作成したアイテムの種類は{kind}です。</string>
     <string name="t_550c10902847">このテンプレートから作成したアイテムはそのまま残ります。</string>
     <string name="t_48ed1bb3eb9d">ほかの人から送られたアイテムや、エージェントからのリクエストがここに表示されます。</string>
+    <string name="t_8375b584a50a">現在地から1キロメートル以内の場所が付いたアイテムがここに表示されます。</string>
     <string name="t_2b9bbc858fe5">子エージェントも、そのコピーとともに削除されます。</string>
     <string name="t_b08f6a6847b7">そのキーはどこでも使えなくなり、コピーは削除されます。この操作は取り消せません。</string>
     <string name="t_a7ed42eedd76">そのキーはどこでも使えなくなり、子エージェントもそのコピーとともに削除されます。この操作は取り消せません。再び必要になったら、新しいエージェントを作成してください。</string>
@@ -466,12 +475,17 @@
     <string name="t_2be4a1bdf915">タイトルのないリンク</string>
     <string name="t_dfe60ca92e8c">さらに読み込む</string>
     <string name="t_33ce417454bf">読み込み中…</string>
+    <string name="t_d219c68101f5">場所</string>
     <string name="t_9217b30d55ad">今すぐロック</string>
     <string name="t_a798882f1c31">ロック中</string>
     <string name="t_c535f170dc84">ロックされているアカウントは含まれていません：{names}。含めるには、先にロックを解除してください。</string>
     <string name="t_4e5a2893bdcc">ログイン</string>
     <string name="t_9a11f6c8d302">ログイン</string>
+    <string name="t_c394e963c144">もう一度探す</string>
     <string name="t_c83d0c201562">システム設定で「パスワード、パスキー、アカウント」を探し、そこでPlaintextをオンにしてください。</string>
+    <string name="t_6d7049b88568">調べる</string>
+    <string name="t_159664a5cb5f">住所を調べる…</string>
+    <string name="t_93066042b061">この住所を調べますか？</string>
     <string name="t_595d824f5a07">小文字の英字、数字、ドット、ハイフン、アンダースコアが使えます。ほかの人はこの名前であなたと保管庫を共有します。</string>
     <string name="t_2cacb9081128">以前のバージョンのPlaintextで作成されたため、表示される内容は不明です。</string>
     <string name="t_92379cbb8ecf">メール</string>
@@ -520,6 +534,8 @@
     <string name="t_3ffc260813f0">口座名義</string>
     <string name="t_eb06690a2cb5">名前のみ</string>
     <string name="t_1969ead53749">国籍</string>
+    <string name="t_f1536c351720">近くのアイテム</string>
+    <string name="t_14fea51df360">ここから1キロメートル以内にいると、このアイテムが「近くのアイテム」に表示されます。</string>
     <string name="t_a5b4702201b4">ネットワーク名</string>
     <string name="t_dc570f2d19a6">一人ずつサインインするネットワーク（WPA Enterprise）には、QRコードでは接続できません。</string>
     <string name="t_80c3052d33cc">無期限</string>
@@ -537,6 +553,7 @@
     <string name="t_33b6b7f7b3e5">新しい{kind}</string>
     <string name="t_c864fd9d1b4b">次：{code}</string>
     <string name="t_078312c70926">2FAなし</string>
+    <string name="t_6deb6ed1502f">このデバイスには地図を開けるアプリがありません。</string>
     <string name="t_a81299a42afd">このスマートフォンには承認ページを開けるアプリがありません。ウェブブラウザをインストールしてから、もう一度お試しください。</string>
     <string name="t_35dc5f2223ff">このスマートフォンには支払いページを開けるアプリがありません。ウェブブラウザをインストールしてから、もう一度お試しください。</string>
     <string name="t_d11542c5f7ce">このスマートフォンにはサブスクリプションのページを開けるアプリがありません。ウェブブラウザをインストールしてから、もう一度お試しください。</string>
@@ -548,6 +565,7 @@
     <string name="t_982419b33724">メールアプリが開かなかったため、アドレスと詳細をコピーしました。メールに貼り付けてください。</string>
     <string name="t_cd0af6cfca75">一致するものはありません</string>
     <string name="t_ca7d9e54b112">パスキーなし</string>
+    <string name="t_097d20b0fbac">その住所の場所は見つかりませんでした。</string>
     <string name="t_50224ddd712e">席なし</string>
     <string name="t_0ebedf366f8e">現在開ける共有リンクはありません。作成するには、アイテムを開いて「共有」を選びます。</string>
     <string name="t_7199f93c9cd9">保管庫なし</string>
@@ -569,6 +587,7 @@
     <string name="t_efcfdc0b84bd">まだ何もありません。生成してコピーしたり使ったりしたものがここに表示されます。</string>
     <string name="t_e9d890d97357">{name}用にはまだ何も保存されていません。検索して別のログインを入力してください。</string>
     <string name="t_bf954793f22a">「{query}」に一致するものはありません。</string>
+    <string name="t_b86f8010a9c9">近くには何もありません</string>
     <string name="t_ab0ad98c7af0">修正すべき点はありません。順調です。</string>
     <string name="t_a306424a5f2c">何も読み込まれていません。</string>
     <string name="t_e9da9deeb92d">破棄する変更は残っていませんでした</string>
@@ -600,6 +619,8 @@
     <string name="t_f7efa82ae57c">Plaintextを開いて、もう一度サインインしてください。</string>
     <string name="t_adc40633dcb5">先にPlaintextを開いてサインインしてください。</string>
     <string name="t_ef1fb3944d85">パスワードを毎回入力する代わりに、{name}認証でPlaintextを開けます。パスワードは保存されません。鍵はこのスマートフォンのセキュアハードウェアに残ります。</string>
+    <string name="t_134635e9a2a6">設定を開く</string>
+    <string name="t_5f02d7461126">地図アプリで開く</string>
     <string name="t_dc6c9d5d4976">このバージョンを開く</string>
     <string name="t_b0b3950a249e">{name}のオプション</string>
     <string name="t_26db1e94e3de">またはリカバリーコード</string>
@@ -652,6 +673,8 @@
     <string name="t_754e72fbecc3">Plaintextはこの種類のパスフレーズ保護を開けません。パスフレーズなしのコピーを保存してから、それを読み込んでください。</string>
     <string name="t_003379f1f7f8">Plaintextはこの秘密鍵を読み取れません。</string>
     <string name="t_290acb286f2f">Plaintextはこのサインインのリクエストを読み取れません。</string>
+    <string name="t_a13836f466fd">Plaintextは現在地を確認できません</string>
+    <string name="t_220c1ee38289">Plaintextは現在地を確認できません。このデバイスの設定でPlaintextに位置情報を許可してから、もう一度お試しください。</string>
     <string name="t_330ab93eb453">Plaintextはパスキーを作成できませんでした。</string>
     <string name="t_69bdcbcc4570">Plaintextは、このアカウントのログインをアカウント保管庫に保存できませんでした。手動で追加できます。</string>
     <string name="t_b6fea5edd489">このアカウントのログインをアカウント保管庫に保存できませんでした。いつもどおりキットを保存してください。ログインはあとから自分で追加できます。</string>
@@ -1004,10 +1027,12 @@
     <string name="t_fa5a6dd9d249">このデバイス</string>
     <string name="t_c5afc2e76ee0">このデバイスからアカウントとそのコピーが消去されます。もう一度サインインするには緊急キットが必要です。</string>
     <string name="t_979e4a69b32d">これらの変更はこのデバイスにしかないため、破棄すると復元できません。</string>
+    <string name="t_87e710e89752">このデバイスでわかる現在地の誤差は{distance}あるため、もっと離れているものが含まれることがあります。</string>
     <string name="t_44423857843f">このデバイスに保存されていたシークレットキーのコピーが失われました。緊急キットを使ってもう一度サインインしてください。</string>
     <string name="t_c315216a451b">このデバイスはサインアウトされました。もう一度サインインするには、パスワードを入力してください。</string>
     <string name="t_86f6aa06140d">このデバイスのシークレットキーのコピーは、このアカウントのものではありません。緊急キットでもう一度サインインしてください。</string>
     <string name="t_51e97723d3bc">このデバイスに保存されたコピーを読み取れなかったため、サーバーのコピーに置き換えました</string>
+    <string name="t_94077ec4aa16">入力した住所は、このデバイスの住所サービス（通常はGoogleのもの）に送られます。アイテムについて、それ以外のことは伝わりません。</string>
     <string name="t_62ec70e39d26">{date}に期限が切れました。更新するか、不要であればアーカイブしてください。</string>
     <string name="t_e3bc6c52e238">{date}に期限が切れます。</string>
     <string name="t_0bb512910b96">有効期限が切れています。</string>
@@ -1113,6 +1138,7 @@
     <string name="t_1d4d43cc6f3a">使用</string>
     <string name="t_2c46f1f27ed5">getplaintext.orgを使う</string>
     <string name="t_377f415dafbf">使い方</string>
+    <string name="t_9aee0641931f">現在地を使う</string>
     <string name="t_acd409db861f">セキュリティキーを使う</string>
     <string name="t_28cbb194a643">パスワードを使う</string>
     <string name="t_bd005deb8efa">見ずに使用</string>

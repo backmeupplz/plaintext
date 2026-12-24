@@ -231,6 +231,7 @@ private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
                 when {
                     f.kind == "otp" -> TotpRow(f.value, t(f.label))
                     f.kind == "url" -> UrlRow(f.value, t(f.label))
+                    f.kind == "location" -> LocationRow(fieldName(f.label, t("Location")), f.value)
                     else -> FieldRow(fieldName(f.label), uniffi.plaintext_ffi.dateShown(f.kind, f.value, sample), secret = concealed(f.kind), mono = concealed(f.kind) || f.kind == "card_number", onLarge = if (concealed(f.kind)) ({ onLarge(f.value) }) else null)
                 }
             }

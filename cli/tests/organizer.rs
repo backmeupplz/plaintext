@@ -33,7 +33,7 @@ fn server() -> String {
 /// data kept from an import.
 fn loaded(kind: &str, title: &str, n: usize) -> Item {
     let v = |what: &str| format!("{SENTINEL}-{what}-{n}");
-    let kinds = ["text", "concealed", "url", "email", "phone", "date", "month_year", "otp", "address", "menu", "card_number", "card_type", "ssh_key", "boolean", "password", "pin"];
+    let kinds = ["text", "concealed", "url", "email", "phone", "date", "month_year", "otp", "address", "location", "menu", "card_number", "card_type", "ssh_key", "boolean", "password", "pin"];
     let b = B64(v("bytes").into_bytes());
     Item {
         kind: kind.into(),
@@ -185,7 +185,7 @@ fn organizer_tidies_without_seeing() {
     assert_eq!(list["total"], 19);
     let github = list["items"].as_array().unwrap().iter().find(|i| i["id"] == json!(ia.to_string())).unwrap().clone();
     assert!(github["has_password"] == true && github["has_one_time_code"] == true && github["has_notes"] == true && github["passkeys"] == 1, "{github}");
-    assert_eq!(github["fields"].as_array().unwrap().len(), 16);
+    assert_eq!(github["fields"].as_array().unwrap().len(), 17);
     let found = m.ok("search_items", json!({"query": "card_number 1"}));
     assert!(found["items"].as_array().unwrap().iter().any(|i| i["id"] == json!(ia.to_string())), "found by a field label");
     assert_eq!(m.ok("search_items", json!({"query": SENTINEL}))["total"], 0, "values are never searched");

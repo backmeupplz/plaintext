@@ -1890,3 +1890,19 @@ fn generated_values() {
     assert_eq!(generated_list(&keys, later["sealed"].as_str().unwrap(), now + 30 * 86400), json!({ "list": later["list"], "sealed": null }));
     assert_eq!(generated_list(&keys, &two, now + 60 * 86400), json!({ "list": [], "sealed": "" }));
 }
+
+/// *Nearby* in the browser: what's saved at a place is found there, the closest first, and not elsewhere.
+#[test]
+fn nearby_items() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let mut s = run(signup(|| Later(Http::new(&url)), "gail", "pw", None, "Web")).unwrap().session.unwrap();
+    let vault = vaults(&s)[0]["id"].as_str().unwrap().to_string();
+    let mut add = |title: &str, value: &str| save_here(&mut s, &vault, None, true, &json!({"kind": "note", "title": title, "sections": [{"fields": [{"label": "Location", "type": "location", "value": value}]}]}).to_string()).unwrap();
+    add("Office", "52.5265, 13.4132");
+    add("Locker", &location_moved("Gym", 52.5219, 13.4132));
+    add("Shop", "Main St 5");
+    let near = |lat: f64, q: &str| nearby(&s, lat, 13.4132, 5.0, q).iter().map(|r| format!("{} {:.0}", r["title"].as_str().unwrap(), r["meters"].as_f64().unwrap())).collect::<Vec<_>>();
+    assert_eq!((near(52.5219, ""), near(52.5219, "gym"), near(48.1, "")), (vec!["Locker 0".to_string(), "Office 511".into()], vec!["Locker 0".to_string()], vec![]));
+    let placed = |t: &str| items(&s, t, "all", None)[0]["placed"].as_bool().unwrap();
+    assert!(placed("Locker") && !placed("Shop"));
+}

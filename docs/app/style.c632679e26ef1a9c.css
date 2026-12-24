@@ -134,6 +134,8 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 [dir=rtl] .setup { padding: 12px 12px 12px 44px; }
 .setup > .tile { background: var(--accent); color: var(--accent-fg); }
 .setup-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.near-note { padding: 4px 12px 8px; }
+.map-link { display: inline-block; font-size: 13px; margin-top: 4px; }
 .setup-text strong, .setup-text .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .setup-text .note { margin: 2px 0 8px; }
 .setup-text button, .setup-text a.button { min-height: 36px; }

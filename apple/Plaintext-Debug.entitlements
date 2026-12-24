@@ -13,6 +13,9 @@
 	<!-- A USB security key asked by the app itself (the ffi's usb_key, through IOKit HID) for a server Apple's API can't name. -->
 	<key>com.apple.security.device.usb</key>
 	<true/>
+	<!-- Nearby, and an item's own location, when asked for (Location.swift). -->
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
 	<key>com.apple.security.print</key>
 	<true/>
 </dict>
