@@ -71,6 +71,7 @@ async function load() {
   }
   $('host').textContent = r.host
   const items = []
+  const find = new Map() // each login's row, and what the search looks for in it
   if (r.locked) {
     // Paired, the app's window comes up to be unlocked (which unlocks the browser too); otherwise the password goes into
     // the popup, never a page.
@@ -87,15 +88,53 @@ async function load() {
   }
   for (const x of r.rows) {
     const sub = [x.username, x.account_name].filter(Boolean).join(' · ') || t('No username')
-    items.push(row(monogram(x.title, x.brand), x.title || x.username || t('Login'), sub, t('Sign in as {name}', { name: x.username || x.title }), (e) => working(e.currentTarget, t('Signing in'), () => ask('pick', { key: x.account, vault: x.vault, id: x.id }))))
+    const li = row(monogram(x.title, x.brand), x.title || x.username || t('Login'), sub, t('Sign in as {name}', { name: x.username || x.title }), (e) => working(e.currentTarget, t('Signing in'), () => ask('pick', { key: x.account, vault: x.vault, id: x.id })))
+    find.set(li, [x.title, x.username, x.account_name].join(' ').toLowerCase())
+    items.push(li)
   }
   if (r.google) {
     items.push(row(monogram('Google', 'google'), t('Continue with Google'), r.google.email ?? t('As you did on {host} before', { host: r.host }), t('Continue with Google'), (e) => working(e.currentTarget, t('Opening Google'), () => ask('google'))))
   }
   $('rows').replaceChildren(...items)
   if (!items.length) $('rows').replaceChildren(el('li', { class: 'empty' }, t('No logins saved for this site.')))
+  $('rows').style.minHeight = ''
+  $('find').hidden = find.size <= FITS
+  $('find').replaceChildren(...($('find').hidden ? [] : [icon('search'), search(items, find)]))
+  $('foot').hidden = r.locked
   return r
 }
+
+/** How many logins the list shows without scrolling: with more, there's a search over them. */
+const FITS = 4
+/** The search: the rows with every word typed in their title, username or account. The card keeps its height, so
+ *  the list doesn't move under the pointer as it gets shorter. */
+function search(items, find) {
+  return el('input', {
+    type: 'search',
+    placeholder: t('Search'),
+    'aria-label': t('Search'),
+    autocomplete: 'off',
+    spellcheck: 'false',
+    oninput: (e) => {
+      const words = e.currentTarget.value.toLowerCase().split(/\s+/).filter(Boolean)
+      $('rows').style.minHeight ||= `${$('rows').offsetHeight}px`
+      const hits = items.filter((li) => words.every((w) => (find.get(li) ?? li.textContent.toLowerCase()).includes(w)))
+      $('rows').replaceChildren(...(hits.length ? hits : [el('li', { class: 'empty' }, t('No matches'))]))
+    },
+  })
+}
+
+/** The popup's generator or its New login, for this page: in the popup, since what's made or typed there must never
+ *  be in a page. The background keeps which one for the popup; where it can't be opened from here, the toolbar button
+ *  opens the same. (Not waited for: a browser opens it only right from the click.) */
+function inPopup(view) {
+  ask('open', { view }).catch((e) => ($('msg').textContent = t(e.message)))
+  chrome.action.openPopup().catch(() => ($('msg').textContent = t('Click Plaintext in the toolbar to continue.')))
+}
+$('foot').append(
+  el('button', { type: 'button', onclick: () => inPopup('generate') }, icon('wand-sparkles'), t('Generate a password')),
+  el('button', { type: 'button', onclick: () => inPopup('new') }, icon('plus'), t('New login')),
+)
 $('close').replaceWith(
   iconButton('x', t('Not now (Plaintext won’t offer this on the site again today)'), () => ask('quiet').catch(() => {})),
 )
@@ -106,12 +145,22 @@ new ResizeObserver(() => ask('size', { h: Math.ceil($('card').getBoundingClientR
 // From the field with ↓: the first row. ↑ and ↓ move along, Escape goes back to the field.
 addEventListener('focus', () => !document.activeElement?.closest?.('button') && document.querySelector('.pick:not(:disabled)')?.focus())
 addEventListener('keydown', (e) => {
-  const all = [...document.querySelectorAll('.pick:not(:disabled), .head button')]
+  const typing = document.activeElement?.localName === 'input'
+  const all = [...document.querySelectorAll('.find input, .pick:not(:disabled), .foot:not([hidden]) button, .head button')]
   const i = all.indexOf(document.activeElement)
-  if (e.key === 'Escape') ask('close').catch(() => {})
+  if (e.isComposing) return
+  if (e.key === 'Escape' && typing && document.activeElement.value) {
+    document.activeElement.value = ''
+    document.activeElement.dispatchEvent(new Event('input'))
+  } else if (e.key === 'Escape') ask('close').catch(() => {})
+  else if (e.key === 'Enter' && typing) document.querySelector('.pick:not(:disabled)')?.click()
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus()
-  else if (e.key === 'Home' || e.key === 'End') all[e.key === 'Home' ? 0 : all.length - 1]?.focus()
-  else return
+  else if (!typing && (e.key === 'Home' || e.key === 'End')) all[e.key === 'Home' ? 0 : all.length - 1]?.focus()
+  else {
+    // Typing on a row goes to the search.
+    if (!typing && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) document.querySelector('.find input')?.focus()
+    return
+  }
   e.preventDefault()
 })
 

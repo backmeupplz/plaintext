@@ -179,6 +179,7 @@ export default {
 "Clear the generator history?": "هل تريد مسح سجل المولّد؟",
 "Clear the search, or go back": "مسح البحث، أو الرجوع",
 "Clear {name}'s activity?": "هل تريد مسح نشاط {name}؟",
+"Click Plaintext in the toolbar to continue.": "انقر على Plaintext في شريط الأدوات للمتابعة.",
 "Click Plaintext in the toolbar to unlock it.": "انقر على Plaintext في شريط الأدوات لفتح قفله.",
 "Clock": "ساعة",
 "Close": "إغلاق",

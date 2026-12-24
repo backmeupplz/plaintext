@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "생성기 기록을 지울까요?",
 "Clear the search, or go back": "검색 지우기 또는 뒤로 가기",
 "Clear {name}'s activity?": "{name}의 활동을 지울까요?",
+"Click Plaintext in the toolbar to continue.": "계속하려면 툴바에서 Plaintext를 클릭하세요.",
 "Click Plaintext in the toolbar to unlock it.": "툴바에서 Plaintext를 클릭해 잠금 해제하세요.",
 "Clock": "시계",
 "Close": "닫기",

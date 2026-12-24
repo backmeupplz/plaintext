@@ -3,10 +3,11 @@
 
     python3 extension/store/publish.py chrome|firefox|edge VERSION
     python3 extension/store/publish.py firefox-listing [--dry-run]
+    python3 extension/store/publish.py source OUT.zip
 
 A newer release replaces an older version still waiting for review, and rerunning a release that Chrome or
 AMO already has changes nothing (Edge refuses the same version twice, which fails the job). Firefox also gets
-the source (`git archive` of this commit), since the package holds the core compiled to WebAssembly, and each
+the source (the files SOURCES names, which `source` writes), since the package holds the core compiled to WebAssembly, and each
 version carries the previous one's reviewer notes (the build steps and the reviewer account's sign-in), read
 from AMO and sent back unprinted, so that account's details live only in the stores. Each Firefox release also sends
 AMO the listing's summary and description in every language AMO takes, which leaves out ar, hi, id and th
@@ -123,10 +124,19 @@ def amo_upload(xpi, channel):
     return upload["uuid"]
 
 
-def source_zip(version):
-    """This commit's sources, which build the package byte for byte (extension/store/README.md)."""
-    path = os.path.join(tempfile.mkdtemp(), f"plaintext-source-{version}.zip")
-    subprocess.run(["git", "archive", "--format=zip", "-o", path, "HEAD"], check=True)
+# What the package builds from, and no more: reviewers refuse a submission whose sources hold files it has no use for.
+# Compiled files (web/pkg) and generated ones (docs/app) stay out, as the build writes them. Of the workspace's crates
+# that aren't in the WebAssembly, only what cargo needs to read the workspace.
+SOURCES = ["Cargo.toml", "Cargo.lock", "LICENSE", "core/Cargo.toml", "core/LICENSE", "core/src", "client/Cargo.toml", "client/LICENSE", "client/brands",
+           "client/src", "wasm/Cargo.toml", "wasm/build.sh", "wasm/web.sh", "wasm/src", "web", "extension", "server/Cargo.toml", "server/src/lib.rs",
+           "cli/Cargo.toml", "cli/build.rs", "cli/src/main.rs", "ffi/Cargo.toml", "ffi/src/lib.rs", "host/Cargo.toml", "host/src/lib.rs", "host/src/main.rs",
+           "android/bindgen/Cargo.toml", "android/bindgen/src/main.rs",
+           ":!*/tests.rs", ":!*/tests/*", ":!web/pkg", ":!extension/store", ":!extension/test", ":!extension/TESTING.md", ":!*/.gitignore"]
+
+
+def source_zip(path):
+    """The sources of the package, which build it byte for byte: release.yml builds the submitted one from them."""
+    subprocess.run(["git", "archive", "--format=zip", "-o", os.path.abspath(path), "HEAD", *SOURCES], check=True)
     return path
 
 
@@ -147,7 +157,7 @@ def firefox(version):
     if not notes:
         sys.exit("No earlier version has reviewer notes to carry over; submit this one by hand with them")
     uuid_ = amo_upload(os.path.join(DIST, f"plaintext-firefox-{version}.xpi"), "listed")
-    body, kind = multipart({"upload": uuid_, "license": "MIT", "approval_notes": notes}, {"source": source_zip(version)})
+    body, kind = multipart({"upload": uuid_, "license": "MIT", "approval_notes": notes}, {"source": source_zip(os.path.join(tempfile.mkdtemp(), f"plaintext-source-{version}.zip"))})
     # Only once the new one is ready to go: the older version leaves the review queue for it.
     for v in pending:
         call(ADDON + f"versions/{v['id']}/", amo_auth(), method="PATCH", body={"is_disabled": True})
@@ -213,5 +223,7 @@ def edge(version):
 if __name__ == "__main__":
     if sys.argv[1] == "firefox-listing":
         firefox_listing("--dry-run" in sys.argv)
+    elif sys.argv[1] == "source":
+        source_zip(sys.argv[2])
     else:
         {"chrome": chrome, "firefox": firefox, "edge": edge}[sys.argv[1]](sys.argv[2])

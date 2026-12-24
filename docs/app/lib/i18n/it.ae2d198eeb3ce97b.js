@@ -159,6 +159,7 @@ export default {
 "Clear the generator history?": "Cancellare la cronologia del generatore?",
 "Clear the search, or go back": "Cancella la ricerca o torna indietro",
 "Clear {name}'s activity?": "Cancellare l’attività di {name}?",
+"Click Plaintext in the toolbar to continue.": "Fai clic su Plaintext nella barra degli strumenti per continuare.",
 "Click Plaintext in the toolbar to unlock it.": "Fai clic su Plaintext nella barra degli strumenti per sbloccarlo.",
 "Clock": "Orologio",
 "Close": "Chiudi",

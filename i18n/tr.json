@@ -290,6 +290,7 @@
  "Clear {name}'s activity?": "{name} ajanının etkinliği temizlensin mi?",
  "Clearing": "Temizleniyor",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Bir giriş bilgisi seçmek için araç çubuğunda Plaintext’e tıklayın ya da en iyisini doldurmak için {keys} tuşlarına basın.",
+ "Click Plaintext in the toolbar to continue.": "Devam etmek için araç çubuğunda Plaintext’e tıklayın.",
  "Click Plaintext in the toolbar to unlock it.": "Kilidini açmak için araç çubuğunda Plaintext’e tıklayın.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Kilidini açmak için araç çubuğunda Plaintext’e tıklayın. Açılır açılmaz bu sayfa oturum açar.",
  "Clipboard cleared": "Pano temizlendi",

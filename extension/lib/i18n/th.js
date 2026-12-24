@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "ล้างประวัติตัวสร้างใช่ไหม",
 "Clear the search, or go back": "ล้างการค้นหา หรือย้อนกลับ",
 "Clear {name}'s activity?": "ล้างกิจกรรมของ {name} ใช่ไหม",
+"Click Plaintext in the toolbar to continue.": "คลิก Plaintext บนแถบเครื่องมือเพื่อดำเนินการต่อ",
 "Click Plaintext in the toolbar to unlock it.": "คลิก Plaintext บนแถบเครื่องมือเพื่อปลดล็อก",
 "Clock": "นาฬิกา",
 "Close": "ปิด",

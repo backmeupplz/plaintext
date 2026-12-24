@@ -169,6 +169,7 @@ export default {
 "Clear the generator history?": "Очистить историю генератора?",
 "Clear the search, or go back": "Очистить поиск или вернуться назад",
 "Clear {name}'s activity?": "Очистить активность агента {name}?",
+"Click Plaintext in the toolbar to continue.": "Нажмите Plaintext на панели инструментов, чтобы продолжить.",
 "Click Plaintext in the toolbar to unlock it.": "Нажмите Plaintext на панели инструментов, чтобы разблокировать его.",
 "Clock": "Часы",
 "Close": "Закрыть",

@@ -159,6 +159,7 @@ export default {
 "Clear the generator history?": "Generatorgeschiedenis wissen?",
 "Clear the search, or go back": "De zoekopdracht wissen of teruggaan",
 "Clear {name}'s activity?": "Activiteit van {name} wissen?",
+"Click Plaintext in the toolbar to continue.": "Klik op Plaintext in de werkbalk om verder te gaan.",
 "Click Plaintext in the toolbar to unlock it.": "Klik op Plaintext in de werkbalk om het te ontgrendelen.",
 "Clock": "Klok",
 "Close": "Sluiten",

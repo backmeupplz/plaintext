@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "{name}のアクティビティを消去しますか？",
  "Clearing": "消去しています",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "ツールバーのPlaintextをクリックしてログインを選ぶか、{keys}を押して最適なログインを入力してください。",
+ "Click Plaintext in the toolbar to continue.": "ツールバーのPlaintextをクリックして続けてください。",
  "Click Plaintext in the toolbar to unlock it.": "ツールバーのPlaintextをクリックしてロックを解除してください。",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "ツールバーのPlaintextをクリックしてロックを解除してください。開くとこのページでサインインします。",
  "Clipboard cleared": "クリップボードを消去しました",

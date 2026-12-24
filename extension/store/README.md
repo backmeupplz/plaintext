@@ -118,7 +118,8 @@ it with the items there, and sends it nowhere, except inside an item the person 
 the rest of the item.
 Certify all three: not sold to third parties, not used or transferred for purposes unrelated to the single
 purpose, not used to determine creditworthiness or for lending. **Firefox** (the manifest's
-`data_collection_permissions`): `authenticationInfo`, required.
+`data_collection_permissions`): `authenticationInfo`, `financialAndPaymentInfo` and `personallyIdentifyingInfo`, required.
+Logins, cards and identities sync to the person's server, and Mozilla counts that as transmitting them, encrypted or not.
 
 **Reviewer account:** the extension can't create accounts, so each store's reviewers get one on
 https://vault.getplaintext.org. Make it when submitting (its 14-day trial starts at signup; after that it can still
@@ -132,6 +133,10 @@ new account and put its details into the next AMO version's notes by hand (`publ
 and into the other stores' test instructions, so reviewers can still try saving a login.
 
 ## Building the submitted package from source
+
+`python3 extension/store/publish.py source OUT.zip` writes the sources Mozilla's reviewers get: only the files the
+package builds from, since they refuse a submission with files it has no use for. `release.yml` builds the submitted
+package from that archive and nothing else.
 
 The package is the files in `extension/`, the web app's `app.js`, `core.js`, `style.css`, `favicon.svg` and
 `index.html` from `web/` (the full view, which `package.py` writes as `app.html`), and `web/pkg/` (as `pkg/`), which the Plaintext core (Rust, in `core/`,

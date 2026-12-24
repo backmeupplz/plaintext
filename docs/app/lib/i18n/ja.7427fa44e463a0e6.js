@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "生成履歴を消去しますか？",
 "Clear the search, or go back": "検索をクリア、または戻る",
 "Clear {name}'s activity?": "{name}のアクティビティを消去しますか？",
+"Click Plaintext in the toolbar to continue.": "ツールバーのPlaintextをクリックして続けてください。",
 "Click Plaintext in the toolbar to unlock it.": "ツールバーのPlaintextをクリックしてロックを解除してください。",
 "Clock": "時計",
 "Close": "閉じる",

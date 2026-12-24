@@ -27,6 +27,7 @@
 //                                      go on with, and when each step was submitted (the loop guard)
 //            picker:<tabId> {nonce, kind, emails, typed, google}   the picker offered in the tab; only a frame
 //                                      that names its nonce gets answers
+//            want:<tabId> {view, at}    what the picker's Generate a password or New login has the popup open on
 //            wait:<tabId> true          the tab asked to be signed in once Plaintext unlocks (the prompt shown on
 //                                      a login step while locked)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
@@ -453,6 +454,11 @@ export async function fromPicker(ops, tabId, msg) {
       return true
     case 'close':
       await tell(tabId, 'back')
+      return true
+    // The popup opens on this next (tabs.js `takeWanted`): its generator, or its New login.
+    case 'open':
+      if (!['generate', 'new'].includes(msg.view)) break
+      await chrome.storage.session.set({ [`want:${tabId}`]: { view: msg.view, at: Date.now() } })
       return true
     case 'size':
       await tell(tabId, 'size', { h: Math.max(0, Math.min(480, Number(msg.h) || 0)) })

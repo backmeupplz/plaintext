@@ -4,6 +4,7 @@
 // Everything else is in the full view (app.html), or in Safari the Mac app.
 import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, QUICK_AFTER, quickRows, sendFeedback, unsentText, useKeys } from './lib/ui.js'
 import { dateText, LANG, lower, t } from './lib/i18n.js'
+import { takeWanted } from './lib/tabs.js'
 
 const main = document.getElementById('main')
 // The vaults every account starts with are named in English, so they're shown in this language.
@@ -94,6 +95,10 @@ async function start() {
 /** Unlocked: the generator when the page's focused field wants a new password, or a new account's username
  *  (unless a submitted login is waiting to be saved), the list otherwise. */
 async function landing(problems = []) {
+  // The account picker's Generate a password and New login, whatever else waits.
+  const wanted = tabId == null ? null : await takeWanted(tabId)
+  if (wanted === 'generate') return generator()
+  if (wanted === 'new' && canAdd) return home(problems).then(() => editor())
   const [signup, waiting] = await Promise.all([ask('signupField', { tabId }).catch(() => false), ask('pending', { tabId }).catch(() => null)])
   return signup && (signup !== 'username' || canNames) && !waiting && !problems.length ? generator(signup === 'username') : home(problems)
 }

@@ -302,6 +302,7 @@
  "Clear {name}'s activity?": "Очистить активность агента {name}?",
  "Clearing": "Очищаем",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Нажмите Plaintext на панели инструментов, чтобы выбрать логин, или нажмите {keys}, чтобы заполнить лучший.",
+ "Click Plaintext in the toolbar to continue.": "Нажмите Plaintext на панели инструментов, чтобы продолжить.",
  "Click Plaintext in the toolbar to unlock it.": "Нажмите Plaintext на панели инструментов, чтобы разблокировать его.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Нажмите Plaintext на панели инструментов, чтобы разблокировать его. Эта страница выполнит вход, как только он откроется.",
  "Clipboard cleared": "Буфер обмена очищен",

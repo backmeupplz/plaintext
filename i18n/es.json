@@ -290,6 +290,7 @@
  "Clear {name}'s activity?": "¿Borrar la actividad de {name}?",
  "Clearing": "Borrando",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Haz clic en Plaintext en la barra de herramientas para elegir una credencial, o pulsa {keys} para rellenar la mejor.",
+ "Click Plaintext in the toolbar to continue.": "Haz clic en Plaintext en la barra de herramientas para continuar.",
  "Click Plaintext in the toolbar to unlock it.": "Haz clic en Plaintext en la barra de herramientas para desbloquearlo.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Haz clic en Plaintext en la barra de herramientas para desbloquearlo. Esta página inicia sesión en cuanto esté abierto.",
  "Clipboard cleared": "Portapapeles borrado",

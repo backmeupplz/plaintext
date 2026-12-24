@@ -109,8 +109,8 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .shell.nothing .detail, .shell.nothing .list-edge { display: none; }
 .shell.nothing .pane { border-inline-end: 0; }
 /* The header's main menu. */
-.menu { position: fixed; inset: auto; margin: 0; padding: 6px; width: max-content; min-width: 200px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.menu button { width: 100%; justify-content: flex-start; border: 0; background: none; min-height: 40px; }
+.menu { position: fixed; inset: auto; margin: 0; padding: 6px; width: max-content; min-width: 200px; max-width: calc(100vw - 16px); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.menu button { display: flex; width: 100%; justify-content: flex-start; border: 0; background: none; min-height: 40px; }
 .menu button:hover, .menu button:focus-visible { background: var(--surface); outline: none; }
 /* Work that takes a while: what it's doing over a thin bar (app.js progress). */
 .progress { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }

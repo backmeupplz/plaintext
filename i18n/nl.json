@@ -290,6 +290,7 @@
  "Clear {name}'s activity?": "Activiteit van {name} wissen?",
  "Clearing": "Wissen",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Klik op Plaintext in de werkbalk om een login te kiezen, of druk op {keys} om de best passende in te vullen.",
+ "Click Plaintext in the toolbar to continue.": "Klik op Plaintext in de werkbalk om verder te gaan.",
  "Click Plaintext in the toolbar to unlock it.": "Klik op Plaintext in de werkbalk om het te ontgrendelen.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Klik op Plaintext in de werkbalk om het te ontgrendelen. Deze pagina logt in zodra het open is.",
  "Clipboard cleared": "Klembord gewist",

@@ -159,6 +159,7 @@ export default {
 "Clear the generator history?": "जनरेटर का इतिहास मिटाएं?",
 "Clear the search, or go back": "खोज साफ़ करें, या वापस जाएं",
 "Clear {name}'s activity?": "{name} की गतिविधि साफ़ करें?",
+"Click Plaintext in the toolbar to continue.": "जारी रखने के लिए टूलबार में Plaintext पर क्लिक करें।",
 "Click Plaintext in the toolbar to unlock it.": "अनलॉक करने के लिए टूलबार में Plaintext पर क्लिक करें।",
 "Clock": "घड़ी",
 "Close": "बंद करें",

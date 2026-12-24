@@ -290,6 +290,7 @@
  "Clear {name}'s activity?": "Aktivität von {name} löschen?",
  "Clearing": "Wird gelöscht",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Klicke in der Symbolleiste auf Plaintext, um ein Login auszuwählen, oder drücke {keys}, um das passendste auszufüllen.",
+ "Click Plaintext in the toolbar to continue.": "Klicke in der Symbolleiste auf Plaintext, um fortzufahren.",
  "Click Plaintext in the toolbar to unlock it.": "Klicke in der Symbolleiste auf Plaintext, um es zu entsperren.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Klicke in der Symbolleiste auf Plaintext, um es zu entsperren. Diese Seite meldet dich an, sobald es offen ist.",
  "Clipboard cleared": "Zwischenablage geleert",

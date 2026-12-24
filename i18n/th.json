@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "ล้างกิจกรรมของ {name} ใช่ไหม",
  "Clearing": "กำลังล้าง",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "คลิก Plaintext บนแถบเครื่องมือเพื่อเลือกข้อมูลเข้าสู่ระบบ หรือกด {keys} เพื่อป้อนรายการที่เหมาะที่สุด",
+ "Click Plaintext in the toolbar to continue.": "คลิก Plaintext บนแถบเครื่องมือเพื่อดำเนินการต่อ",
  "Click Plaintext in the toolbar to unlock it.": "คลิก Plaintext บนแถบเครื่องมือเพื่อปลดล็อก",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "คลิก Plaintext บนแถบเครื่องมือเพื่อปลดล็อก หน้านี้จะลงชื่อเข้าใช้ทันทีที่ปลดล็อกแล้ว",
  "Clipboard cleared": "ล้างคลิปบอร์ดแล้ว",

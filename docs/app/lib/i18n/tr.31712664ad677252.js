@@ -159,6 +159,7 @@ export default {
 "Clear the generator history?": "Oluşturucu geçmişi temizlensin mi?",
 "Clear the search, or go back": "Aramayı temizle ya da geri dön",
 "Clear {name}'s activity?": "{name} ajanının etkinliği temizlensin mi?",
+"Click Plaintext in the toolbar to continue.": "Devam etmek için araç çubuğunda Plaintext’e tıklayın.",
 "Click Plaintext in the toolbar to unlock it.": "Kilidini açmak için araç çubuğunda Plaintext’e tıklayın.",
 "Clock": "Saat",
 "Close": "Kapat",

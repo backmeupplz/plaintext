@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "要清除產生器記錄嗎？",
 "Clear the search, or go back": "清除搜尋，或返回",
 "Clear {name}'s activity?": "要清除 {name} 的活動嗎？",
+"Click Plaintext in the toolbar to continue.": "按一下工具列中的 Plaintext 以繼續。",
 "Click Plaintext in the toolbar to unlock it.": "按一下工具列中的 Plaintext 以解鎖。",
 "Clock": "時鐘",
 "Close": "關閉",

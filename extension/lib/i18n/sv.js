@@ -159,6 +159,7 @@ export default {
 "Clear the generator history?": "Rensa generatorns historik?",
 "Clear the search, or go back": "Rensa sökningen eller gå tillbaka",
 "Clear {name}'s activity?": "Rensa aktiviteten för {name}?",
+"Click Plaintext in the toolbar to continue.": "Klicka på Plaintext i verktygsfältet för att fortsätta.",
 "Click Plaintext in the toolbar to unlock it.": "Klicka på Plaintext i verktygsfältet för att låsa upp det.",
 "Clock": "Klocka",
 "Close": "Stäng",

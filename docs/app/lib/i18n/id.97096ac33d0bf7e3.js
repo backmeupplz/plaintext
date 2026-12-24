@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "Hapus riwayat pembuatan?",
 "Clear the search, or go back": "Hapus pencarian, atau kembali",
 "Clear {name}'s activity?": "Hapus aktivitas {name}?",
+"Click Plaintext in the toolbar to continue.": "Klik Plaintext di toolbar untuk melanjutkan.",
 "Click Plaintext in the toolbar to unlock it.": "Klik Plaintext di toolbar untuk membuka kuncinya.",
 "Clock": "Jam",
 "Close": "Tutup",

@@ -1504,7 +1504,7 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
 })
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`])
+  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`])
   passkeyCancel(tabId)
 })
 

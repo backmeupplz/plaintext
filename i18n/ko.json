@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "{name}의 활동을 지울까요?",
  "Clearing": "지우는 중",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "툴바에서 Plaintext를 클릭해 로그인 정보를 고르거나, {keys}을(를) 눌러 가장 잘 맞는 로그인 정보를 채우세요.",
+ "Click Plaintext in the toolbar to continue.": "계속하려면 툴바에서 Plaintext를 클릭하세요.",
  "Click Plaintext in the toolbar to unlock it.": "툴바에서 Plaintext를 클릭해 잠금 해제하세요.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "툴바에서 Plaintext를 클릭해 잠금 해제하세요. 열리면 이 페이지에서 로그인합니다.",
  "Clipboard cleared": "클립보드를 지웠어요",

@@ -154,6 +154,7 @@ export default {
 "Clear the generator history?": "Xóa lịch sử trình tạo?",
 "Clear the search, or go back": "Xóa tìm kiếm, hoặc quay lại",
 "Clear {name}'s activity?": "Xóa hoạt động của {name}?",
+"Click Plaintext in the toolbar to continue.": "Nhấp vào Plaintext trên thanh công cụ để tiếp tục.",
 "Click Plaintext in the toolbar to unlock it.": "Nhấp vào Plaintext trên thanh công cụ để mở khóa.",
 "Clock": "Đồng hồ",
 "Close": "Đóng",

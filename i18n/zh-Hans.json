@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "清除 {name} 的活动？",
  "Clearing": "正在清除",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "点击工具栏中的 Plaintext 以选择登录信息，或按 {keys} 填充最佳的一条。",
+ "Click Plaintext in the toolbar to continue.": "点击工具栏中的 Plaintext 以继续。",
  "Click Plaintext in the toolbar to unlock it.": "点击工具栏中的 Plaintext 以解锁。",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "点击工具栏中的 Plaintext 以解锁。解锁后此页面会自动登录。",
  "Clipboard cleared": "剪贴板已清除",

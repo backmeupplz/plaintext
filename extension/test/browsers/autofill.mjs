@@ -32,6 +32,7 @@ process.env.MAC_CHROMIUM_TMPDIR = tmp // Chrome's own temp files go with it
 const profile = join(tmp, 'profile')
 const appLog = join(tmp, 'app.log')
 writeFileSync(appLog, '')
+const many = join(tmp, 'many')
 if (PAIRED) {
   // The pairing's permission, which the settings page asks for, granted up front.
   const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'))
@@ -45,7 +46,7 @@ const browser = await puppeteer.launch({
   enableExtensions: true,
   pipe: !FIREFOX,
   userDataDir: FIREFOX ? undefined : profile,
-  env: { ...process.env, FAKE_APP_LOG: appLog },
+  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many },
   args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--force-dark-mode=${theme === 'dark'}`],
   extraPrefsFirefox: {
     'extensions.webextensions.uuids': JSON.stringify({ 'plaintext@getplaintext.org': 'b7d3f0a2-1c4e-4f5a-9b8c-0d1e2f3a4b5c' }),
@@ -361,6 +362,88 @@ if (PAIRED) {
   await fresh()
   await site.goto(`${SITE}/login`)
   check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
+}
+
+// ---------- Fields inside web components (Reddit's login) ----------
+
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/components`)
+f = await picker()
+check(f && (await titles(f)).includes('Demo shop'), `fields in shadow roots: the picker offers the logins (${f && (await titles(f))})`)
+const inField = (name) => site.evaluateHandle((n) => document.querySelector(`x-field[name=${n}]`).shadowRoot.querySelector('input'), name)
+await (await inField('password')).focus()
+await sleep(400)
+const inside = await (await inField('password')).evaluate((e) => e.getBoundingClientRect().toJSON())
+const mark = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')
+check(mark && mark.x > inside.left && mark.x + mark.w <= inside.right && Math.abs(mark.y + mark.h / 2 - (inside.top + inside.bottom) / 2) < 3, `fields in shadow roots: the mark is in the password field (${JSON.stringify(mark)})`)
+await site.screenshot({ path: `${shots}/08-components-${theme}.png` })
+f = await picker()
+if (f) await pickRow(f, 'Demo shop')
+check((await waitUrl(/\/steps\/done/)) && (await got()) === 'alice@example.com right', `fields in shadow roots: a pick fills both and presses Log In (${await got()})`)
+await fresh()
+await site.goto(`${SITE}/components-form`)
+f = await picker()
+if (f) await pickRow(f, 'Demo shop')
+check(await waitUrl(/\/welcome/), `components in a form: a pick fills and presses the component's button (${site.url()})`)
+await fresh()
+await site.goto(`${SITE}/components-offsite`)
+f = await picker()
+if (f) await pickRow(f, 'Demo shop')
+await sleep(1500)
+check(site.url().endsWith('/components-offsite') && (await (await inField('password')).evaluate((e) => e.value)) === '', `components in a form that posts elsewhere: nothing fills (${site.url()})`)
+// Typed by hand there, the login is still offered for saving.
+await fresh()
+await prefs({ auto: false, picker: false })
+await site.goto(`${SITE}/components`)
+await (await inField('username')).type('carol@example.com')
+await (await inField('password')).type('typed-by-carol')
+await site.click('#go')
+await waitUrl(/\/steps\/done/)
+await sleep(800)
+const waiting = await ext(async () => Object.entries(await chrome.storage.session.get(null)).filter(([k]) => k.startsWith('pending:')).map(([, v]) => [v.username, v.password, v.typed]))
+check(JSON.stringify(waiting) === '[["carol@example.com","typed-by-carol",true]]', `fields in shadow roots: a login typed by hand is offered for saving (${JSON.stringify(waiting)})`)
+await ext(async () => chrome.storage.session.remove(Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('pending:'))))
+
+// ---------- The picker's search, and its bottom bar ----------
+
+await prefs({ auto: false, picker: true })
+if (PAIRED) {
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  check(f && (await f.$eval('#find', (e) => e.hidden)), 'two logins: no search')
+  writeFileSync(many, '')
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  await f.click('.find input')
+  await f.type('.find input', 'EXAMPLE shop 7')
+  check((await titles(f)).join() === 'Shop 7', `nine logins: the search finds one (${await titles(f)})`)
+  await sleep(300)
+  await site.screenshot({ path: `${shots}/09-picker-search-${theme}.png` })
+  await f.$eval('.find input', (e) => ((e.value = 'nobody'), e.dispatchEvent(new Event('input'))))
+  check((await f.$eval('.empty', (e) => e.textContent)) === 'No matches', 'nothing found says so')
+  await site.keyboard.press('Escape')
+  check((await titles(f)).length === 9, 'Escape clears the search')
+  await f.type('.find input', 'user8')
+  await site.keyboard.press('Enter')
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'user8@example.com', `Enter signs in with the first match (${await got()})`)
+  rmSync(many)
+}
+for (const [label, there] of [['Generate a password', '.generated'], ['New login', '#e-title']]) {
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  await site.bringToFront()
+  f = await picker()
+  await sleep(400)
+  if (label === 'New login') await site.screenshot({ path: `${shots}/10-picker-foot-${theme}.png` })
+  await f.evaluate((l) => [...document.querySelectorAll('.foot button')].find((b) => b.textContent === l).click(), label)
+  const t = await browser.waitForTarget((t) => t.type() !== 'tab' && t.url().includes('/popup.html'), { timeout: 5000 }).catch(() => null)
+  const pop = await t?.asPage()
+  check(pop && (await pop.waitForSelector(there, { timeout: 8000 }).then(() => true, () => false)), `${label} opens the popup there`)
+  if (label === 'New login' && pop) check((await pop.$eval('.editor input[type=url], #e-url', (e) => e.value).catch(() => '')).startsWith(SITE), 'with the page\'s address')
+  await pop?.close().catch(() => {})
 }
 
 // ---------- Sign in with Google, on another site ----------

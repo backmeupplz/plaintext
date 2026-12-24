@@ -905,6 +905,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
           PRERELEASE: ${{ github.event.release.prerelease }}
+          NOTES: ${{ github.event.release.body }} # what's new, as this release says it: GitHub is where many people look
         run: |
           # the push mirror carries the tag over within seconds; wait for it rather than letting GitHub create one
           for i in $(seq 31); do
@@ -915,7 +916,7 @@ jobs:
           flags=""; [ "$PRERELEASE" = true ] && flags="--prerelease"
           # a draft until every file is on it, and a re-run finds the release already there and replaces its files,
           # the sums last, so the installer never sees new sums before the archives they describe
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes "" --verify-tag $flags
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes "$NOTES" --verify-tag $flags
           gh release upload "$TAG" dist/plaintext-* --clobber
           gh release upload "$TAG" dist/SHA256SUMS dist/SHA256SUMS.sig --clobber
           gh release edit "$TAG" --draft=false
@@ -1484,8 +1485,16 @@ jobs:
           "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
           printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\n' "$CARGO_HOME" "$RUSTUP_HOME" >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
-      - run: wasm/build.sh web
-      - run: python3 extension/package.py store "$VERSION"
+      # Built from the sources Mozilla's reviewers get, and nothing else, so those always make the submitted package.
+      - run: |
+          python3 extension/store/publish.py source "$RUNNER_TEMP/source.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/source.zip" "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          chmod +x wasm/*.sh # zipfile drops the modes
+          wasm/build.sh web
+          cmp web/pkg/plaintext_wasm_bg.wasm "$GITHUB_WORKSPACE/web/pkg/plaintext_wasm_bg.wasm"
+          python3 extension/package.py store "$VERSION"
+          mv extension/dist "$GITHUB_WORKSPACE/extension/dist"
       - if: github.event_name == 'release' # only the store jobs, which run on releases, download it
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:

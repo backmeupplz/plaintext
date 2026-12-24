@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "Hapus aktivitas {name}?",
  "Clearing": "Menghapus",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Klik Plaintext di toolbar untuk memilih info masuk, atau tekan {keys} untuk mengisi yang terbaik.",
+ "Click Plaintext in the toolbar to continue.": "Klik Plaintext di toolbar untuk melanjutkan.",
  "Click Plaintext in the toolbar to unlock it.": "Klik Plaintext di toolbar untuk membuka kuncinya.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Klik Plaintext di toolbar untuk membuka kuncinya. Halaman ini akan masuk begitu Plaintext terbuka.",
  "Clipboard cleared": "Papan klip dikosongkan",

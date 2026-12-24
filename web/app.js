@@ -5723,9 +5723,10 @@ function accessFields(p, organizer) {
   const ask = el('input', { type: 'checkbox', checked: !!p.ask })
   const compare = el('input', { type: 'checkbox', checked: !!p.compare })
   // Only with names only: where it may use secrets, it could compare a value it chose with the others'.
+  const comparing = el('div', {}, el('label', { class: 'check' }, compare, t('Let it compare values')), el('p', { class: 'note' }, t('With names only, it sees fingerprints instead of values. It can tell which items share a password, never what it is.')))
   const gate = () => {
-    compare.disabled = see.value !== 'names'
-    if (compare.disabled) compare.checked = false
+    comparing.hidden = see.value !== 'names'
+    if (comparing.hidden) compare.checked = false
   }
   see.addEventListener('change', gate)
   gate()
@@ -5736,8 +5737,7 @@ function accessFields(p, organizer) {
       field(t('Only items tagged (optional)'), tags),
       el('label', { class: 'check' }, ask, t('Ask me first')),
       el('p', { class: 'note' }, t('Each time it starts, it waits for you to allow it in your Inbox')),
-      el('label', { class: 'check' }, compare, t('Let it compare values')),
-      el('p', { class: 'note' }, t('With names only, it sees fingerprints instead of values. It can tell which items share a password, never what it is.')),
+      comparing,
     ],
     policy: () => ({
       contents: see.value,
@@ -6707,11 +6707,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     shortcutsSheet()
   } else if (k === 'escape' && !typing) {
-    if (ui.editing) {
-      if (!confirmLeave()) return
-      ui.editing = null
-      return ui.selected ? renderDetail() : back()
-    }
+    if (ui.editing) return leaveEditor()
     if (shell.classList.contains('side-open')) return shell.classList.remove('side-open')
     if (ui.version && ui.version.s === ui.selected && !page()) return closeVersion()
     // Esc leaves Settings, Watchtower, Agents, Vaults and sharing and the Inbox too, as the shortcuts say.
@@ -6735,6 +6731,67 @@ addEventListener('keydown', (e) => {
     renderList(true)
   }
 })
+
+// ---------- The browser's Back ----------
+//
+// Back (a phone's, or its gesture) closes what's open over the list instead of leaving the page. Each thing open has an
+// entry of its own in the browser's history, `{layer: n}`, added as it opens and gone back over as it closes by its own
+// button, so the last Back leaves from the list.
+
+/** What's open over the list of all items, the outermost first, each as what closes it. One may stay open: an editor
+ *  whose changes the person keeps, or a sheet that's busy. */
+function layers() {
+  const out = []
+  if (shell?.isConnected) {
+    const item = !sideBySide() && ui.selected && !page() && shell.classList.contains('detail-open')
+    if (ui.which !== 'all' || ui.vault) out.push(() => go({ which: 'all' }))
+    if (ui.which === 'settings' && ui.account) out.push(() => ((ui.account = null), renderDetail()))
+    if (ui.which === 'agents' && ui.agent) out.push(closeAgent)
+    if (item) out.push(back)
+    if (ui.version && ui.version.s === ui.selected && !page()) out.push(closeVersion)
+    if (ui.editing) out.push(leaveEditor)
+    if (shell.classList.contains('side-open')) out.push(() => shell.classList.remove('side-open'))
+  }
+  for (const d of document.querySelectorAll('dialog[open]')) out.push(() => d.dispatchEvent(new Event('cancel', { cancelable: true })) && d.close())
+  return out
+}
+
+/** Close the editor, unless the person keeps its changes. */
+function leaveEditor() {
+  if (!confirmLeave()) return
+  ui.editing = null
+  return ui.selected ? renderDetail() : back()
+}
+
+let going = 0 // the timer of a move through the history that hasn't landed yet
+/** One entry in the history for each layer. */
+function keepHistory() {
+  if (going) return
+  const at = history.state?.layer ?? 0
+  const open = layers().length
+  for (let n = at + 1; n <= open; n++) history.pushState({ layer: n }, '')
+  if (open >= at) return
+  // (It lands with a `popstate`, unless the entries went with an earlier page.)
+  going = setTimeout(() => (going = 0), 1000)
+  history.go(open - at)
+}
+addEventListener('popstate', () => {
+  if (going) {
+    clearTimeout(going)
+    going = 0
+    return keepHistory()
+  }
+  if (location.hash.startsWith('#item/')) return // an item link (takeLink), not Back
+  const to = history.state?.layer ?? 0
+  for (let open = layers(); open.length > to; ) {
+    open.at(-1)()
+    const left = layers()
+    if (left.length >= open.length) break // it stays open
+    open = left
+  }
+  keepHistory()
+})
+new MutationObserver(keepHistory).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open'] })
 
 // Leaving with an editor open would lose its changes.
 addEventListener('beforeunload', (e) => {

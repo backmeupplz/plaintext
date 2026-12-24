@@ -112,10 +112,10 @@ def firefox(m):
     # moz-extension:// address; Firefox has no per-session `use_dynamic_url` (its address is already this
     # profile's own), and `web-ext lint` refuses the key.
     m["web_accessible_resources"] = [{k: v for k, v in w.items() if k != "use_dynamic_url"} for w in m["web_accessible_resources"]]
-    # Logins leave the browser, encrypted, for the server the person signs in to: AMO counts that as transmitting
-    # authentication information whoever can read it, and Firefox asks for consent when installing.
+    # What the vaults hold (logins, cards, identities) leaves the browser, encrypted, for the server the person signs in
+    # to: AMO counts that as transmitting it whoever can read it, and Firefox asks for consent when installing.
     m["browser_specific_settings"] = {"gecko": {"id": "plaintext@getplaintext.org", "strict_min_version": "140.0",
-                                                "data_collection_permissions": {"required": ["authenticationInfo"]}},
+                                                "data_collection_permissions": {"required": ["authenticationInfo", "financialAndPaymentInfo", "personallyIdentifyingInfo"]}},
                                     # Firefox for Android: AMO marks a version compatible with it when this is here. It has no
                                     # keyboard shortcuts, toolbar menu or native messaging, which the scripts check for.
                                     "gecko_android": {"strict_min_version": "142.0"}}

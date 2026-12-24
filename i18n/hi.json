@@ -290,6 +290,7 @@
  "Clear {name}'s activity?": "{name} की गतिविधि साफ़ करें?",
  "Clearing": "साफ़ हो रहा है",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "लॉगिन चुनने के लिए टूलबार में Plaintext पर क्लिक करें, या सबसे सही लॉगिन भरने के लिए {keys} दबाएं।",
+ "Click Plaintext in the toolbar to continue.": "जारी रखने के लिए टूलबार में Plaintext पर क्लिक करें।",
  "Click Plaintext in the toolbar to unlock it.": "अनलॉक करने के लिए टूलबार में Plaintext पर क्लिक करें।",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "अनलॉक करने के लिए टूलबार में Plaintext पर क्लिक करें। इसके खुलते ही यह पेज साइन इन कर लेगा।",
  "Clipboard cleared": "क्लिपबोर्ड साफ़ हो गया",

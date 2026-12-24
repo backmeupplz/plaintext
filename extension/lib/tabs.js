@@ -254,6 +254,15 @@ export async function fillForm(tabId, item) {
   if (r?.result !== 'filled') throw fail('no_form', kind === 'card' ? /* i18n */ "Plaintext couldn't find card fields in view on this page. Scroll to them, click one, then fill again." : /* i18n */ "Plaintext couldn't find name or address fields in view on this page. Scroll to them, click one, then fill again.")
 }
 
+/** What the account picker's buttons asked the popup to open on for this tab (`generate` or `new`), once, and for a
+ *  minute: where the picker can't open the popup, the toolbar button does. */
+export async function takeWanted(tabId) {
+  const k = `want:${tabId}`
+  const w = (await chrome.storage.session.get(k).catch(() => ({})))[k]
+  if (w) await chrome.storage.session.remove(k).catch(() => {})
+  return w && Date.now() - w.at < 60_000 ? w.view : null
+}
+
 /** The kinds of item besides logins the tab's page has fields for ('card', 'identity'). */
 export const formKinds = (tabId) => chrome.tabs.sendMessage(tabId, { action: 'formKinds' }, { frameId: 0 }).then((k) => (Array.isArray(k) ? k : []), () => [])
 

@@ -79,4 +79,4 @@ chrome.commands.onCommand.addListener((command, tab) => {
   app.fillBest(tab.id).catch(() => chrome.action.openPopup().catch(() => {}))
 })
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove([`filled:${tabId}`, `pending:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `wait:${tabId}`]))
+chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove([`filled:${tabId}`, `pending:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`, `wait:${tabId}`]))

@@ -3,6 +3,7 @@
 // localhost:8090, a card and an identity, and appends each question's action, page, username and copied text to
 // $FAKE_APP_LOG. With the file $FAKE_APP_OLD present it's an app from before the native copy (and before New login
 // and Words); with $FAKE_APP_LOCKED present it's locked, until an `unlock` (Touch ID, say yes) takes the file away.
+// With $FAKE_APP_MANY present it has nine logins for the site.
 // Its signing-in settings (Safari's, in the Mac app) are the JSON in $FAKE_APP_AUTOFILL, else both on.
 import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { codes, totpSecret } from './totp.mjs'
@@ -16,6 +17,8 @@ const ITEMS = [
   { id: 'visa', kind: 'card', title: 'Demo Visa', sections: [{ title: '', fields: [['Cardholder name', 'text', 'Alice Example'], ['Number', 'card_number', '4111 1111 1111 1111'], ['Verification number', 'concealed', '123'], ['Expiry date', 'month_year', '2029-07'], ['PIN', 'concealed', '9876']] }] },
   { id: 'home', kind: 'identity', title: 'Alice at home', sections: [{ title: '', fields: [['First name', 'text', 'Alice'], ['Last name', 'text', 'Example'], ['Email', 'email', 'alice@example.com'], ['Phone', 'phone', '+1 555 0100'], ['Address', 'address', '1 Main St'], ['City', 'text', 'Springfield'], ['Postal code', 'text', '62701'], ['Country', 'text', 'Germany']] }] },
 ].map((i) => ({ kind: 'login', username: '', password: '', totp: '', ...i, sections: (i.sections ?? []).map((s) => ({ title: s.title, fields: s.fields.map(([label, type, value]) => ({ label, type, value })) })) }))
+// With $FAKE_APP_MANY, more logins for the site than the account picker shows at once.
+if (existsSync(process.env.FAKE_APP_MANY ?? '')) for (let n = 3; n < 10; n++) ITEMS.push({ ...ITEMS[1], id: `shop-${n}`, title: `Shop ${n}`, username: `user${n}@example.com` })
 const here = (page) => /^http:\/\/localhost:8090\//.test(page ?? '')
 const locked = () => existsSync(process.env.FAKE_APP_LOCKED ?? '')
 

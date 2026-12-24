@@ -314,6 +314,7 @@
  "Clear {name}'s activity?": "هل تريد مسح نشاط {name}؟",
  "Clearing": "جارٍ المسح",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "انقر على Plaintext في شريط الأدوات لاختيار بيانات تسجيل دخول، أو اضغط {keys} لملء أنسبها.",
+ "Click Plaintext in the toolbar to continue.": "انقر على Plaintext في شريط الأدوات للمتابعة.",
  "Click Plaintext in the toolbar to unlock it.": "انقر على Plaintext في شريط الأدوات لفتح قفله.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "انقر على Plaintext في شريط الأدوات لفتح قفله. تسجّل هذه الصفحة الدخول بمجرد فتحه.",
  "Clipboard cleared": "مُسحت الحافظة",

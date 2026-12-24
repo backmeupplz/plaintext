@@ -284,6 +284,7 @@
  "Clear {name}'s activity?": "Xóa hoạt động của {name}?",
  "Clearing": "Đang xóa",
  "Click Plaintext in the toolbar to choose a login, or press {keys} to fill the best one.": "Nhấp vào Plaintext trên thanh công cụ để chọn thông tin đăng nhập, hoặc nhấn {keys} để điền thông tin phù hợp nhất.",
+ "Click Plaintext in the toolbar to continue.": "Nhấp vào Plaintext trên thanh công cụ để tiếp tục.",
  "Click Plaintext in the toolbar to unlock it.": "Nhấp vào Plaintext trên thanh công cụ để mở khóa.",
  "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.": "Nhấp vào Plaintext trên thanh công cụ để mở khóa. Trang này sẽ đăng nhập ngay khi Plaintext được mở.",
  "Clipboard cleared": "Đã xóa bảng nhớ tạm",
