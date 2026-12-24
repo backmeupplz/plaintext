@@ -124,7 +124,7 @@
 DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate
 plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Infra/Prod DB/password }}</span></code></pre>
 <p>參照 <code>pt://Vault/Item/field</code> 會依標題或 ID 找到項目，並依標籤找到欄位，也可以使用內建欄位：<code>password</code>、<code>username</code>、<code>url</code>、<code>notes</code> 或 <code>totp</code>。<code>plaintext run</code> 會替換環境中的每個參照，也能透過 <code>--env-file</code> 從環境檔案中替換，並從它啟動的指令中移除 <code>PLAINTEXT_AGENT_KEY</code>。<code>plaintext inject</code> 會把範本中的 <code>{{ pt://… }}</code> 參照轉譯後寫入檔案。每個專案或階段各用一個保險庫，再把由 <code>KEY=pt://…</code> 行組成的環境檔案提交到儲存庫中，不需要任何新工具，就能讓每個環境有各自的機密。</p>
-<p>從 0.1.13 之後的第一個發行版本起，只要指令的輸出不是終端機，例如管線、檔案、CI 記錄或 AI 代理程式的 shell，<code>plaintext run</code> 也會隱藏輸出中的這些機密：無論是原始形式、base64 形式還是百分比編碼形式，每個機密都會變成 <code>[secret]</code>。這能防止意外，但不是一道牆：指令可以在列印之前改變機密的形式，而短於 4 個字元的內容不會被替換。要列印機密，請使用 <code>plaintext read</code>。對於必須保持原樣的輸出，例如資料庫傾印，請加上 <code>--no-masking</code>。</p>
+<p>從 0.1.15 版起，只要指令的輸出不是終端機，例如管線、檔案、CI 記錄或 AI 代理程式的 shell，<code>plaintext run</code> 也會隱藏輸出中的這些機密：無論是原始形式、base64 形式還是百分比編碼形式，每個機密都會變成 <code>[secret]</code>。這能防止意外，但不是一道牆：指令可以在列印之前改變機密的形式，而短於 4 個字元的內容不會被替換。要列印機密，請使用 <code>plaintext read</code>。對於必須保持原樣的輸出，例如資料庫傾印，請加上 <code>--no-masking</code>。</p>
 
 <h2 id="mcp">MCP 伺服器</h2>
 <p><code>plaintext mcp</code> 是供 AI 代理程式使用的 Model Context Protocol 伺服器，它只能用代理程式金鑰執行，絕不會使用你自己的工作階段。它會提供模型以下工具：</p>

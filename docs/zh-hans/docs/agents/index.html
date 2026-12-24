@@ -124,7 +124,7 @@
 DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate
 plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Infra/Prod DB/password }}</span></code></pre>
 <p>引用 <code>pt://Vault/Item/field</code> 按标题或 ID 查找项目，按名称查找字段，也可以指向内置字段：<code>password</code>、<code>username</code>、<code>url</code>、<code>notes</code> 或 <code>totp</code>。<code>plaintext run</code> 会替换环境变量中的每个引用（也可以通过 <code>--env-file</code> 从 env 文件读取），并从它启动的命令中移除 <code>PLAINTEXT_AGENT_KEY</code>。<code>plaintext inject</code> 会把模板中的 <code>{{ pt://… }}</code> 引用渲染到文件中。每个项目或阶段使用一个保险库，再把包含 <code>KEY=pt://…</code> 行的 env 文件提交到代码仓库，无需任何新工具就能按环境管理机密。</p>
-<p>从 0.1.13 之后的第一个版本起，只要命令的输出不是终端，例如管道、文件、CI 日志或 AI 代理的 shell，<code>plaintext run</code> 也会隐藏输出中的这些机密：无论是明文、base64 还是百分号编码形式，每个机密都会变成 <code>[secret]</code>。这能防止意外，但不是一堵墙：命令可以在打印之前改变机密的形式，而短于 4 个字符的内容不会被替换。要打印机密，请使用 <code>plaintext read</code>。对于必须保持原样的输出，例如数据库转储，请加上 <code>--no-masking</code>。</p>
+<p>从 0.1.15 版本起，只要命令的输出不是终端，例如管道、文件、CI 日志或 AI 代理的 shell，<code>plaintext run</code> 也会隐藏输出中的这些机密：无论是明文、base64 还是百分号编码形式，每个机密都会变成 <code>[secret]</code>。这能防止意外，但不是一堵墙：命令可以在打印之前改变机密的形式，而短于 4 个字符的内容不会被替换。要打印机密，请使用 <code>plaintext read</code>。对于必须保持原样的输出，例如数据库转储，请加上 <code>--no-masking</code>。</p>
 
 <h2 id="mcp">MCP 服务器</h2>
 <p><code>plaintext mcp</code> 是一个面向 AI 智能体的 Model Context Protocol 服务器，它只能使用智能体密钥运行，从不使用你自己的会话。它为模型提供以下工具：</p>

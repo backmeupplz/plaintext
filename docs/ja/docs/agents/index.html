@@ -124,7 +124,7 @@
 DATABASE_URL="pt://Infra/Prod DB/password" plaintext run -- ./migrate
 plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Infra/Prod DB/password }}</span></code></pre>
 <p>参照<code>pt://Vault/Item/field</code>は、アイテムをタイトルまたはIDで、フィールドをラベルで探します。組み込みフィールドの<code>password</code>、<code>username</code>、<code>url</code>、<code>notes</code>、<code>totp</code>も指定できます。<code>plaintext run</code>は、環境変数内のすべての参照を置き換え（<code>--env-file</code>でenvファイルからも読み込めます）、起動するコマンドから<code>PLAINTEXT_AGENT_KEY</code>を取り除きます。<code>plaintext inject</code>は、テンプレート内の<code>{{ pt://… }}</code>参照を展開してファイルに書き出します。プロジェクトやステージごとに保管庫を用意し、<code>KEY=pt://…</code>の行を並べたenvファイルをリポジトリにコミットすれば、新しい仕組みを加えることなく環境ごとのシークレットを扱えます。</p>
-<p>0.1.13の次のリリースから、<code>plaintext run</code>は、コマンドの出力先が端末ではない場合（パイプ、ファイル、CIのログ、AIエージェントのシェルなど）に、出力に含まれるこれらのシークレットも隠します。そのままの形でも、base64でも、パーセントエンコードされた形でも、それぞれ<code>[secret]</code>になります。これは事故を防ぐためのもので、壁ではありません。コマンドはシークレットを変形してから出力でき、4文字より短いものは置き換えられません。シークレットを出力するには<code>plaintext read</code>を使います。データベースのダンプなど、正確にそのまま残す必要がある出力には<code>--no-masking</code>を付けます。</p>
+<p>バージョン0.1.15から、<code>plaintext run</code>は、コマンドの出力先が端末ではない場合（パイプ、ファイル、CIのログ、AIエージェントのシェルなど）に、出力に含まれるこれらのシークレットも隠します。そのままの形でも、base64でも、パーセントエンコードされた形でも、それぞれ<code>[secret]</code>になります。これは事故を防ぐためのもので、壁ではありません。コマンドはシークレットを変形してから出力でき、4文字より短いものは置き換えられません。シークレットを出力するには<code>plaintext read</code>を使います。データベースのダンプなど、正確にそのまま残す必要がある出力には<code>--no-masking</code>を付けます。</p>
 
 <h2 id="mcp">MCPサーバー</h2>
 <p><code>plaintext mcp</code>はAIエージェント向けのModel Context Protocolサーバーで、エージェントキーでのみ動作し、自分のセッションで動くことは決してありません。モデルには次のツールを提供します。</p>
