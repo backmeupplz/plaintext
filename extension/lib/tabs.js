@@ -198,9 +198,27 @@ const sameOrigin = (page, url) => new URL(url).origin === new URL(page).origin
 
 /** Whether a login for `page` may go into a frame at `url` in it: one of the page's own origin, or Apple's sign-in
  *  (App Store Connect's, iCloud's), which Apple's https pages frame from idmsa.apple.com, where only Apple gets it. */
-export function takesLogin(page, url) {
+export const takesLogin = (page, url) => sameOrigin(page, url) || appleFrame(page, url)
+function appleFrame(page, url) {
   const p = new URL(page)
-  return sameOrigin(page, url) || (new URL(url).origin === 'https://idmsa.apple.com' && p.protocol === 'https:' && /(^|\.)(apple|icloud)\.com$/.test(p.hostname))
+  return new URL(url).origin === 'https://idmsa.apple.com' && p.protocol === 'https:' && /(^|\.)(apple|icloud)\.com$/.test(p.hostname)
+}
+
+/** The page a content script's message is about, as the browser reports it: its tab's top frame, or Apple's sign-in
+ *  frame in Apple's pages, which stands for the page around it. Null for any other frame, and for a sandboxed one, whose
+ *  origin is opaque whatever its address (Chrome says; content.js doesn't run there at all). */
+export function loginPage({ tab, frameId, url = '', origin }) {
+  if (tab?.id == null || !/^https?:/.test(url) || (origin && origin !== new URL(url).origin)) return null
+  if (frameId === 0) return url
+  return /^https:/.test(tab.url ?? '') && appleFrame(tab.url, url) ? tab.url : null
+}
+
+/** What the page says about its login step (content.js `hints`): the top frame's word, or when it has no step, that of
+ *  Apple's sign-in frame, the only other one that looks for one. */
+export async function hintsOf(tabId) {
+  const top = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  if (!top || top.kind) return top
+  return (await chrome.tabs.sendMessage(tabId, { action: 'hints', step: true }).catch(() => null)) ?? top
 }
 
 /** The tab's other frames whose address `takes` accepts, as `taken`: `{ frameId, url }`, each now with the content
@@ -288,7 +306,7 @@ export async function filledFirst(tabId, rows) {
     chrome.storage.session.remove(k).catch(() => {})
     f = null
   }
-  const hints = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  const hints = await hintsOf(tabId)
   const shown = new Set((Array.isArray(hints?.emails) ? hints.emails : []).map((e) => String(e).toLowerCase()))
   const rank = (r) => (!r.here ? 0 : f && r.account === f.key && r.vault === f.vault && r.id === f.id ? 2 : shown.has(String(r.username ?? '').toLowerCase()) ? 1 : 0)
   // A stable sort: otherwise the order stays as it was.

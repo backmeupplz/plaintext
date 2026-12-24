@@ -364,6 +364,18 @@ if (PAIRED) {
   check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
 }
 
+// ---------- A field the page focused itself, and a button that waits for it (Apple's sign-in) ----------
+
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/steps/waiting`)
+f = await picker()
+const early = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')
+const box = await site.$eval('#u', (e) => e.getBoundingClientRect().toJSON())
+check(early && early.x > box.left && early.x + early.w <= box.right && Math.abs(early.y + early.h / 2 - (box.top + box.bottom) / 2) < 3, `the mark is in a field that had the focus before Plaintext looked (${JSON.stringify(early)})`)
+if (f) await pickRow(f, 'Demo shop')
+check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `a pick fills it and presses the button that was disabled till then (${site.url()})`)
+
 // ---------- Fields inside web components (Reddit's login) ----------
 
 await forget()

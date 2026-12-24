@@ -431,6 +431,13 @@ Check(Ask(new { action = "list", client = chrome })["ok"] != null, "and the app'
 m.Lock();
 Check(Err(Ask(new { action = "list", client = chrome })) == "locked", "the app's lock locks every program");
 Check(Err(Ask(new { action = "unlock", client = chrome })) == "locked" && prompts.Shown > 0, "unlocking while the app is locked brings up its window, and gives up after a while");
+Check(prompts.Aside == 0, "with its window left up");
+Clients.Wait = TimeSpan.FromSeconds(30);
+var unlocking = clients.Answer(JsonSerializer.SerializeToNode(new { action = "unlock", client = chrome }));
+await m.UnlockWithHello();
+Check((await unlocking)["ok"] != null && prompts.Aside == 1, "unlocked there, the window steps aside and the browser is unlocked");
+Clients.Wait = TimeSpan.FromSeconds(1);
+m.Lock();
 var shownLocked = prompts.Shown;
 Check(Err(Pair("Chrome", new { id = new string('5', 32), secret = new string('6', 64) })) == "locked" && prompts.Shown > shownLocked && clients.Paired.Count == 2, "pairing brings up the window to unlock first, as it's signed under the open accounts");
 await m.UnlockWithHello();
@@ -1405,6 +1412,8 @@ sealed class FakePrompts : IClientPrompts
     public int Left;
     public void ShowUnlock() => Shown++;
     public void KeepShown() { }
+    public void StepAside() => Aside++;
+    public int Aside;
 }
 
 sealed class FakeClipboard : IClipboard

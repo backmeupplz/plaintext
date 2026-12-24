@@ -26,7 +26,7 @@ import { appMode, pairingCode } from './lib/app.js'
 import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
 import { generatedHistory } from './lib/generated.js'
-import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, offerSave, pending, rememberFill, said, shownPending, signupField, siteFor, stale, tabPage, updates, words } from './lib/tabs.js'
+import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, loginPage, offerSave, pending, rememberFill, said, shownPending, signupField, siteFor, stale, tabPage, updates, words } from './lib/tabs.js'
 
 const ready = init({ module_or_path: chrome.runtime.getURL('pkg/plaintext_wasm_bg.wasm') })
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:')
@@ -1232,13 +1232,11 @@ async function removeKey({ key, name }) {
 // ---------- Messages from content scripts (untrusted pages) ----------
 
 async function fromContent(msg, sender) {
-  const tabId = sender.tab?.id
-  // Top frames only, and the page is whatever the browser says, not the message. Not a sandboxed page, whose
-  // origin is opaque whatever its address (Chrome says; content.js doesn't run there at all).
-  if (tabId == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
-  if (sender.origin && sender.origin !== new URL(sender.url).origin) return null
+  // The page is whatever the browser says, not the message.
+  const page = loginPage(sender)
+  if (!page) return null
+  const tabId = sender.tab.id
   await lockIfIdle()
-  const page = sender.url
   switch (msg.action) {
     case 'submitted':
       // Paired with the app: it says what to offer and saves it.

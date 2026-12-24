@@ -21,6 +21,8 @@ internal interface IClientPrompts
     void ShowUnlock();
     /// <summary>The request the window came up for ended without a prompt: it stays up, as the person may use it now.</summary>
     void KeepShown();
+    /// <summary>Unlocked for the browser: the window goes back to the notification area, or minimizes, and the person to the browser.</summary>
+    void StepAside();
 }
 
 /// <summary>
@@ -400,14 +402,17 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         return new Recipe.Random((uint)Math.Clamp(Num("length", 20), 8, 64), Flag("digits", true), Flag("symbols", true));
     }
 
-    /// <summary>The app unlocked, after asking for the window if it's locked; the epoch it's unlocked in.</summary>
-    async Task<int> Unlocked()
+    /// <summary>The app unlocked, after asking for the window if it's locked; the epoch it's unlocked in. <paramref name="opened"/>
+    /// runs as soon as the person unlocked it, before the sync that follows.</summary>
+    async Task<int> Unlocked(Action? opened = null)
     {
         var wasLocked = model.Locked;
         if (wasLocked) prompts.ShowUnlock();
         var until = DateTime.UtcNow + Wait;
+        while (model.Locked && DateTime.UtcNow < until) await Task.Delay(100);
+        if (wasLocked && !model.Locked) opened?.Invoke();
         // Unlocked here: also the sync the unlock started (Windows Hello opens from this PC's copies).
-        while ((model.Locked || wasLocked && model.Syncing) && DateTime.UtcNow < until) await Task.Delay(250);
+        while (wasLocked && !model.Locked && model.Syncing && DateTime.UtcNow < until) await Task.Delay(250);
         if (model.Locked)
         {
             prompts.KeepShown();
@@ -484,11 +489,11 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // The app locks whenever another window comes to the front, the browser's included: nothing could ever fill.
         if (model.Store.AutoLockMinutes == 0)
             throw new Refusal("refused", $"Plaintext locks as soon as you switch apps, so {p.Name} can't fill from it. In Plaintext's Settings, set Auto-lock to a time instead of Immediately.");
-        // With the app locked, its window comes up and the person unlocks it there, which unlocks the browser too.
+        // With the app locked, its window comes up and the person unlocks it there, which unlocks the browser too; then
+        // it steps aside, so they're back in the browser.
         if (!Open(p))
         {
-            await Unlocked();
-            prompts.KeepShown();
+            await Unlocked(prompts.StepAside);
             await Admit(p);
             if (!Open(p)) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
         }

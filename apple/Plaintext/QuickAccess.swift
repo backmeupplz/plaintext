@@ -401,10 +401,15 @@ enum MainWindow {
     /// `stepAside` is leaving: "Immediately" locks, but keeps what was just copied.
     static var leavingToPaste = false
 
-    /// *Minimize after copying*: out of the way. Minimizing the only window leaves Plaintext the active app, so the one
+    /// *Minimize after copying*, and an unlock the browser asked for: out of the way. Minimizing the only window leaves Plaintext the active app, so the one
     /// before it comes back to the front, ready for a paste. (A full-screen window can't minimize; its space goes.)
-    static func stepAside() {
-        for w in windows.allObjects where w.isVisible && !w.styleMask.contains(.fullScreen) { w.miniaturize(nil) }
+    /// `hide`: it had no window on screen before, so it goes without one in the Dock.
+    static func stepAside(hide: Bool = false) {
+        if hide {
+            NSApp.hide(nil)
+        } else {
+            for w in windows.allObjects where w.isVisible && !w.styleMask.contains(.fullScreen) { w.miniaturize(nil) }
+        }
         guard let app = previous.flatMap({ $0.isTerminated ? nil : $0 }) ?? behind() else { return }
         leavingToPaste = app.activate(from: .current)
     }

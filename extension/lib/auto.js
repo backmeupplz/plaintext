@@ -32,7 +32,7 @@
 //                                      a login step while locked)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
 //                                      remembered for the site
-import { fail, FILLED_FOR_MS, hostOf, isPrivate, rememberFill, siteOf, tabPage } from './tabs.js'
+import { fail, FILLED_FOR_MS, hintsOf, hostOf, isPrivate, loginPage, rememberFill, siteOf, tabPage } from './tabs.js'
 
 /** A step submitted again this soon after Plaintext submitted it (a wrong password, a captcha, a code that didn't
  *  take) stops the automatic sign-in: the picker shows instead. */
@@ -146,7 +146,7 @@ export async function onSignedOut(tabId, page) {
   await chrome.storage.session.set({ [`out:${tabId}`]: { site: siteOf(hostOf(page)), at: Date.now() } })
 }
 
-/** A login step the top frame's content script found (`kind`: username, password, code; google, a page with only
+/** A login step the page's content script found (`kind`: username, password, code; google, a page with only
  *  the site's Google button; chooser, an account chooser listing `emails`). Signs in by itself when the rules allow,
  *  else answers `{nonce}` to show the picker, `{choose}` to pick that account in a chooser, or null. `page` is the
  *  browser's word for the tab. */
@@ -225,28 +225,26 @@ export async function onStep(ops, tabId, page, msg) {
 /** The content script's messages these answer (the background's `answer`), outside its one-at-a-time `serial`. */
 export const AUTO = new Set(['loginStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
 
-/** The top frame of a web page, as the browser reports it (never a sandboxed one: content.js doesn't run there). */
-const topPage = (sender) => sender.tab?.id != null && sender.frameId === 0 && /^https?:/.test(sender.url ?? '') && (!sender.origin || sender.origin === new URL(sender.url).origin)
-
 /** One of AUTO from a tab's content script; anything else, or from anywhere else, gets null. */
 export async function fromLoginPage(ops, msg, sender) {
-  if (!topPage(sender)) return null
+  const page = loginPage(sender)
+  if (!page) return null
   const tabId = sender.tab.id
   switch (msg.action) {
     case 'loginStep':
-      return onStep(ops, tabId, sender.url, msg)
+      return onStep(ops, tabId, page, msg)
     case 'pickerOpen':
       return onMark(tabId, msg)
     case 'unlockPrompt':
-      return onUnlockPrompt(ops, tabId, sender.url, msg.op)
+      return onUnlockPrompt(ops, tabId, page, msg.op)
     case 'pickerKey':
       return onKey(tabId, msg.key).then(() => null)
     case 'signedOut':
-      return onSignedOut(tabId, sender.url).then(() => null)
+      return onSignedOut(tabId, page).then(() => null)
     case 'googleClicked':
-      return onGoogleClick(tabId, sender.url).then(() => null)
+      return onGoogleClick(tabId, page).then(() => null)
     case 'googleAccount':
-      return onAccountClick(tabId, sender.url, msg.email).then(() => null)
+      return onAccountClick(tabId, page, msg.email).then(() => null)
   }
   return null
 }
@@ -338,7 +336,7 @@ export async function onUnlockPrompt(ops, tabId, page, op) {
  *  at a time). */
 export async function fillAndGo(fill, tabId, key, vault, id) {
   if (!(await prefs()).auto) return fill(tabId, key, vault, id)
-  const hints = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  const hints = await hintsOf(tabId)
   const kind = KINDS.has(hints?.kind) ? hints.kind : 'password'
   const flow = await flowOf(tabId)
   const steps = { ...(same({ account: key, vault, id }, flow) ? flow.steps : {}), [kind]: Date.now() }
@@ -406,11 +404,12 @@ export async function noteFill(tabId, page, key, vault, id, username) {
   await setIn('google', i.site, { at: Date.now(), key, vault, id, email: lower(username) || undefined })
 }
 
-const tell = (tabId, op, extra = {}) => chrome.tabs.sendMessage(tabId, { action: 'picker', op, ...extra }, { frameId: 0 }).catch(() => {})
+/** To the tab's content scripts, whichever frame has the picker (the top one, or Apple's sign-in). */
+const tell = (tabId, op, extra = {}) => chrome.tabs.sendMessage(tabId, { action: 'picker', op, ...extra }).catch(() => {})
 
 /** The keyboard shortcut's login: the one the picker would put first for the page's step, if any. */
 export async function best(tabId, rows) {
-  const hints = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
+  const hints = await hintsOf(tabId)
   const page = await tabPage(tabId).catch(() => null)
   if (!hints || !page) return null
   const kind = hints.kind === 'code' ? 'code' : 'password'

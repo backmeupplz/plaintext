@@ -8,7 +8,7 @@
 // signing in to accounts, syncing and saving logins happen in the app.
 import { appMode } from './lib/app.js'
 import { AUTO, fromLoginPage, fromPickerFrame, onPickerPort, pickerFrame, settingsFrom } from './lib/auto.js'
-import { badge, fail, pending } from './lib/tabs.js'
+import { badge, fail, loginPage, pending } from './lib/tabs.js'
 
 async function native(action, args = {}) {
   const r = await chrome.runtime.sendNativeMessage('com.borodutch.plaintext', { action, ...args })
@@ -62,9 +62,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 async function fromContent(msg, sender) {
   if (msg?.action === 'openPopup') return chrome.action.openPopup().then(() => true, () => false)
-  const tabId = sender.tab?.id
-  if (tabId == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
-  if (msg?.action === 'submitted') return app.offerSave(tabId, sender.url, msg.username, msg.password, msg.typed)
+  const page = loginPage(sender)
+  if (!page) return null
+  const tabId = sender.tab.id
+  if (msg?.action === 'submitted') return app.offerSave(tabId, page, msg.username, msg.password, msg.typed)
   // Safari clears a tab's badge when it navigates, which most sign-ins do.
   if (msg?.action === 'loaded') return badge(tabId, Boolean(await pending(tabId))).then(() => null)
   return null

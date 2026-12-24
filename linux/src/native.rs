@@ -489,13 +489,24 @@ fn shown(window: &glib::WeakRef<adw::ApplicationWindow>) -> Result<adw::Applicat
 
 /// The app unlocked, after bringing up the window if it's locked; the epoch it's unlocked in.
 pub async fn unlocked(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>) -> Result<u64, Fail> {
+    unlocked_then(model, window, || ()).await
+}
+
+/// `unlocked`, with `opened` run as soon as the person unlocked it, before the sync that follows.
+async fn unlocked_then(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, opened: impl FnOnce()) -> Result<u64, Fail> {
     let was_locked = !app_unlocked(model);
     if was_locked {
         shown(window)?;
     }
     let until = Instant::now() + WAIT;
+    while !app_unlocked(model) && Instant::now() < until && !model.closing.get() {
+        glib::timeout_future(Duration::from_millis(100)).await;
+    }
+    if was_locked && app_unlocked(model) {
+        opened();
+    }
     // Unlocked here: also the sync the unlock started (a fingerprint or face unlock opens from this computer's copies).
-    while (!app_unlocked(model) || was_locked && model.syncing.get()) && Instant::now() < until && !model.closing.get() {
+    while was_locked && app_unlocked(model) && model.syncing.get() && Instant::now() < until && !model.closing.get() {
         glib::timeout_future(Duration::from_millis(250)).await;
     }
     if !app_unlocked(model) {
@@ -554,27 +565,43 @@ static FOR_BROWSER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::Atom
 /// the browser too, with nothing more to answer.
 async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired) -> Result<Value, Fail> {
     if !open(model, p) {
-        // The window comes up only to be unlocked and goes back to the tray once it is, so the person is back in the
-        // browser, which goes on signing in: when it was in the tray, or the browser started the app for this (the
+        // The window comes up only to be unlocked and steps aside once it is, so the person is back in the browser,
+        // which goes on signing in: to the tray when it was there, or when the browser started the app for this (the
         // native host sets PLAINTEXT_FOR_BROWSER, once). Read before the window shows, which takes it out of the tray.
         let tray = crate::tray::background() && window.upgrade().is_some_and(|w| !w.is_visible());
         let started = std::env::var_os("PLAINTEXT_FOR_BROWSER").is_some() && !FOR_BROWSER_SEEN.swap(true, std::sync::atomic::Ordering::Relaxed);
-        let back = !app_unlocked(model) && (tray || started);
-        unlocked(model, window).await?;
-        if back {
+        // A tiling desktop would go to the workspace the window is on, and stay there once it hides: hidden first, it
+        // comes up in the one the browser is in.
+        if !app_unlocked(model) && window.upgrade().is_some_and(|w| w.is_visible() && !w.is_active() && !crate::ui::minimizes(&w)) {
             back_to_tray(model, window);
         }
+        unlocked_then(model, window, || step_aside(model, window, tray || started)).await?;
         still(model, p)?;
     }
     Ok(model.accounts.borrow().iter().map(|a| json!({ "key": a.id, "ok": true })).collect())
 }
 
 /// Hide the window again after a request brought it up: only with a tray to come back from, as closing the window does
-/// (without locking it again).
-pub fn back_to_tray(model: &Model, window: &glib::WeakRef<adw::ApplicationWindow>) {
+/// (without locking it again). Whether it did.
+pub fn back_to_tray(model: &Model, window: &glib::WeakRef<adw::ApplicationWindow>) -> bool {
     if crate::tray::shown() && model.settings.borrow().keep_running && let Some(w) = window.upgrade() {
         crate::tray::set_background(true);
         w.set_visible(false);
+        return true;
+    }
+    false
+}
+
+/// The window out of the browser's way: into the tray (`tray`), else minimized, or on a desktop that doesn't minimize
+/// windows (Hyprland, Sway) into the tray too.
+fn step_aside(model: &Model, window: &glib::WeakRef<adw::ApplicationWindow>, tray: bool) {
+    let Some(w) = window.upgrade() else { return };
+    let minimizes = crate::ui::minimizes(&w);
+    if (tray || !minimizes) && back_to_tray(model, window) {
+        return;
+    }
+    if minimizes {
+        w.minimize();
     }
 }
 

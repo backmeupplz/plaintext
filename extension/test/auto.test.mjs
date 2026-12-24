@@ -9,7 +9,7 @@ globalThis.chrome = {
   tabs: { get: async (id) => ({ id, incognito: id === 2 }) },
 }
 const { choose, defaults, lastUsed, setUsed } = await import('../lib/auto.js')
-const { siteOf, takesLogin } = await import('../lib/tabs.js')
+const { loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
 const alice = row('1', 'alice@gmail.com')
@@ -24,6 +24,21 @@ test("a login goes into a frame of the page's own origin, or Apple's sign-in in 
   for (const url of ['http://idmsa.apple.com/', 'https://idmsa.apple.com:8443/', 'https://x.idmsa.apple.com/', 'https://ads.apple.com/', 'https://idmsa.apple.com.evil.example/', 'https://idmsa.apple.com@evil.example/']) assert.ok(!takesLogin('https://appstoreconnect.apple.com/login', url), url)
   assert.ok(takesLogin('https://example.com/a', 'https://example.com/b'))
   assert.ok(!takesLogin('https://example.com/', 'https://login.example.com/'))
+})
+
+test("a content script speaks for its tab's page from the top frame or Apple's sign-in frame, and from no other", () => {
+  const top = 'https://appstoreconnect.apple.com/login'
+  const apple = 'https://idmsa.apple.com/appleauth/auth/signin?widgetKey=x'
+  const from = (tab, frameId, url, origin = new URL(url).origin) => loginPage({ tab: { id: 1, url: tab }, frameId, url, origin })
+  assert.equal(from(top, 0, top), top)
+  assert.equal(from(top, 7, apple), top)
+  assert.equal(from('https://evil.example/', 7, apple), null)
+  assert.equal(from('http://appstoreconnect.apple.com/', 7, apple), null)
+  assert.equal(from(top, 7, 'https://ads.example/'), null)
+  assert.equal(from(top, 7, top), null, "a frame of the page's own origin only fills")
+  assert.equal(from(top, 7, apple, 'null'), null, 'sandboxed')
+  assert.equal(from(top, 0, top, 'null'), null, 'sandboxed')
+  assert.equal(loginPage({ url: top, frameId: 0 }), null, 'no tab')
 })
 
 test('the page names the account (the email Google shows on its password and code steps)', () => {

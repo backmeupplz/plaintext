@@ -1,6 +1,7 @@
-// Runs in web pages' top frames, and in a tab's other frames only when a fill
-// finds no form in the top one (the background injects it then; there it only
-// fills). It never sees a saved secret until the person picks an item in
+// Runs in web pages' top frames and in Apple's sign-in frame (FRAMED below), and in
+// a tab's other frames only when a fill finds no form in the top one (the
+// background injects it then; there it only fills). It never sees a saved secret
+// until the person picks an item in
 // Plaintext's popup or account picker, presses the shortcut, or a sign-in goes
 // on by itself (lib/auto.js decides, DESIGN "Signing in by itself"); it fills,
 // presses the page's own button when asked to, reports the login step it sees,
@@ -14,6 +15,9 @@
   if (globalThis.__plaintext || window.origin !== location.origin) return
   globalThis.__plaintext = true
   const TOP = window.top === window
+  /** Apple's sign-in, which App Store Connect and iCloud frame: a login page like a top one. The background answers it
+   *  only in Apple's own pages (lib/tabs.js `loginPage`). */
+  const FRAMED = !TOP && location.origin === 'https://idmsa.apple.com'
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
   /** Plaintext's own element in the page (the top frame's), which `seen` doesn't count as covering a field: the
@@ -307,9 +311,11 @@
 
   /** The control that submits what's in `field`: its form's first submit button the person can see, as Enter would
    *  press it, when it says it signs in or moves on; else a button after it that says it moves on (Google's Next, often a `div[role=button]` in no form),
-   *  in the field's form first, then anywhere after it in the page. Never one that's hidden, covered or disabled. */
-  function submitFor(field) {
-    const ok = (b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && seen(b)
+   *  in the field's form first, then anywhere after it in the page. Never one that's hidden, covered or disabled, but
+   *  with `waiting` (is there one at all?) one that's disabled counts too, as Apple's Continue is until the field has
+   *  something in it: laid out is enough there, since clicks go through it, which `seen` takes for covered. */
+  function submitFor(field, waiting = false) {
+    const ok = (b) => (b.disabled || b.getAttribute('aria-disabled') === 'true' ? waiting && shown(b) : seen(b))
     const form = formOf(field)
     if (form) {
       const own = controls(form).filter((b) => (b instanceof HTMLButtonElement ? b.type === 'submit' : b instanceof HTMLInputElement && /^(submit|image)$/.test(b.type)))
@@ -408,7 +414,7 @@
    *  sees going in. So a field further down the page fills only once it's scrolled into view. In a frame it must show
    *  within the frame's view, and the frame itself is held to the same, where the field is, in its parent and up to
    *  the top: these frames have the page's own origin, so their parents can be read, and a frame whose parent can't
-   *  be (one inside another site's frame) fills nothing. */
+   *  be (one inside another site's frame) fills nothing, but for Apple's sign-in, whose parent is Apple's own page. */
   function seen(el) {
     let r = el.getBoundingClientRect()
     if (!inView(el, r)) return false
@@ -417,7 +423,7 @@
       try {
         frame = w.frameElement
       } catch {}
-      if (!frame) return false
+      if (!frame) return FRAMED
       // The frame's content box, where its page is drawn, which must be drawn at its own size: not scaled down by a
       // transform or zoom, which would shrink its fields past what's measured inside it.
       const f = frame.getBoundingClientRect()
@@ -649,8 +655,8 @@
     return false
   })
 
-  // The rest is the top frame's: other frames only fill.
-  if (!TOP) return
+  // The rest is the top frame's, and Apple's sign-in's: other frames only fill.
+  if (!TOP && !FRAMED) return
 
   // ---------- Noticing a submitted login ----------
 
@@ -779,7 +785,7 @@
       prompting = false
       closeToast()
     }
-    const site = location.hostname.replace(/^www\./, '')
+    const site = FRAMED ? 'apple.com' : location.hostname.replace(/^www\./, '')
     note(
       say('unlockAsk', `Sign in to ${site} with Plaintext?`, [site]),
       [
@@ -853,8 +859,10 @@
   /** A username-first page (the password comes on the next step): a field marked as the username, or one named for
    *  it on a page that says it signs in; a button that moves on; and nothing saying it signs up or subscribes. */
   function usernameStep(user) {
-    const b = submitFor(user)
+    const b = submitFor(user, true)
     if (!b) return false
+    // (Apple's says only the app's name.)
+    if (FRAMED) return true
     const says = `${document.title} ${all('h1, h2').map((h) => h.textContent).join(' ')} ${label(b)}`
     if (FIELDS.signingUp(says)) return false
     return /\busername\b/.test(user.autocomplete) || FIELDS.signsIn(says)
@@ -897,9 +905,11 @@
       // A password or code step that shows no username field, whose page names the account by its email if any.
       alone: s.kind === 'code' || (s.kind === 'password' && s.field.type === 'password'),
       // Whether there's a button that signs in: without one, nothing signs in by itself (the picker still fills).
-      submit: s.kind === 'google' || s.kind === 'chooser' || Boolean(submitFor(s.field)),
+      submit: s.kind === 'google' || s.kind === 'chooser' || Boolean(submitFor(s.field, true)),
       google: s.kind === 'google' || Boolean(googleButton()),
     })
+    // The page may have put the focus there before this looked (Apple's sign-in does).
+    if (focused() === s.field) markIn(s.field)
     // Both settings off: nothing more to look for on this page.
     if (r?.off) return stopWatching()
     if (r?.choose) return chooseAccount(r.choose)
@@ -1036,6 +1046,7 @@
     // The keyboard shortcut's question: which step, and what the page says about the account.
     if (msg.action === 'hints') {
       const s = loginStep()
+      if (msg.step && !s) return false
       reply({ kind: s?.kind ?? null, emails: shownEmails(), typed: s?.typed ?? '' })
     }
     if (msg.action !== 'picker') return false
@@ -1142,7 +1153,9 @@
     field = null
   }
   function onFocusIn(e) {
-    const t = target(e)
+    markIn(target(e))
+  }
+  function markIn(t) {
     if (!(t instanceof HTMLInputElement) || !usable(t)) return
     const inForm = passwords(formOf(t) ?? document)
     const isLogin = t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)

@@ -338,8 +338,12 @@ final class Bridge: ObservableObject {
             if locksAtOnce {
                 throw Fail("refused", "Plaintext locks as soon as you switch to another app. Choose another Auto-lock time in Plaintext's Settings to use it from \(p.name).")
             }
-            // With the app locked, its window comes up and the person unlocks it there, which unlocks the browser too.
+            // With the app locked, its window comes up and the person unlocks it there, which unlocks the browser too;
+            // then it steps aside, so they're back in the browser.
+            let wasLocked = !appUnlocked
+            let hidden = !NSApp.windows.contains { $0.canBecomeMain && $0.isVisible }
             _ = try await waitUnlocked()
+            if wasLocked { MainWindow.stepAside(hide: hidden) }
             try still(p)
         }
         return (model?.accounts ?? []).map { ["key": $0.id, "ok": true] }

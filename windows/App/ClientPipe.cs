@@ -6,6 +6,7 @@ using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Win32;
@@ -204,6 +205,14 @@ sealed class ClientPipe : IClientPrompts
         if (Native.OursInFront()) Native.SetForegroundWindow(back);
         // Shown above it without the keyboard (MainWindow.Raise): behind it again.
         else if (Native.GetForegroundWindow() == back) Native.PutAfter(window.Hwnd, back);
+    }
+
+    public void StepAside()
+    {
+        var tray = fromTray;
+        Done();
+        // After the browser has the focus back: minimizing the window in front would hand it to whichever is next.
+        if (!tray) (window.AppWindow.Presenter as OverlappedPresenter)?.Minimize();
     }
 
     public async Task<bool> Pair(string name, string code)
