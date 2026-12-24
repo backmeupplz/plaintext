@@ -8,9 +8,9 @@ the listing itself, the screenshots and the privacy answers are kept in each sto
 
 | Store | Listing | Id |
 | --- | --- | --- |
-| Chrome Web Store | [gnnkojaoiihmpgkdnoakmeoiolfecnho](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho), 0.1.13 live, 0.1.15 in review since 2026-12-24 | `gnnkojaoiihmpgkdnoakmeoiolfecnho` |
-| Firefox Add-ons | [plaintext-passwords](https://addons.mozilla.org/firefox/addon/plaintext-passwords/) (add-on 3160438), not public yet: 0.1.6 in review since 2026-12-09, 0.1.10 since 2026-12-17, 0.1.11 since 2026-12-20, 0.1.12 since 2026-12-21, 0.1.13 since 2026-12-22, 0.1.15 since 2026-12-24 | `plaintext@getplaintext.org` |
-| Edge Add-ons | [iifgpbmpdfbmkfomjldgpdnhejollefe](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe) (product d972282c-e544-4a2f-84cd-35918e8b9be0, Store ID 0RDCKBFFJCNL), 0.1.10 live, 0.1.12 in review since 2026-12-21 (0.1.11 was skipped, and 0.1.15, like 0.1.13 before it, waits for that review to end: the release job can't publish while one is in progress) | `iifgpbmpdfbmkfomjldgpdnhejollefe` |
+| Chrome Web Store | [gnnkojaoiihmpgkdnoakmeoiolfecnho](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho), 0.1.13 live, 0.1.16 in review since 2026-12-24 (it took the place of 0.1.15) | `gnnkojaoiihmpgkdnoakmeoiolfecnho` |
+| Firefox Add-ons | [plaintext-passwords](https://addons.mozilla.org/firefox/addon/plaintext-passwords/) (add-on 3160438), not public yet: 0.1.6 in review since 2026-12-09, 0.1.10 since 2026-12-17, 0.1.11 since 2026-12-20, 0.1.12 since 2026-12-21, 0.1.13 since 2026-12-22, 0.1.15 and 0.1.16 since 2026-12-24 | `plaintext@getplaintext.org` |
+| Edge Add-ons | [iifgpbmpdfbmkfomjldgpdnhejollefe](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe) (product d972282c-e544-4a2f-84cd-35918e8b9be0, Store ID 0RDCKBFFJCNL), 0.1.10 live, 0.1.12 in review since 2026-12-21 (0.1.11 was skipped, and 0.1.16, like 0.1.13 and 0.1.15 before it, waits for that review to end: the release job can't publish while one is in progress) | `iifgpbmpdfbmkfomjldgpdnhejollefe` |
 | Opera add-ons | [plaintext](https://addons.opera.com/extensions/details/plaintext/) (package 310595), not public yet: 0.1.10 in moderation since 2026-12-17, 0.1.11 since 2026-12-20, 0.1.12 since 2026-12-21, 0.1.15 since 2026-12-24 | `hkhblccfbkjfhlmcdpkcdabggjnejhfd` |
 
 The Chrome, Edge and Opera stores each give the extension an id of their own, and its `chrome-extension://<id>/` origin
