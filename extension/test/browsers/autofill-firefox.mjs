@@ -84,7 +84,7 @@ const shot = async (name) => {
 async function picker(timeout = 8000) {
   for (const end = Date.now() + timeout; Date.now() < end; await sleep(250)) {
     const offered = await ext(async () => {
-      const [t] = await browser.tabs.query({ url: ['http://localhost/*', 'http://127.0.0.1/*'] })
+      const [t] = await browser.tabs.query({ url: ['http://localhost/*', 'http://127.0.0.1/*', 'https://*/*'] })
       return Boolean((await browser.storage.session.get(`picker:${t.id}`))[`picker:${t.id}`])
     })
     if (offered === true) {
@@ -283,6 +283,37 @@ for (const keys of [false, true]) {
   check(/Demo Visa/.test(said) && got.number === '4111111111111111' && got.expiry === '07 / 29' && got.cvc === '123', `a yes fills the provider's frames, by the ${keys ? 'keyboard' : 'mouse'} (${JSON.stringify([said, got])})`)
   check(mine.holder === 'Alice Example' && !mine.cvv && !mine.cardnumber && !v['js.stripe.com'].number && !v['ads.example'].number, `and only them and the page's name on the card (${JSON.stringify([mine, v])})`)
 }
+
+// A provider's frames within another frame, as Proton's are.
+await go('https://account.proton.me/pay')
+await fresh()
+await d.switchTo().window(siteHandle)
+await sleep(1000)
+const form = await d.executeScript(`return document.querySelector('#form').getBoundingClientRect().toJSON()`)
+const within = async (name, then) => {
+  await d.switchTo().frame(await d.findElement(By.css('#form')))
+  await d.switchTo().frame(await d.findElement(By.css(`#${name}`)))
+  const r = await then()
+  await d.switchTo().defaultContent()
+  return r
+}
+await within('number', () => d.findElement(By.css('input')).click())
+check(await picker(), 'frames within a frame: a click offers the cards')
+await sleep(500)
+await shot('13-picker-within')
+await d.actions().move({ x: Math.round(form.left + 108), y: Math.round(form.top + 48 + 76), origin: 'viewport' }).click().perform()
+const asks = await d.wait(async () => d.switchTo().alert().then((a) => a, () => false), 5000).catch(() => null)
+await asks?.accept()
+await d.switchTo().defaultContent()
+await sleep(1500)
+const filled = Object.assign({}, ...[await within('number', cardForm), await within('expiry', cardForm), await within('cvc', cardForm)])
+check(asks && filled.number === '4111111111111111' && filled.expiry === '07 / 29' && filled.cvc === '123' && (await cardForm()).holder === 'Alice Example', `and a yes fills them all (${JSON.stringify(filled)})`)
+await go('https://shop.example/pay')
+await fresh()
+await d.switchTo().window(siteHandle)
+await sleep(1000)
+await within('number', () => d.findElement(By.css('input')).click())
+check(!(await picker(2000)), "and none in another site's frame")
 
 // Sign in with Google, on another site.
 await forget()

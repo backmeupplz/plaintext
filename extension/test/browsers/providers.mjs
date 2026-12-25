@@ -2,6 +2,8 @@
 // proxy whose every CONNECT ends at a TLS server here, with a certificate made on the spot. The browser is started with it
 // as its https proxy, and told to take the certificate. The frames, by path: /number, /expiry, /cvc and /name have a box
 // each, as Shopify's, Adyen's and Braintree's do, and /all a whole card, as Stripe's; ?dark for white text on nothing.
+// And Proton's: a page at any host whose form is in a frame of <its name>-api.<its site>, which holds Chargebee's frames,
+// a box each, over a button of its own; /faded has a second such frame that can't be seen.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import http from 'node:http'
@@ -13,13 +15,21 @@ const box = { number: '<input name=number autocomplete=cc-number inputmode=numer
 const frame = (path, dark) => `<!doctype html><style>body{margin:0}input{display:block;box-sizing:border-box;width:100%;height:40px;font:16px system-ui;border:1px solid #999;${dark ? 'color:#fff;background:transparent' : ''}}</style>
 <form>${path === '/all' ? box.number + box.expiry + box.cvc : (box[path.slice(1)] ?? '')}</form>`
 
+const inner = (name) => `<iframe id=${name} src="https://js.chargebee.com/${name}" style="border:0;display:block;margin:0 0 8px;width:300px;height:40px"></iframe>`
+const around = `<!doctype html><style>body{margin:0;padding:6px}</style>${['number', 'expiry', 'cvc'].map(inner).join('')}<button type=button>Card help</button>`
+const outer = (host, faded) => {
+  const src = `https://${host.replace(/^(\w+)\./, "$1-api.")}/form`
+  return `<!doctype html><title>Pay</title><h1>Pay</h1>${faded ? `<iframe src="${src}?2" style="opacity:0.05" width=400 height=190></iframe>` : ''}<iframe id=form src="${src}" width=400 height=190 style="border:2px solid #ccc;margin-left:50px"></iframe><label>Name on card<input name=holder></label>`
+}
+
 export async function providers() {
   const dir = mkdtempSync(join(tmpdir(), 'pt-providers-'))
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=providers', '-keyout', join(dir, 'k'), '-out', join(dir, 'c')], { stdio: 'ignore' })
   const site = https.createServer({ key: readFileSync(join(dir, 'k')), cert: readFileSync(join(dir, 'c')) }, (req, res) => {
     const u = new URL(req.url, 'https://x')
     res.writeHead(200, { 'content-type': 'text/html' })
-    res.end(frame(u.pathname, u.searchParams.has('dark')))
+    if (['/pay', '/faded'].includes(u.pathname)) return res.end(outer(req.headers.host, u.pathname === '/faded'))
+    res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))
   })
   rmSync(dir, { recursive: true, force: true })
   const proxy = http.createServer((req, res) => res.writeHead(502).end())

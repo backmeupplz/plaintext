@@ -55,6 +55,27 @@ test("a card's field may be in a payment provider's own frame, in a secure page,
   assert.equal(from(undefined, 7, stripe), null)
 })
 
+test("a provider's frame may be within a frame of the page's own origin, or Proton's own form, and no other's", () => {
+  const { around } = plaintextFields
+  assert.ok(around('https://account.proton.me/u/7/mail/subscription', 'https://account-api.proton.me'))
+  assert.ok(around('https://mail.proton.me/u/0/inbox', 'https://mail-api.proton.me'))
+  assert.ok(around('https://shop.example/checkout', 'https://shop.example'))
+  for (const [page, origin] of [
+    ['https://account.proton.me/', 'https://mail-api.proton.me'],
+    ['https://account.proton.me/', 'https://evil.proton.me'],
+    ['https://account.proton.me/', 'http://account-api.proton.me'],
+    ['https://account.proton.me/', 'https://account-api.proton.me:8443'],
+    ['https://account.proton.me/', 'https://account-api.proton.me.evil.example'],
+    ['http://account.proton.me/', 'https://account-api.proton.me'],
+    ['https://account.proton.me:8443/', 'https://account-api.proton.me'],
+    ['https://account.proton.me.evil.example/', 'https://account-api.proton.me'],
+    ['https://evil.example/', 'https://account-api.proton.me'],
+    ['https://a.shop.example/', 'https://b.shop.example'],
+    ['https://a.shop.example/', 'https://a-api.shop.example'],
+  ])
+    assert.ok(!around(page, origin), `${origin} in ${page}`)
+})
+
 test('the content script is in just those frames from the start', () => {
   const [, framed] = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).content_scripts
   assert.deepEqual(framed.matches, ['https://idmsa.apple.com', ...plaintextFields.PAYS].map((o) => `${o}/*`))

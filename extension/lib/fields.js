@@ -17,7 +17,17 @@ globalThis.plaintextFields = (() => {
     'https://checkout-web-components.checkout.com',
     'https://web.squarecdn.com', // Square
     'https://js.mollie.com',
+    'https://js.chargebee.com',
   ]
+  /** Whether a frame of `origin` in the https page `page` may have a provider's frame in it, for its card fields: one of
+   *  the page's own origin, or Proton's payment form, which each of its apps frames from its own API's host
+   *  (account.proton.me from account-api.proton.me). No other of the same site: it may be another tenant's. */
+  const around = (page, origin) => {
+    const p = new URL(page)
+    if (p.origin === origin) return true
+    const app = /^https:\/\/([a-z]+)\.proton\.me$/.exec(p.origin)
+    return Boolean(app) && origin === `https://${app[1]}-api.proton.me`
+  }
   const KIND = Object.fromEntries([...CARD.map((t) => [t, 'card']), ...IDENTITY.map((t) => [t, 'identity'])])
   // autocomplete's words that only say which one (a section, shipping or billing, home or work) or the channel.
   const QUALIFIERS = /^(section-.*|shipping|billing|home|work|mobile|fax|pager|webauthn)$/
@@ -390,5 +400,5 @@ globalThis.plaintextFields = (() => {
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
   const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
 
-  return { PAYS, classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  return { PAYS, around, classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

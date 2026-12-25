@@ -1,0 +1,1 @@
+A new passkey now joins the login it's for (Google's too) instead of becoming one of its own, and Watchtower no longer suggests a passkey you already have.

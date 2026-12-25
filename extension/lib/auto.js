@@ -36,7 +36,7 @@
 //                                      a login step while locked)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
 //                                      remembered for the site
-import { cardPage, fail, FILLED_FOR_MS, hintsOf, hostOf, isPrivate, loginPage, rememberFill, siteOf, tabPage } from './tabs.js'
+import { cardInside, cardPage, fail, FILLED_FOR_MS, hintsOf, hostOf, isPrivate, loginPage, rememberFill, siteOf, tabPage } from './tabs.js'
 
 /** A step submitted again this soon after Plaintext submitted it (a wrong password, a captcha, a code that didn't
  *  take) stops the automatic sign-in: the picker shows instead. */
@@ -233,15 +233,18 @@ export async function onCard(ops, tabId, page, msg = {}, frame) {
   } catch (e) {
     if (e.name !== 'locked' && e.name !== 'app_closed') return null
   }
-  return offerIn(tabId, { ...msg, kind: 'card' }, frame)
+  return offerIn(tabId, page, { ...msg, kind: 'card' }, frame)
 }
 /** The picker offered to the page's content script, or for a card field in a payment provider's frame, to the page
- *  around it, which draws the list over that frame (it's too small to hold it). `box`: the field's, within the frame. */
-async function offerIn(tabId, msg, frame) {
+ *  around it, which draws the list over that frame (it's too small to hold it). `box`: the field's, within the frame.
+ *  `deep`: that frame is within another of the page's, which must be one that may hold it. */
+async function offerIn(tabId, page, msg, frame) {
+  const at = frame != null && msg.deep ? await cardInside(tabId, page, frame) : { left: 0, top: 0 }
+  if (!at) return null
   const nonce = await offer(tabId, msg, frame)
   if (frame == null) return { nonce }
-  const [left, top, right, bottom] = ['left', 'top', 'right', 'bottom'].map((k) => Number(msg.box?.[k]) || 0)
-  await chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'frame', nonce, box: { left, top, right, bottom } }, { frameId: 0 }).catch(() => {})
+  const [left, top, right, bottom] = ['left', 'top', 'right', 'bottom'].map((k) => (Number(msg.box?.[k]) || 0) + at[/left|right/.test(k) ? 'left' : 'top'])
+  await chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'frame', nonce, box: { left, top, right, bottom }, from: frame }, { frameId: 0 }).catch(() => {})
   return { shown: true }
 }
 const cards = (rows) => rows.filter((r) => r.kind === 'card')
@@ -249,10 +252,10 @@ const cards = (rows) => rows.filter((r) => r.kind === 'card')
 // ---------- What the pages send: the content script's steps and clicks, and the picker's frame ----------
 
 /** The content script's messages these answer (the background's `answer`), outside its one-at-a-time `serial`. */
-export const AUTO = new Set(['loginStep', 'cardStep', 'cardLeft', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
+export const AUTO = new Set(['loginStep', 'cardStep', 'cardInside', 'cardLeft', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
 
 /** Those a card field in a payment provider's frame sends. */
-const CARD = new Set(['cardStep', 'cardLeft', 'pickerOpen', 'pickerKey'])
+const CARD = new Set(['cardStep', 'cardInside', 'cardLeft', 'pickerOpen', 'pickerKey'])
 
 /** One of AUTO from a tab's content script; anything else, or from anywhere else, gets null. */
 export async function fromLoginPage(ops, msg, sender) {
@@ -266,13 +269,16 @@ export async function fromLoginPage(ops, msg, sender) {
       return onStep(ops, tabId, page, msg)
     case 'cardStep':
       return onCard(ops, tabId, page, msg, frame)
+    // Whether a provider's frame within another frame is one that takes a card.
+    case 'cardInside':
+      return framed ? Boolean(await cardInside(tabId, page, frame)) : null
     // Between a payment provider's frame and the page that shows its list: the person typed in that field or left it
     // (`hide`), left it for something outside its frame, which may be the list (`away`), or the page closed the list
     // (`closed`).
     case 'cardLeft':
-      return ['hide', 'away', 'closed'].includes(msg.op) ? tell(tabId, msg.op).then(() => null) : null
+      return ['hide', 'away', 'closed'].includes(msg.op) ? tell(tabId, msg.op, { from: frame, deep: msg.deep === true }).then(() => null) : null
     case 'pickerOpen':
-      return onMark(tabId, framed ? { ...msg, kind: 'card' } : msg, frame)
+      return onMark(tabId, page, framed ? { ...msg, kind: 'card' } : msg, frame)
     case 'unlockPrompt':
       return onUnlockPrompt(ops, tabId, page, msg.op)
     case 'pickerKey':
@@ -390,9 +396,9 @@ export async function fillAndGo(fill, tabId, key, vault, id) {
 }
 
 /** The mark in a login or card field, clicked: the picker, even on a site where it was closed with Not now. */
-export async function onMark(tabId, msg, frame) {
+export async function onMark(tabId, page, msg, frame) {
   if (!(await prefs()).picker) return null
-  return offerIn(tabId, msg, frame)
+  return offerIn(tabId, page, msg, frame)
 }
 
 /** Start through the site's Google button: the next steps (in this tab, or the popup it opens) sign in as the Google

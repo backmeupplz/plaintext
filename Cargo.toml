@@ -3,7 +3,7 @@ members = ["core", "server", "client", "cli", "wasm", "ffi", "host", "android/bi
 resolver = "3"
 
 [workspace.package]
-version = "0.1.17"
+version = "0.1.18"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/backmeupplz/plaintext"
@@ -12,9 +12,9 @@ homepage = "https://getplaintext.org"
 # The crates `cargo install plaintext-cli` builds from crates.io, where .github/workflows/release.yml publishes all four at
 # the workspace version on every release: an exact pin, so bump these with it.
 [workspace.dependencies]
-plaintext-core = { path = "core", version = "=0.1.17" }
-plaintext-client = { path = "client", version = "=0.1.17" }
-plaintext-host = { path = "host", version = "=0.1.17" }
+plaintext-core = { path = "core", version = "=0.1.18" }
+plaintext-client = { path = "client", version = "=0.1.18" }
+plaintext-host = { path = "host", version = "=0.1.18" }
 
 [profile.dev.package.argon2]
 opt-level = 3

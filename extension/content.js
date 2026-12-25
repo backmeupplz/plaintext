@@ -19,10 +19,12 @@
    *  only in Apple's own pages (lib/tabs.js `loginPage`). */
   const FRAMED = !TOP && location.origin === 'https://idmsa.apple.com'
   const FIELDS = globalThis.plaintextFields
-  /** A payment provider's frame, right in the page (not in another frame, whose own page nobody here can check): it
-   *  takes a card, and nothing else here is for it. The page around it draws the list and says whether the frame is
-   *  really seen (`cardFrames`), as this can't. */
-  const PAYS = !TOP && window.parent === window.top && FIELDS.PAYS.includes(location.origin)
+  /** A payment provider's frame, right in the page or one frame deeper (`DEEP`): it takes a card, and nothing else here
+   *  is for it. The page around it draws the list and says whether the frame is really seen (`cardFrames`), as this
+   *  can't; so does the frame in between, which the background takes only from the page's own site (lib/fields.js
+   *  `around`). */
+  const DEEP = window.parent !== window.top
+  const PAYS = !TOP && (!DEEP || window.parent.parent === window.top) && FIELDS.PAYS.includes(location.origin)
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
   /** Plaintext's own element in the page (the top frame's), which `seen` doesn't count as covering a field: the
@@ -665,12 +667,49 @@
 
   // A payment provider's frames in this page. Only the page sees where a frame is drawn, and only the frame sees its
   // fields, so the frame posts a nonce of the background's to the page: the browser says which window and origin a
-  // message came from, whatever the page's own scripts do.
+  // message came from, whatever the page's own scripts do. (The first with a nonce counts: a page can read one and post
+  // it again.)
   const posted = new Map()
-  if (TOP) addEventListener('message', (e) => FIELDS.PAYS.includes(e.origin) && typeof e.data?.plaintext === 'string' && posted.set(e.data.plaintext, e), true)
+  const posts = (origin) => FIELDS.PAYS.includes(origin) || (TOP && FIELDS.around(location.href, origin))
+  if (!PAYS) addEventListener('message', (e) => typeof e.data?.plaintext === 'string' && posts(e.origin) && !posted.has(e.data.plaintext) && posted.set(e.data.plaintext, e), true)
   const boxOf = (el) => {
     const { left, top, right, bottom } = el.getBoundingClientRect()
     return { left, top, right, bottom }
+  }
+  /** Those of `frames` (lib/tabs.js `cardFrames`) that are in this page with fields the person can see, each as `el`,
+   *  its iframe here, and `fields`, those seen, with their boxes in this page. `sent`: the nonce its iframe's own page
+   *  posts here, and that page's origin. Some may be in another frame: nothing more after a moment, and those that came
+   *  are all there are here. */
+  async function placed(frames) {
+    const iframes = all('iframe')
+    const came = () => frames.filter((f) => posted.has(f.sent.nonce)).length
+    for (let i = 0, still = 0, n = came(); iframes.length && i < 40 && n < frames.length && !(n && still > 6); i++) {
+      await new Promise((r) => setTimeout(r, 25))
+      still = came() === n ? still + 1 : 0
+      n = came()
+    }
+    const out = Object.assign([], { came: came() })
+    for (const f of frames) {
+      const from = posted.get(f.sent.nonce)
+      const el = from?.origin === f.sent.origin && iframes.find((i) => i.contentWindow === from.source)
+      const fields = el ? f.fields.map((x) => ({ token: x.token, box: inFrame(el, x.box, f.width, f.height) })).filter((x) => x.box) : []
+      if (fields.length) out.push({ ...f, el, fields })
+    }
+    for (const f of frames) posted.delete(f.sent.nonce)
+    return out
+  }
+  /** The providers' `frames` in this frame, which is right in the page: where each and its fields show here, for the page
+   *  to check the same way, whose window gets this frame's own `nonce`. */
+  async function framesWithin({ frames, nonce, page }) {
+    if (TOP || DEEP) return null
+    const forms = all('form')
+    const here = await placed(frames)
+    const within = here.map(({ el, nonce, fields }) => {
+      const { left, top } = el.getBoundingClientRect()
+      return { nonce, fields, form: forms.indexOf(closestTo(el, 'form')), focused: el === focused(), left: left + el.clientLeft, top: top + el.clientTop }
+    })
+    if (nonce && within.length) window.parent.postMessage({ plaintext: nonce }, page)
+    return { within, came: here.came, width: innerWidth, height: innerHeight }
   }
   /** Which of the providers' `frames` (lib/tabs.js `cardFrames`) take the card: those with fields the person can see,
    *  of one provider and one form of the page. The form is the one `here` is in (the frame the card was picked in, by
@@ -681,18 +720,9 @@
   async function cardFrames({ origin, frames, here, picked, name }) {
     if (!at(origin)) return { result: 'moved' }
     if (picked && !sure(picked)) return { result: 'no' }
-    for (let i = 0; i < 40 && !frames.every((f) => posted.has(f.nonce)); i++) await new Promise((r) => setTimeout(r, 25))
-    const iframes = all('iframe')
-    const shown = []
-    for (const f of frames) {
-      const from = posted.get(f.nonce)
-      const el = from?.origin === f.origin && iframes.find((i) => i.contentWindow === from.source)
-      const tokens = el ? f.fields.filter((x) => inFrame(el, x.box, f.width, f.height)).map((x) => x.token) : []
-      if (tokens.length) shown.push({ nonce: f.nonce, tokens, el, origin: f.origin, form: closestTo(el, 'form') })
-    }
-    posted.clear()
-    const beside = (a) => shown.filter((f) => f.form === a.form && f.origin === a.origin)
-    let a = shown.find((f) => (here ? f.nonce === here : f.el === focused()))
+    const shown = (await placed(frames)).map((f) => ({ ...f, tokens: f.fields.map((x) => x.token), form: closestTo(f.el, 'form') }))
+    const beside = (a) => shown.filter((f) => f.form === a.form && f.origin === a.origin && f.group === a.group)
+    let a = shown.find((f) => (here ? f.nonce === here : f.el === focused() && f.focused !== false))
     if (!a && !here) {
       if (!shown.length || profileFields('card').some(([, t]) => t === 'cc-number')) return { result: 'own' }
       const numbers = shown.filter((f) => f.tokens.includes('cc-number'))
@@ -714,10 +744,14 @@
       cardFrames(msg).then(reply)
       return true
     }
+    if (msg.action === 'framesWithin') {
+      framesWithin(msg).then(reply)
+      return true
+    }
     if (PAYS && msg.action === 'cardFrame') {
       const fields = profileFields('card').map(([el, token]) => ({ token, box: boxOf(el) }))
-      if (msg.nonce && fields.length) window.parent.postMessage({ plaintext: msg.nonce }, msg.page)
-      reply({ fields, width: innerWidth, height: innerHeight })
+      if (msg.nonce && fields.length) for (const origin of msg.to) window.parent.postMessage({ plaintext: msg.nonce }, origin)
+      reply({ fields, deep: DEEP, width: innerWidth, height: innerHeight })
     }
     // Which kinds of item this page has fields for, so the popup offers to fill them.
     // A card's number, or two fields of an identity's (a login's email field alone isn't an address form).
@@ -1157,11 +1191,12 @@
     // A card field in a payment provider's frame, the one the person is in: the list over this page, under that field.
     if (msg.op === 'frame' && focused()?.localName === 'iframe') {
       hidePicker()
-      offer = { nonce: msg.nonce, field: focused(), card: true, inner: msg.box }
+      offer = { nonce: msg.nonce, field: focused(), card: true, inner: msg.box, from: msg.from }
       showPicker(offer.field)
     }
-    // The focus left that frame: into the list, or elsewhere.
-    if (msg.op === 'away' && offer?.inner && pick && ![pick.field, host].includes(focused())) dropPicker()
+    // The focus left that frame: into the list, or elsewhere. From a frame within `field`, elsewhere may still be in
+    // `field`, unless the window itself lost the focus.
+    if (msg.op === 'away' && offer?.inner && pick && focused() !== host && (focused() !== pick.field || (msg.deep && msg.from === offer.from && document.hasFocus()))) dropPicker()
     if (msg.op === 'size' && pick) {
       pick.box.style.height = `${msg.h}px`
       placePicker()
@@ -1222,14 +1257,16 @@
   async function listIn(t, action) {
     listing = t
     keys = false
-    const r = await ask({ action, box: boxOf(t) })
-    if (!r?.shown && listing === t) listing = null
+    const r = await ask({ action, box: boxOf(t), deep: DEEP })
+    // (Meanwhile the list of the frame the person came from may have closed, which clears it here too.)
+    if (r?.shown && focused() === t) listing = t
+    else if (listing === t) listing = null
     return Boolean(r?.shown)
   }
   if (PAYS) {
     const left = (op) => {
       if (op === 'hide') listing = null
-      ask({ action: 'cardLeft', op })
+      ask({ action: 'cardLeft', op, deep: DEEP })
     }
     // As in the page's own fields: the arrows go to the list, Escape and typing close it, and so does leaving the field.
     document.addEventListener(
@@ -1268,6 +1305,9 @@
   const NS = 'http://www.w3.org/2000/svg'
   const mark = document.createElement('button')
   mark.className = 'mark'
+  // In a payment provider's frame, often one field, Tab would go from it to the mark, which goes as the field is left, and
+  // back to the field: never on to the next frame. (Tab into the empty field opens the list there.)
+  if (PAYS) mark.tabIndex = -1
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('viewBox', '0 0 32 32')
   for (const [tag, attrs] of [['circle', { cx: 16, cy: 13, r: 4.5 }], ['path', { d: 'M13.6 15.5h4.8l1.4 9h-7.6z' }]]) {
@@ -1279,6 +1319,7 @@
   mark.append(svg)
   let field = null
   let card = false // whether that's a card's field
+  let inside = !DEEP // whether the frame around this one, if any, is one the background takes (null until asked)
   /** How far in from the field's right edge the mark goes: left of the page's own icons drawn over the field (a
    *  show-password eye, a clear button), measured when the field takes focus. */
   let inset = 28
@@ -1349,6 +1390,7 @@
     const isLogin = PAYS ? false : t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
     const isCard = cardField(t)
     if (!(isLogin || isCard) || t.getBoundingClientRect().width < 80) return
+    if (PAYS && !inside) return void ask({ action: 'cardInside' }).then((ok) => (inside = ok === true) && focused() === t && markIn(t))
     field = t
     card = isCard
     mark.title = card ? say('fillCard', 'Fill a card') : say('signIn', 'Sign in with Plaintext')

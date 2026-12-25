@@ -289,17 +289,50 @@ export async function fillForm(tabId, item, picked, frame) {
 }
 
 /** The payment providers' frames in the tab that have card fields in view within them, as each frame's own content script
- *  says: `{ frameId, origin, nonce, fields: [{ token, box }], width, height }`. With `name`, each also posts its nonce to
- *  the page around it, whose content script tells by that message which frame it is. */
+ *  says: `{ frameId, origin, nonce, sent, fields: [{ token, box }], width, height }`. With `name`, each also posts its
+ *  nonce to the page around it, whose content script tells by that message which frame it is (`sent`: that nonce, and the
+ *  origin it comes from). One within another frame is there only as that frame's content script sees it, with its boxes
+ *  and `sent` that frame's (`framesWithin`). */
 async function cardFrames(tabId, page, name) {
+  const { origin: top } = new URL(page)
   const { taken } = await frames(tabId, (url) => pays(page, url))
-  const asked = taken.map(async ({ frameId, url }) => {
+  const say = async ({ frameId, url }, to) => {
     const nonce = crypto.randomUUID()
-    const r = await chrome.tabs.sendMessage(tabId, { action: 'cardFrame', ...(name && { nonce, page: new URL(page).origin }) }, { frameId }).catch(() => null)
-    return r?.fields?.length ? { ...r, frameId, nonce, origin: new URL(url).origin } : null
-  })
-  return (await Promise.all(asked)).filter(Boolean)
+    const r = await chrome.tabs.sendMessage(tabId, { action: 'cardFrame', ...(to && { nonce, to }) }, { frameId }).catch(() => null)
+    const origin = new URL(url).origin
+    return r?.fields?.length ? { ...r, url, frameId, nonce, origin, sent: { nonce, origin } } : null
+  }
+  const found = (await Promise.all(taken.map((f) => say(f, name && [top])))).filter(Boolean)
+  const deep = found.filter((f) => f.deep)
+  return [...found.filter((f) => !f.deep), ...(deep.length ? await framesWithin(tabId, page, deep, say, name) : [])]
 }
+
+/** Those of the providers' frames `deep` that are in a frame of the page that may hold one (lib/fields.js `around`), as
+ *  that frame's content script says, put there only now. `say` has a provider's frame post its nonce. */
+async function framesWithin(tabId, page, deep, say, name) {
+  const { taken } = await frames(tabId, (url) => secure(page) && globalThis.plaintextFields.around(page, new URL(url).origin))
+  if (!taken.length) return []
+  const to = [...new Set(taken.map((f) => new URL(f.url).origin))]
+  const said = (await Promise.all(deep.map((f) => say(f, to)))).filter(Boolean)
+  // Each answers for the frames that posted to it, so once all are accounted for, the others (still waiting) have none.
+  const out = []
+  let left = said.length
+  await new Promise((done) => {
+    const asked = taken.map(async ({ frameId, url }) => {
+      const sent = { nonce: crypto.randomUUID(), origin: new URL(url).origin }
+      const r = await chrome.tabs.sendMessage(tabId, { action: 'framesWithin', frames: said, ...(name && { nonce: sent.nonce, page: new URL(page).origin }) }, { frameId }).catch(() => null)
+      for (const { form, ...w } of r?.within ?? []) out.push({ ...said.find((f) => f.nonce === w.nonce), ...w, width: r.width, height: r.height, sent, group: `${frameId} ${form}` })
+      left -= r?.came ?? 0
+      if (left <= 0) done()
+    })
+    Promise.all(asked).then(done)
+  })
+  return out
+}
+
+/** Where the provider's frame `frameId`, itself within a frame of the page, shows in that one: `{ left, top }`, or null
+ *  when that isn't one that may hold it, or doesn't show it. */
+export const cardInside = async (tabId, page, frameId) => (await cardFrames(tabId, page)).find((f) => f.frameId === frameId && f.group) ?? null
 
 /** Fill a card into a payment provider's frames, which may have a field each. The page's content script says which: only
  *  frames the person can see, held to what a page's own fields are, of one form and one provider (content.js

@@ -468,7 +468,7 @@ await prefs({ auto: true, picker: true })
   const values = () => site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
   const open = async (path = '/card-only') => {
     await fresh()
-    await site.goto(`${SITE}${path}`)
+    await site.goto(path.startsWith('https:') ? path : `${SITE}${path}`)
     await sleep(500)
   }
   await open()
@@ -658,17 +658,108 @@ await prefs({ auto: true, picker: true })
   const numbers = (await framed()).filter(([h]) => h === ADYEN).map(([, x]) => x.number).filter(Boolean)
   check(numbers.length === 1 && !v.cvc && !v.expiry && !v.name && nested === '', `faded, covered, clipped and nested frames get nothing (${JSON.stringify(await framed())})`)
 
+  // A provider's frames within another frame, as Proton's are.
+  const PROTON = 'https://account.proton.me/pay'
+  const CHARGEBEE = 'js.chargebee.com'
+  /** Click into the provider's frame `name`, in the frame #form. */
+  const clickWithin = async (name = 'number', x = 100) => {
+    const r = await site.$eval('#form', (e) => ({ x: e.getBoundingClientRect().left + e.clientLeft, y: e.getBoundingClientRect().top + e.clientTop }))
+    const q = await site.frames().find((y) => /-api\.|pay-inner/.test(y.url()) && !y.url().endsWith('?2')).$eval(`#${name}`, (e) => e.getBoundingClientRect().toJSON())
+    const at = { left: r.x + q.left, top: r.y + q.top }
+    await site.mouse.click(at.left + x, at.top + 20)
+    return at
+  }
+  await open(PROTON)
+  await sleep(1000)
+  at = await clickWithin()
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', `frames within a frame: a click lists the cards (${f && (await titles(f))})`)
+  await sleep(300)
+  let deep = await ownBox(listFrame)
+  check(deep && Math.abs(deep.y + 8 - (at.top + 40)) < 3 && Math.abs(deep.x + 14 - at.left) < 3, `under its field (${JSON.stringify([deep, at])})`)
+  await site.screenshot({ path: `${shots}/13-picker-within-${theme}.png` })
+  // (By Tab, held as a person does: the list is over the next field.)
+  await site.keyboard.press('Tab', { delay: 80 })
+  await sleep(1200)
+  deep = await ownBox(listFrame)
+  check(deep && Math.abs(deep.y + 8 - (at.top + 88)) < 3, `and it goes along to the next frame's field (${JSON.stringify([deep, at])})`)
+  await site.keyboard.press('Escape')
+  await sleep(500)
+  check(!(await picker(500)), 'where Escape closes it')
+  await clickWithin()
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  v = await inFrames(CHARGEBEE)
+  check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123' && (await values()).holder === 'Alice Example', `a pick fills them all, and the page's name on the card (${JSON.stringify([v, await values()])})`)
+  for (const way of ['keys', 'typing', 'Escape', 'its own button', 'elsewhere']) {
+    await open(PROTON)
+    await sleep(1000)
+    at = await clickWithin()
+    f = await picker()
+    if (way === 'keys') {
+      await site.keyboard.press('ArrowDown')
+      await sleep(400)
+      await site.keyboard.press('Enter')
+      await sleep(1500)
+      check(f && (await inFrames(CHARGEBEE)).number === '4111111111111111', 'frames within a frame: down and Enter pick')
+      continue
+    }
+    if (way === 'typing') await site.keyboard.type('4')
+    if (way === 'Escape') await site.keyboard.press('Escape')
+    // (Under the list: clicked by its place would be a click in the list.)
+    if (way === 'its own button') await site.frames().find((x) => /-api\./.test(x.url())).$eval('button', (e) => e.focus())
+    if (way === 'elsewhere') await site.click('h1')
+    await sleep(700)
+    check(f && !(await picker(500)), `frames within a frame: ${way} closes the list`)
+  }
+  await open(PROTON)
+  await sleep(1000)
+  await clickWithin()
+  await picker()
+  await site.keyboard.press('Escape')
+  await sleep(500)
+  await clickWithin('number', 300 - 17)
+  check(await picker(), 'and the mark opens it')
+
+  // One the person can't see beside it gets nothing; nor do any in another site's frame, which has no mark either.
+  await open('https://account.proton.me/faded')
+  await sleep(1000)
+  await clickWithin()
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  const numbersIn = async () => (await framed()).filter(([h]) => h === CHARGEBEE).map(([, x]) => x.number).filter(Boolean)
+  check(f && (await numbersIn()).length === 1, `the same form faded out gets nothing (${JSON.stringify(await framed())})`)
+  await open('https://shop.example/pay')
+  await sleep(1000)
+  await clickWithin()
+  check(!(await picker(2000)), "in another site's frame: no list")
+  const marked = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')
+  check(!marked, 'and no mark')
+  await open('/pay-nested')
+  await sleep(1000)
+  await clickWithin()
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  check((await inFrames(ADYEN)).number === '4111111111111111', "in a frame of the page's own: filled")
+
   // From the popup, with nothing picked in the page.
   const fromPopup = async (path) => {
     await open(path)
     await sleep(1000)
-    const tabId = await ext(async (p) => (await chrome.tabs.query({ url: ['http://localhost/*'] })).find((t) => t.url.endsWith(p)).id, path)
+    const tabId = await ext(async (p) => (await chrome.tabs.query({ url: ['http://localhost/*', 'https://*/*'] })).find((t) => t.url.endsWith(p)).id, path)
     const list = await ask({ action: 'list', tabId, query: '' })
     const r = (list.ok?.rows ?? []).find((x) => x.kind === 'card')
     return [await ask({ action: 'formKinds', tabId }), r && (await ask({ action: 'fillForm', tabId, key: r.account, vault: r.vault, id: r.id }))]
   }
   let [kinds, got2] = await fromPopup('/pay-one')
   check(JSON.stringify(kinds).includes('card') && (await inFrames('js.stripe.com')).number === '4111111111111111', `the popup's Fill reaches the frame (${JSON.stringify([kinds, got2])})`)
+  ;[kinds, got2] = await fromPopup(PROTON)
+  check(JSON.stringify(kinds).includes('card') && (await inFrames(CHARGEBEE)).cvc === '123', `and frames within a frame (${JSON.stringify([kinds, got2])})`)
+  ;[kinds, got2] = await fromPopup('https://shop.example/pay')
+  check(!JSON.stringify(kinds).includes('card') && !(await numbersIn()).length, `but not in another site's (${JSON.stringify([kinds, got2])})`)
   ;[kinds, got2] = await fromPopup('/pay-split')
   check((await framed()).every(([, x]) => !x.number) && !(await values()).cvv && got2?.error?.name === 'no_form', `and with two providers' forms, neither until the person is in one (${JSON.stringify(got2)})`)
 
