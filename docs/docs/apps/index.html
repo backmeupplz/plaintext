@@ -115,7 +115,7 @@
   </nav>
   <article>
 <h2 id="status">Status</h2>
-<p>The app for iPhone, iPad and Mac is <a href="https://apps.apple.com/app/id6840159660">on the App Store</a>, and the Android app is <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">on Google Play</a>.</p>
+<p>The app for iPhone, iPad and Mac is <a href="https://apps.apple.com/app/id6840159660">on the App Store</a>, the Android app is <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">on Google Play</a>, and the Windows app is <a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">on the Microsoft Store</a> and <a href="/#get-windows">in a few other places</a>.</p>
 
 <h2 id="platforms">Platforms</h2>
 <table>
@@ -124,7 +124,8 @@
 <tr><th scope="row">iPhone and iPad</th><td>SwiftUI, with an AutoFill credential provider and passkey provider</td><td>Face ID or Touch ID releases the Account Key from the Keychain</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, hosting the Safari extension and the AutoFill provider</td><td>Touch ID or the Mac's password, through the Keychain</td></tr>
 <tr><th scope="row">Android</th><td>Compose, with an Autofill service and, on Android 14 and later, a Credential Manager passkey provider</td><td>a strong fingerprint or face through BiometricPrompt and the Android Keystore, and the phone's own PIN, pattern or password if you turn that on</td></tr>
-<tr><th scope="row">Linux and Windows</th><td>native desktop apps come with <a href="/#download">each release</a>, and the command line works too</td><td>Windows Hello on Windows, a fingerprint, face or PIN on Linux</td></tr>
+<tr><th scope="row">Windows</th><td>WinUI 3 on Windows 10 and 11, and a passkey provider on Windows 11 when it comes from the Microsoft Store or the MSIX</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4 and libadwaita, and it comes with <a href="/#get-linux">each release</a></td><td>a fingerprint, face or PIN</td></tr>
 </tbody>
 </table>
 

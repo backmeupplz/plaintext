@@ -112,7 +112,7 @@
   </nav>
   <article>
 <h2 id="status">Стан</h2>
-<p>Застосунок для iPhone, iPad і Mac є <a href="https://apps.apple.com/app/id6840159660">в App Store</a>, а застосунок для Android — <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">у Google Play</a>.</p>
+<p>Застосунок для iPhone, iPad і Mac є <a href="https://apps.apple.com/app/id6840159660">в App Store</a>, застосунок для Android — <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">у Google Play</a>, а застосунок для Windows — <a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">у Microsoft Store</a> та <a href="/uk/#get-windows">ще в кількох місцях</a>.</p>
 
 <h2 id="platforms">Платформи</h2>
 <table>
@@ -121,7 +121,8 @@
 <tr><th scope="row">iPhone та iPad</th><td>SwiftUI, із постачальником автозаповнення облікових даних і ключів доступу</td><td>Face ID або Touch ID відкриває доступ до ключа облікового запису в Keychain</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, з розширенням для Safari та постачальником автозаповнення</td><td>Touch ID або пароль Mac, через Keychain</td></tr>
 <tr><th scope="row">Android</th><td>Compose, зі службою автозаповнення, а на Android 14 і новіших — із постачальником ключів доступу для Credential Manager</td><td>надійний відбиток пальця чи обличчя через BiometricPrompt і Android Keystore, а також PIN-код, графічний ключ або пароль телефону, якщо ви це ввімкнете</td></tr>
-<tr><th scope="row">Linux і Windows</th><td>нативні десктопні застосунки виходять із <a href="/uk/#download">кожним випуском</a>, і командний рядок теж працює</td><td>Windows Hello у Windows, відбиток пальця, обличчя або PIN-код у Linux</td></tr>
+<tr><th scope="row">Windows</th><td>WinUI 3 у Windows 10 і 11, а у Windows 11 ще й постачальник ключів доступу, якщо застосунок установлено з Microsoft Store або з MSIX</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4 і libadwaita, виходить із <a href="/uk/#get-linux">кожним випуском</a></td><td>відбиток пальця, обличчя або PIN-код</td></tr>
 </tbody>
 </table>
 

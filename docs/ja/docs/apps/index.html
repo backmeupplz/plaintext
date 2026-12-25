@@ -112,7 +112,7 @@
   </nav>
   <article>
 <h2 id="status">状況</h2>
-<p>iPhone、iPad、Mac向けのアプリは<a href="https://apps.apple.com/app/id6840159660">App Store</a>で、Androidアプリは<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play</a>で公開しています。</p>
+<p>iPhone、iPad、Mac向けのアプリは<a href="https://apps.apple.com/app/id6840159660">App Store</a>で、Androidアプリは<a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play</a>で、Windowsアプリは<a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">Microsoft Store</a>と<a href="/ja/#get-windows">ほかのいくつかの場所</a>で公開しています。</p>
 
 <h2 id="platforms">プラットフォーム</h2>
 <table>
@@ -121,7 +121,8 @@
 <tr><th scope="row">iPhoneとiPad</th><td>SwiftUI製で、自動入力の資格情報プロバイダーとパスキープロバイダーを搭載</td><td>Face IDまたはTouch IDで、キーチェーンからアカウントキーを取り出します</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI製で、Safari機能拡張と自動入力プロバイダーを搭載</td><td>キーチェーンを通じた、Touch IDまたはMacのパスワード</td></tr>
 <tr><th scope="row">Android</th><td>Compose製で、自動入力サービスと、Android 14以降ではCredential Managerのパスキープロバイダーを搭載</td><td>BiometricPromptとAndroid Keystoreによる、強力な指紋認証または顔認証。オンにすれば、スマートフォン自体のPIN、パターン、パスワードも使えます</td></tr>
-<tr><th scope="row">LinuxとWindows</th><td>ネイティブのデスクトップアプリを<a href="/ja/#download">各リリース</a>で提供しており、コマンドラインも使えます</td><td>WindowsではWindows Hello、Linuxでは指紋、顔、またはPIN</td></tr>
+<tr><th scope="row">Windows</th><td>Windows 10と11ではWinUI 3製。Microsoft StoreまたはMSIXからインストールした場合は、Windows 11でパスキープロバイダーにもなります</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4とlibadwaita製で、<a href="/ja/#get-linux">各リリース</a>で提供</td><td>指紋、顔、またはPIN</td></tr>
 </tbody>
 </table>
 

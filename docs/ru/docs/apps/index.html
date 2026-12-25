@@ -112,7 +112,7 @@
   </nav>
   <article>
 <h2 id="status">Статус</h2>
-<p>Приложение для iPhone, iPad и Mac есть <a href="https://apps.apple.com/app/id6840159660">в App Store</a>, а приложение для Android — <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">в Google Play</a>.</p>
+<p>Приложение для iPhone, iPad и Mac есть <a href="https://apps.apple.com/app/id6840159660">в App Store</a>, приложение для Android — <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">в Google Play</a>, а приложение для Windows — <a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">в Microsoft Store</a> и <a href="/ru/#get-windows">еще в нескольких местах</a>.</p>
 
 <h2 id="platforms">Платформы</h2>
 <table>
@@ -121,7 +121,8 @@
 <tr><th scope="row">iPhone и iPad</th><td>SwiftUI, с поставщиком учетных данных для автозаполнения и поставщиком ключей доступа</td><td>Face ID или Touch ID открывает доступ к ключу аккаунта в связке ключей</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, включает расширение для Safari и поставщика автозаполнения</td><td>Touch ID или пароль Mac через связку ключей</td></tr>
 <tr><th scope="row">Android</th><td>Compose, со службой автозаполнения, а на Android 14 и новее — с поставщиком ключей доступа для Credential Manager</td><td>отпечаток пальца или лицо с надежной биометрией через BiometricPrompt и Android Keystore, а также PIN-код, графический ключ или пароль телефона, если вы это включите</td></tr>
-<tr><th scope="row">Linux и Windows</th><td>нативные приложения для компьютеров выходят с <a href="/ru/#download">каждым релизом</a>, и командная строка тоже работает</td><td>Windows Hello в Windows, отпечаток пальца, лицо или PIN-код в Linux</td></tr>
+<tr><th scope="row">Windows</th><td>WinUI 3 в Windows 10 и 11, а в Windows 11 еще и поставщик ключей доступа, если приложение установлено из Microsoft Store или из MSIX</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4 и libadwaita, выходит с <a href="/ru/#get-linux">каждым релизом</a></td><td>отпечаток пальца, лицо или PIN-код</td></tr>
 </tbody>
 </table>
 

@@ -112,7 +112,7 @@
   </nav>
   <article>
 <h2 id="status">현재 상태</h2>
-<p>iPhone, iPad, Mac 앱은 <a href="https://apps.apple.com/app/id6840159660">App Store에 있고</a>, Android 앱은 <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play에 있어요</a>.</p>
+<p>iPhone, iPad, Mac 앱은 <a href="https://apps.apple.com/app/id6840159660">App Store에</a>, Android 앱은 <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">Google Play에</a>, Windows 앱은 <a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">Microsoft Store</a>와 <a href="/ko/#get-windows">다른 몇몇 곳</a>에 있어요.</p>
 
 <h2 id="platforms">플랫폼</h2>
 <table>
@@ -121,7 +121,8 @@
 <tr><th scope="row">iPhone 및 iPad</th><td>SwiftUI, 자동 완성 자격 증명 제공자와 패스키 제공자 포함</td><td>Face ID나 Touch ID로 키체인에서 계정 키를 꺼냄</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, Safari 확장 프로그램과 자동 완성 제공자 포함</td><td>키체인을 통한 Touch ID 또는 Mac 비밀번호</td></tr>
 <tr><th scope="row">Android</th><td>Compose, 자동 완성 서비스와 Android 14 이상에서 Credential Manager 패스키 제공자 포함</td><td>BiometricPrompt와 Android Keystore를 통한 강력한 지문 또는 얼굴 인식, 켜 두면 휴대폰의 PIN, 패턴 또는 비밀번호도 사용</td></tr>
-<tr><th scope="row">Linux 및 Windows</th><td>네이티브 데스크톱 앱은 <a href="/ko/#download">릴리스마다</a> 함께 나오고, 명령줄도 쓸 수 있음</td><td>Windows에서는 Windows Hello, Linux에서는 지문, 얼굴 또는 PIN</td></tr>
+<tr><th scope="row">Windows</th><td>Windows 10 및 11에서 WinUI 3, Microsoft Store나 MSIX로 설치하면 Windows 11에서 패스키 제공자로도 작동</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4와 libadwaita, <a href="/ko/#get-linux">릴리스마다</a> 함께 나옴</td><td>지문, 얼굴 또는 PIN</td></tr>
 </tbody>
 </table>
 

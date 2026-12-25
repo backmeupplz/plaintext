@@ -3,6 +3,10 @@
 Everything a Partner Center submission asks for, except what only exists once the account does. The Store signs
 the package itself, which is how Windows builds get a trusted signature (#1318).
 
+The Store has had the app since 2026-12-24, first as 0.1.17.0. It runs on x64 PCs, and
+`winget install --source msstore 9NRSHDRP3R65` installs it too. The app isn't in winget's community repository, where
+releases submit only the command line (packaging/winget).
+
 ## The app in Partner Center
 
 The Partner Center account is Borodutch Labs' company account (publisher Borodutch Labs). The name

@@ -112,7 +112,7 @@
   </nav>
   <article>
 <h2 id="status">État</h2>
-<p>L’app pour iPhone, iPad et Mac est <a href="https://apps.apple.com/app/id6840159660">sur l’App Store</a>, et l’app Android est <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">sur Google Play</a>.</p>
+<p>L’app pour iPhone, iPad et Mac est <a href="https://apps.apple.com/app/id6840159660">sur l’App Store</a>, l’app Android est <a href="https://play.google.com/store/apps/details?id=com.borodutch.plaintext">sur Google Play</a>, et l’app Windows est <a href="https://apps.microsoft.com/detail/9NRSHDRP3R65">sur le Microsoft Store</a> et <a href="/fr/#get-windows">à quelques autres endroits</a>.</p>
 
 <h2 id="platforms">Plateformes</h2>
 <table>
@@ -121,7 +121,8 @@
 <tr><th scope="row">iPhone et iPad</th><td>SwiftUI, avec un fournisseur d’identifiants et un fournisseur de clés d’accès pour le remplissage automatique</td><td>Face ID ou Touch ID libère la clé du compte depuis le trousseau</td></tr>
 <tr><th scope="row">Mac</th><td>SwiftUI, qui héberge l’extension Safari et le fournisseur de remplissage automatique</td><td>Touch ID ou le mot de passe du Mac, via le trousseau</td></tr>
 <tr><th scope="row">Android</th><td>Compose, avec un service de remplissage automatique et, à partir d’Android 14, un fournisseur de clés d’accès pour le Gestionnaire d’identifiants</td><td>une empreinte digitale ou un visage avec biométrie forte, via BiometricPrompt et l’Android Keystore, et le code PIN, le schéma ou le mot de passe du téléphone si vous l’activez</td></tr>
-<tr><th scope="row">Linux et Windows</th><td>des apps de bureau natives accompagnent <a href="/fr/#download">chaque version</a>, et la ligne de commande fonctionne aussi</td><td>Windows Hello sous Windows, empreinte digitale, visage ou code PIN sous Linux</td></tr>
+<tr><th scope="row">Windows</th><td>WinUI 3 sous Windows 10 et 11, et un fournisseur de clés d’accès sous Windows 11 lorsque l’app vient du Microsoft Store ou du MSIX</td><td>Windows Hello</td></tr>
+<tr><th scope="row">Linux</th><td>GTK 4 et libadwaita ; l’app accompagne <a href="/fr/#get-linux">chaque version</a></td><td>empreinte digitale, visage ou code PIN</td></tr>
 </tbody>
 </table>
 

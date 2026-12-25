@@ -4,10 +4,26 @@ A native WinUI 3 app (Windows App SDK, C#/.NET 10) for Windows 10 2004 and later
 same Rust core as the other apps through the `ffi` crate, with C# bindings from
 [uniffi-bindgen-cs](https://github.com/NordSecurity/uniffi-bindgen-cs).
 
+## Install
+
+Get **Plaintext Passwords** on the [Microsoft Store](https://apps.microsoft.com/detail/9NRSHDRP3R65), or run
+`winget install --source msstore 9NRSHDRP3R65`. The Store signs that package itself, so Windows shows no warning. Its
+data is in its own package and goes when it's uninstalled, Secret Keys included, and it can't connect to the browser
+extension ([store/README.md](store/README.md) says why).
+
+For an app that connects to your browsers, install the portable zip with Scoop or Chocolatey:
+
+    scoop bucket add plaintext https://github.com/backmeupplz/scoop-bucket
+    scoop install plaintext/plaintext-desktop
+
+    choco install plaintext-desktop
+
+It can't be a passkey provider, which takes the Store version or the MSIX below ([Passkeys](#passkeys)).
+
 ## Install a test build
 
-Test builds are on the `apps-*` prereleases in two forms. Both bring their own .NET and Windows App SDK, so nothing
-else needs installing.
+Every release and the `apps-*` prereleases with test builds carry the app in two more forms. Both bring their own .NET
+and Windows App SDK, so nothing else needs installing.
 
 - **The MSIX** (`plaintext-windows-….msix`) installs Plaintext like any app, with a Start menu entry, and a newer one
   installs over it. It's signed with a test certificate of our own, not one Windows already knows, so trust that
@@ -33,9 +49,6 @@ Windows Hello key and then with DPAPI), `data\` (each account's encrypted copy o
 with "lock immediately" set). Plaintext opens only documents, pictures and media that way; save other files instead. Secret Keys are sealed with DPAPI, which opens them only
 for your Windows user on this PC. Deleting the folder signs this PC out of every account.
 
-The Microsoft Store's build differs: its data is in its own package and goes when it's uninstalled, and it doesn't
-connect to the browser extension (store/README.md).
-
 ## Quick Access and Auto-Type
 
 Ctrl+Shift+Space in any app, or Plaintext's icon in the notification area, opens Quick Access above that app.
@@ -51,7 +64,7 @@ icon's menu. Windows doesn't let Auto-Type reach an app that runs as administrat
 
 ## The browser extension and the CLI
 
-Plaintext registers itself with Chrome, Edge and Firefox each time it starts, so the Plaintext extension can fill from
+Plaintext, except the version from the Microsoft Store, registers itself with Chrome, Edge and Firefox each time it starts, so the Plaintext extension can fill from
 the app's vaults instead of signing in on its own: in the extension's settings, choose **Use the Plaintext app**, check
 that the app shows the same code, and choose **Pair** there. The extension then unlocks with Windows Hello through the
 app and stays unlocked until Plaintext locks; no password or key is kept in the browser. The `plaintext` CLI pairs the

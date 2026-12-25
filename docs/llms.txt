@@ -31,7 +31,8 @@ Every native app calls one shared Rust core for all cryptography (checked 2026-1
 - **iPhone, iPad, and Mac** (SwiftUI, system AutoFill provider, and Safari extension on Mac): [App Store](https://apps.apple.com/app/id6840159660)
 - **Android** (Kotlin, Android Autofill service, Credential Manager passkeys on Android 14+): [Google Play](https://play.google.com/store/apps/details?id=com.borodutch.plaintext)
 - **Browser extension:** Live on the [Chrome Web Store](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho) (Chrome, Brave, and other Chromium browsers) and [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe). The Firefox Add-ons version is currently in review at Mozilla. On Mac, the Safari extension comes inside the App Store app.
-- **Linux and Windows desktop apps:** GTK4 + libadwaita on Linux (`.deb`, `.rpm`, AppImage, tarball, apt/dnf repositories, AUR) and a native Windows 10/11 app with Windows Hello (Scoop or Chocolatey while Microsoft Store review is pending; the release's MSIX installer is signed with Borodutch's own certificate, which must be trusted first, and there is a portable zip), published on [GitHub Releases](https://github.com/backmeupplz/plaintext/releases/latest).
+- **Windows** (native Windows 10/11 app with Windows Hello): [Microsoft Store](https://apps.microsoft.com/detail/9NRSHDRP3R65) (`winget install --source msstore 9NRSHDRP3R65`). The Store version can't connect to the browser extension, which you then sign in to separately, and uninstalling it deletes its data on the PC. The versions from Scoop and Chocolatey (`plaintext-desktop`), the portable zip and the MSIX installer do connect; the MSIX is signed with Borodutch's own certificate, which must be trusted first. Only the Store version and the MSIX can be a passkey provider on Windows 11.
+- **Linux desktop app:** GTK4 + libadwaita (`.deb`, `.rpm`, AppImage, tarball, apt/dnf repositories, AUR), published on [GitHub Releases](https://github.com/backmeupplz/plaintext/releases/latest).
 - **Web app:** Static client served from [getplaintext.org/app](https://getplaintext.org/app/) so vault servers do not serve code that touches keys by default.
 - **Command line (`plaintext`):** Install via the [install script](https://getplaintext.org/install), Homebrew (`backmeupplz/tap/plaintext`), npm (`plaintext-cli`), Scoop, Chocolatey (`plaintext`), apt/dnf, AUR, crates.io (`plaintext-cli`), or release binaries.
 
@@ -75,6 +76,7 @@ Every native app calls one shared Rust core for all cryptography (checked 2026-1
 - [Which app has which feature (PARITY.md)](https://github.com/backmeupplz/plaintext/blob/main/PARITY.md)
 - [App Store (iPhone, iPad, Mac)](https://apps.apple.com/app/id6840159660)
 - [Google Play (Android)](https://play.google.com/store/apps/details?id=com.borodutch.plaintext)
+- [Microsoft Store (Windows)](https://apps.microsoft.com/detail/9NRSHDRP3R65)
 - [Chrome Web Store](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho)
 - [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe)
 - Contact: `support@borodutch.com`
