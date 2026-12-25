@@ -123,10 +123,13 @@ test("an item's values: cards, identities, and nothing else", () => {
       { label: 'Expiry date', type: 'month_year', value: '2029-07' },
       { label: 'Valid from', type: 'month_year', value: '2024-01' },
       { label: 'PIN', type: 'concealed', value: '9876' },
+      { label: 'Address', type: 'address', value: '1 Main St\nSpringfield, IL 62701\nUSA' },
     ] }],
   }
   const p = profile(card)
-  assert.deepEqual(p, { kind: 'card', values: { name: 'Alice Example', number: '4111111111111111', csc: '123', month: '07', year: '2029', type: 'Visa' } })
+  // Its holder and billing address, for the form around the card's fields.
+  const holder = { name: 'Alice Example', given: 'Alice', family: 'Example', street: '1 Main St', full: '1 Main St\nSpringfield, IL 62701\nUSA', line2: '', city: 'Springfield', state: 'IL', postal: '62701', country: 'USA' }
+  assert.deepEqual(p, { kind: 'card', holder, values: { ...holder, number: '4111111111111111', csc: '123', month: '07', year: '2029', type: 'Visa' } })
   assert.ok(!JSON.stringify(p).includes('9876'), 'never the PIN')
   // An expiry in any style a card or a person writes one, as older apps kept what was typed (mirrors ffi/src/fill.rs).
   const exp = (value) => ((v) => [v.year, v.month])(profile({ kind: 'card', sections: [{ fields: [{ label: 'expiry date', value }] }] }).values)
@@ -181,6 +184,22 @@ test("an item's values: cards, identities, and nothing else", () => {
   assert.deepEqual([own.street, own.city, own.postal, own.state], ['1 Main St', 'Shelbyville', '', ''])
   assert.equal(profile({ kind: 'login', username: 'a', password: 'b' }), null)
   assert.equal(profile({ kind: 'passport', sections: [] }), null)
+})
+
+test("a card's holder: billing fields only, and never over or into what the person typed", () => {
+  const { billing, holder } = globalThis.plaintextFields
+  const takes = (f) => billing(classify(input(f)), input(f))
+  for (const f of [{ autocomplete: 'billing postal-code' }, { autocomplete: 'given-name' }, { name: 'zip' }, { name: 'address1', label: 'Billing address (if not your shipping address)' }]) assert.ok(takes(f), JSON.stringify(f))
+  for (const f of [{ autocomplete: 'shipping address-line1' }, { name: 'shipping_city' }, { name: 'a', label: 'Delivery address' }, { autocomplete: 'email' }, { autocomplete: 'tel' }, { autocomplete: 'organization' }, { autocomplete: 'cc-name' }]) assert.ok(!takes(f), JSON.stringify(f))
+
+  const f = (token, text, had = '', o = {}) => ({ token, text, had, ...o })
+  const filled = (...fields) => holder(fields).map((x) => x.token)
+  assert.deepEqual(filled(f('name', 'Alice'), f('address-line1', '1 Main St'), f('address-line2', ''), f('postal-code', '62701')), ['name', 'address-line1', 'postal-code'])
+  // Any part of an address typed keeps all of theirs, also a part the card has nothing for; the name goes in all the same.
+  assert.deepEqual(filled(f('given-name', 'Alice'), f('address-line1', '1 Main St'), f('address-line2', '', 'Flat 2'), f('country', 'Germany', 'US', { list: true })), ['given-name'])
+  assert.deepEqual(filled(f('given-name', 'Alice', 'Bob'), f('family-name', 'Example'), f('postal-code', '62701')), ['postal-code'])
+  // What the page chose for the country, and what the card picked before put there, give way.
+  assert.deepEqual(filled(f('address-line1', '1 Main St', '2 Work Rd', { ours: '2 Work Rd' }), f('country', 'Germany', 'United States')), ['address-line1', 'country'])
 })
 
 test('values take the shape the field asks for', () => {

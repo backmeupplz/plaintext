@@ -224,6 +224,25 @@ internal val IDENTITY_TOKENS = setOf(
     "address-level2", "address-level1", "postal-code", "country", "country-name",
 )
 
+/** What a card fills besides [CARD_TOKENS]: its holder's name and its billing address (fields.js `BILLING`). */
+private val NAME_TOKENS = setOf("name", "given-name", "family-name")
+private val BILLING_TOKENS = NAME_TOKENS + setOf(
+    "street-address", "address-line1", "address-line2", "address-level2", "address-level1", "postal-code", "country", "country-name",
+)
+
+/**
+ * Which of a screen's fields take the name and address of a card's holder: each one's token, whether it says it's for
+ * [shipping][ProfileMark.shipping], which may be somebody else's, and whether it holds text already. A name, and an
+ * address, goes in whole or not at all, so one the person began stays theirs (fields.js `holder`).
+ */
+internal data class ProfileMark(val token: String, val shipping: Boolean, val held: Boolean)
+internal fun holderFields(fields: List<ProfileMark>): List<Boolean> {
+    fun takes(f: ProfileMark) = f.token in BILLING_TOKENS && !f.shipping
+    fun begun(names: Boolean) = fields.any { takes(it) && it.held && (it.token in NAME_TOKENS) == names && !it.token.startsWith("country") }
+    val (name, address) = begun(true) to begun(false)
+    return fields.map { takes(it) && !(if (it.token in NAME_TOKENS) name else address) }
+}
+
 /** Android's Autofill hints (View.AUTOFILL_HINT_*, androidx HintConstants), lower case, as the tokens they stand for. */
 private val PROFILE_HINTS = mapOf(
     "creditcardnumber" to "cc-number", "creditcardsecuritycode" to "cc-csc", "creditcardexpirationdate" to "cc-exp",
@@ -255,9 +274,10 @@ internal fun profileToken(hints: List<String>, autocomplete: String?): String? {
  * The fields of a screen a card or an identity fills, each with what it takes: only those in the page (or frame) of
  * the field in focus, so a fill can't reach another site's frame. [kinds]: what it has fields for, as the extension
  * offers them: a card for a card's number (only in an app's own views or an https page), an identity for two of its fields.
+ * [holder]: those a card fills with its holder's name and address ([holderFields]).
  */
-class Profiles(val target: String, val label: String, val secure: Boolean, val fields: List<Pair<AutofillId, ProfileField>>) {
-    fun of(kind: String) = fields.filter { (if (kind == "card") CARD_TOKENS else IDENTITY_TOKENS).contains(it.second.token) }
+class Profiles(val target: String, val label: String, val secure: Boolean, val fields: List<Pair<AutofillId, ProfileField>>, private val holder: Set<AutofillId>) {
+    fun of(kind: String) = fields.filter { if (kind == "card") it.second.token in CARD_TOKENS || it.first in holder else it.second.token in IDENTITY_TOKENS }
 
     val kinds get() = listOfNotNull(
         "card".takeIf { secure && of("card").any { it.second.token == "cc-number" } },
@@ -308,6 +328,10 @@ class Profiles(val target: String, val label: String, val secure: Boolean, val f
             val (domain, scheme) = focus ?: found.map { it.domain to it.scheme }.distinct().singleOrNull() ?: return null
             val here = found.filter { it.domain == domain }.ifEmpty { return null }
             val (target, label, _) = Form.place(context, pkg, domain, scheme)
+            val holder = holderFields(here.map { f ->
+                val says = f.node.autofillHints.orEmpty().toList() + f.node.htmlInfo?.attributes.orEmpty().filter { it.first.lowercase() == "autocomplete" }.map { it.second.orEmpty() }
+                ProfileMark(f.token, says.any { it.lowercase().split(' ').contains("shipping") }, f.node.autofillType == View.AUTOFILL_TYPE_TEXT && !f.node.text.isNullOrBlank())
+            })
             return Profiles(target, label, domain == null || scheme == "https", here.map { f ->
                 val n = f.node
                 val a = n.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
@@ -318,7 +342,7 @@ class Profiles(val target: String, val label: String, val secure: Boolean, val f
                     // Chrome's 524288 means no limit, as the extension's -1.
                     (a["maxlength"]?.toIntOrNull() ?: n.maxTextLength).takeIf { it < 524288 } ?: -1, if (list) n.autofillOptions.orEmpty().map { it.toString() } else emptyList(),
                 )
-            })
+            }, here.filterIndexed { i, _ -> holder[i] }.map { it.node.autofillId!! }.toSet())
         }
     }
 }

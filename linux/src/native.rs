@@ -492,7 +492,8 @@ pub async fn unlocked(model: &Rc<Model>, window: &glib::WeakRef<adw::Application
     unlocked_then(model, window, || ()).await
 }
 
-/// `unlocked`, with `opened` run as soon as the person unlocked it, before the sync that follows.
+/// `unlocked`, with `opened` run as soon as the person unlocked it. The sync that follows isn't waited for: what this
+/// computer has fills right away, and a server that's slow or away would hold up the browser.
 async fn unlocked_then(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, opened: impl FnOnce()) -> Result<u64, Fail> {
     let was_locked = !app_unlocked(model);
     if was_locked {
@@ -504,10 +505,6 @@ async fn unlocked_then(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicatio
     }
     if was_locked && app_unlocked(model) {
         opened();
-    }
-    // Unlocked here: also the sync the unlock started (a fingerprint or face unlock opens from this computer's copies).
-    while was_locked && app_unlocked(model) && model.syncing.get() && Instant::now() < until && !model.closing.get() {
-        glib::timeout_future(Duration::from_millis(250)).await;
     }
     if !app_unlocked(model) {
         return Err(fail("locked", "Unlock Plaintext in its window, then try again."));
@@ -614,7 +611,14 @@ async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
     if matching().is_none() {
         return Err(fail("not_found", format!("The Plaintext app isn't signed in to {username} on {host}.")));
     }
+    let was_locked = !app_unlocked(model);
     let epoch = unlocked(model, window).await?;
+    // Unlocked here: the sync that started finds a session the server has ended, which a fingerprint or face unlock opens
+    // from this computer's copies all the same, and the CLI would be lent.
+    let until = Instant::now() + WAIT;
+    while was_locked && app_unlocked(model) && model.syncing.get() && Instant::now() < until && !model.closing.get() {
+        glib::timeout_future(Duration::from_millis(100)).await;
+    }
     let Some(k) = matching().filter(|k| model.account(&k.id).is_some()) else {
         return Err(fail("locked", format!("{username} on {host} is locked in Plaintext. Unlock it there, then try again.")));
     };

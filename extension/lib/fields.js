@@ -28,6 +28,9 @@ globalThis.plaintextFields = (() => {
     const app = /^https:\/\/([a-z]+)\.proton\.me$/.exec(p.origin)
     return Boolean(app) && origin === `https://${app[1]}-api.proton.me`
   }
+  /** What a card fills besides its own fields: its holder's name and its billing address. */
+  const NAMES = ['name', 'given-name', 'family-name']
+  const BILLING = [...NAMES, 'street-address', 'address-line1', 'address-line2', 'address-level2', 'address-level1', 'postal-code', 'country', 'country-name']
   const KIND = Object.fromEntries([...CARD.map((t) => [t, 'card']), ...IDENTITY.map((t) => [t, 'identity'])])
   // autocomplete's words that only say which one (a section, shipping or billing, home or work) or the channel.
   const QUALIFIERS = /^(section-.*|shipping|billing|home|work|mobile|fax|pager|webauthn)$/
@@ -99,6 +102,23 @@ globalThis.plaintextFields = (() => {
     return null
   }
 
+  /** Whether a field of `token` takes the name or address of a card's holder: not one that says it's for shipping, which
+   *  may be somebody else's. */
+  const billing = (token, f) => {
+    const says = [f.autocomplete, f.name, f.id, f.label, f.placeholder].map(words).join(' ')
+    return BILLING.includes(token) && (!/\b(ship(ping)?|deliver(y)?|recipient)\b/.test(says) || /\bbilling\b/.test(says))
+  }
+
+  /** What of the holder's `fields` (each `{ token, text, had, ours, list }`: what the card has for it, what's in it now,
+   *  what a fill put there, whether it's a menu) to fill. A name, and an address, goes in whole or not at all: where the
+   *  person typed any part of one, theirs stays, and two never mix. A country is often chosen by the page itself. */
+  function holder(fields) {
+    const typed = (f) => !f.list && !f.token.startsWith('country') && f.had.trim() && f.had !== f.text && f.had !== f.ours
+    const free = (some) => (some.some(typed) ? [] : some.filter((f) => f.text))
+    const named = (f) => NAMES.includes(f.token)
+    return [...free(fields.filter(named)), ...free(fields.filter((f) => !named(f)))]
+  }
+
   /** What an item fills: `{ kind, values }`, the values keyed as `value` takes them. Null for other kinds. Never a
    *  card's PIN. */
   function profile(item) {
@@ -114,12 +134,27 @@ globalThis.plaintextFields = (() => {
       }
     }
     const get = (...names) => names.map((n) => by.get(n)).find(Boolean) ?? ''
+    const place = () => {
+      const a = address(get('address', 'address 1', 'street', 'street address', 'billing address') || typed.get('address') || '', get('city', 'town') || get('postal code', 'zip', 'zip code', 'postcode'))
+      return {
+        ...a,
+        line2: get('address 2', 'address line 2') || a.line2 || '',
+        city: get('city', 'town') || a.city || '',
+        state: get('state', 'province', 'region', 'county') || a.state || '',
+        postal: get('postal code', 'zip', 'zip code', 'postcode') || a.postal || '',
+        country: get('country') || a.country || '',
+      }
+    }
     if (item?.kind === 'card') {
       const [year, month] = expiry(get('expiry date', 'expiration date', 'expiry', 'expires', 'exp date'))
+      const name = get('cardholder name', 'name on card', 'cardholder', 'name')
+      const person = { name, given: name.split(' ')[0], family: name.split(' ').slice(1).join(' '), ...place() }
       return {
         kind: 'card',
+        // All that a page gets where the card itself goes into a payment provider's frames.
+        holder: person,
         values: {
-          name: get('cardholder name', 'name on card', 'cardholder', 'name'),
+          ...person,
           number: (get('number', 'card number') || typed.get('card_number') || '').replace(/[\s-]/g, ''),
           csc: get('verification number', 'cvv', 'cvc', 'security code', 'csc'),
           month,
@@ -132,7 +167,6 @@ globalThis.plaintextFields = (() => {
       const given = get('first name', 'given name')
       const middle = get('middle name')
       const family = get('last name', 'family name', 'surname')
-      const a = address(get('address', 'address 1', 'street', 'street address') || typed.get('address') || '', get('city', 'town') || get('postal code', 'zip', 'zip code', 'postcode'))
       return {
         kind: 'identity',
         values: {
@@ -143,12 +177,7 @@ globalThis.plaintextFields = (() => {
           email: get('email', 'e mail', 'email address') || typed.get('email') || '',
           tel: get('phone', 'telephone', 'mobile', 'phone number') || typed.get('phone') || '',
           organization: get('company', 'organization', 'organisation'),
-          ...a,
-          line2: get('address 2', 'address line 2') || a.line2 || '',
-          city: get('city', 'town') || a.city || '',
-          state: get('state', 'province', 'region', 'county') || a.state || '',
-          postal: get('postal code', 'zip', 'zip code', 'postcode') || a.postal || '',
-          country: get('country') || a.country || '',
+          ...place(),
         },
       }
     }
@@ -400,5 +429,5 @@ globalThis.plaintextFields = (() => {
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
   const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
 
-  return { PAYS, around, classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  return { PAYS, around, classify, billing, holder, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

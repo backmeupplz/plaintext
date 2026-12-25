@@ -262,14 +262,14 @@ const secure = (url) => {
 export async function fillForm(tabId, item, picked, frame) {
   const p = globalThis.plaintextFields.profile(item)
   if (!p) throw fail('refused', /* i18n */ 'Plaintext fills logins, cards and identities.')
-  const { kind, values } = p
+  const { kind, values, holder } = p
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   if (kind === 'card' && !secure(page)) throw fail('refused', /* i18n */ 'Plaintext fills cards only into secure (https) pages.')
   const req = { action: 'fillForm', kind, values, origin: new URL(page).origin, ...(picked && { picked }) }
   let r = null
   if (kind === 'card' && (frame != null || !picked)) {
-    r = await fillCardFrames(tabId, page, values, picked, frame)
+    r = await fillCardFrames(tabId, page, values, holder, picked, frame)
     if (r.result === 'filled') return
   }
   if (!r || r.result === 'own') r = await fillTab(tabId, req)
@@ -336,14 +336,14 @@ export const cardInside = async (tabId, page, frameId) => (await cardFrames(tabI
 
 /** Fill a card into a payment provider's frames, which may have a field each. The page's content script says which: only
  *  frames the person can see, held to what a page's own fields are, of one form and one provider (content.js
- *  `cardFrames`, which also fills a name on the card that the page asks for itself). `frame`: the one the card was
+ *  `cardFrames`, which also fills the holder's name and address that the page asks for itself). `frame`: the one the card was
  *  picked in. The result is `own` when the card is for the page's own fields instead. */
-async function fillCardFrames(tabId, page, values, picked, frame) {
+async function fillCardFrames(tabId, page, values, holder, picked, frame) {
   const found = await cardFrames(tabId, page, true)
   if (!found.length) return { result: frame == null ? 'own' : 'no-form' }
   const here = found.find((f) => f.frameId === frame)?.nonce
   if (frame != null && !here) return { result: 'no-form' }
-  const r = await fillTab(tabId, { action: 'cardFrames', origin: new URL(page).origin, frames: found, here, picked, name: values.name })
+  const r = await fillTab(tabId, { action: 'cardFrames', origin: new URL(page).origin, frames: found, here, picked, holder })
   let n = 0
   for (const { nonce, tokens } of r?.take ?? []) {
     const f = found.find((x) => x.nonce === nonce)

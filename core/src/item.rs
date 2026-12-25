@@ -776,6 +776,7 @@ pub const KINDS: &[(&str, &str, Template)] = &[
             ("", "Expiry date", "month_year"),
             ("", "Valid from", "month_year"),
             ("", "PIN", "concealed"),
+            ("", "Address", "address"),
         ],
     ),
     (

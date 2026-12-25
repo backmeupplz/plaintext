@@ -530,7 +530,22 @@ await prefs({ auto: true, picker: true })
   if (f) await pickRow(f, 'Demo Visa')
   await sleep(1200)
   v = await values()
-  check(v.cardnumber === '4111111111111111' && Object.entries(v).every(([k, x]) => k === 'cardnumber' || !x), `the card's own form only (${JSON.stringify(Object.entries(v).filter(([, x]) => x))})`)
+  check(v.cardnumber === '4111111111111111' && v.street === '1 Main St' && Object.entries(v).every(([k, x]) => ['cardnumber', 'street'].includes(k) || !x), `the card's own form only (${JSON.stringify(Object.entries(v).filter(([, x]) => x))})`)
+
+  // Its holder's name and address go in around it: not into shipping's, and never over what the person typed.
+  for (const typed of [false, true]) {
+    await open('/card-billing')
+    if (typed) await site.type('[name=city]', 'Shelbyville')
+    await site.click('[name=cardnumber]')
+    f = await picker()
+    if (f) await pickRow(f, 'Demo Visa')
+    await sleep(1200)
+    v = await values()
+    const got = [v.cardnumber, v.cvc, v.fn, v.ln, v.address1, v.address2, v.city, v.state, v.zip, v.country, v.ship, v.city2, v.em].join('|')
+    const want = typed ? '4111111111111111|123|Alice|Example|||Shelbyville|||US|||' : '4111111111111111|123|Alice|Example|1 Main St||Springfield|IL|62701|DE|||'
+    check(got === want, typed ? `an address begun by hand stays as it is (${got})` : `a pick fills the holder's name and billing address too (${got})`)
+    if (!typed) await site.screenshot({ path: `${shots}/13-card-billing-${theme}.png` })
+  }
 
   // A security code in a password box is the card's: no login goes there, though Sign in automatically is on.
   await open('/card-code')
@@ -589,7 +604,7 @@ await prefs({ auto: true, picker: true })
   v = await inFrames(ADYEN)
   let mine = await values()
   check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123', `a pick fills the provider's frames (${JSON.stringify(v)})`)
-  check(mine.holder === 'Alice Example' && !mine.cvv && !mine.cardnumber, `and in the page only the name on the card (${JSON.stringify(mine)})`)
+  check(mine.holder === 'Alice Example' && mine.zip === '62701' && !mine.cvv && !mine.cardnumber, `and in the page only the holder's name and address (${JSON.stringify(mine)})`)
   check(!(await inFrames('js.stripe.com')).number && !(await inFrames('ads.example')).number, "not another form's frame, nor one of no provider's")
   check(!(await picker(500)), 'and the list closes')
 

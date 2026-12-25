@@ -222,6 +222,18 @@ class AutofillTest {
     }
 
     @Test
+    fun cardHolderFields() {
+        fun of(vararg f: ProfileMark) = holderFields(f.toList())
+        fun f(token: String, held: Boolean = false, shipping: Boolean = false) = ProfileMark(token, shipping, held)
+        assertEquals(listOf(true, true, false, false, false), of(f("name"), f("postal-code"), f("email"), f("cc-number"), f("address-line1", shipping = true)))
+        // Any part of an address typed keeps all of theirs; the name goes in all the same. A country the page chose isn't one.
+        assertEquals(listOf(true, false, false), of(f("given-name"), f("address-line1"), f("address-level2", held = true)))
+        assertEquals(listOf(false, false, true), of(f("given-name", held = true), f("family-name"), f("street-address")))
+        assertEquals(listOf(true, true), of(f("address-line1"), f("country", held = true)))
+        assertEquals(listOf(true, false), of(f("address-line1"), f("address-level2", held = true, shipping = true)))
+    }
+
+    @Test
     fun profileRowData() {
         val target = "https://shop.example/pay?x=1#/a"
         assertEquals(target to "card", profilePinned(profileData(target, "card")))

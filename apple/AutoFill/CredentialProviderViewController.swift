@@ -407,12 +407,14 @@ final class AutoFillModel: ObservableObject {
     /// extension fill it): never a card's PIN. `shown` hides a card's number but its last four, and its code.
     func fields(of s: ItemSummary) -> [(label: String, text: String, shown: String)] {
         let card: [(String, String)] = [("cc-name", t("Cardholder name")), ("cc-number", t("Number")), ("cc-exp", t("Expiry date")), ("cc-csc", t("Verification number"))]
+        let address: [(String, String)] = [
+            ("street-address", t("Address")), ("address-level2", t("City")), ("address-level1", t("State")), ("postal-code", t("Postal code")), ("country-name", t("Country")),
+        ]
         let identity: [(String, String)] = [
             ("name", t("Full name")), ("given-name", t("First name")), ("family-name", t("Last name")), ("email", t("Email")), ("tel", t("Phone")),
-            ("organization", t("Company")), ("street-address", t("Address")), ("address-level2", t("City")), ("address-level1", t("State")),
-            ("postal-code", t("Postal code")), ("country-name", t("Country")),
+            ("organization", t("Company")),
         ]
-        let wanted = s.kind == "card" ? card : identity
+        let wanted = (s.kind == "card" ? card : identity) + address
         // The whole address in one line: a box for the street takes it all, and the parts follow on their own.
         let asked = wanted.map { ProfileField(token: $0.0, tag: $0.0 == "street-address" ? "textarea" : "input", inputType: "", placeholder: "", maxLength: 0, options: []) }
         guard let fills = try? core.fillProfile(account: s.accountId, vault: s.vaultId, id: s.id, fields: asked) else { return [] }

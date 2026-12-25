@@ -286,7 +286,7 @@ final class Bridge: ObservableObject {
         if !appUnlocked {
             Bridge.showApp()
             let until = Date().addingTimeInterval(Bridge.wait)
-            while !appUnlocked && Date() < until { try? await Task.sleep(for: .milliseconds(250)) }
+            while !appUnlocked && Date() < until { try? await Task.sleep(for: .milliseconds(100)) }
         }
         guard appUnlocked else { throw Fail("locked", "Unlock Plaintext in its window, then try again.") }
         return lockGen

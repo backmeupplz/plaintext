@@ -403,7 +403,8 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
     }
 
     /// <summary>The app unlocked, after asking for the window if it's locked; the epoch it's unlocked in. <paramref name="opened"/>
-    /// runs as soon as the person unlocked it, before the sync that follows.</summary>
+    /// runs as soon as the person unlocked it. The sync that follows isn't waited for: what this PC has fills right away, and
+    /// a server that's slow or away would hold up the browser.</summary>
     async Task<int> Unlocked(Action? opened = null)
     {
         var wasLocked = model.Locked;
@@ -411,8 +412,6 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         var until = DateTime.UtcNow + Wait;
         while (model.Locked && DateTime.UtcNow < until) await Task.Delay(100);
         if (wasLocked && !model.Locked) opened?.Invoke();
-        // Unlocked here: also the sync the unlock started (Windows Hello opens from this PC's copies).
-        while (wasLocked && !model.Locked && model.Syncing && DateTime.UtcNow < until) await Task.Delay(250);
         if (model.Locked)
         {
             prompts.KeepShown();
@@ -510,7 +509,12 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // as soon as the terminal comes to the front.
         if (model.Store.AutoLockMinutes == 0 && !model.KeepsSessions)
             throw new Refusal("refused", "Plaintext ends its session as soon as you switch apps (Auto-lock: Immediately, without Windows Hello), so it can't lend it to the CLI.");
+        var wasLocked = model.Locked;
         var epoch = await Unlocked();
+        // Unlocked here: the sync that started finds a session the server has ended, which Windows Hello opens from this
+        // PC's copies all the same, and the CLI would be lent.
+        var until = DateTime.UtcNow + Wait;
+        while (wasLocked && !model.Locked && model.Syncing && DateTime.UtcNow < until) await Task.Delay(100);
         if (Match() is not { } k || model.Account(k.Id) == null)
         {
             prompts.KeepShown();

@@ -37,6 +37,10 @@ const IDENTITY: &[&str] = &[
     "address-level1", "postal-code", "country", "country-name",
 ];
 
+/// What a card fills besides its own fields (`CARD`): its holder's name and its billing address (`fields.js`'s `BILLING`).
+const BILLING: &[&str] =
+    &["name", "given-name", "family-name", "street-address", "address-line1", "address-line2", "address-level2", "address-level1", "postal-code", "country", "country-name"];
+
 /// `card` or `identity`, the kind of item that fills a field of `token`; None for any other token.
 pub fn token_kind(token: &str) -> Option<&'static str> {
     if CARD.contains(&token) {
@@ -60,7 +64,7 @@ impl PlaintextApp {
     }
 
     /// What the card or identity fills into each of `fields`, in order: a field for another kind of item (a card's
-    /// field for an identity) gets nothing. Never a card's PIN.
+    /// field for an identity) gets nothing, but a card has its holder's name and address too. Never a card's PIN.
     pub fn fill_profile(&self, account: String, vault: String, id: String, fields: Vec<ProfileField>) -> Res<Vec<ProfileFill>> {
         let rows = self.rows.read().expect("lock");
         let r = rows
@@ -71,12 +75,17 @@ impl PlaintextApp {
         Ok(fields
             .iter()
             .map(|f| {
-                let text = if token_kind(&f.token) == Some(r.item.kind.as_str()) { value(&f.token, &v, f) } else { String::new() };
+                let text = if fills(&r.item.kind, &f.token) { value(&f.token, &v, f) } else { String::new() };
                 let option = if f.tag != "select" || text.is_empty() { -1 } else { option(&f.token, &text, &f.options) };
                 ProfileFill { text, option }
             })
             .collect())
     }
+}
+
+/// Whether an item of `kind` fills a field of `token`.
+fn fills(kind: &str, token: &str) -> bool {
+    token_kind(token) == Some(kind) || (kind == "card" && BILLING.contains(&token))
 }
 
 /// `fields.js`'s `words`: camelCase split, lower case, `_-.[]` runs as one space.
@@ -122,39 +131,45 @@ fn profile(item: &Item) -> Option<HashMap<&'static str, String>> {
     let typed = |k: &str| typed.get(k).cloned().unwrap_or_default();
     let or = |a: String, b: String| if a.is_empty() { b } else { a };
     let mut v = HashMap::new();
+    if !matches!(item.kind.as_str(), "card" | "identity") {
+        return None;
+    }
+    let separate = !or(get(&["city", "town"]), get(&["postal code", "zip", "zip code", "postcode"])).is_empty();
+    let a = address(&or(get(&["address", "address 1", "street", "street address", "billing address"]), typed("address")), separate);
+    v.insert("line2", or(get(&["address 2", "address line 2"]), a.line2));
+    v.insert("city", or(get(&["city", "town"]), a.city));
+    v.insert("state", or(get(&["state", "province", "region", "county"]), a.state));
+    v.insert("postal", or(get(&["postal code", "zip", "zip code", "postcode"]), a.postal));
+    v.insert("country", or(get(&["country"]), a.country));
+    v.insert("street", a.street);
+    v.insert("full", a.full);
     match item.kind.as_str() {
         "card" => {
             let (year, month) = expiry(&get(&["expiry date", "expiration date", "expiry", "expires", "exp date"]));
-            v.insert("name", get(&["cardholder name", "name on card", "cardholder", "name"]));
+            let name = get(&["cardholder name", "name on card", "cardholder", "name"]);
+            let (given, family) = name.split_once(' ').unwrap_or((&name, ""));
+            v.insert("given", given.to_string());
+            v.insert("family", family.to_string());
+            v.insert("name", name);
             v.insert("number", or(get(&["number", "card number"]), typed("card_number")).chars().filter(|c| !c.is_whitespace() && *c != '-').collect());
             v.insert("csc", get(&["verification number", "cvv", "cvc", "security code", "csc"]));
             v.insert("month", month);
             v.insert("year", year);
             v.insert("type", card::shown_type(&item.kind, &item.sections));
         }
-        "identity" => {
+        _ => {
             let given = get(&["first name", "given name"]);
             let middle = get(&["middle name"]);
             let family = get(&["last name", "family name", "surname"]);
-            let separate = !or(get(&["city", "town"]), get(&["postal code", "zip", "zip code", "postcode"])).is_empty();
-            let a = address(&or(get(&["address", "address 1", "street", "street address"]), typed("address")), separate);
             let full_name = [&given, &middle, &family].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
             v.insert("name", or(get(&["full name", "name"]), full_name));
             v.insert("email", or(get(&["email", "e mail", "email address"]), typed("email")));
             v.insert("tel", or(get(&["phone", "telephone", "mobile", "phone number"]), typed("phone")));
             v.insert("organization", get(&["company", "organization", "organisation"]));
-            v.insert("line2", or(get(&["address 2", "address line 2"]), a.line2));
-            v.insert("city", or(get(&["city", "town"]), a.city));
-            v.insert("state", or(get(&["state", "province", "region", "county"]), a.state));
-            v.insert("postal", or(get(&["postal code", "zip", "zip code", "postcode"]), a.postal));
-            v.insert("country", or(get(&["country"]), a.country));
-            v.insert("street", a.street);
-            v.insert("full", a.full);
             v.insert("given", given);
             v.insert("middle", middle);
             v.insert("family", family);
         }
-        _ => return None,
     }
     Some(v)
 }
@@ -387,10 +402,15 @@ mod tests {
                 ("Expiry date", "month_year", "2029-07"),
                 ("Valid from", "month_year", "2024-01"),
                 ("PIN", "concealed", "9876"),
+                ("Address", "address", "1 Main St\nSpringfield, IL 62701\nUSA"),
             ],
         );
         let p = profile(&card).unwrap();
-        assert_eq!(p, vals(&[("name", "Alice Example"), ("number", "4111111111111111"), ("csc", "123"), ("month", "07"), ("year", "2029"), ("type", "Visa")]));
+        let own = [("name", "Alice Example"), ("number", "4111111111111111"), ("csc", "123"), ("month", "07"), ("year", "2029"), ("type", "Visa")];
+        // Its holder and billing address, for the form around the card's fields.
+        let holder = [("given", "Alice"), ("family", "Example"), ("street", "1 Main St"), ("line2", ""), ("city", "Springfield"), ("state", "IL"), ("postal", "62701"), ("country", "USA")];
+        assert_eq!(p, vals(&[&own[..], &holder, &[("full", "1 Main St\nSpringfield, IL 62701\nUSA")]].concat()));
+        assert!(fills("card", "postal-code") && fills("card", "name") && !fills("card", "email") && !fills("card", "tel") && !fills("identity", "cc-number"));
         assert!(!p.values().any(|v| v.contains("9876")), "never the PIN");
         // In any style a card or a person writes one, as older apps kept what was typed.
         for s in ["7/31", "07/31", "07 / 2031", "7.2031", "07-31", "2031-07", "2031/7", "2031-07-31", "2031-7-31", "2031-07-31T00:00:00Z", " 07/2031 ", "07,31", "2031年7月", "２０３１-０７", "०७/३१", "٠٧/٢٠٣١"] {

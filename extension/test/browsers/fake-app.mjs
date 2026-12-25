@@ -14,7 +14,7 @@ const ITEMS = [
   { id: 'demo', title: 'Demo shop', username: 'alice@example.com', password: 'hunter2-demo', totp: totpSecret },
   { id: 'second', title: 'Second shop', username: 'second@example.com', password: 'second-demo', totp: '' },
   // As wasm/tests/extension.rs seeds them for chrome.mjs, a PIN included.
-  { id: 'visa', kind: 'card', title: 'Demo Visa', subtitle: 'Visa •••• 1111', sections: [{ title: '', fields: [['Cardholder name', 'text', 'Alice Example'], ['Number', 'card_number', '4111 1111 1111 1111'], ['Verification number', 'concealed', '123'], ['Expiry date', 'month_year', '2029-07'], ['PIN', 'concealed', '9876']] }] },
+  { id: 'visa', kind: 'card', title: 'Demo Visa', subtitle: 'Visa •••• 1111', sections: [{ title: '', fields: [['Cardholder name', 'text', 'Alice Example'], ['Number', 'card_number', '4111 1111 1111 1111'], ['Verification number', 'concealed', '123'], ['Expiry date', 'month_year', '2029-07'], ['PIN', 'concealed', '9876'], ['Address', 'address', '1 Main St\nSpringfield, IL 62701\nGermany']] }] },
   { id: 'home', kind: 'identity', title: 'Alice at home', sections: [{ title: '', fields: [['First name', 'text', 'Alice'], ['Last name', 'text', 'Example'], ['Email', 'email', 'alice@example.com'], ['Phone', 'phone', '+1 555 0100'], ['Address', 'address', '1 Main St'], ['City', 'text', 'Springfield'], ['Postal code', 'text', '62701'], ['Country', 'text', 'Germany']] }] },
 ].map((i) => ({ kind: 'login', username: '', password: '', totp: '', ...i, sections: (i.sections ?? []).map((s) => ({ title: s.title, fields: s.fields.map(([label, type, value]) => ({ label, type, value })) })) }))
 // With $FAKE_APP_MANY, more logins for the site than the account picker shows at once.

@@ -615,18 +615,23 @@
    *  in (the focused field's, even one with none of them, a search box's say), or with no field focused, of the only
    *  form that has any, so a page can't
    *  have a fill reach another form than the one in front of the person. Fields in no form count as one form.
-   *  `here`: the field the person is in, where the focus doesn't say (it's in the picker). */
-  function profileFields(kind, here = focused()) {
+   *  `here`: the field the person is in, where the focus doesn't say (it's in the picker). With `kind` 'holder', the
+   *  fields for the name and address of a card's holder, in `form` when that's known. */
+  function profileFields(kind, here = focused(), form) {
     const fields = all('input, select, textarea')
       .filter((el) => !el.disabled && !el.readOnly && seen(el) && !(el.localName === 'input' && codeLike(el)))
       .map((el) => [el, tokenOf(el)])
-      .filter(([, t]) => t && FIELDS.KIND[t] === kind)
+      .filter(([el, t]) => t && (kind === 'holder' ? FIELDS.billing(t, describe(el)) : FIELDS.KIND[t] === kind))
+    if (form !== undefined) return fields.filter(([el]) => formOf(el) === form)
     // A focused button or box to tick isn't where the person types, so it doesn't choose the form.
     const typing = here?.matches?.('input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=file], [type=range], [type=color]), select, textarea')
     const forms = new Set(fields.map(([el]) => formOf(el)))
-    const form = typing ? formOf(here) : forms.size === 1 ? [...forms][0] : undefined
-    return fields.filter(([el]) => formOf(el) === form)
+    const its = typing ? formOf(here) : forms.size === 1 ? [...forms][0] : undefined
+    return fields.filter(([el]) => formOf(el) === its)
   }
+  /** Those for the holder's name and address that go with a card's `own` fields: the same form's, or where the page has none
+   *  of the card's (an address step), those of the form the person is in. */
+  const holderFields = (own, here) => profileFields('holder', here, own.length ? formOf(own[0][0]) : undefined)
   const setters = new Map([HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement].map((C) => [C.prototype, Object.getOwnPropertyDescriptor(C.prototype, 'value').set]))
   function setAny(el, value) {
     el.focus()
@@ -637,30 +642,43 @@
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
+  /** What a card's holder fill put in each field: another card picked next may replace that, unlike what the person typed. */
+  const held = new WeakMap()
+  /** Fill the holder's name and address into `fields` (lib/fields.js `holder` says which); how many it filled. */
+  function fillHolder(fields, values) {
+    const each = fields.map(([el, token]) => ({ el, token, text: FIELDS.value(token, values, describe(el)), had: el.value, ours: held.get(el), list: el.localName === 'select' }))
+    const filled = FIELDS.holder(each).filter(({ el, token, text }) => put(el, token, text))
+    for (const { el } of filled) held.set(el, el.value)
+    return filled.length
+  }
+  /** Put `text` in a field, or pick a menu's option for it; false when the menu has none. */
+  function put(el, token, text) {
+    if (el.localName !== 'select') return setAny(el, text), true
+    const i = FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text })))
+    if (i >= 0) setAny(el, el.options[i].value)
+    return i >= 0
+  }
+
   /** Whether the card `picked` (its name) in the page's own list may fill. Where the browser can't tell that list
    *  whether something is drawn over it (picker.js `seen`: Firefox, Safari), a page could have tricked the click, so
    *  the browser's own dialog asks first: a page can't cover it, read it or answer it. */
   const sure = (picked) => 'isVisible' in IntersectionObserverEntry.prototype || confirm(say('cardAsk', `Fill ${picked}?`, [picked]))
 
-  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). `picked`: the
+  /** Fill a card's or an identity's fields, and around a card's its holder's name and address. A card's go only into a secure page (https, or this computer). `picked`: the
    *  card's name, when it was picked in the page's own list (the top frame's). `only`: in a payment provider's frame,
    *  the fields the page around it says are seen. */
   function fillForm({ kind, values, origin, picked, only }) {
     if (!at(origin)) return { result: 'moved' }
     if (kind === 'card' && !isSecureContext) return { result: 'insecure' }
     if (picked && !sure(picked)) return { result: 'no' }
-    let n = 0
-    for (const [el, token] of picked ? profileFields(kind, offer?.field) : profileFields(kind)) {
-      const text = !only || only.includes(token) ? FIELDS.value(token, values, describe(el)) : ''
-      if (!text) continue
-      if (el.localName === 'select') {
-        const i = FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text })))
-        if (i < 0) continue
-        setAny(el, el.options[i].value)
-      } else {
-        setAny(el, text)
-      }
-      n++
+    const here = picked ? offer?.field : undefined
+    const shown = ([, token]) => !only || only.includes(token)
+    const own = profileFields(kind, here)
+    // First, as a page may draw its form anew for another country.
+    let n = kind === 'card' ? fillHolder(holderFields(own, here).filter(shown), values) : 0
+    for (const [el, token] of own.filter(shown)) {
+      const text = FIELDS.value(token, values, describe(el))
+      if (text && put(el, token, text)) n++
     }
     return { result: n ? 'filled' : 'no-form' }
   }
@@ -714,24 +732,25 @@
   /** Which of the providers' `frames` (lib/tabs.js `cardFrames`) take the card: those with fields the person can see,
    *  of one provider and one form of the page. The form is the one `here` is in (the frame the card was picked in, by
    *  its nonce) or the focused frame, else the only one with a card's number. Gives `take`, each with the fields that
-   *  are seen, and fills the `name` on the card where that form asks for it outside the frames: the page itself gets no
-   *  more of the card than that. `own` instead, when none of them shows or the page has a card form of its own: the card
-   *  goes there. */
-  async function cardFrames({ origin, frames, here, picked, name }) {
+   *  are seen, and fills the `holder`'s name and address where that form asks for them outside the frames: the page itself
+   *  gets no more of the card than that. `own` instead, when none of them shows or the page has a card form of its own: the
+   *  card goes there. */
+  async function cardFrames({ origin, frames, here, picked, holder }) {
     if (!at(origin)) return { result: 'moved' }
     if (picked && !sure(picked)) return { result: 'no' }
     const shown = (await placed(frames)).map((f) => ({ ...f, tokens: f.fields.map((x) => x.token), form: closestTo(f.el, 'form') }))
     const beside = (a) => shown.filter((f) => f.form === a.form && f.origin === a.origin && f.group === a.group)
     let a = shown.find((f) => (here ? f.nonce === here : f.el === focused() && f.focused !== false))
     if (!a && !here) {
-      if (!shown.length || profileFields('card').some(([, t]) => t === 'cc-number')) return { result: 'own' }
+      if (!shown.some((f) => f.tokens.some((t) => FIELDS.KIND[t] === 'card')) || profileFields('card').some(([, t]) => t === 'cc-number')) return { result: 'own' }
       const numbers = shown.filter((f) => f.tokens.includes('cc-number'))
       if (numbers.length && numbers.every((f) => beside(numbers[0]).includes(f))) a = numbers[0]
     }
     if (!a) return { result: 'no-form' }
+    fillHolder(profileFields('holder', null, a.form), holder)
     for (const el of all('input')) {
-      const token = name && formOf(el) === a.form && usable(el) && seen(el) ? tokenOf(el) : null
-      if (/^cc-(given-|family-)?name$/.test(token)) setAny(el, FIELDS.value(token, { name }))
+      const token = holder.name && formOf(el) === a.form && usable(el) && seen(el) ? tokenOf(el) : null
+      if (/^cc-(given-|family-)?name$/.test(token)) setAny(el, FIELDS.value(token, holder))
     }
     return { take: beside(a).map(({ nonce, tokens }) => ({ nonce, tokens })) }
   }
@@ -749,7 +768,8 @@
       return true
     }
     if (PAYS && msg.action === 'cardFrame') {
-      const fields = profileFields('card').map(([el, token]) => ({ token, box: boxOf(el) }))
+      const own = profileFields('card')
+      const fields = [...own, ...holderFields(own)].map(([el, token]) => ({ token, box: boxOf(el) }))
       if (msg.nonce && fields.length) for (const origin of msg.to) window.parent.postMessage({ plaintext: msg.nonce }, origin)
       reply({ fields, deep: DEEP, width: innerWidth, height: innerHeight })
     }
