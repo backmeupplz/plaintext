@@ -37,5 +37,14 @@
   },
   "openApp": {
     "message": "请打开这台电脑上的 Plaintext 应用。"
+  },
+  "fillCard": {
+    "message": "填充支付卡"
+  },
+  "cardAsk": {
+    "message": "填充“$1”？"
+  },
+  "openForCard": {
+    "message": "点击工具栏中的 Plaintext 以继续。"
   }
 }

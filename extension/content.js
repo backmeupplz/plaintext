@@ -124,8 +124,9 @@
   // (aria-hidden, out of the tab order), which would make its code step look like a password step.
   const kept = (el) => closestTo(el, '[aria-hidden=true]') || (el.localName === 'input' && el.getAttribute('tabindex') === '-1')
   const usable = (el) => !el.disabled && !el.readOnly && shown(el) && !kept(el)
-  // A password box marked as a one-time-code field is the code's, not the password's.
-  const passwords = (scope = document) => all('input[type=password]', scope).filter((i) => usable(i) && !codeLike(i))
+  // A password box marked as a one-time-code field is the code's, not the password's, and a card's security code is no
+  // password either.
+  const passwords = (scope = document) => all('input[type=password]', scope).filter((i) => usable(i) && !codeLike(i) && !tokenOf(i))
   const TEXTY = ['text', 'email', 'tel', '']
 
   // A one-time-code field: marked so, or a short numeric field named for it
@@ -583,17 +584,25 @@
     const label = labelsOf(el).map((l) => l.textContent).join(' ') || el.getAttribute('aria-label') || ''
     return { tag: el.localName, type: el.localName === 'input' ? el.type : undefined, autocomplete: el.getAttribute('autocomplete') ?? '', name: el.name, id: el.id, label: label.trim().slice(0, 100), placeholder: el.placeholder ?? '', maxLength: el.maxLength }
   }
+  /** What a card's or an identity's fill puts in a field, or null. In a password box, only a card's security code, in a
+   *  form that takes the card's number (a bank's "security code" may be its password). */
+  function tokenOf(el) {
+    const d = describe(el)
+    if (d.type !== 'password') return FIELDS.classify(d)
+    const code = FIELDS.classify({ ...d, type: 'text' }) === 'cc-csc' && all('input', formOf(el) ?? document).some((i) => FIELDS.classify(describe(i)) === 'cc-number')
+    return code ? 'cc-csc' : null
+  }
   /** The page's fields for `kind` ('card' or 'identity'), each with its token: only those of the form the person is
    *  in (the focused field's, even one with none of them, a search box's say), or with no field focused, of the only
    *  form that has any, so a page can't
-   *  have a fill reach another form than the one in front of the person. Fields in no form count as one form. */
-  function profileFields(kind) {
+   *  have a fill reach another form than the one in front of the person. Fields in no form count as one form.
+   *  `here`: the field the person is in, where the focus doesn't say (it's in the picker). */
+  function profileFields(kind, here = focused()) {
     const fields = all('input, select, textarea')
       .filter((el) => !el.disabled && !el.readOnly && seen(el) && !(el.localName === 'input' && codeLike(el)))
-      .map((el) => [el, FIELDS.classify(describe(el))])
+      .map((el) => [el, tokenOf(el)])
       .filter(([, t]) => t && FIELDS.KIND[t] === kind)
     // A focused button or box to tick isn't where the person types, so it doesn't choose the form.
-    const here = focused()
     const typing = here?.matches?.('input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=file], [type=range], [type=color]), select, textarea')
     const forms = new Set(fields.map(([el]) => formOf(el)))
     const form = typing ? formOf(here) : forms.size === 1 ? [...forms][0] : undefined
@@ -609,12 +618,16 @@
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
-  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). */
-  function fillForm({ kind, values, origin }) {
+  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). `picked`: the
+   *  card's name, when it was picked in the page's own list (the top frame's). Where the browser can't tell that list
+   *  whether something is drawn over it (picker.js `seen`: Firefox, Safari), a page could have tricked the click, so
+   *  the browser's own dialog asks first: a page can't cover it, read it or answer it. */
+  function fillForm({ kind, values, origin, picked }) {
     if (!at(origin)) return { result: 'moved' }
     if (kind === 'card' && !isSecureContext) return { result: 'insecure' }
+    if (picked && !('isVisible' in IntersectionObserverEntry.prototype) && !confirm(say('cardAsk', `Fill ${picked}?`, [picked]))) return { result: 'no' }
     let n = 0
-    for (const [el, token] of profileFields(kind)) {
+    for (const [el, token] of picked ? profileFields(kind, offer?.field) : profileFields(kind)) {
       const text = FIELDS.value(token, values, describe(el))
       if (!text) continue
       if (el.localName === 'select') {
@@ -883,7 +896,7 @@
     ;(a?.closest('[role=link], [role=button], a, button') ?? a)?.click()
   }
 
-  let offer = null // { nonce, field }: the picker the background offered for the step on screen
+  let offer = null // { nonce, field, card }: the picker the background offered for the step on screen, or a card field
   let reported = null // the field of the step last reported
   let pick = null // { box, frame, field }: the picker showing
   let closed = false // closed with Escape: focusing the field doesn't bring it back until the next click
@@ -972,7 +985,7 @@
     box.className = 'picker'
     box.setAttribute('popover', 'manual')
     const frame = document.createElement('iframe')
-    frame.title = 'Plaintext: choose a login'
+    frame.title = offer.card ? 'Plaintext: choose a card' : 'Plaintext: choose a login'
     frame.src = `${chrome.runtime.getURL('picker.html')}#${offer.nonce}`
     box.append(frame)
     root.append(box)
@@ -1078,13 +1091,37 @@
     return false
   })
 
-  // ---------- The mark in login fields ----------
+  // ---------- Cards in the page's own card fields ----------
+
+  /** A box for part of a card, in a secure page, in a form with a card's number in view: what a fill would fill. */
+  function cardField(t) {
+    if (!TOP || !isSecureContext || !(t instanceof HTMLInputElement) || !usable(t) || FIELDS.KIND[tokenOf(t)] !== 'card') return false
+    const form = profileFields('card', t)
+    return form.some(([el]) => el === t) && form.some(([, token]) => token === 'cc-number')
+  }
+  /** The person went into an empty card field: the list of their cards under it. Only by their own click or Tab there,
+   *  never as the page loads or moves the focus: a card belongs to no site, so any page could have the list open and
+   *  tell from its height whether cards are saved. */
+  async function offerCards(e) {
+    const t = target(e)
+    if (!e.isTrusted || closed || t.value || pick?.field === t || !cardField(t)) return
+    if (!offer?.card) {
+      const r = await ask({ action: 'cardStep' })
+      // Meanwhile the person typed, or went on.
+      if (!r?.nonce || t.value || focused() !== t) return
+      offer = { nonce: r.nonce, field: t, card: true }
+    }
+    offer.field = t
+    showPicker(t)
+  }
+  document.addEventListener('click', offerCards, true)
+  document.addEventListener('keyup', (e) => e.key === 'Tab' && offerCards(e), true)
+
+  // ---------- The mark in login and card fields ----------
 
   const NS = 'http://www.w3.org/2000/svg'
   const mark = document.createElement('button')
   mark.className = 'mark'
-  mark.setAttribute('aria-label', say('signIn', 'Sign in with Plaintext'))
-  mark.title = say('signIn', 'Sign in with Plaintext')
   const svg = document.createElementNS(NS, 'svg')
   svg.setAttribute('viewBox', '0 0 32 32')
   for (const [tag, attrs] of [['circle', { cx: 16, cy: 13, r: 4.5 }], ['path', { d: 'M13.6 15.5h4.8l1.4 9h-7.6z' }]]) {
@@ -1095,6 +1132,7 @@
   }
   mark.append(svg)
   let field = null
+  let card = false // whether that's a card's field
   /** How far in from the field's right edge the mark goes: left of the page's own icons drawn over the field (a
    *  show-password eye, a clear button), measured when the field takes focus. */
   let inset = 28
@@ -1120,21 +1158,24 @@
     if (!e.isTrusted || !field) return
     const at = field
     closed = false
+    const forCard = card
     // The picker, even where it was closed with Not now; it's the extension's own frame, which the page can't read.
-    if (offer) {
+    if (offer && Boolean(offer.card) === forCard) {
       // From the mark: under the field, wherever it was offered.
       offer.corner = false
+      offer.field = at
       if (pick) pick.corner = false
       return showPicker(at)
     }
-    const s = loginStep()
+    const s = forCard ? { kind: 'card' } : loginStep()
     const r = await ask({ action: 'pickerOpen', kind: s?.kind ?? (at.type === 'password' ? 'password' : codeLike(at) ? 'code' : 'username'), emails: shownEmails(), typed: s?.typed ?? '', google: Boolean(googleButton()) })
     if (r?.nonce) {
-      offer = { nonce: r.nonce, field: at }
+      offer = { nonce: r.nonce, field: at, card: forCard }
       return showPicker(at)
     }
     // The picker is off: filling happens in Plaintext's own popup, which a page can't cover or restyle.
     const opened = await ask({ action: 'openPopup' })
+    if (forCard) return opened === true || note(say('openForCard', 'Click Plaintext in the toolbar to continue.'))
     if (opened === 'menu') note(say('openFromMenu', 'Open Plaintext from the browser’s menu, under Extensions, to choose a login.'))
     else if (!opened) {
       const keys = navigator.platform.startsWith('Mac') ? '⌘⇧L' : 'Ctrl+Shift+L'
@@ -1159,17 +1200,26 @@
     if (!(t instanceof HTMLInputElement) || !usable(t)) return
     const inForm = passwords(formOf(t) ?? document)
     const isLogin = t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
-    if (!isLogin || t.getBoundingClientRect().width < 80) return
+    const isCard = cardField(t)
+    if (!(isLogin || isCard) || t.getBoundingClientRect().width < 80) return
     field = t
+    card = isCard
+    mark.title = card ? say('fillCard', 'Fill a card') : say('signIn', 'Sign in with Plaintext')
+    mark.setAttribute('aria-label', mark.title)
     inset = insetFor(t)
     attach()
     root.append(mark)
     place()
-    // The picker offered for this step comes back with the focus (unless the person closed it with Escape).
-    if (offer && !closed && !pick) showPicker(t)
+    // The picker offered for this step comes back with the focus (unless the person closed it with Escape). A card's
+    // only with the person's own click or Tab (`offerCards`).
+    if (offer && !offer.card && !card && !closed && !pick) showPicker(t)
   }
   function onFocusOut() {
-    setTimeout(() => focused() !== field && hideMark(), 150)
+    setTimeout(() => {
+      if (focused() !== field) hideMark()
+      // The list of cards goes with its field, unless the focus went into it.
+      if (offer?.card && pick && ![pick.field, host].includes(focused())) hidePicker()
+    }, 150)
   }
   document.addEventListener('focusin', onFocusIn, true)
   document.addEventListener('focusout', onFocusOut, true)

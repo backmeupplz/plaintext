@@ -364,6 +364,14 @@ async function fill(tabId, key, vault, id, opts = {}) {
   return true
 }
 
+/** One item, for someone using Plaintext. */
+async function itemOf(key, vault, id) {
+  const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
+  if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+  await touch()
+  return shown(JSON.parse(acct.item(vault, id)))
+}
+
 /** What lib/auto.js signs in with: this browser's own accounts, one core call at a time. A page load's checks
  *  never unlock, nor put off the idle lock. */
 const own = {
@@ -378,6 +386,14 @@ const own = {
       await lockIfIdle()
       return fill(tabId, key, vault, id, opts)
     }),
+  // Only the item from the core's queue: the browser may ask the person before it fills (content.js `fillForm`).
+  fillItem: async (tabId, key, vault, id, picked) => {
+    const item = await serial(async () => {
+      await lockIfIdle()
+      return itemOf(key, vault, id)
+    })
+    return fillForm(tabId, item, picked)
+  },
   // The password is typed into the popup, never into a page's frame.
   unlock: null,
 }
@@ -552,23 +568,15 @@ async function fromPage(msg) {
     case 'list':
       await touch()
       return list(msg.tabId, msg.query ?? '')
-    case 'item': {
-      const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
-      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
-      await touch()
-      return shown(JSON.parse(acct.item(msg.vault, msg.id)))
-    }
+    case 'item':
+      return itemOf(msg.key, msg.vault, msg.id)
     case 'fill':
       // The popup's Fill signs in: it presses the page's button and goes on through the next steps.
       return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
-    case 'fillForm': {
+    case 'fillForm':
       // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
-      const [, acct] = (await unlocked()).find(([a]) => a.key === msg.key) ?? []
-      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
-      await fillForm(msg.tabId, shown(JSON.parse(acct.item(msg.vault, msg.id))))
-      await touch()
+      await fillForm(msg.tabId, await itemOf(msg.key, msg.vault, msg.id))
       return true
-    }
     case 'formKinds':
       return formKinds(msg.tabId)
     case 'setExactHost': {

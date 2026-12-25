@@ -5,7 +5,8 @@
 // Verification, by itself and from the popup's Fill; two accounts' logins for one site (the picker asks, then the
 // last used signs in); and "Sign in with Google" on another site, remembered and offered next time. With PAIRED=1
 // (Chrome), the same through a stand-in for the desktop app (fake-app.mjs) over native messaging instead of the
-// extension's own accounts, and a card from the app's vaults filled from the popup.
+// extension's own accounts, and a card from the app's vaults filled from the popup. Either way, the list of cards under
+// a page's card field.
 //   node autofill.mjs chrome|firefox <dist dir> <server> <secret key> <password> <shots dir>
 // CHROME_PATH / FIREFOX_PATH: the browser; BOB_SK: bob's Secret Key (run.sh's seed); DARK=1 for dark screenshots.
 import puppeteer from 'puppeteer-core'
@@ -456,6 +457,127 @@ for (const [label, there] of [['Generate a password', '.generated'], ['New login
   check(pop && (await pop.waitForSelector(there, { timeout: 8000 }).then(() => true, () => false)), `${label} opens the popup there`)
   if (label === 'New login' && pop) check((await pop.$eval('.editor input[type=url], #e-url', (e) => e.value).catch(() => '')).startsWith(SITE), 'with the page\'s address')
   await pop?.close().catch(() => {})
+}
+
+// ---------- Cards, in the page's own card fields ----------
+
+await forget()
+await prefs({ auto: true, picker: true })
+{
+  const values = () => site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
+  const open = async (path = '/card-only') => {
+    await fresh()
+    await site.goto(`${SITE}${path}`)
+    await sleep(500)
+  }
+  await open()
+  await site.evaluate(() => document.querySelector('[name=cardnumber]').focus())
+  check(!(await picker(2000)), 'cards: nothing opens by itself, nor when the page puts the focus in a card field')
+  await site.click('[name=cardnumber]')
+  f = await picker()
+  const rows = f && (await f.$$eval('.pick', (e) => e.map((x) => x.innerText.replace(/\s+/g, ' '))))
+  check(rows?.length === 1 && rows[0].includes('Demo Visa Visa •••• 1111') && (await f.$eval('#foot', (e) => e.hidden)), `a click into a card field lists the cards (${rows})`)
+  const under = await ownBox((n) => n.nodeName === 'IFRAME')
+  const number = await site.$eval('[name=cardnumber]', (e) => e.getBoundingClientRect().toJSON())
+  check(under && Math.abs(under.y + 8 - number.bottom) < 2 && Math.abs(under.x + 14 - number.left) < 2, 'the list is under the field')
+  await sleep(300)
+  await site.screenshot({ path: `${shots}/11-picker-card-${theme}.png` })
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1200)
+  let v = await values()
+  check(v.cardnumber === '4111111111111111' && v.exp_month === '7' && v.exp_year === '2029' && v.cvc === '123' && v.cardpin === '' && site.url().endsWith('/card-only'), `a pick fills the card, never its PIN, and presses nothing (${JSON.stringify(v)})`)
+  check(!(await picker(500)), 'and the list closes')
+  await site.click('[name=cvc]')
+  check(!(await picker(1500)), 'a field with something in it opens no list')
+
+  // The keyboard: Tab into the field, down into the list, Enter.
+  await open()
+  await site.keyboard.press('Tab')
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', 'Tab into the card field lists the cards too')
+  await site.keyboard.press('ArrowDown')
+  await sleep(300)
+  await site.keyboard.press('Enter')
+  await sleep(1200)
+  check((await values()).cardnumber === '4111111111111111', 'and Enter in the list fills')
+  await open()
+  await site.click('[name=cardnumber]')
+  await picker()
+  await site.keyboard.type('4')
+  check(!(await picker(500)), 'typing the number closes the list')
+
+  // A page that lays something over the list (its own popover, clicks going through it) gets no card.
+  await open()
+  await site.click('[name=cardnumber]')
+  f = await picker()
+  await site.evaluate(() => {
+    const o = document.createElement('div')
+    o.popover = 'manual'
+    o.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#fff;pointer-events:none;border:0'
+    document.body.append(o)
+    o.showPopover()
+  })
+  await sleep(500)
+  if (f) await pickRow(f, 'Demo Visa').catch(() => {})
+  await sleep(1000)
+  check(Object.values(await values()).every((x) => !x) && /over this list/.test(f ? await f.$eval('#msg', (e) => e.textContent) : ''), 'a covered list fills no card')
+
+  // Only the form with the field, and nothing in it that's out of view or unreadable.
+  await open('/checkout-more')
+  await site.click('[name=cardnumber]')
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1200)
+  v = await values()
+  check(v.cardnumber === '4111111111111111' && Object.entries(v).every(([k, x]) => k === 'cardnumber' || !x), `the card's own form only (${JSON.stringify(Object.entries(v).filter(([, x]) => x))})`)
+
+  // A security code in a password box is the card's: no login goes there, though Sign in automatically is on.
+  await open('/card-code')
+  await sleep(1500)
+  check(site.url().endsWith('/card-code') && (await values()).cvc === '' && !(await picker(500)), 'a security code in a password box is no sign-in')
+  await site.click('[name=cvc]')
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1200)
+  v = await values()
+  check(v.cardnumber === '4111111111111111' && v.exp === '07/29' && v.cvc === '123' && site.url().endsWith('/card-code'), `and takes the card's (${JSON.stringify(v)})`)
+
+  // Not now keeps it from opening on the site; the mark still does, and logins there aren't put off with it.
+  await open()
+  await site.click('[name=cardnumber]')
+  f = await picker()
+  if (f) await (await f.$('.head button')).click()
+  await sleep(500)
+  await open()
+  await site.click('[name=cardnumber]')
+  check(!(await picker(1500)), 'Not now: the cards stay closed on the site')
+  const m = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')
+  if (m) await site.mouse.click(m.x + m.w / 2, m.y + m.h / 2)
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', 'the mark still opens them')
+  await prefs({ auto: false, picker: true })
+  await open('/login')
+  f = await picker()
+  check(f && (await titles(f)).includes('Demo shop'), "and the site's logins still show")
+
+  await forget()
+  await prefs({ auto: true, picker: false })
+  await open()
+  await site.click('[name=cardnumber]')
+  check(!(await picker(1500)), 'with the setting off: no list')
+  await prefs({ auto: true, picker: true })
+
+  // Locked: Unlock, then the cards.
+  if (!PAIRED) {
+    await ask({ action: 'lock' })
+    await open()
+    await site.click('[name=cardnumber]')
+    f = await picker()
+    check(f && (await titles(f)).join() === 'Unlock Plaintext', `locked: the card field offers Unlock (${f && (await titles(f))})`)
+    await ask({ action: 'unlock', password })
+    await sleep(1000)
+    check(f && (await titles(f)).join() === 'Demo Visa', 'and lists the cards once unlocked')
+  }
 }
 
 // ---------- Sign in with Google, on another site ----------

@@ -1,4 +1,5 @@
-// The account picker: an extension page the content script puts in the page, in a frame, under the login field
+// The account picker: an extension page the content script puts in the page, in a frame, under the login field, and
+// under a card field with the person's payment cards instead
 // (DESIGN "Signing in by itself"). Being the extension's own origin, the page can't read, style or script what's
 // drawn here, so the logins it lists are never drawn into the page itself. It talks only to the background, naming
 // the nonce the content script was given (in its address's fragment), and the background answers only for the tab
@@ -76,7 +77,7 @@ async function load() {
     // Paired, the app's window comes up to be unlocked (which unlocks the browser too); otherwise the password goes into
     // the popup, never a page.
     items.push(
-      row(glyph('lock'), t('Unlock Plaintext'), t('to sign in on {host}', { host: r.host }), t('Unlock Plaintext'), (e) => {
+      row(glyph('lock'), t('Unlock Plaintext'), r.card ? t('Fill a card') : t('to sign in on {host}', { host: r.host }), t('Unlock Plaintext'), (e) => {
         const b = e.currentTarget
         if (!r.unlock) return chrome.action.openPopup().catch(() => ($('msg').textContent = t('Click Plaintext in the toolbar to unlock it.')))
         working(b, t('Unlocking'), async () => {
@@ -87,8 +88,8 @@ async function load() {
     )
   }
   for (const x of r.rows) {
-    const sub = [x.username, x.account_name].filter(Boolean).join(' · ') || t('No username')
-    const li = row(monogram(x.title, x.brand), x.title || x.username || t('Login'), sub, t('Sign in as {name}', { name: x.username || x.title }), (e) => working(e.currentTarget, t('Signing in'), () => ask('pick', { key: x.account, vault: x.vault, id: x.id })))
+    const sub = [x.username, x.account_name].filter(Boolean).join(' · ') || (r.card ? '' : t('No username'))
+    const li = row(monogram(x.title, x.brand), x.title || x.username || (r.card ? t('Payment Card') : t('Login')), sub, r.card ? t('Fill {title}', { title: [x.title, x.username].filter(Boolean).join(', ') }) : t('Sign in as {name}', { name: x.username || x.title }), (e) => working(e.currentTarget, r.card ? t('Filling') : t('Signing in'), () => ask('pick', { key: x.account, vault: x.vault, id: x.id })))
     find.set(li, [x.title, x.username, x.account_name].join(' ').toLowerCase())
     items.push(li)
   }
@@ -96,11 +97,11 @@ async function load() {
     items.push(row(monogram('Google', 'google'), t('Continue with Google'), r.google.email ?? t('As you did on {host} before', { host: r.host }), t('Continue with Google'), (e) => working(e.currentTarget, t('Opening Google'), () => ask('google'))))
   }
   $('rows').replaceChildren(...items)
-  if (!items.length) $('rows').replaceChildren(el('li', { class: 'empty' }, t('No logins saved for this site.')))
+  if (!items.length) $('rows').replaceChildren(el('li', { class: 'empty' }, r.card ? t('No cards are saved in Plaintext yet.') : t('No logins saved for this site.')))
   $('rows').style.minHeight = ''
   $('find').hidden = find.size <= FITS
   $('find').replaceChildren(...($('find').hidden ? [] : [icon('search'), search(items, find)]))
-  $('foot').hidden = r.locked
+  $('foot').hidden = r.locked || r.card
   return r
 }
 

@@ -157,8 +157,9 @@ struct SettingsView: View {
             // Safari has no settings page of its own (extension/lib/auto.js).
             Section {
                 Toggle(isOn: $offerLogins) {
-                    Text("Offer your logins in login fields")
+                    Text("Offer your logins and cards in forms")
                     Text("A small list opens under a site’s login field. Pick a login and Plaintext fills it and signs in, through every step of the sign-in.")
+                    Text("In a payment form it lists your cards when you click into a card field. Pick one and Plaintext fills it in.")
                 }
                 Toggle(isOn: $signInAutomatically) {
                     Text("Sign in automatically")

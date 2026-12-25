@@ -34,6 +34,10 @@ export function appMode(native, copied) {
     return true
   }
 
+  /** A card or an identity, picked in the popup, or a card in the page's own list (`picked`, its name): the app's item,
+   *  filled as background.js fills its own. */
+  const fillItem = async (tabId, key, vault, id, picked) => (await fillForm(tabId, await native('item', { key, vault, id }), picked), true)
+
   /** What the app offers for a login on `page`. Locked (or not answering): kept, and asked again once the popup
    *  shows it, so a sign-up while the app is locked isn't lost. `quiet`: asked for the page's own submit. */
   const offerFor = (page, quiet = false) => async (username, password) => {
@@ -70,10 +74,8 @@ export function appMode(native, copied) {
         return list(msg.tabId, msg.query ?? '')
       case 'fill':
         return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
-      // A card or an identity, picked in the popup: the app's item, filled as background.js fills its own.
       case 'fillForm':
-        await fillForm(msg.tabId, await native('item', { key: msg.key, vault: msg.vault, id: msg.id }))
-        return true
+        return fillItem(msg.tabId, msg.key, msg.vault, msg.id)
       case 'formKinds':
         return formKinds(msg.tabId)
       case 'signupField':
@@ -156,7 +158,7 @@ export function appMode(native, copied) {
   }
 
   /** What lib/auto.js signs in with. `unlock` asks the app, which asks the person (a finger, Windows Hello). */
-  const ops = { list: (tabId) => list(tabId, '', true), fill, unlock: () => native('unlock') }
+  const ops = { list: (tabId) => list(tabId, '', true), fill, fillItem, unlock: () => native('unlock') }
 
   return { fromPage, fillBest, offerSave, ops }
 }

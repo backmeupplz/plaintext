@@ -53631,6 +53631,137 @@
         }
       }
     },
+    "In a payment form it lists your cards when you click into a card field. Pick one and Plaintext fills it in.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في نموذج الدفع، تعرض بطاقاتك عند النقر داخل حقل بطاقة. اختر واحدة وسيملؤها Plaintext."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In einem Zahlungsformular zeigt sie deine Karten, wenn du in ein Kartenfeld klickst. Wähle eine aus, und Plaintext füllt sie aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En un formulario de pago muestra tus tarjetas cuando haces clic en un campo de tarjeta. Elige una y Plaintext la rellena."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans un formulaire de paiement, elle affiche vos cartes quand vous cliquez dans un champ de carte. Choisissez-en une et Plaintext la remplit."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पेमेंट फ़ॉर्म में, कार्ड की किसी फ़ील्ड में क्लिक करने पर यह आपके कार्ड दिखाती है। कोई एक चुनें और Plaintext उसे भर देता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di formulir pembayaran, daftar ini menampilkan kartu Anda saat Anda mengeklik kolom kartu. Pilih salah satu, lalu Plaintext mengisinya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In un modulo di pagamento mostra le tue carte quando fai clic in un campo della carta. Scegline una e Plaintext la compila."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支払いフォームでは、カードのフィールドをクリックするとカードの一覧が表示されます。1枚選ぶと、Plaintextが入力します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "결제 양식에서는 카드 필드를 클릭하면 카드 목록을 보여줘요. 하나를 고르면 Plaintext가 채워요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In een betaalformulier toont de lijst je kaarten als je in een kaartveld klikt. Kies er een en Plaintext vult hem in."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W formularzu płatności pokazuje Twoje karty, gdy klikniesz pole karty. Wybierz jedną, a Plaintext ją wypełni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em um formulário de pagamento, ela mostra seus cartões quando você clica em um campo de cartão. Escolha um e o Plaintext o preenche."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Num formulário de pagamento, mostra os seus cartões quando clica num campo de cartão. Escolha um e o Plaintext preenche-o."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В форме оплаты он показывает ваши карты, когда вы нажимаете на поле карты. Выберите одну, и Plaintext заполнит ее данные."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I ett betalningsformulär visar den dina kort när du klickar i ett kortfält. Välj ett så fyller Plaintext i det."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ในแบบฟอร์มชำระเงิน รายการจะแสดงบัตรของคุณเมื่อคลิกที่ช่องข้อมูลบัตร เลือกหนึ่งใบแล้ว Plaintext จะป้อนให้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir ödeme formunda, kart alanına tıkladığınızda kartlarınızı gösterir. Birini seçin; Plaintext onu doldurur."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У формі оплати він показує ваші картки, коли ви клацаєте в поле картки. Виберіть одну, і Plaintext заповнить її дані."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong biểu mẫu thanh toán, danh sách hiện các thẻ của bạn khi bạn nhấp vào một trường thẻ. Chọn một thẻ và Plaintext sẽ điền thẻ đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在付款表单中，点击支付卡字段时会列出你的支付卡。选择一张，Plaintext 就会填充。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在付款表單中，按一下支付卡欄位時會列出你的支付卡。選擇一張，Plaintext 就會填入。"
+          }
+        }
+      }
+    },
     "In a week": {
       "extractionState": "manual",
       "localizations": {
@@ -84441,133 +84572,133 @@
         }
       }
     },
-    "Offer your logins in login fields": {
+    "Offer your logins and cards in forms": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عرض بيانات تسجيل الدخول في حقول تسجيل الدخول"
+            "value": "عرض بيانات تسجيل الدخول والبطاقات في النماذج"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logins in Anmeldefeldern anbieten"
+            "value": "Logins und Karten in Formularen anbieten"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ofrecer tus credenciales en los campos de inicio de sesión"
+            "value": "Ofrecer tus credenciales y tarjetas en los formularios"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proposer vos identifiants dans les champs de connexion"
+            "value": "Proposer vos identifiants et vos cartes dans les formulaires"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "लॉगिन फ़ील्ड में आपके लॉगिन सुझाएं"
+            "value": "फ़ॉर्म में आपके लॉगिन और कार्ड सुझाएं"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tawarkan info masuk Anda di kolom masuk"
+            "value": "Tawarkan info masuk dan kartu Anda di formulir"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proponi i tuoi login nei campi di accesso"
+            "value": "Proponi i tuoi login e le tue carte nei moduli"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログインのフィールドでログインを提案"
+            "value": "フォームでログインとカードを提案"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그인 필드에 로그인 정보 제안"
+            "value": "양식에 로그인 정보와 카드 제안"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Je logins aanbieden in inlogvelden"
+            "value": "Je logins en kaarten aanbieden in formulieren"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proponuj dane logowania w polach logowania"
+            "value": "Proponuj dane logowania i karty w formularzach"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oferecer seus logins nos campos de login"
+            "value": "Oferecer seus logins e cartões nos formulários"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sugerir as suas credenciais nos campos de início de sessão"
+            "value": "Sugerir as suas credenciais e os seus cartões nos formulários"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предлагать логины в полях входа"
+            "value": "Предлагать логины и карты в формах"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erbjud dina inloggningar i inloggningsfält"
+            "value": "Erbjud dina inloggningar och kort i formulär"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เสนอข้อมูลเข้าสู่ระบบในช่องลงชื่อเข้าใช้"
+            "value": "เสนอข้อมูลเข้าสู่ระบบและบัตรในแบบฟอร์ม"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Giriş alanlarında giriş bilgilerinizi öner"
+            "value": "Formlarda giriş bilgilerinizi ve kartlarınızı öner"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пропонувати логіни в полях входу"
+            "value": "Пропонувати логіни та картки у формах"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đề xuất thông tin đăng nhập trong trường đăng nhập"
+            "value": "Đề xuất thông tin đăng nhập và thẻ trong biểu mẫu"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在登录字段中提供你的登录信息"
+            "value": "在表单中提供你的登录信息和支付卡"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在登入欄位中提供你的登入資料"
+            "value": "在表單中提供你的登入資料和支付卡"
           }
         }
       }

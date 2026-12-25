@@ -248,17 +248,19 @@ const secure = (url) => {
 
 /** Fill a card's or an identity's fields, from the item as `item` gives it (lib/fields.js `profile`, never a card's
  *  PIN): into the page, or else into a frame of the page's own origin. Never a frame from another origin, a payment
- *  provider's included. */
-export async function fillForm(tabId, item) {
+ *  provider's included. `picked`: the card's name, when it was picked in the page's own list, which is only ever for
+ *  the page itself, and may ask first (content.js `fillForm`); a no there fills nothing and is no error. */
+export async function fillForm(tabId, item, picked) {
   const p = globalThis.plaintextFields.profile(item)
   if (!p) throw fail('refused', /* i18n */ 'Plaintext fills logins, cards and identities.')
   const { kind, values } = p
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   if (kind === 'card' && !secure(page)) throw fail('refused', /* i18n */ 'Plaintext fills cards only into secure (https) pages.')
-  const req = { action: 'fillForm', kind, values, origin: new URL(page).origin }
+  const req = { action: 'fillForm', kind, values, origin: new URL(page).origin, ...(picked && { picked }) }
   let r = await fillTab(tabId, req)
-  if (r?.result === 'no-form') {
+  if (r?.result === 'no') return
+  if (r?.result === 'no-form' && !picked) {
     for (const f of (await frames(tabId, (url) => sameOrigin(page, url))).taken) {
       const got = await chrome.tabs.sendMessage(tabId, req, { frameId: f.frameId }).catch(() => null)
       if (!got) continue

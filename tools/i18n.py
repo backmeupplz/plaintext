@@ -80,6 +80,9 @@ MESSAGES = {
     "unlock": "Unlock",
     "unlockFromToolbar": "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.",
     "openApp": "Open the Plaintext app on this computer.",
+    "fillCard": "Fill a card",
+    "cardAsk": "Fill {title}?",
+    "openForCard": "Click Plaintext in the toolbar to continue.",
 }
 # Safari refuses a longer manifest description; Chrome's limit is 132.
 DESCRIPTION_MAX = 112

@@ -5,6 +5,7 @@
 //   fill(tabId, key, vault, id, {submit, quiet, remember})   fillLogin, which with `submit` also presses the page's
 //                  sign-in button; `quiet` for a page load's doing, which isn't someone using Plaintext (the idle
 //                  lock isn't put off); `remember` goes into the tab's filled:<tabId> with the login
+//   fillItem(tabId, key, vault, id, picked)   a card, picked in the list under a card field (`picked`, its name)
 //   unlock()       the app's own unlock prompt, when paired and in Safari; null otherwise (the popup unlocks, with
 //                  the password)
 //
@@ -19,7 +20,8 @@
 //                                      no settings page: there they're the Mac app's (`settingsFrom`).
 //            used {site: {key, vault, id} | {google: true}}   the login last signed in with on each site (ids only);
 //                                      neither read nor written in a private window (`lastUsed`)
-//            quiet {site: until}       sites where the person closed the picker with Not now, for a day
+//            quiet {site: until}       sites where the person closed the picker with Not now, for a day (its cards
+//                                      under `card:<site>`)
 //            google {site: {at, key, vault, id, email}}   sites where the person used the site's "Sign in with
 //                                      Google", and the Google login (or the account picked in Google's own
 //                                      account chooser) they went on with there
@@ -133,7 +135,7 @@ async function signIn(ops, tabId, page, r, kind, flow, quiet) {
 async function offer(tabId, msg) {
   const nonce = crypto.randomUUID()
   const emails = (Array.isArray(msg.emails) ? msg.emails : []).filter((e) => typeof e === 'string').slice(0, 20)
-  await chrome.storage.session.set({ [`picker:${tabId}`]: { nonce, kind: KINDS.has(msg.kind) ? msg.kind : 'password', emails, typed: String(msg.typed ?? '').slice(0, 256), google: Boolean(msg.google) } })
+  await chrome.storage.session.set({ [`picker:${tabId}`]: { nonce, kind: msg.kind === 'card' || KINDS.has(msg.kind) ? msg.kind : 'password', emails, typed: String(msg.typed ?? '').slice(0, 256), google: Boolean(msg.google) } })
   return nonce
 }
 
@@ -220,10 +222,23 @@ export async function onStep(ops, tabId, page, msg) {
   return { nonce: await offer(tabId, msg) }
 }
 
+/** The person went into a card field (content.js `offerCards`): the picker with their cards, unless there are none or
+ *  it's off or put off here. Locked, it offers Unlock, so whether there are any can't be told. */
+export async function onCard(ops, tabId, page) {
+  if (!(await prefs()).picker || (await map('quiet'))[`card:${siteOf(hostOf(page))}`] > Date.now()) return null
+  try {
+    if (!cards((await ops.list(tabId)).rows).length) return null
+  } catch (e) {
+    if (e.name !== 'locked' && e.name !== 'app_closed') return null
+  }
+  return { nonce: await offer(tabId, { kind: 'card' }) }
+}
+const cards = (rows) => rows.filter((r) => r.kind === 'card')
+
 // ---------- What the pages send: the content script's steps and clicks, and the picker's frame ----------
 
 /** The content script's messages these answer (the background's `answer`), outside its one-at-a-time `serial`. */
-export const AUTO = new Set(['loginStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
+export const AUTO = new Set(['loginStep', 'cardStep', 'pickerOpen', 'pickerKey', 'googleClicked', 'googleAccount', 'signedOut', 'unlockPrompt'])
 
 /** One of AUTO from a tab's content script; anything else, or from anywhere else, gets null. */
 export async function fromLoginPage(ops, msg, sender) {
@@ -233,6 +248,8 @@ export async function fromLoginPage(ops, msg, sender) {
   switch (msg.action) {
     case 'loginStep':
       return onStep(ops, tabId, page, msg)
+    case 'cardStep':
+      return onCard(ops, tabId, page)
     case 'pickerOpen':
       return onMark(tabId, msg)
     case 'unlockPrompt':
@@ -351,7 +368,7 @@ export async function fillAndGo(fill, tabId, key, vault, id) {
   return true
 }
 
-/** The mark in a login field, clicked: the picker, even on a site where it was closed with Not now. */
+/** The mark in a login or card field, clicked: the picker, even on a site where it was closed with Not now. */
 export async function onMark(tabId, msg) {
   if (!(await prefs()).picker) return null
   return { nonce: await offer(tabId, msg) }
@@ -422,7 +439,7 @@ export async function best(tabId, rows) {
 export async function fromPicker(ops, tabId, msg) {
   const k = `picker:${tabId}`
   const rec = (await chrome.storage.session.get(k))[k]
-  if (!rec || typeof msg.nonce !== 'string' || rec.nonce !== msg.nonce) throw fail('refused', /* i18n */ 'This list is out of date. Click into the login field again.')
+  if (!rec || typeof msg.nonce !== 'string' || rec.nonce !== msg.nonce) throw fail('refused', /* i18n */ 'This list is out of date. Click into the field again.')
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const site = siteOf(hostOf(page))
@@ -432,8 +449,9 @@ export async function fromPicker(ops, tabId, msg) {
     case 'pick': {
       const { rows } = await rowsFor(ops, tabId, page, rec)
       const r = rows.find((x) => x.account === msg.key && x.vault === msg.vault && x.id === msg.id)
-      if (!r) throw fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
-      await signIn(ops, tabId, page, r, rec.kind === 'google' ? 'password' : rec.kind, await flowOf(tabId), false)
+      if (!r) throw rec.kind === 'card' ? fail('not_found', /* i18n */ 'This item is no longer here.') : fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
+      if (rec.kind === 'card') await ops.fillItem(tabId, r.account, r.vault, r.id, [r.title, r.username].filter(Boolean).join(', ') || 'Payment Card')
+      else await signIn(ops, tabId, page, r, rec.kind === 'google' ? 'password' : rec.kind, await flowOf(tabId), false)
       await chrome.storage.session.remove(k)
       await tell(tabId, 'hide')
       return true
@@ -447,7 +465,7 @@ export async function fromPicker(ops, tabId, msg) {
       return true
     }
     case 'quiet':
-      await setIn('quiet', site, Date.now() + QUIET_MS)
+      await setIn('quiet', rec.kind === 'card' ? `card:${site}` : site, Date.now() + QUIET_MS)
       await chrome.storage.session.remove(k)
       await tell(tabId, 'quiet')
       return true
@@ -470,24 +488,27 @@ export async function fromPicker(ops, tabId, msg) {
   throw fail('refused', `unknown picker request ${msg.op}`)
 }
 
-/** The picker's list: titles and usernames only (no secret), the likeliest first. */
+/** The picker's list: titles and usernames only (no secret), the likeliest first; of a card, its network and last four
+ *  digits. */
 async function rowsFor(ops, tabId, page, rec) {
   const site = siteOf(hostOf(page))
   const google = rec.google ? (await map('google'))[site] : null
   let rows = []
   let locked = false
   try {
-    if (rec.kind !== 'google') rows = usable((await ops.list(tabId)).rows, rec.kind)
+    if (rec.kind === 'card') rows = cards((await ops.list(tabId)).rows)
+    else if (rec.kind !== 'google') rows = usable((await ops.list(tabId)).rows, rec.kind)
   } catch (e) {
     if (e.name !== 'locked' && e.name !== 'no_app' && e.name !== 'app_closed') throw e
     locked = true
   }
-  rows = ordered(rows, rec, await flowOf(tabId), await lastUsed(tabId, site))
+  if (rec.kind !== 'card') rows = ordered(rows, rec, await flowOf(tabId), await lastUsed(tabId, site))
   return {
     host: hostOf(page),
     locked,
+    card: rec.kind === 'card',
     unlock: Boolean(ops.unlock),
-    rows: rows.map((r) => ({ account: r.account, account_name: r.account_name ?? null, vault: r.vault, id: r.id, title: r.title, username: r.username, brand: r.brand })),
+    rows: rows.map((r) => ({ account: r.account, account_name: r.account_name ?? null, vault: r.vault, id: r.id, title: r.title, username: r.username || r.subtitle, brand: r.brand })),
     google: google ? { email: google.email ?? null } : null,
   }
 }

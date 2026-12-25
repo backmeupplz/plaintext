@@ -37,5 +37,14 @@
   },
   "openApp": {
     "message": "このコンピューターでPlaintextアプリを開いてください。"
+  },
+  "fillCard": {
+    "message": "カードを入力"
+  },
+  "cardAsk": {
+    "message": "$1を入力しますか？"
+  },
+  "openForCard": {
+    "message": "ツールバーのPlaintextをクリックして続けてください。"
   }
 }

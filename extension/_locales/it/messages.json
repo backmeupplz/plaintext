@@ -37,5 +37,14 @@
   },
   "openApp": {
     "message": "Apri l’app Plaintext su questo computer."
+  },
+  "fillCard": {
+    "message": "Compila una carta"
+  },
+  "cardAsk": {
+    "message": "Compilare $1?"
+  },
+  "openForCard": {
+    "message": "Fai clic su Plaintext nella barra degli strumenti per continuare."
   }
 }

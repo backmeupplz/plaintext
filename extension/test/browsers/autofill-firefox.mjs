@@ -198,6 +198,45 @@ if (process.env.BOB_SK) {
   check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
 }
 
+// A card, in the page's own card field: nothing by itself, the list under the field on a click, and since Firefox can't
+// tell the list whether it's covered, the browser's own dialog before anything fills.
+await forget()
+await prefs({ auto: true, picker: true })
+await go(`${SITE}/card-only`)
+await d.executeScript(`document.querySelector('[name=cardnumber]').focus()`)
+check(!(await picker(2000)), 'cards: nothing opens by itself')
+const cardList = async () => {
+  await go(`${SITE}/card-only`)
+  await fresh()
+  await d.switchTo().window(siteHandle)
+  await d.findElement(By.css('[name=cardnumber]')).click()
+  return picker()
+}
+const cardForm = () => d.executeScript(`return Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value]))`)
+/** Answer the browser's dialog, after picking the first row with the mouse or the keyboard: what it asked. */
+const pickCard = async (yes, keys) => {
+  if (keys) await d.actions().sendKeys(Key.ARROW_DOWN).pause(300).sendKeys(Key.ENTER).perform()
+  else {
+    const r = await d.executeScript(`return document.querySelector('[name=cardnumber]').getBoundingClientRect().toJSON()`)
+    await d.actions().move({ x: Math.round(r.left + 100), y: Math.round(r.bottom + 76), origin: 'viewport' }).click().perform()
+  }
+  const a = await d.wait(async () => d.switchTo().alert().then((a) => a, () => false), 5000).catch(() => null)
+  const said = await a?.getText()
+  await (yes ? a?.accept() : a?.dismiss())
+  await sleep(800)
+  return said
+}
+check(await cardList(), 'a click into a card field offers the cards')
+await shot('11-picker-card')
+let said = await pickCard(false)
+check(/Demo Visa, Visa •••• 1111/.test(said) && Object.values(await cardForm()).every((x) => !x), `the browser asks, and a no fills nothing (${said})`)
+for (const keys of [false, true]) {
+  await cardList()
+  said = await pickCard(true, keys)
+  const v = await cardForm()
+  check(said && v.cardnumber === '4111111111111111' && v.exp_month === '7' && v.exp_year === '2029' && v.cvc === '123' && v.cardpin === '', `a yes fills the card, never its PIN, by the ${keys ? 'keyboard' : 'mouse'} (${JSON.stringify(v)})`)
+}
+
 // Sign in with Google, on another site.
 await forget()
 await prefs({ auto: false, picker: true })

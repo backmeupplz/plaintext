@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 // lib/auto.js's own storage and tabs: tab 2 is in a private window.
 const stored = {}
 globalThis.chrome = {
-  storage: { local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
+  storage: { session: { set: async () => {} }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
   tabs: { get: async (id) => ({ id, incognito: id === 2 }) },
 }
-const { choose, defaults, lastUsed, setUsed } = await import('../lib/auto.js')
+const { choose, defaults, lastUsed, onCard, setUsed } = await import('../lib/auto.js')
 const { loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -95,4 +95,22 @@ test('the settings: both on by default; an "off" saved before that (no v) counts
   assert.deepEqual(defaults({ auto: false, picker: false }), { picker: false, auto: false })
   assert.deepEqual(defaults({ auto: false, picker: false, v: 2 }), { picker: false, auto: false, v: 2 })
   assert.deepEqual(defaults({ auto: true, picker: true, v: 2 }), { picker: true, auto: true, v: 2 })
+})
+
+test('a card field: the list when there are cards, or while locked; not with none, put off on the site, or turned off', async () => {
+  const page = 'https://shop.example.com/pay'
+  const ops = (rows, error) => ({ list: async () => { if (error) throw Object.assign(new Error(), { name: error }); return { rows } } })
+  const some = ops([{ kind: 'login' }, { kind: 'card' }])
+  assert.ok((await onCard(some, 1, page)).nonce)
+  assert.ok((await onCard(ops([], 'locked'), 1, page)).nonce)
+  assert.equal(await onCard(ops([], 'no_app'), 1, page), null)
+  assert.equal(await onCard(ops([{ kind: 'login' }]), 1, page), null)
+  stored.quiet = { 'example.com': Date.now() + 1000 }
+  assert.ok((await onCard(some, 1, page)).nonce, "the site's logins put off, not its cards")
+  stored.quiet = { 'card:example.com': Date.now() + 1000 }
+  assert.equal(await onCard(some, 1, page), null)
+  delete stored.quiet
+  stored.autofill = { picker: false, auto: true, v: 2 }
+  assert.equal(await onCard(some, 1, page), null)
+  delete stored.autofill
 })

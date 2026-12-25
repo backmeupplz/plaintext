@@ -37,5 +37,14 @@
   },
   "openApp": {
     "message": "Mở ứng dụng Plaintext trên máy tính này."
+  },
+  "fillCard": {
+    "message": "Điền thẻ"
+  },
+  "cardAsk": {
+    "message": "Điền $1?"
+  },
+  "openForCard": {
+    "message": "Nhấp vào Plaintext trên thanh công cụ để tiếp tục."
   }
 }

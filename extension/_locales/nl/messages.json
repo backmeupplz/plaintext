@@ -37,5 +37,14 @@
   },
   "openApp": {
     "message": "Open de Plaintext-app op deze computer."
+  },
+  "fillCard": {
+    "message": "Kaart invullen"
+  },
+  "cardAsk": {
+    "message": "$1 invullen?"
+  },
+  "openForCard": {
+    "message": "Klik op Plaintext in de werkbalk om verder te gaan."
   }
 }
