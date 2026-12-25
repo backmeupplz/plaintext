@@ -36,7 +36,7 @@ export function appMode(native, copied) {
 
   /** A card or an identity, picked in the popup, or a card in the page's own list (`picked`, its name): the app's item,
    *  filled as background.js fills its own. */
-  const fillItem = async (tabId, key, vault, id, picked) => (await fillForm(tabId, await native('item', { key, vault, id }), picked), true)
+  const fillItem = async (tabId, key, vault, id, picked, frame) => (await fillForm(tabId, await native('item', { key, vault, id }), picked, frame), true)
 
   /** What the app offers for a login on `page`. Locked (or not answering): kept, and asked again once the popup
    *  shows it, so a sign-up while the app is locked isn't lost. `quiet`: asked for the page's own submit. */

@@ -213,6 +213,14 @@ export function loginPage({ tab, frameId, url = '', origin }) {
   return /^https:/.test(tab.url ?? '') && appleFrame(tab.url, url) ? tab.url : null
 }
 
+/** The page a payment provider's card frame speaks for, as the browser reports both: a secure one that frames an origin
+ *  of lib/fields.js `PAYS`. Null for any other frame. */
+export function cardPage({ tab, frameId, url = '', origin }) {
+  if (tab?.id == null || !frameId || !/^https?:/.test(tab.url ?? '') || !/^https:/.test(url) || (origin && origin !== new URL(url).origin)) return null
+  return pays(tab.url, url) ? tab.url : null
+}
+const pays = (page, url) => secure(page) && globalThis.plaintextFields.PAYS.includes(new URL(url).origin)
+
 /** What the page says about its login step (content.js `hints`): the top frame's word, or when it has no step, that of
  *  Apple's sign-in frame, the only other one that looks for one. */
 export async function hintsOf(tabId) {
@@ -247,10 +255,11 @@ const secure = (url) => {
 }
 
 /** Fill a card's or an identity's fields, from the item as `item` gives it (lib/fields.js `profile`, never a card's
- *  PIN): into the page, or else into a frame of the page's own origin. Never a frame from another origin, a payment
- *  provider's included. `picked`: the card's name, when it was picked in the page's own list, which is only ever for
- *  the page itself, and may ask first (content.js `fillForm`); a no there fills nothing and is no error. */
-export async function fillForm(tabId, item, picked) {
+ *  PIN): into the page, or else into a frame of the page's own origin; a card into a payment provider's frames too
+ *  (`fillCardFrames`), and never another origin's. `picked`: the card's name, when it was picked in the page's own list,
+ *  which is only ever for the page itself, or for the provider's frame `frame` and those beside it, and may ask first
+ *  (content.js `sure`); a no there fills nothing and is no error. */
+export async function fillForm(tabId, item, picked, frame) {
   const p = globalThis.plaintextFields.profile(item)
   if (!p) throw fail('refused', /* i18n */ 'Plaintext fills logins, cards and identities.')
   const { kind, values } = p
@@ -258,7 +267,12 @@ export async function fillForm(tabId, item, picked) {
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   if (kind === 'card' && !secure(page)) throw fail('refused', /* i18n */ 'Plaintext fills cards only into secure (https) pages.')
   const req = { action: 'fillForm', kind, values, origin: new URL(page).origin, ...(picked && { picked }) }
-  let r = await fillTab(tabId, req)
+  let r = null
+  if (kind === 'card' && (frame != null || !picked)) {
+    r = await fillCardFrames(tabId, page, values, picked, frame)
+    if (r.result === 'filled') return
+  }
+  if (!r || r.result === 'own') r = await fillTab(tabId, req)
   if (r?.result === 'no') return
   if (r?.result === 'no-form' && !picked) {
     for (const f of (await frames(tabId, (url) => sameOrigin(page, url))).taken) {
@@ -274,6 +288,38 @@ export async function fillForm(tabId, item, picked) {
   if (r?.result !== 'filled') throw fail('no_form', kind === 'card' ? /* i18n */ "Plaintext couldn't find card fields in view on this page. Scroll to them, click one, then fill again." : /* i18n */ "Plaintext couldn't find name or address fields in view on this page. Scroll to them, click one, then fill again.")
 }
 
+/** The payment providers' frames in the tab that have card fields in view within them, as each frame's own content script
+ *  says: `{ frameId, origin, nonce, fields: [{ token, box }], width, height }`. With `name`, each also posts its nonce to
+ *  the page around it, whose content script tells by that message which frame it is. */
+async function cardFrames(tabId, page, name) {
+  const { taken } = await frames(tabId, (url) => pays(page, url))
+  const asked = taken.map(async ({ frameId, url }) => {
+    const nonce = crypto.randomUUID()
+    const r = await chrome.tabs.sendMessage(tabId, { action: 'cardFrame', ...(name && { nonce, page: new URL(page).origin }) }, { frameId }).catch(() => null)
+    return r?.fields?.length ? { ...r, frameId, nonce, origin: new URL(url).origin } : null
+  })
+  return (await Promise.all(asked)).filter(Boolean)
+}
+
+/** Fill a card into a payment provider's frames, which may have a field each. The page's content script says which: only
+ *  frames the person can see, held to what a page's own fields are, of one form and one provider (content.js
+ *  `cardFrames`, which also fills a name on the card that the page asks for itself). `frame`: the one the card was
+ *  picked in. The result is `own` when the card is for the page's own fields instead. */
+async function fillCardFrames(tabId, page, values, picked, frame) {
+  const found = await cardFrames(tabId, page, true)
+  if (!found.length) return { result: frame == null ? 'own' : 'no-form' }
+  const here = found.find((f) => f.frameId === frame)?.nonce
+  if (frame != null && !here) return { result: 'no-form' }
+  const r = await fillTab(tabId, { action: 'cardFrames', origin: new URL(page).origin, frames: found, here, picked, name: values.name })
+  let n = 0
+  for (const { nonce, tokens } of r?.take ?? []) {
+    const f = found.find((x) => x.nonce === nonce)
+    const got = await chrome.tabs.sendMessage(tabId, { action: 'fillForm', kind: 'card', values, origin: f.origin, only: tokens }, { frameId: f.frameId }).catch(() => null)
+    if (got?.result === 'filled') n++
+  }
+  return { result: n ? 'filled' : (r?.result ?? 'no-form') }
+}
+
 /** What the account picker's buttons asked the popup to open on for this tab (`generate` or `new`), once, and for a
  *  minute: where the picker can't open the popup, the toolbar button does. */
 export async function takeWanted(tabId) {
@@ -283,8 +329,15 @@ export async function takeWanted(tabId) {
   return w && Date.now() - w.at < 60_000 ? w.view : null
 }
 
-/** The kinds of item besides logins the tab's page has fields for ('card', 'identity'). */
-export const formKinds = (tabId) => chrome.tabs.sendMessage(tabId, { action: 'formKinds' }, { frameId: 0 }).then((k) => (Array.isArray(k) ? k : []), () => [])
+/** The kinds of item besides logins the tab's page has fields for ('card', 'identity'), a payment provider's frames in it
+ *  included. */
+export async function formKinds(tabId) {
+  const kinds = await chrome.tabs.sendMessage(tabId, { action: 'formKinds' }, { frameId: 0 }).then((k) => (Array.isArray(k) ? k : []), () => [])
+  if (kinds.includes('card')) return kinds
+  const page = await tabPage(tabId).catch(() => null)
+  const framed = page && (await cardFrames(tabId, page)).some((f) => f.fields.some((x) => x.token === 'cc-number'))
+  return framed ? ['card', ...kinds] : kinds
+}
 
 // The login last filled in each tab, so a one-time-code step after the
 // password step offers that login's code first, and the later steps of a

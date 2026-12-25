@@ -386,13 +386,13 @@ const own = {
       await lockIfIdle()
       return fill(tabId, key, vault, id, opts)
     }),
-  // Only the item from the core's queue: the browser may ask the person before it fills (content.js `fillForm`).
-  fillItem: async (tabId, key, vault, id, picked) => {
+  // Only the item from the core's queue: the browser may ask the person before it fills (content.js `sure`).
+  fillItem: async (tabId, key, vault, id, picked, frame) => {
     const item = await serial(async () => {
       await lockIfIdle()
       return itemOf(key, vault, id)
     })
-    return fillForm(tabId, item, picked)
+    return fillForm(tabId, item, picked, frame)
   },
   // The password is typed into the popup, never into a page's frame.
   unlock: null,

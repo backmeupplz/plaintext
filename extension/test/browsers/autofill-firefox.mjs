@@ -7,6 +7,7 @@
 import { Builder, By, Key } from 'selenium-webdriver'
 import firefox from 'selenium-webdriver/firefox.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { providers } from './providers.mjs'
 import { codes } from './totp.mjs'
 
 const [xpi, server, secretKey, password, shots] = process.argv.slice(2)
@@ -21,6 +22,11 @@ if (!process.env.HEADFUL) opts.addArguments('-headless')
 opts.setPreference('extensions.webextensions.uuids', JSON.stringify({ 'plaintext@getplaintext.org': UUID }))
 opts.setPreference('ui.systemUsesDarkTheme', theme === 'dark' ? 1 : 0)
 opts.setPreference('layout.css.prefers-color-scheme.content-override', theme === 'dark' ? 0 : 1)
+// The payment providers' stand-ins (providers.mjs).
+opts.setPreference('network.proxy.type', 1)
+opts.setPreference('network.proxy.ssl', '127.0.0.1')
+opts.setPreference('network.proxy.ssl_port', await providers())
+opts.setAcceptInsecureCerts(true)
 opts.windowSize({ width: 1000, height: 800 })
 const d = await new Builder().forBrowser('firefox').setFirefoxOptions(opts).setFirefoxService(new firefox.ServiceBuilder().addArguments('--allow-system-access')).build()
 await d.installAddon(xpi, true)
@@ -235,6 +241,47 @@ for (const keys of [false, true]) {
   said = await pickCard(true, keys)
   const v = await cardForm()
   check(said && v.cardnumber === '4111111111111111' && v.exp_month === '7' && v.exp_year === '2029' && v.cvc === '123' && v.cardpin === '', `a yes fills the card, never its PIN, by the ${keys ? 'keyboard' : 'mouse'} (${JSON.stringify(v)})`)
+}
+
+// In payment providers' frames: a click offers the cards, the browser asks, and a yes fills that form's frames and the
+// page's own name on the card, nothing else of the card in the page.
+const inFrames = async () => {
+  const out = {}
+  for (const f of await d.findElements(By.css('iframe'))) {
+    const host = new URL(await f.getAttribute('src')).host
+    await d.switchTo().frame(f)
+    Object.assign((out[host] ??= {}), await cardForm())
+    await d.switchTo().defaultContent()
+  }
+  return out
+}
+for (const keys of [false, true]) {
+  await go(`${SITE}/pay-split`)
+  await fresh()
+  await d.switchTo().window(siteHandle)
+  await sleep(1000)
+  const at = await d.executeScript(`return document.querySelector('#number').getBoundingClientRect().toJSON()`)
+  // (WebDriver's pointer reaches another process's frame only from within it.)
+  await d.switchTo().frame(await d.findElement(By.css('#number')))
+  await d.findElement(By.css('input')).click()
+  await d.switchTo().defaultContent()
+  check(await picker(), "a click into a provider's frame offers the cards")
+  await sleep(500)
+  if (!keys) await shot('12-picker-frame')
+  if (keys) {
+    await d.switchTo().frame(await d.findElement(By.css('#number')))
+    await d.actions().sendKeys(Key.ARROW_DOWN).pause(500).sendKeys(Key.ENTER).perform()
+  } else await d.actions().move({ x: Math.round(at.left + 100), y: Math.round(at.top + 40 + 76), origin: 'viewport' }).click().perform()
+  const a = await d.wait(async () => d.switchTo().alert().then((a) => a, () => false), 5000).catch(() => null)
+  said = await a?.getText()
+  await a?.accept()
+  await d.switchTo().defaultContent()
+  await sleep(1500)
+  const mine = await cardForm()
+  const v = await inFrames()
+  const got = v['checkoutshopper-live.adyen.com']
+  check(/Demo Visa/.test(said) && got.number === '4111111111111111' && got.expiry === '07 / 29' && got.cvc === '123', `a yes fills the provider's frames, by the ${keys ? 'keyboard' : 'mouse'} (${JSON.stringify([said, got])})`)
+  check(mine.holder === 'Alice Example' && !mine.cvv && !mine.cardnumber && !v['js.stripe.com'].number && !v['ads.example'].number, `and only them and the page's name on the card (${JSON.stringify([mine, v])})`)
 }
 
 // Sign in with Google, on another site.

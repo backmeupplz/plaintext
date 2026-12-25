@@ -4,6 +4,20 @@
 globalThis.plaintextFields = (() => {
   const CARD = ['cc-name', 'cc-given-name', 'cc-family-name', 'cc-number', 'cc-csc', 'cc-exp', 'cc-exp-month', 'cc-exp-year', 'cc-type']
   const IDENTITY = ['name', 'given-name', 'additional-name', 'family-name', 'email', 'tel', 'organization', 'street-address', 'address-line1', 'address-line2', 'address-level2', 'address-level1', 'postal-code', 'country', 'country-name']
+  /** Where payment providers serve the card fields that shops frame: the only frames of another origin a card goes into.
+   *  Each serves only the provider's own pages, never a shop's. The manifest's content_scripts name them too
+   *  (test/auto.test.mjs checks they agree). */
+  const PAYS = [
+    'https://js.stripe.com',
+    'https://checkout.pci.shopifyinc.com', // Shopify, and before it:
+    'https://checkout.shopifycs.com',
+    ...['', '-us', '-au', '-apse', '-in', '-nea'].map((r) => `https://checkoutshopper-live${r}.adyen.com`),
+    'https://assets.braintreegateway.com',
+    'https://js.checkout.com',
+    'https://checkout-web-components.checkout.com',
+    'https://web.squarecdn.com', // Square
+    'https://js.mollie.com',
+  ]
   const KIND = Object.fromEntries([...CARD.map((t) => [t, 'card']), ...IDENTITY.map((t) => [t, 'identity'])])
   // autocomplete's words that only say which one (a section, shipping or billing, home or work) or the channel.
   const QUALIFIERS = /^(section-.*|shipping|billing|home|work|mobile|fax|pager|webauthn)$/
@@ -376,5 +390,5 @@ globalThis.plaintextFields = (() => {
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
   const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
 
-  return { classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  return { PAYS, classify, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

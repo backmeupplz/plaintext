@@ -1,5 +1,5 @@
-// Runs in web pages' top frames and in Apple's sign-in frame (FRAMED below), and in
-// a tab's other frames only when a fill finds no form in the top one (the
+// Runs in web pages' top frames, in Apple's sign-in frame (FRAMED below) and in payment
+// providers' card frames (PAYS), and in a tab's other frames only when a fill finds no form in the top one (the
 // background injects it then; there it only fills). It never sees a saved secret
 // until the person picks an item in
 // Plaintext's popup or account picker, presses the shortcut, or a sign-in goes
@@ -18,6 +18,11 @@
   /** Apple's sign-in, which App Store Connect and iCloud frame: a login page like a top one. The background answers it
    *  only in Apple's own pages (lib/tabs.js `loginPage`). */
   const FRAMED = !TOP && location.origin === 'https://idmsa.apple.com'
+  const FIELDS = globalThis.plaintextFields
+  /** A payment provider's frame, right in the page (not in another frame, whose own page nobody here can check): it
+   *  takes a card, and nothing else here is for it. The page around it draws the list and says whether the frame is
+   *  really seen (`cardFrames`), as this can't. */
+  const PAYS = !TOP && window.parent === window.top && FIELDS.PAYS.includes(location.origin)
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
   /** Plaintext's own element in the page (the top frame's), which `seen` doesn't count as covering a field: the
@@ -408,14 +413,14 @@
 
   // ---------- Cards, identities and addresses (lib/fields.js) ----------
 
-  const FIELDS = globalThis.plaintextFields
   /** Seen, not just laid out: no field that's transparent or nearly, hidden by style, tiny, in tiny or see-through
    *  text or text the colour of what's behind it, clipped away by what holds it, outside its own form's box, or
    *  mostly out of the window now or covered by something that takes clicks, which a page could use to collect more than the person
    *  sees going in. So a field further down the page fills only once it's scrolled into view. In a frame it must show
    *  within the frame's view, and the frame itself is held to the same, where the field is, in its parent and up to
    *  the top: these frames have the page's own origin, so their parents can be read, and a frame whose parent can't
-   *  be (one inside another site's frame) fills nothing, but for Apple's sign-in, whose parent is Apple's own page. */
+   *  be (one inside another site's frame) fills nothing, but for Apple's sign-in, whose parent is Apple's own page, and
+   *  a payment provider's, which the page's own content script checks from outside (`cardFrames`). */
   function seen(el) {
     let r = el.getBoundingClientRect()
     if (!inView(el, r)) return false
@@ -424,30 +429,36 @@
       try {
         frame = w.frameElement
       } catch {}
-      if (!frame) return FRAMED
-      // The frame's content box, where its page is drawn, which must be drawn at its own size: not scaled down by a
-      // transform or zoom, which would shrink its fields past what's measured inside it.
-      const f = frame.getBoundingClientRect()
-      const cs = frame.ownerDocument.defaultView.getComputedStyle(frame)
-      const px = (p) => parseFloat(cs[p]) || 0
-      const [cl, ct] = [f.left + px('borderLeftWidth') + px('paddingLeft'), f.top + px('borderTopWidth') + px('paddingTop')]
-      const [cr, cb] = [f.right - px('borderRightWidth') - px('paddingRight'), f.bottom - px('borderBottomWidth') - px('paddingBottom')]
-      if (Math.abs(cr - cl - w.innerWidth) > 2 || Math.abs(cb - ct - w.innerHeight) > 2) return false
-      // Nor flipped, rotated or skewed by it or what holds it, which keeps the box's size but draws the fields
-      // elsewhere in it than the checks below look.
-      for (let a = frame; a; a = drawnIn(a)) {
-        const st = frame.ownerDocument.defaultView.getComputedStyle(a)
-        const m = new DOMMatrix(st.transform === 'none' ? undefined : st.transform)
-        if (m.a <= 0 || m.d <= 0 || m.b !== 0 || m.c !== 0 || (st.rotate && st.rotate !== 'none') || /-/.test(st.scale ?? '')) return false
-      }
-      // The field's box as the parent lays it out, cut to that content box: at least 8px of it must show there, so a
-      // frame clipped, covered or cut short just where the field is (or a speck of a frame) doesn't pass.
-      const [left, top, right, bottom] = [Math.max(r.left + cl, cl), Math.max(r.top + ct, ct), Math.min(r.right + cl, cr), Math.min(r.bottom + ct, cb)]
-      if (right - left < 8 || bottom - top < 8) return false
-      r = { left, top, right, bottom, width: right - left, height: bottom - top }
-      if (!inView(frame, r)) return false
+      if (!frame) return FRAMED || PAYS
+      r = inFrame(frame, r, w.innerWidth, w.innerHeight)
+      if (!r) return false
     }
     return true
+  }
+  /** Where `r`, a box in the view (`width` by `height`) of the page in `frame`, shows in the page around it, or null when
+   *  the person can't see it there. */
+  function inFrame(frame, r, width, height) {
+    // The frame's content box, where its page is drawn, which must be drawn at its own size: not scaled down by a
+    // transform or zoom, which would shrink its fields past what's measured inside it.
+    const f = frame.getBoundingClientRect()
+    const cs = frame.ownerDocument.defaultView.getComputedStyle(frame)
+    const px = (p) => parseFloat(cs[p]) || 0
+    const [cl, ct] = [f.left + px('borderLeftWidth') + px('paddingLeft'), f.top + px('borderTopWidth') + px('paddingTop')]
+    const [cr, cb] = [f.right - px('borderRightWidth') - px('paddingRight'), f.bottom - px('borderBottomWidth') - px('paddingBottom')]
+    if (Math.abs(cr - cl - width) > 2 || Math.abs(cb - ct - height) > 2) return null
+    // Nor flipped, rotated or skewed by it or what holds it, which keeps the box's size but draws the fields
+    // elsewhere in it than the checks below look.
+    for (let a = frame; a; a = drawnIn(a)) {
+      const st = frame.ownerDocument.defaultView.getComputedStyle(a)
+      const m = new DOMMatrix(st.transform === 'none' ? undefined : st.transform)
+      if (m.a <= 0 || m.d <= 0 || m.b !== 0 || m.c !== 0 || (st.rotate && st.rotate !== 'none') || /-/.test(st.scale ?? '')) return null
+    }
+    // The field's box as the parent lays it out, cut to that content box: at least 8px of it must show there, so a
+    // frame clipped, covered or cut short just where the field is (or a speck of a frame) doesn't pass.
+    const [left, top, right, bottom] = [Math.max(r.left + cl, cl), Math.max(r.top + ct, ct), Math.min(r.right + cl, cr), Math.min(r.bottom + ct, cb)]
+    if (right - left < 8 || bottom - top < 8) return null
+    const box = { left, top, right, bottom, width: right - left, height: bottom - top }
+    return inView(frame, box) ? box : null
   }
   /** `seen` within the element's own document, for the box `r` (the element's, or a field's within a frame). */
   function inView(el, r) {
@@ -556,6 +567,7 @@
     // Each layer, top first, as the colours it may draw there: a gradient may draw any of its colours (and where it's
     // sized smaller than its box, none of them).
     const layers = []
+    let solid = false
     for (const a of below) {
       const cs = w.getComputedStyle(a)
       const image = cs.backgroundImage
@@ -569,8 +581,13 @@
         layers.push(/^auto( auto)?$/.test(cs.backgroundSize) ? each : [...each, [0, 0, 0, 0]])
       }
       if (c[3] > 0) layers.push([c])
-      if (c[3] >= 1) break
+      if (c[3] >= 1) {
+        solid = true
+        break
+      }
     }
+    // The page around a provider's frame shows through it, and what that draws can't be read from here.
+    if (PAYS && !solid) return null
     // The canvas is dark where the page asks for a dark colour scheme (by CSS or its <meta>) and the person prefers
     // dark, or the page has only a dark one.
     const css = w.getComputedStyle(d.documentElement).colorScheme
@@ -585,11 +602,11 @@
     return { tag: el.localName, type: el.localName === 'input' ? el.type : undefined, autocomplete: el.getAttribute('autocomplete') ?? '', name: el.name, id: el.id, label: label.trim().slice(0, 100), placeholder: el.placeholder ?? '', maxLength: el.maxLength }
   }
   /** What a card's or an identity's fill puts in a field, or null. In a password box, only a card's security code, in a
-   *  form that takes the card's number (a bank's "security code" may be its password). */
+   *  form that takes the card's number (a bank's "security code" may be its password) or a payment provider's frame. */
   function tokenOf(el) {
     const d = describe(el)
     if (d.type !== 'password') return FIELDS.classify(d)
-    const code = FIELDS.classify({ ...d, type: 'text' }) === 'cc-csc' && all('input', formOf(el) ?? document).some((i) => FIELDS.classify(describe(i)) === 'cc-number')
+    const code = FIELDS.classify({ ...d, type: 'text' }) === 'cc-csc' && (PAYS || all('input', formOf(el) ?? document).some((i) => FIELDS.classify(describe(i)) === 'cc-number'))
     return code ? 'cc-csc' : null
   }
   /** The page's fields for `kind` ('card' or 'identity'), each with its token: only those of the form the person is
@@ -618,17 +635,21 @@
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
-  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). `picked`: the
-   *  card's name, when it was picked in the page's own list (the top frame's). Where the browser can't tell that list
+  /** Whether the card `picked` (its name) in the page's own list may fill. Where the browser can't tell that list
    *  whether something is drawn over it (picker.js `seen`: Firefox, Safari), a page could have tricked the click, so
    *  the browser's own dialog asks first: a page can't cover it, read it or answer it. */
-  function fillForm({ kind, values, origin, picked }) {
+  const sure = (picked) => 'isVisible' in IntersectionObserverEntry.prototype || confirm(say('cardAsk', `Fill ${picked}?`, [picked]))
+
+  /** Fill a card's or an identity's fields. A card's go only into a secure page (https, or this computer). `picked`: the
+   *  card's name, when it was picked in the page's own list (the top frame's). `only`: in a payment provider's frame,
+   *  the fields the page around it says are seen. */
+  function fillForm({ kind, values, origin, picked, only }) {
     if (!at(origin)) return { result: 'moved' }
     if (kind === 'card' && !isSecureContext) return { result: 'insecure' }
-    if (picked && !('isVisible' in IntersectionObserverEntry.prototype) && !confirm(say('cardAsk', `Fill ${picked}?`, [picked]))) return { result: 'no' }
+    if (picked && !sure(picked)) return { result: 'no' }
     let n = 0
     for (const [el, token] of picked ? profileFields(kind, offer?.field) : profileFields(kind)) {
-      const text = FIELDS.value(token, values, describe(el))
+      const text = !only || only.includes(token) ? FIELDS.value(token, values, describe(el)) : ''
       if (!text) continue
       if (el.localName === 'select') {
         const i = FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text })))
@@ -642,10 +663,62 @@
     return { result: n ? 'filled' : 'no-form' }
   }
 
+  // A payment provider's frames in this page. Only the page sees where a frame is drawn, and only the frame sees its
+  // fields, so the frame posts a nonce of the background's to the page: the browser says which window and origin a
+  // message came from, whatever the page's own scripts do.
+  const posted = new Map()
+  if (TOP) addEventListener('message', (e) => FIELDS.PAYS.includes(e.origin) && typeof e.data?.plaintext === 'string' && posted.set(e.data.plaintext, e), true)
+  const boxOf = (el) => {
+    const { left, top, right, bottom } = el.getBoundingClientRect()
+    return { left, top, right, bottom }
+  }
+  /** Which of the providers' `frames` (lib/tabs.js `cardFrames`) take the card: those with fields the person can see,
+   *  of one provider and one form of the page. The form is the one `here` is in (the frame the card was picked in, by
+   *  its nonce) or the focused frame, else the only one with a card's number. Gives `take`, each with the fields that
+   *  are seen, and fills the `name` on the card where that form asks for it outside the frames: the page itself gets no
+   *  more of the card than that. `own` instead, when none of them shows or the page has a card form of its own: the card
+   *  goes there. */
+  async function cardFrames({ origin, frames, here, picked, name }) {
+    if (!at(origin)) return { result: 'moved' }
+    if (picked && !sure(picked)) return { result: 'no' }
+    for (let i = 0; i < 40 && !frames.every((f) => posted.has(f.nonce)); i++) await new Promise((r) => setTimeout(r, 25))
+    const iframes = all('iframe')
+    const shown = []
+    for (const f of frames) {
+      const from = posted.get(f.nonce)
+      const el = from?.origin === f.origin && iframes.find((i) => i.contentWindow === from.source)
+      const tokens = el ? f.fields.filter((x) => inFrame(el, x.box, f.width, f.height)).map((x) => x.token) : []
+      if (tokens.length) shown.push({ nonce: f.nonce, tokens, el, origin: f.origin, form: closestTo(el, 'form') })
+    }
+    posted.clear()
+    const beside = (a) => shown.filter((f) => f.form === a.form && f.origin === a.origin)
+    let a = shown.find((f) => (here ? f.nonce === here : f.el === focused()))
+    if (!a && !here) {
+      if (!shown.length || profileFields('card').some(([, t]) => t === 'cc-number')) return { result: 'own' }
+      const numbers = shown.filter((f) => f.tokens.includes('cc-number'))
+      if (numbers.length && numbers.every((f) => beside(numbers[0]).includes(f))) a = numbers[0]
+    }
+    if (!a) return { result: 'no-form' }
+    for (const el of all('input')) {
+      const token = name && formOf(el) === a.form && usable(el) && seen(el) ? tokenOf(el) : null
+      if (/^cc-(given-|family-)?name$/.test(token)) setAny(el, FIELDS.value(token, { name }))
+    }
+    return { take: beside(a).map(({ nonce, tokens }) => ({ nonce, tokens })) }
+  }
+
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return false
     if (msg.action === 'fill') reply(fill(msg))
     if (msg.action === 'fillForm') reply(fillForm(msg))
+    if (TOP && msg.action === 'cardFrames') {
+      cardFrames(msg).then(reply)
+      return true
+    }
+    if (PAYS && msg.action === 'cardFrame') {
+      const fields = profileFields('card').map(([el, token]) => ({ token, box: boxOf(el) }))
+      if (msg.nonce && fields.length) window.parent.postMessage({ plaintext: msg.nonce }, msg.page)
+      reply({ fields, width: innerWidth, height: innerHeight })
+    }
     // Which kinds of item this page has fields for, so the popup offers to fill them.
     // A card's number, or two fields of an identity's (a login's email field alone isn't an address form).
     if (msg.action === 'formKinds') {
@@ -668,14 +741,16 @@
     return false
   })
 
-  // The rest is the top frame's, and Apple's sign-in's: other frames only fill.
-  if (!TOP && !FRAMED) return
+  // The rest is the top frame's, and Apple's sign-in's, and for its card fields a payment provider's: other frames only
+  // fill.
+  if (!TOP && !FRAMED && !PAYS) return
 
   // ---------- Noticing a submitted login ----------
 
   const SUBMITS = /log\s?in|sign\s?(in|up|on)|continue|next|submit|register|create|join|save/i
   let lastSent = ''
   function submitted(scope) {
+    if (PAYS) return
     const filled = passwords(scope ?? document).filter((p) => p.value)
     if (!filled.length) return
     // Sign-up and change forms: the new password (the marked one, or the last).
@@ -820,7 +895,7 @@
 
   // Lets the background show a waiting save on the toolbar button again after
   // the sign-in navigated (browsers clear the badge then).
-  ask({ action: 'loaded' })
+  if (!PAYS) ask({ action: 'loaded' })
 
   // ---------- Login steps: signing in by itself, and the account picker (lib/auto.js) ----------
   //
@@ -896,12 +971,13 @@
     ;(a?.closest('[role=link], [role=button], a, button') ?? a)?.click()
   }
 
-  let offer = null // { nonce, field, card }: the picker the background offered for the step on screen, or a card field
+  let offer = null // { nonce, field, card, inner }: the picker the background offered for the step on screen, or a card field (`inner`: its box in the payment provider's frame `field`)
   let reported = null // the field of the step last reported
   let pick = null // { box, frame, field }: the picker showing
   let closed = false // closed with Escape: focusing the field doesn't bring it back until the next click
 
   async function report() {
+    if (PAYS) return
     pending = 0
     placePicker()
     watchComponents()
@@ -946,7 +1022,7 @@
     timer = setTimeout(report, Date.now() - pending > 1500 ? 0 : 400)
   })
   const WATCHED = { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'type', 'disabled'] }
-  watcher.observe(document.documentElement, WATCHED)
+  if (!PAYS) watcher.observe(document.documentElement, WATCHED)
   // Changes in a component's shadow root, and the focus moving inside one, don't reach the document.
   const watching = new WeakSet()
   let stopped = false
@@ -992,7 +1068,7 @@
     try {
       box.showPopover()
     } catch {}
-    pick = { box, frame, field: at, corner: Boolean(offer.corner) }
+    pick = { box, frame, field: at, corner: Boolean(offer.corner), inner: offer.inner }
     placePicker()
   }
   ownUiBox = () => pick?.box.getBoundingClientRect() ?? null
@@ -1000,17 +1076,27 @@
     pick?.box.remove()
     pick = null
   }
+  /** The page closing it, which the payment provider's frame it's for, if any, can't see. */
+  function dropPicker() {
+    if (pick?.inner) ask({ action: 'cardLeft', op: 'closed' })
+    hidePicker()
+  }
   /** The frame's card is inset in it (12px from the top, 14px from the left, 20px from the bottom: room for its
    *  shadow, picker.css), so the card lines up with the field's left edge, 4px from it. */
   function placePicker() {
     if (!pick) return
-    if (!pick.field.isConnected || !usable(pick.field)) return hidePicker()
+    if (!pick.field.isConnected || !usable(pick.field)) return dropPicker()
     if (pick.corner) {
       pick.box.style.top = '4px'
       pick.box.style.left = `${Math.max(0, innerWidth - pick.box.offsetWidth - 2)}px`
       return
     }
-    const r = pick.field.getBoundingClientRect()
+    let r = pick.field.getBoundingClientRect()
+    if (pick.inner) {
+      // The field's place in its frame, no lower than the frame shows.
+      const [x, y] = [r.left + pick.field.clientLeft, r.top + pick.field.clientTop]
+      r = { left: x + pick.inner.left, top: y + pick.inner.top, bottom: Math.min(y + pick.inner.bottom, r.bottom) }
+    }
     const h = pick.box.offsetHeight
     const below = r.bottom + h - 8 <= innerHeight || r.top < h
     pick.box.style.top = `${below ? r.bottom - 8 : r.top - h + 16}px`
@@ -1049,7 +1135,7 @@
     'pointerdown',
     (e) => {
       if (e.isTrusted) closed = false
-      if (pick && target(e) !== pick.field && e.target !== host) hidePicker()
+      if (pick && target(e) !== pick.field && e.target !== host) dropPicker()
     },
     true,
   )
@@ -1063,6 +1149,19 @@
       reply({ kind: s?.kind ?? null, emails: shownEmails(), typed: s?.typed ?? '' })
     }
     if (msg.action !== 'picker') return false
+    if (PAYS) {
+      if (msg.op === 'back') closed = true
+      if (/^(hide|quiet|back|closed)$/.test(msg.op)) listing = null
+      return false
+    }
+    // A card field in a payment provider's frame, the one the person is in: the list over this page, under that field.
+    if (msg.op === 'frame' && focused()?.localName === 'iframe') {
+      hidePicker()
+      offer = { nonce: msg.nonce, field: focused(), card: true, inner: msg.box }
+      showPicker(offer.field)
+    }
+    // The focus left that frame: into the list, or elsewhere.
+    if (msg.op === 'away' && offer?.inner && pick && ![pick.field, host].includes(focused())) dropPicker()
     if (msg.op === 'size' && pick) {
       pick.box.style.height = `${msg.h}px`
       placePicker()
@@ -1093,19 +1192,24 @@
 
   // ---------- Cards in the page's own card fields ----------
 
-  /** A box for part of a card, in a secure page, in a form with a card's number in view: what a fill would fill. */
+  /** A box for part of a card, in a secure page, in a form with a card's number in view: what a fill would fill. In a
+   *  payment provider's frame, which may hold one box, the number may be in the next one. */
   function cardField(t) {
-    if (!TOP || !isSecureContext || !(t instanceof HTMLInputElement) || !usable(t) || FIELDS.KIND[tokenOf(t)] !== 'card') return false
+    if (!(TOP || PAYS) || !isSecureContext || !(t instanceof HTMLInputElement) || !usable(t) || FIELDS.KIND[tokenOf(t)] !== 'card') return false
     const form = profileFields('card', t)
-    return form.some(([el]) => el === t) && form.some(([, token]) => token === 'cc-number')
+    return form.some(([el]) => el === t) && (PAYS || form.some(([, token]) => token === 'cc-number'))
   }
+  // In a payment provider's frame, the field whose list the page around it shows, and whether the arrows are in the list.
+  let listing = null
+  let keys = false
   /** The person went into an empty card field: the list of their cards under it. Only by their own click or Tab there,
    *  never as the page loads or moves the focus: a card belongs to no site, so any page could have the list open and
    *  tell from its height whether cards are saved. */
   async function offerCards(e) {
     const t = target(e)
-    if (!e.isTrusted || closed || t.value || pick?.field === t || !cardField(t)) return
-    if (!offer?.card) {
+    if (!e.isTrusted || closed || t.value || (PAYS ? listing : pick?.field) === t || !cardField(t)) return
+    if (PAYS) return listIn(t, 'cardStep')
+    if (!offer?.card || offer.inner) {
       const r = await ask({ action: 'cardStep' })
       // Meanwhile the person typed, or went on.
       if (!r?.nonce || t.value || focused() !== t) return
@@ -1113,6 +1217,48 @@
     }
     offer.field = t
     showPicker(t)
+  }
+  /** Have the page around this frame show the list under `t`. False when there's none to show. */
+  async function listIn(t, action) {
+    listing = t
+    keys = false
+    const r = await ask({ action, box: boxOf(t) })
+    if (!r?.shown && listing === t) listing = null
+    return Boolean(r?.shown)
+  }
+  if (PAYS) {
+    const left = (op) => {
+      if (op === 'hide') listing = null
+      ask({ action: 'cardLeft', op })
+    }
+    // As in the page's own fields: the arrows go to the list, Escape and typing close it, and so does leaving the field.
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (!listing || !e.isTrusted || target(e) !== listing) return
+        if (e.key === 'Escape') {
+          closed = true
+          left('hide')
+        } else if (e.key === 'ArrowDown' || (keys && /^(ArrowUp|Enter)$/.test(e.key))) {
+          keys = true
+          e.preventDefault()
+          e.stopPropagation()
+          ask({ action: 'pickerKey', key: e.key })
+        }
+      },
+      true,
+    )
+    document.addEventListener('input', (e) => e.isTrusted && listing && target(e) === listing && left('hide'), true)
+    document.addEventListener(
+      'focusout',
+      () =>
+        setTimeout(() => {
+          if (!listing) return
+          if (!document.hasFocus()) left('away')
+          else if (focused() !== listing) left('hide')
+        }, 150),
+      true,
+    )
   }
   document.addEventListener('click', offerCards, true)
   document.addEventListener('keyup', (e) => e.key === 'Tab' && offerCards(e), true)
@@ -1159,8 +1305,9 @@
     const at = field
     closed = false
     const forCard = card
+    if (PAYS) return (await listIn(at, 'pickerOpen')) || ask({ action: 'openPopup' })
     // The picker, even where it was closed with Not now; it's the extension's own frame, which the page can't read.
-    if (offer && Boolean(offer.card) === forCard) {
+    if (offer && !offer.inner && Boolean(offer.card) === forCard) {
       // From the mark: under the field, wherever it was offered.
       offer.corner = false
       offer.field = at
@@ -1198,8 +1345,8 @@
   }
   function markIn(t) {
     if (!(t instanceof HTMLInputElement) || !usable(t)) return
-    const inForm = passwords(formOf(t) ?? document)
-    const isLogin = t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
+    const inForm = PAYS ? [] : passwords(formOf(t) ?? document)
+    const isLogin = PAYS ? false : t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
     const isCard = cardField(t)
     if (!(isLogin || isCard) || t.getBoundingClientRect().width < 80) return
     field = t
@@ -1218,7 +1365,7 @@
     setTimeout(() => {
       if (focused() !== field) hideMark()
       // The list of cards goes with its field, unless the focus went into it.
-      if (offer?.card && pick && ![pick.field, host].includes(focused())) hidePicker()
+      if (offer?.card && pick && ![pick.field, host].includes(focused())) dropPicker()
     }, 150)
   }
   document.addEventListener('focusin', onFocusIn, true)

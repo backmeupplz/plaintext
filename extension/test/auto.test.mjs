@@ -1,6 +1,7 @@
 // lib/auto.js's choice of the login that signs in by itself, and tabs.js's per-site key, under Node.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 // lib/auto.js's own storage and tabs: tab 2 is in a private window.
 const stored = {}
@@ -9,7 +10,7 @@ globalThis.chrome = {
   tabs: { get: async (id) => ({ id, incognito: id === 2 }) },
 }
 const { choose, defaults, lastUsed, onCard, setUsed } = await import('../lib/auto.js')
-const { loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
+const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
 const alice = row('1', 'alice@gmail.com')
@@ -39,6 +40,24 @@ test("a content script speaks for its tab's page from the top frame or Apple's s
   assert.equal(from(top, 7, apple, 'null'), null, 'sandboxed')
   assert.equal(from(top, 0, top, 'null'), null, 'sandboxed')
   assert.equal(loginPage({ url: top, frameId: 0 }), null, 'no tab')
+})
+
+test("a card's field may be in a payment provider's own frame, in a secure page, and in no other site's", () => {
+  const shop = 'https://shop.example/checkout'
+  const stripe = 'https://js.stripe.com/v3/elements-inner-card.html#x'
+  const from = (tab, frameId, url, origin = new URL(url).origin) => cardPage({ tab: { id: 1, url: tab }, frameId, url, origin })
+  for (const url of [stripe, 'https://checkout.pci.shopifyinc.com/build/1/number-ltr.html', 'https://checkoutshopper-live-us.adyen.com/x']) assert.equal(from(shop, 7, url), shop, url)
+  assert.equal(from('http://localhost:8090/pay', 7, stripe), 'http://localhost:8090/pay')
+  assert.equal(from('http://shop.example/checkout', 7, stripe), null, 'a page anyone on the way can change')
+  assert.equal(from(shop, 0, stripe), null, 'not a frame')
+  assert.equal(from(shop, 7, stripe, 'null'), null, 'sandboxed')
+  for (const url of ['http://js.stripe.com/', 'https://js.stripe.com:8443/', 'https://x.js.stripe.com/', 'https://js.stripe.com.evil.example/', 'https://js.stripe.com@evil.example/', 'https://checkoutshopper-live-evil.adyen.com/', 'https://ads.example/', shop]) assert.equal(from(shop, 7, url), null, url)
+  assert.equal(from(undefined, 7, stripe), null)
+})
+
+test('the content script is in just those frames from the start', () => {
+  const [, framed] = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).content_scripts
+  assert.deepEqual(framed.matches, ['https://idmsa.apple.com', ...plaintextFields.PAYS].map((o) => `${o}/*`))
 })
 
 test('the page names the account (the email Google shows on its password and code steps)', () => {

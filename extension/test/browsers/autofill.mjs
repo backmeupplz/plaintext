@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { providers } from './providers.mjs'
 import { codes } from './totp.mjs'
 
 const [name, dist, server, secretKey, password, shots] = process.argv.slice(2)
@@ -48,7 +49,7 @@ const browser = await puppeteer.launch({
   pipe: !FIREFOX,
   userDataDir: FIREFOX ? undefined : profile,
   env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many },
-  args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--force-dark-mode=${theme === 'dark'}`],
+  args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--proxy-server=https=127.0.0.1:${await providers()}`, '--ignore-certificate-errors', `--force-dark-mode=${theme === 'dark'}`],
   extraPrefsFirefox: {
     'extensions.webextensions.uuids': JSON.stringify({ 'plaintext@getplaintext.org': 'b7d3f0a2-1c4e-4f5a-9b8c-0d1e2f3a4b5c' }),
     'ui.systemUsesDarkTheme': theme === 'dark' ? 1 : 0,
@@ -559,6 +560,117 @@ await prefs({ auto: true, picker: true })
   await open('/login')
   f = await picker()
   check(f && (await titles(f)).includes('Demo shop'), "and the site's logins still show")
+
+  // In payment providers' frames: the list under the field, over the page, and one pick fills the frames of that provider
+  // in that form, and the page's own name on the card, but nothing more of the card in the page.
+  await forget()
+  const framed = async () => Promise.all(site.frames().slice(1).map(async (x) => [new URL(x.url()).host, await x.evaluate(() => Object.fromEntries([...document.querySelectorAll('input')].map((e) => [e.name, e.value]))).catch(() => ({}))]))
+  const inFrames = async (host) => Object.assign({}, ...(await framed()).filter(([h]) => h === host).map(([, v]) => v))
+  /** Click into the box at `y` of the frame #number. */
+  const clickFrame = async (y = 20) => {
+    const r = await site.$eval('#number', (e) => e.getBoundingClientRect().toJSON())
+    await site.mouse.click(r.left + 100, r.top + y)
+    return r
+  }
+  const ADYEN = 'checkoutshopper-live.adyen.com'
+  await open('/pay-split')
+  await sleep(1000)
+  check(!(await picker(1000)), "a provider's frame: nothing opens by itself")
+  let at = await clickFrame()
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', `a click into a provider's frame lists the cards (${f && (await titles(f))})`)
+  await sleep(300)
+  const listFrame = (n) => n.nodeName === 'IFRAME' && /^Plaintext/.test(attr(n, 'title'))
+  const over = await ownBox(listFrame)
+  check(over && Math.abs(over.y + 8 - (at.top + 40)) < 3 && Math.abs(over.x + 14 - at.left) < 3, `under its field (${JSON.stringify([over, at])})`)
+  await site.screenshot({ path: `${shots}/12-picker-frame-${theme}.png` })
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  v = await inFrames(ADYEN)
+  let mine = await values()
+  check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123', `a pick fills the provider's frames (${JSON.stringify(v)})`)
+  check(mine.holder === 'Alice Example' && !mine.cvv && !mine.cardnumber, `and in the page only the name on the card (${JSON.stringify(mine)})`)
+  check(!(await inFrames('js.stripe.com')).number && !(await inFrames('ads.example')).number, "not another form's frame, nor one of no provider's")
+  check(!(await picker(500)), 'and the list closes')
+
+  // The keyboard, typing, Escape, and leaving, as in the page's own fields.
+  for (const way of ['keys', 'typing', 'Escape', 'elsewhere']) {
+    await open('/pay-split')
+    await sleep(1000)
+    await clickFrame()
+    f = await picker()
+    if (way === 'keys') {
+      await site.keyboard.press('ArrowDown')
+      await sleep(400)
+      await site.keyboard.press('Enter')
+      await sleep(1500)
+      check(f && (await inFrames(ADYEN)).number === '4111111111111111', "a provider's frame: down and Enter pick")
+    } else {
+      if (way === 'typing') await site.keyboard.type('4')
+      if (way === 'Escape') await site.keyboard.press('Escape')
+      if (way === 'elsewhere') await site.click('h1')
+      await sleep(500)
+      check(f && !(await picker(500)), `a provider's frame: ${way} closes the list`)
+      if (way !== 'elsewhere') continue
+      await clickFrame()
+      check(await picker(), 'and a click back into it opens it again')
+    }
+  }
+
+  // The whole card in one frame, its page showing through behind white text: the list under the field in it.
+  await open('/pay-one')
+  await sleep(1000)
+  at = await clickFrame(60)
+  f = await picker()
+  await sleep(300)
+  const inner = await ownBox(listFrame)
+  check(inner && Math.abs(inner.y + 8 - (at.top + 80)) < 3, `one frame with the whole card: under the field (${JSON.stringify([inner, at])})`)
+  await clickFrame(20)
+  await sleep(700)
+  const moved = await ownBox(listFrame)
+  check(moved && Math.abs(moved.y + 8 - (at.top + 40)) < 3, 'and it goes along to the next field')
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  v = await inFrames('js.stripe.com')
+  check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123', `and fills (${JSON.stringify(v)})`)
+
+  // From the mark.
+  await open('/pay-one')
+  await sleep(1000)
+  at = await clickFrame(20)
+  await picker()
+  await site.keyboard.press('Escape')
+  await sleep(500)
+  await site.mouse.click(at.left + 360 - 17, at.top + 20)
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', 'the mark in the frame opens the list')
+
+  // Frames that don't show get nothing.
+  await open('/pay-tricks')
+  await sleep(1000)
+  await clickFrame()
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  v = await inFrames(ADYEN)
+  const nested = (await Promise.all(site.frames().filter((x) => x.parentFrame()?.url().endsWith('/pay-inner')).map((x) => x.$eval('input', (e) => e.value)))).join()
+  const numbers = (await framed()).filter(([h]) => h === ADYEN).map(([, x]) => x.number).filter(Boolean)
+  check(numbers.length === 1 && !v.cvc && !v.expiry && !v.name && nested === '', `faded, covered, clipped and nested frames get nothing (${JSON.stringify(await framed())})`)
+
+  // From the popup, with nothing picked in the page.
+  const fromPopup = async (path) => {
+    await open(path)
+    await sleep(1000)
+    const tabId = await ext(async (p) => (await chrome.tabs.query({ url: ['http://localhost/*'] })).find((t) => t.url.endsWith(p)).id, path)
+    const list = await ask({ action: 'list', tabId, query: '' })
+    const r = (list.ok?.rows ?? []).find((x) => x.kind === 'card')
+    return [await ask({ action: 'formKinds', tabId }), r && (await ask({ action: 'fillForm', tabId, key: r.account, vault: r.vault, id: r.id }))]
+  }
+  let [kinds, got2] = await fromPopup('/pay-one')
+  check(JSON.stringify(kinds).includes('card') && (await inFrames('js.stripe.com')).number === '4111111111111111', `the popup's Fill reaches the frame (${JSON.stringify([kinds, got2])})`)
+  ;[kinds, got2] = await fromPopup('/pay-split')
+  check((await framed()).every(([, x]) => !x.number) && !(await values()).cvv && got2?.error?.name === 'no_form', `and with two providers' forms, neither until the person is in one (${JSON.stringify(got2)})`)
 
   await forget()
   await prefs({ auto: true, picker: false })
