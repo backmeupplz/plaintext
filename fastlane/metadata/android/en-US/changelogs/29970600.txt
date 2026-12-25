@@ -1,0 +1,2 @@
+A payment card's address is now in separate fields: street, apartment, city, state, postal code and country. An address you saved in one field is split when you edit the card.
+Autofill matches country and state menus by name or code.

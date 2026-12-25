@@ -138,7 +138,18 @@ pub fn read(text: &str) -> Address {
                 _ => (town(p[i]), true),
             };
             if let Some((city, state, postal)) = found.filter(|_| short) {
-                let country = rest.first().copied().unwrap_or_default().to_string();
+                // "D-10115 Berlin" says its country before the postcode.
+                let letters = p[i].split_once('-').filter(|(_, after)| n == 1 && after.starts_with(&postal)).map_or("", |(l, _)| match l {
+                    "A" => "Austria",
+                    "B" => "Belgium",
+                    "D" => "Germany",
+                    "E" => "Spain",
+                    "F" => "France",
+                    "I" => "Italy",
+                    "L" => "Luxembourg",
+                    l => l,
+                });
+                let country = rest.first().copied().unwrap_or(letters).to_string();
                 return Address { street: p[0].into(), line2: p[1..i].join(", "), city, state, postal, country, ..Default::default() };
             }
         }
@@ -168,8 +179,9 @@ pub fn split(kind: &str, sections: &mut Vec<Section>) {
         };
         let f = sections[s].fields.remove(i);
         let emptied = sections[s].fields.is_empty();
+        let here = &sections[s].title;
         let title = if !f.label.is_empty() && !f.label.eq_ignore_ascii_case("address") {
-            f.label
+            if emptied && !here.is_empty() && !here.eq_ignore_ascii_case(&f.label) { format!("{here}: {}", f.label) } else { f.label }
         } else if emptied && !sections[s].title.is_empty() {
             sections[s].title.clone()
         } else if sections.iter().any(|x| x.title == SECTION) {
@@ -294,6 +306,10 @@ mod tests {
             ("55 Water St, Vancouver, BC, V6B1A1", ["55 Water St", "", "Vancouver", "BC", "V6B1A1", ""]),
             ("10 Downing St\nLondon\nSW1A 2AA", ["10 Downing St", "", "London", "", "SW1A 2AA", ""]),
             ("10 Downing St, London SW1A 2AA, UK", ["10 Downing St", "", "London", "", "SW1A 2AA", "UK"]),
+            // Letters before the postcode are the country's.
+            ("1 Hauptstr\nD-10115 Berlin", ["1 Hauptstr", "", "Berlin", "", "10115", "Germany"]),
+            ("1 Ring, CH-3000 Bern", ["1 Ring", "", "Bern", "", "3000", "CH"]),
+            ("1 Hauptstr\nD-10115 Berlin\nDeutschland", ["1 Hauptstr", "", "Berlin", "", "10115", "Deutschland"]),
             // No town to tell: all of it stays, in the street.
             ("Unit 5\n1200 Market Street\nUSA", ["Unit 5, 1200 Market Street, USA", "", "", "", "", ""]),
             ("1 Main St", ["1 Main St", "", "", "", "", ""]),
@@ -330,6 +346,9 @@ mod tests {
         let mut lone = vec![Section { title: "Home".into(), fields: vec![field("Address", "address", "x")] }];
         split("card", &mut lone);
         assert_eq!((titles(&lone), lone[0].fields.len()), (vec!["Home".to_string()], 6));
+        let mut lone = vec![Section { title: "Home".into(), fields: vec![field("Shipping address", "address", "x")] }];
+        split("card", &mut lone);
+        assert_eq!(titles(&lone), ["Home: Shipping address"]);
         // The street of an address that has its other fields, and other kinds' addresses, stay.
         for (kind, f) in [("card", vec![field("Address", "address", "1 Main St"), field("City", "text", "Springfield")]), ("identity", vec![field("Address", "address", "1 Main St")])] {
             let mut s = old(f);

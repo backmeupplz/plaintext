@@ -392,7 +392,7 @@ A card's network comes from its number, in the shared Rust (`core::card`), so ev
 - **Agents.** The network is no secret, as a Type somebody typed isn't, so an agent that may use a card's secrets sees it in `get_item`. One with names only sees no field's value, and not this either.
 - **Address.** A card's billing address is in separate fields, as checkout forms ask for it: Street address, Apartment, City, State, Postal code and Country, in a section of their own (`core::address`). An Identity's is one field on several lines.
   - *Add field*, *Address* on a card adds those fields, not one. A second address is a section too, by the name it's given.
-  - An address in one field, as cards had it before, is split when the card opens in an editor and saved that way with it. The town, state and postcode are read off the common ways to write them. Where they can't be told, all of it goes into Street address, so nothing is lost.
+  - An address in one field, as cards had it before, is split when the card opens in an editor and saved that way with it. The town, state and postcode are read off the common ways to write them; letters before a postcode (D-10115) become the country. Where they can't be told, all of it goes into Street address, so nothing is lost.
   - `plaintext add` and `edit --field "Address=…"` split it the same way, and a 1Password import keeps the fields the export has.
 - **Filling the address.** Wherever a card fills, the form around it gets the holder's name and that address too:
   - Only fields for a name (full, first, last) or an address, never an email, a phone or a company, and none that says it's for shipping or delivery, which may be somebody else's.
