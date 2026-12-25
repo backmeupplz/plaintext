@@ -2,7 +2,7 @@
 bundle![
     "BRANDS.md",
     "SHA256SUMS",
-    "app.9d757a779a83cc87.js",
+    "app.3b1110f751ba1ebe.js",
     "core.be2126dee7927ece.js",
     "favicon.svg",
     "index.html",
@@ -36,5 +36,5 @@ bundle![
     "lib/ui.a186fbbcbb377d85.js",
     "pkg/plaintext_wasm.e008dac41d3afd58.js",
     "pkg/plaintext_wasm_bg.3ee4ab94c62dddfb.wasm",
-    "style.8bb21704759edad7.css",
+    "style.9da5a86de4766cc1.css",
 ]

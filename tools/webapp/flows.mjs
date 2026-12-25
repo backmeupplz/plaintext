@@ -2021,6 +2021,18 @@ try {
   await al.locator('form.editor').getByLabel('Notes', { exact: true }).fill('# The gate\nUse **both** hands, _then_ the `4711#*` code.\n- up\n- [manual](https://evil.example/m)\n\nOld: a*b*c __x__\n<img src=x onerror=alert(1)> [x](javascript:alert(1)) ![i](https://evil.example/i.png)')
   await al.getByRole('button', { name: 'Save' }).click()
   await al.locator('.item h2', { hasText: 'Garage' }).waitFor()
+  // The vault's bar and the header keep inside the list, 300px here, with room to read the name and type a search.
+  const was = al.viewportSize()
+  for (const width of [780, 1180]) {
+    await al.setViewportSize({ width, height: 820 })
+    const fit = await al.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect()
+      const buttons = [...document.querySelectorAll('.vault-bar button')].map((b) => b.getBoundingClientRect())
+      return { n: buttons.length, inside: buttons.every((r) => r.left >= box('.vault-bar .title').right && r.right <= box('.pane').right), title: box('.vault-bar .title').width, search: box('.search input').width }
+    })
+    check(fit.n === 3 && fit.inside && fit.title > 100 && fit.search > 80, `at ${width}px, the vault’s bar and the search fit the list ${JSON.stringify(fit)}`)
+  }
+  await al.setViewportSize(was)
   // Notes: Markdown shows as such, and nothing else in them does anything (DESIGN "Notes").
   const notesOf = (p) =>
     p.locator('.notes').evaluate((n) => ({

@@ -99,7 +99,7 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .group-label { font-size: 12px; color: var(--muted); margin: 0 10px 4px; overflow-wrap: anywhere; }
 .side-foot { margin-top: auto; padding-top: 14px; }
 .group.gap { margin-top: 22px; }
-.pane { position: relative; display: flex; flex-direction: column; min-width: 0; border-inline-end: 1px solid var(--line); }
+.pane { container: pane / inline-size; position: relative; display: flex; flex-direction: column; min-width: 0; border-inline-end: 1px solid var(--line); }
 /* The list's edge, which drags. */
 .list-edge { position: absolute; inset-block: 0; inset-inline-end: -4px; width: 8px; cursor: col-resize; z-index: 2; touch-action: none; }
 .list-edge:hover, .list-edge:focus-visible, .shell.resizing .list-edge { background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat; outline: none; }
@@ -445,6 +445,12 @@ dialog.sheet .segmented { margin-bottom: 14px; }
   .shell.side-open .scrim { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / 0.35); z-index: 4; }
   .only-narrow { display: inline-flex; }
   .item-head .only-narrow { display: none; }
+  /* The menu button leaves a narrow list's search no room, so the search takes a line of its own. */
+  @container pane (max-width: 349px) {
+    header.bar { flex-wrap: wrap; }
+    header.bar .search { order: 1; flex-basis: 100%; }
+    header.bar .only-narrow { margin-inline-end: auto; }
+  }
   /* Settings covers the list (and its menu button) here too, so it keeps its Back. */
   .shell.wide-detail .item-head .only-narrow { display: inline-flex; }
 }

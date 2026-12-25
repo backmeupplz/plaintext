@@ -3279,10 +3279,11 @@ function renderVaultBar() {
   const shareable = v.role === 'owner' && !v.account
   fill(
     vaultBar,
-    el('span', { class: 'row-text' }, el('span', { class: 'title' }, vaultName(v)), el('span', { class: 'sub' }, `${ROLES[v.role] ?? t('No access')} · ${members(v.members)}`)),
-    shareable && el('button', { type: 'button', onclick: () => shareSheet(ui.key, v.id) }, icon('user-plus'), t('Share')),
-    el('button', { type: 'button', onclick: () => vaultSheet(ui.key, v.id) }, icon('users'), t('Members')),
-    v.writable && el('button', { type: 'button', title: t('Import into {name}…', { name: vaultName(v) }), 'aria-label': t('Import into {name}…', { name: vaultName(v) }), onclick: importSheet }, icon('folder-input'), t('Import')),
+    el('span', { class: 'row-text' }, el('span', { class: 'title', title: vaultName(v) }, vaultName(v)), el('span', { class: 'sub' }, `${ROLES[v.role] ?? t('No access')} · ${members(v.members)}`)),
+    // Icons alone, as the tag's: with their names, three don't fit a 300px list in any language.
+    shareable && iconButton('user-plus', t('Share'), () => shareSheet(ui.key, v.id)),
+    iconButton('users', t('Members'), () => vaultSheet(ui.key, v.id)),
+    v.writable && iconButton('folder-input', t('Import into {name}…', { name: vaultName(v) }), () => importSheet()),
   )
 }
 
