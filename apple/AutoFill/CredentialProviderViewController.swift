@@ -417,7 +417,8 @@ final class AutoFillModel: ObservableObject {
         let wanted = (s.kind == "card" ? card : identity) + address
         // The whole address in one line: a box for the street takes it all, and the parts follow on their own.
         let asked = wanted.map { ProfileField(token: $0.0, tag: $0.0 == "street-address" ? "textarea" : "input", inputType: "", placeholder: "", maxLength: 0, options: []) }
-        guard let fills = try? core.fillProfile(account: s.accountId, vault: s.vaultId, id: s.id, fields: asked) else { return [] }
+        // One at a time: beside the city's, the street's box would take only the street.
+        guard let fills = try? asked.flatMap({ try core.fillProfile(account: s.accountId, vault: s.vaultId, id: s.id, fields: [$0]) }) else { return [] }
         return zip(wanted, fills).compactMap { w, f in
             let text = f.text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: ", ")
             guard !text.isEmpty else { return nil }

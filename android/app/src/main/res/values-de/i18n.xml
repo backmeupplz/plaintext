@@ -85,6 +85,7 @@
     <string name="t_ac52d38c0507">Wer PIN, Muster oder Passwort dieses Handys kennt, kann dann deine Tresore öffnen.</string>
     <string name="t_00be99d2cc90">Alle mit diesem Link können diesen Eintrag sehen, bis er abläuft.</string>
     <string name="t_ac6f56a4ad5a">Alle mit diesem Link können diesen Eintrag sehen, bis er abläuft. Der Schlüssel steckt im Link selbst, deshalb kann der Server den Eintrag nicht lesen.</string>
+    <string name="t_d83b43319d99">Wohnung</string>
     <string name="t_97a628ce7f6e">Stattdessen auf der Seite meines Servers freigeben</string>
     <string name="t_2621c6fd51a5">Archiv</string>
     <string name="t_eddc813f35b1">Archiviert</string>
@@ -103,6 +104,7 @@
     <string name="t_6d391e1333d9">Bankkonto</string>
     <string name="t_fc040e0aa92c">Bankkonten</string>
     <string name="t_6d83c93a905b">Name der Bank</string>
+    <string name="t_7f3f6883d877">Rechnungsadresse</string>
     <string name="t_8e2f412438af">Geburtsdatum</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Kompromittiert</string>
@@ -141,6 +143,7 @@
     <string name="t_186e563ae46d">Wähle einen Eintrag aus, um ihn hier zu sehen.</string>
     <string name="t_3fd5588a2f04">Datei auswählen…</string>
     <string name="t_c34c3c2bc3e5">Tresor auswählen</string>
+    <string name="t_4271627f4f0b">Stadt</string>
     <string name="t_719ea396ad92">Löschen</string>
     <string name="t_60af929f471f">Aktivität löschen</string>
     <string name="t_5ac07ba73598">Kopierte Geheimnisse löschen</string>
@@ -722,6 +725,7 @@
     <string name="t_ae2f98a099fe">Tarif</string>
     <string name="t_a59e151e43c3">Flugzeug</string>
     <string name="t_fe035157cda2">Port</string>
+    <string name="t_d7432cda8e62">Postleitzahl</string>
     <string name="t_5b221e9c2a45">Drucken</string>
     <string name="t_c8f7f40f9c43">Notfall-Kit drucken</string>
     <string name="t_7b1acb5bb38d">Privater Schlüssel</string>
@@ -923,6 +927,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Zwei-Faktor-Anmeldung für {title} wird nicht mehr vorgeschlagen</string>
     <string name="t_1ad8de09cbe6">Stoppt nach diesem Eintrag…</string>
+    <string name="t_497a500af2ee">Straße und Hausnummer</string>
     <string name="t_cf8468705371">Stark</string>
     <string name="t_d6981f74767d">Abonnieren</string>
     <string name="t_25e4996c235a">Für {price} abonnieren</string>

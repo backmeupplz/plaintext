@@ -642,10 +642,13 @@
     el.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
+  /** `values` as `fields` take them: beside a city's or a postcode's own field, a box for the address is for the street. */
+  const around = (fields, values) => (values.city && fields.some(([, token]) => token === 'address-level2' || token === 'postal-code') ? { ...values, full: '' } : values)
   /** What a card's holder fill put in each field: another card picked next may replace that, unlike what the person typed. */
   const held = new WeakMap()
   /** Fill the holder's name and address into `fields` (lib/fields.js `holder` says which); how many it filled. */
   function fillHolder(fields, values) {
+    values = around(fields, values)
     const each = fields.map(([el, token]) => ({ el, token, text: FIELDS.value(token, values, describe(el)), had: el.value, ours: held.get(el), list: el.localName === 'select' }))
     const filled = FIELDS.holder(each).filter(({ el, token, text }) => put(el, token, text))
     for (const { el } of filled) held.set(el, el.value)
@@ -676,6 +679,7 @@
     const own = profileFields(kind, here)
     // First, as a page may draw its form anew for another country.
     let n = kind === 'card' ? fillHolder(holderFields(own, here).filter(shown), values) : 0
+    values = around(own, values)
     for (const [el, token] of own.filter(shown)) {
       const text = FIELDS.value(token, values, describe(el))
       if (text && put(el, token, text)) n++

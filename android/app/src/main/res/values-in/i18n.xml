@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">Siapa pun yang tahu PIN, pola, atau sandi ponsel ini jadi dapat membuka brankas Anda.</string>
     <string name="t_00be99d2cc90">Siapa pun yang memiliki tautan ini dapat melihat item ini sampai tautannya kedaluwarsa.</string>
     <string name="t_ac6f56a4ad5a">Siapa pun yang memiliki tautan ini dapat melihat item ini sampai tautannya kedaluwarsa. Kuncinya ada di dalam tautan itu sendiri, jadi server tidak dapat membaca item ini.</string>
+    <string name="t_d83b43319d99">Apartemen</string>
     <string name="t_97a628ce7f6e">Setujui di halaman server saya saja</string>
     <string name="t_2621c6fd51a5">Arsip</string>
     <string name="t_eddc813f35b1">Diarsipkan</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">Rekening Bank</string>
     <string name="t_fc040e0aa92c">Rekening Bank</string>
     <string name="t_6d83c93a905b">Nama bank</string>
+    <string name="t_7f3f6883d877">Alamat penagihan</string>
     <string name="t_8e2f412438af">Tanggal lahir</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bocor</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">Pilih item untuk melihatnya di sini.</string>
     <string name="t_3fd5588a2f04">Pilih file…</string>
     <string name="t_c34c3c2bc3e5">Pilih brankas</string>
+    <string name="t_4271627f4f0b">Kota</string>
     <string name="t_719ea396ad92">Hapus</string>
     <string name="t_60af929f471f">Hapus aktivitas</string>
     <string name="t_5ac07ba73598">Hapus rahasia yang disalin</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">Paket</string>
     <string name="t_a59e151e43c3">Pesawat</string>
     <string name="t_fe035157cda2">Port</string>
+    <string name="t_d7432cda8e62">Kode pos</string>
     <string name="t_5b221e9c2a45">Cetak</string>
     <string name="t_c8f7f40f9c43">Cetak Kit Darurat</string>
     <string name="t_7b1acb5bb38d">Kunci privat</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Tidak lagi menyarankan dua faktor untuk {title}</string>
     <string name="t_1ad8de09cbe6">Berhenti setelah item ini…</string>
+    <string name="t_497a500af2ee">Alamat jalan</string>
     <string name="t_cf8468705371">Kuat</string>
     <string name="t_d6981f74767d">Berlangganan</string>
     <string name="t_25e4996c235a">Berlangganan seharga {price}</string>

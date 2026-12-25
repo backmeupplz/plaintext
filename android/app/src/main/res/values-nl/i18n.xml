@@ -85,6 +85,7 @@
     <string name="t_ac52d38c0507">Iedereen die de pincode, het patroon of het wachtwoord van deze telefoon kent, kan dan je kluizen openen.</string>
     <string name="t_00be99d2cc90">Iedereen met deze link kan dit item zien tot de link verloopt.</string>
     <string name="t_ac6f56a4ad5a">Iedereen met deze link kan dit item zien tot de link verloopt. De sleutel zit in de link zelf, dus de server kan het niet lezen.</string>
+    <string name="t_d83b43319d99">Appartement</string>
     <string name="t_97a628ce7f6e">Liever goedkeuren op de pagina van mijn server</string>
     <string name="t_2621c6fd51a5">Archief</string>
     <string name="t_eddc813f35b1">Gearchiveerd</string>
@@ -103,6 +104,7 @@
     <string name="t_6d391e1333d9">Bankrekening</string>
     <string name="t_fc040e0aa92c">Bankrekeningen</string>
     <string name="t_6d83c93a905b">Naam bank</string>
+    <string name="t_7f3f6883d877">Factuuradres</string>
     <string name="t_8e2f412438af">Geboortedatum</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Gelekt</string>
@@ -141,6 +143,7 @@
     <string name="t_186e563ae46d">Kies een item om het hier te zien.</string>
     <string name="t_3fd5588a2f04">Kies bestand…</string>
     <string name="t_c34c3c2bc3e5">Kluis kiezen</string>
+    <string name="t_4271627f4f0b">Plaats</string>
     <string name="t_719ea396ad92">Wissen</string>
     <string name="t_60af929f471f">Activiteit wissen</string>
     <string name="t_5ac07ba73598">Gekopieerde geheimen wissen</string>
@@ -722,6 +725,7 @@
     <string name="t_ae2f98a099fe">Plan</string>
     <string name="t_a59e151e43c3">Vliegtuig</string>
     <string name="t_fe035157cda2">Poort</string>
+    <string name="t_d7432cda8e62">Postcode</string>
     <string name="t_5b221e9c2a45">Printen</string>
     <string name="t_c8f7f40f9c43">Noodkit afdrukken</string>
     <string name="t_7b1acb5bb38d">Privésleutel</string>
@@ -923,6 +927,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Tweestapsverificatie wordt niet meer voorgesteld voor {title}</string>
     <string name="t_1ad8de09cbe6">Stoppen na dit item…</string>
+    <string name="t_497a500af2ee">Straat en huisnummer</string>
     <string name="t_cf8468705371">Sterk</string>
     <string name="t_d6981f74767d">Abonneren</string>
     <string name="t_25e4996c235a">Abonneren voor {price}</string>

@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">เมื่อเปิดแล้ว ทุกคนที่รู้ PIN รูปแบบ หรือรหัสผ่านของโทรศัพท์เครื่องนี้จะเปิดตู้นิรภัยของคุณได้</string>
     <string name="t_00be99d2cc90">ทุกคนที่มีลิงก์นี้จะเห็นรายการนี้ได้จนกว่าลิงก์จะหมดอายุ</string>
     <string name="t_ac6f56a4ad5a">ทุกคนที่มีลิงก์นี้จะเห็นรายการนี้ได้จนกว่าลิงก์จะหมดอายุ คีย์อยู่ในตัวลิงก์เอง เซิร์ฟเวอร์จึงอ่านรายการไม่ได้</string>
+    <string name="t_d83b43319d99">ห้องชุด</string>
     <string name="t_97a628ce7f6e">อนุมัติบนหน้าของเซิร์ฟเวอร์ของฉันแทน</string>
     <string name="t_2621c6fd51a5">ที่เก็บถาวร</string>
     <string name="t_eddc813f35b1">เก็บถาวรแล้ว</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">บัญชีธนาคาร</string>
     <string name="t_fc040e0aa92c">บัญชีธนาคาร</string>
     <string name="t_6d83c93a905b">ชื่อธนาคาร</string>
+    <string name="t_7f3f6883d877">ที่อยู่สำหรับการเรียกเก็บเงิน</string>
     <string name="t_8e2f412438af">วันเกิด</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">รั่วไหล</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">เลือกรายการเพื่อดูที่นี่</string>
     <string name="t_3fd5588a2f04">เลือกไฟล์…</string>
     <string name="t_c34c3c2bc3e5">เลือกตู้นิรภัย</string>
+    <string name="t_4271627f4f0b">เมือง</string>
     <string name="t_719ea396ad92">ล้าง</string>
     <string name="t_60af929f471f">ล้างกิจกรรม</string>
     <string name="t_5ac07ba73598">ล้างข้อมูลลับที่คัดลอก</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">แผน</string>
     <string name="t_a59e151e43c3">เครื่องบิน</string>
     <string name="t_fe035157cda2">พอร์ต</string>
+    <string name="t_d7432cda8e62">รหัสไปรษณีย์</string>
     <string name="t_5b221e9c2a45">พิมพ์</string>
     <string name="t_c8f7f40f9c43">พิมพ์ชุดฉุกเฉิน</string>
     <string name="t_7b1acb5bb38d">คีย์ส่วนตัว</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">หยุดแนะนำการยืนยันสองปัจจัยสำหรับ {title} แล้ว</string>
     <string name="t_1ad8de09cbe6">กำลังหยุดหลังรายการนี้…</string>
+    <string name="t_497a500af2ee">ที่อยู่ถนน</string>
     <string name="t_cf8468705371">รัดกุม</string>
     <string name="t_d6981f74767d">สมัครสมาชิก</string>
     <string name="t_25e4996c235a">สมัครสมาชิกในราคา {price}</string>

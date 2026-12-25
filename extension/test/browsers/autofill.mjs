@@ -542,7 +542,7 @@ await prefs({ auto: true, picker: true })
     await sleep(1200)
     v = await values()
     const got = [v.cardnumber, v.cvc, v.fn, v.ln, v.address1, v.address2, v.city, v.state, v.zip, v.country, v.ship, v.city2, v.em].join('|')
-    const want = typed ? '4111111111111111|123|Alice|Example|||Shelbyville|||US|||' : '4111111111111111|123|Alice|Example|1 Main St||Springfield|IL|62701|DE|||'
+    const want = typed ? '4111111111111111|123|Alice|Example|||Shelbyville|||US|||' : '4111111111111111|123|Alice|Example|1 Main St|Apt 4|Springfield|IL|62701|DE|||'
     check(got === want, typed ? `an address begun by hand stays as it is (${got})` : `a pick fills the holder's name and billing address too (${got})`)
     if (!typed) await site.screenshot({ path: `${shots}/13-card-billing-${theme}.png` })
   }

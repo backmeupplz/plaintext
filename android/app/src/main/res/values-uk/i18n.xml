@@ -87,6 +87,7 @@
     <string name="t_ac52d38c0507">Тоді кожен, хто знає PIN-код, графічний ключ або пароль цього телефону, зможе відкрити ваші сейфи.</string>
     <string name="t_00be99d2cc90">Будь-хто з цим посиланням може переглянути запис, доки не мине термін дії.</string>
     <string name="t_ac6f56a4ad5a">Будь-хто з цим посиланням може переглянути запис, доки не мине термін дії. Ключ міститься в самому посиланні, тож сервер не може прочитати запис.</string>
+    <string name="t_d83b43319d99">Квартира</string>
     <string name="t_97a628ce7f6e">Натомість схвалити на сторінці мого сервера</string>
     <string name="t_2621c6fd51a5">Архів</string>
     <string name="t_eddc813f35b1">Архівовано</string>
@@ -105,6 +106,7 @@
     <string name="t_6d391e1333d9">Банківський рахунок</string>
     <string name="t_fc040e0aa92c">Банківські рахунки</string>
     <string name="t_6d83c93a905b">Назва банку</string>
+    <string name="t_7f3f6883d877">Платіжна адреса</string>
     <string name="t_8e2f412438af">Дата народження</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Скомпрометовані</string>
@@ -145,6 +147,7 @@
     <string name="t_186e563ae46d">Виберіть запис, щоб переглянути його тут.</string>
     <string name="t_3fd5588a2f04">Вибрати файл…</string>
     <string name="t_c34c3c2bc3e5">Вибрати сейф</string>
+    <string name="t_4271627f4f0b">Місто</string>
     <string name="t_719ea396ad92">Очистити</string>
     <string name="t_60af929f471f">Очистити активність</string>
     <string name="t_5ac07ba73598">Очищати скопійовані секрети</string>
@@ -752,6 +755,7 @@
     <string name="t_ae2f98a099fe">План</string>
     <string name="t_a59e151e43c3">Літак</string>
     <string name="t_fe035157cda2">Порт</string>
+    <string name="t_d7432cda8e62">Поштовий індекс</string>
     <string name="t_5b221e9c2a45">Надрукувати</string>
     <string name="t_c8f7f40f9c43">Надрукувати аварійний набір</string>
     <string name="t_7b1acb5bb38d">Приватний ключ</string>
@@ -961,6 +965,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Для «{title}» більше не пропонується двофакторна автентифікація</string>
     <string name="t_1ad8de09cbe6">Зупинка після цього запису…</string>
+    <string name="t_497a500af2ee">Вулиця та будинок</string>
     <string name="t_cf8468705371">Надійний</string>
     <string name="t_d6981f74767d">Оформити підписку</string>
     <string name="t_25e4996c235a">Оформити підписку за {price}</string>

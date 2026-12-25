@@ -667,7 +667,7 @@ fn the_web_app_signs_up_and_edits_items() {
     let listed = vaults(&s)[0]["templates"][0].clone();
     assert_eq!((listed["name"].as_str(), listed["kind"].as_str(), listed["id"].as_str()), (Some("Work card"), Some("card"), Some(tid.as_str())));
     let made: Item = serde_json::from_str(&crate::extension::item_from_template(listed.to_string()).unwrap()).unwrap();
-    assert_eq!((made.kind.as_str(), made.sections.len(), made.title.as_str()), ("card", 1, ""));
+    assert_eq!((made.kind.as_str(), made.sections.len(), made.title.as_str()), ("card", 2, ""));
     assert!(save_template(&mut s, &vault, &tid, Some("nope")).is_err());
     save_template(&mut s, &vault, &tid, None).unwrap();
     run(push_vault(&mut s, &vault)).unwrap();

@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">开启后，任何知道此手机的 PIN 码、图案或密码的人都可以打开你的保险库。</string>
     <string name="t_00be99d2cc90">在链接到期之前，任何拥有此链接的人都能看到此项目。</string>
     <string name="t_ac6f56a4ad5a">在链接到期之前，任何拥有此链接的人都能看到此项目。密钥就在链接本身中，因此服务器无法读取此项目。</string>
+    <string name="t_d83b43319d99">公寓/单元</string>
     <string name="t_97a628ce7f6e">改为在我的服务器页面上批准</string>
     <string name="t_2621c6fd51a5">归档</string>
     <string name="t_eddc813f35b1">已归档</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">银行账户</string>
     <string name="t_fc040e0aa92c">银行账户</string>
     <string name="t_6d83c93a905b">银行名称</string>
+    <string name="t_7f3f6883d877">账单地址</string>
     <string name="t_8e2f412438af">出生日期</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">已泄露</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">选择一个项目，即可在这里查看。</string>
     <string name="t_3fd5588a2f04">选择文件…</string>
     <string name="t_c34c3c2bc3e5">选择保险库</string>
+    <string name="t_4271627f4f0b">城市</string>
     <string name="t_719ea396ad92">清除</string>
     <string name="t_60af929f471f">清除活动</string>
     <string name="t_5ac07ba73598">清除复制的机密信息</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">方案</string>
     <string name="t_a59e151e43c3">飞机</string>
     <string name="t_fe035157cda2">端口</string>
+    <string name="t_d7432cda8e62">邮政编码</string>
     <string name="t_5b221e9c2a45">打印</string>
     <string name="t_c8f7f40f9c43">打印紧急工具包</string>
     <string name="t_7b1acb5bb38d">私钥</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">已停止为“{title}”建议双重验证</string>
     <string name="t_1ad8de09cbe6">将在此项目之后停止…</string>
+    <string name="t_497a500af2ee">街道地址</string>
     <string name="t_cf8468705371">强</string>
     <string name="t_d6981f74767d">订阅</string>
     <string name="t_25e4996c235a">订阅：{price}</string>

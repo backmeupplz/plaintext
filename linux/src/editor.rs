@@ -302,6 +302,11 @@ fn type_from_number(d: &RefCell<ItemData>, rows: &Rows) {
     }
 }
 
+/// A card's address in its separate fields (`plaintext_ffi::split_address`), one from before they were, or just added.
+fn part_address(d: ItemData) -> ItemData {
+    ItemData { sections: plaintext_ffi::split_address(d.kind.clone(), d.sections), ..d }
+}
+
 /// Each type of field: its id, and the name it goes by in the menu and starts with (kept in English, like every
 /// built-in label).
 pub const FIELD_KINDS: [(&str, &str); 11] = [
@@ -555,6 +560,7 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
 /// `editor` with what it started from (`original`, which leaving compares with), and why the last save failed.
 #[allow(clippy::too_many_arguments)]
 fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: String, item: Option<String>, data: ItemData, original: ItemData, failed: Option<String>) {
+    let (data, original) = (part_address(data), part_address(original));
     let d = Rc::new(RefCell::new(data));
     // A new item's id, made up front: a save the server refused still leaves the item here, and saving again must
     // edit it rather than add another.
@@ -939,6 +945,8 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         Some(s) => s.fields.push(f),
                         None => data.sections.push(SectionData { title: String::new(), fields: vec![f] }),
                     }
+                    let parted = part_address(data.clone());
+                    *data = parted;
                 }
                 let f = rs.borrow().clone();
                 if let Some(f) = f {

@@ -776,7 +776,13 @@ pub const KINDS: &[(&str, &str, Template)] = &[
             ("", "Expiry date", "month_year"),
             ("", "Valid from", "month_year"),
             ("", "PIN", "concealed"),
-            ("", "Address", "address"),
+            // The names an address's parts are filled by (`fields.js`'s `place`).
+            ("Billing address", "Street address", "text"),
+            ("Billing address", "Apartment", "text"),
+            ("Billing address", "City", "text"),
+            ("Billing address", "State", "text"),
+            ("Billing address", "Postal code", "text"),
+            ("Billing address", "Country", "text"),
         ],
     ),
     (

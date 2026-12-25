@@ -276,6 +276,20 @@ try {
   check((await type.inputValue()) === 'Mastercard', 'a card’s number fills in its type')
   await number.fill('4111 1111 1111 1234')
   check((await type.inputValue()) === 'Visa', 'which goes on following the number')
+  // Its billing address, in the separate fields a checkout asks for.
+  const address = (name) => ed.getByRole('textbox', { name, exact: true })
+  await address('Street address').fill('1 Main St')
+  await address('Country').fill('USA')
+  const parts = await ed.locator('.section-edit').last().locator('.label-input').evaluateAll((all) => all.map((i) => i.value))
+  check(parts.join() === 'Street address,Apartment,City,State,Postal code,Country', `a card’s address is in separate fields (${parts})`)
+  await shot(page, '05-card-address')
+  // Another one is six fields too, and the typing goes on in its street.
+  await ed.getByLabel('Type of the new field').selectOption('address')
+  await ed.getByRole('button', { name: 'Add field' }).click()
+  await page.keyboard.type('2 Work Rd')
+  const another = ed.locator('.section-edit').last()
+  check((await another.locator('.field-edit').count()) === 6 && (await another.getByRole('textbox', { name: 'Street address', exact: true }).inputValue()) === '2 Work Rd', 'Add field, Address adds another')
+  for (let i = 6; i > 0; i--) await another.getByRole('button', { name: 'Remove', exact: false }).last().click()
   // Its notes hidden until revealed (UI.md "Item detail").
   await ed.getByLabel('Notes', { exact: true }).fill('Bank hotline 0800 555 0199')
   await ed.getByLabel('Hide notes until revealed').check()

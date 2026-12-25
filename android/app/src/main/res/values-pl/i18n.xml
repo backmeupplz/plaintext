@@ -87,6 +87,7 @@
     <string name="t_ac52d38c0507">Każdy, kto zna kod PIN, wzór lub hasło tego telefonu, może wtedy otworzyć Twoje sejfy.</string>
     <string name="t_00be99d2cc90">Każdy, kto ma ten link, może zobaczyć ten element, dopóki link nie wygaśnie.</string>
     <string name="t_ac6f56a4ad5a">Każdy, kto ma ten link, może zobaczyć ten element, dopóki link nie wygaśnie. Klucz jest w samym linku, więc serwer nie może odczytać elementu.</string>
+    <string name="t_d83b43319d99">Mieszkanie</string>
     <string name="t_97a628ce7f6e">Zatwierdź zamiast tego na stronie mojego serwera</string>
     <string name="t_2621c6fd51a5">Archiwum</string>
     <string name="t_eddc813f35b1">Zarchiwizowano</string>
@@ -105,6 +106,7 @@
     <string name="t_6d391e1333d9">Konto bankowe</string>
     <string name="t_fc040e0aa92c">Konta bankowe</string>
     <string name="t_6d83c93a905b">Nazwa banku</string>
+    <string name="t_7f3f6883d877">Adres rozliczeniowy</string>
     <string name="t_8e2f412438af">Data urodzenia</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Z wycieku</string>
@@ -145,6 +147,7 @@
     <string name="t_186e563ae46d">Wybierz element, aby go tu zobaczyć.</string>
     <string name="t_3fd5588a2f04">Wybierz plik…</string>
     <string name="t_c34c3c2bc3e5">Wybierz sejf</string>
+    <string name="t_4271627f4f0b">Miasto</string>
     <string name="t_719ea396ad92">Wyczyść</string>
     <string name="t_60af929f471f">Wyczyść aktywność</string>
     <string name="t_5ac07ba73598">Czyść skopiowane sekrety</string>
@@ -752,6 +755,7 @@
     <string name="t_ae2f98a099fe">Plan</string>
     <string name="t_a59e151e43c3">Samolot</string>
     <string name="t_fe035157cda2">Port</string>
+    <string name="t_d7432cda8e62">Kod pocztowy</string>
     <string name="t_5b221e9c2a45">Drukuj</string>
     <string name="t_c8f7f40f9c43">Drukuj zestaw awaryjny</string>
     <string name="t_7b1acb5bb38d">Klucz prywatny</string>
@@ -961,6 +965,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Wyłączono proponowanie logowania dwuskładnikowego dla „{title}”</string>
     <string name="t_1ad8de09cbe6">Zatrzymywanie po tym elemencie…</string>
+    <string name="t_497a500af2ee">Ulica i numer domu</string>
     <string name="t_cf8468705371">Silne</string>
     <string name="t_d6981f74767d">Subskrybuj</string>
     <string name="t_25e4996c235a">Subskrybuj za {price}</string>

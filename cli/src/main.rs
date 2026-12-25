@@ -22,7 +22,7 @@ use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
 use plaintext_client::plaintext_core::template::{self, Template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
-use plaintext_client::plaintext_core::{Content, card, new_item_id, place};
+use plaintext_client::plaintext_core::{Content, address, card, new_item_id, place};
 use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
 use state::{Config, Res, S};
 use zeroize::Zeroizing;
@@ -1571,6 +1571,15 @@ fn set_field(item: &mut Item, label: &str, kind: &str, value: &str) -> Res<(usiz
             f.kind = kind.into();
         }
         return Ok((i, j));
+    }
+    // A card's address goes into its separate fields, as the apps' editors put it there.
+    if item.kind == "card" && section.is_none() && kind == "text" && label.eq_ignore_ascii_case("address") {
+        let read = address::section(address::SECTION, &address::read(value));
+        let mut at = vec![];
+        for f in &read.fields {
+            at.push(set_field(item, &format!("{}/{}", address::SECTION, f.label), &f.kind, &f.value)?);
+        }
+        return Ok(at[0]);
     }
     let field = Field { label: label.into(), kind: kind.into(), value: value.into(), ..Default::default() };
     let title = section.unwrap_or_default();
@@ -3824,6 +3833,14 @@ mod tests {
         assert_eq!(it.sections.iter().filter(|s| s.title == "Bank").map(|s| s.fields.len()).sum::<usize>(), 1);
         assert_eq!(f("Phone").value, "556");
         assert_eq!(f("TCP/IP").value, "y", "a label with a slash, matched whole");
+        // A card's address goes into its separate fields, on one from before it had them too, and replaces what's there.
+        for mut card in [template("card"), super::Item { kind: "card".into(), ..Default::default() }] {
+            super::set_field(&mut card, "Address", "text", "1 Main St, Apt 4, Springfield, IL 62701, USA").unwrap();
+            super::set_field(&mut card, "address", "text", "2 Work Rd, Shelbyville, IL 62702").unwrap();
+            let own = &card.sections.last().unwrap();
+            assert_eq!(own.title, "Billing address");
+            assert_eq!(own.fields.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["2 Work Rd", "", "Shelbyville", "IL", "62702", ""]);
+        }
         super::set_field(&mut it, "Work/Phone", "text", "1").unwrap();
         assert!(super::set_field(&mut it, "Phone", "text", "2").unwrap_err().to_string().contains("name one as Section/Phone"));
         // Two of one label in one section (an import can make that): the first gets it.

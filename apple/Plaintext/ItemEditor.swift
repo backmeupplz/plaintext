@@ -27,9 +27,10 @@ struct ItemEditor: View {
 
     init(request: EditorRequest) {
         self.request = request
-        _d = State(initialValue: request.data)
-        _ids = State(initialValue: Self.ids(request.data.sections))
-        _original = State(initialValue: request.original ?? request.data)
+        let data = Self.parted(request.data)
+        _d = State(initialValue: data)
+        _ids = State(initialValue: Self.ids(data.sections))
+        _original = State(initialValue: request.original.map(Self.parted) ?? data)
         _newId = State(initialValue: request.newId ?? newItemId())
         _error = State(initialValue: request.error)
         _account = State(initialValue: request.account)
@@ -153,7 +154,10 @@ struct ItemEditor: View {
                         ForEach(FieldEditor.kinds, id: \.0) { k in
                             Button(k.2) {
                                 d.sections[si].fields.append(FieldData(label: k.1, kind: k.0, value: "", extraJson: ""))
-                                ids = Self.ids(d.sections, ids)
+                                let whole = d.sections.count
+                                d = Self.parted(d)
+                                // A card's address is a section of its own, so the ones after it moved.
+                                ids = Self.ids(d.sections, d.sections.count == whole ? ids : [])
                             }
                         }
                     } label: { Label("Add field", systemImage: "plus") }
@@ -184,6 +188,13 @@ struct ItemEditor: View {
         }
     }
 
+    /// A card's address in its separate fields, one from before they were, or just added.
+    private static func parted(_ d: ItemData) -> ItemData {
+        var d = d
+        d.sections = splitAddress(kind: d.kind, sections: d.sections)
+        return d
+    }
+
     /// `had` with an id for every field that has none: new ones come last, in their section and in the item.
     private static func ids(_ sections: [SectionData], _ had: [[UUID]] = []) -> [[UUID]] {
         sections.enumerated().map { i, s in
@@ -203,6 +214,7 @@ struct ItemEditor: View {
     }
 
     private func choose(_ new: ItemData) {
+        let new = Self.parted(new)
         let title = d.title
         d = new
         ids = Self.ids(new.sections)

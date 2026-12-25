@@ -2,6 +2,7 @@
 //! native apps (UniFFI) and the browser extensions (WASM). Sans-IO: callers move
 //! the request/response types over HTTP; nothing here touches the network.
 
+pub mod address;
 pub mod api;
 pub mod card;
 pub mod crypto;

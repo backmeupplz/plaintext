@@ -49,6 +49,7 @@ import uniffi.plaintext_ffi.dateHint
 import uniffi.plaintext_ffi.dateShown
 import uniffi.plaintext_ffi.dateTyped
 import uniffi.plaintext_ffi.fillCardType
+import uniffi.plaintext_ffi.splitAddress
 import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
 
@@ -70,7 +71,7 @@ private class Naming(val label: String, val new: Boolean, val done: (String) -> 
 @Composable
 fun ItemEditor(r: Route.Edit) {
     val model = LocalContext.current.model
-    val original = r.data
+    val original = r.start
     var d by r::draft
     var busy by r::busy
     var error by r::error
@@ -211,8 +212,9 @@ fun ItemEditor(r: Route.Edit) {
                     val sections = d.sections.toMutableList()
                     val f = FieldData(name, kind, "", "")
                     if (sections.isEmpty()) sections += SectionData("", listOf(f)) else sections[sections.lastIndex] = sections.last().copy(fields = sections.last().fields + f)
-                    d = d.copy(sections = sections)
-                    added++
+                    d = d.copy(sections = splitAddress(d.kind, sections))
+                    // A card's address is several fields, whose last isn't the one to start with.
+                    if (kind != "address" || d.kind != "card") added++
                 }
             }
             // Add section: a new section with a name, under the others, where Add field then puts new fields.

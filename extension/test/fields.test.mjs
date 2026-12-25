@@ -202,6 +202,43 @@ test("a card's holder: billing fields only, and never over or into what the pers
   assert.deepEqual(filled(f('address-line1', '1 Main St', '2 Work Rd', { ours: '2 Work Rd' }), f('country', 'Germany', 'United States')), ['address-line1', 'country'])
 })
 
+test("a card's address in separate fields, as the editors make it", () => {
+  const fields = (street, city) => [['Street address', street], ['Apartment', 'Apt 4'], ['City', city], ['State', 'Illinois'], ['Postal code', '62701'], ['Country', 'USA']].map(([label, value]) => ({ label, type: 'text', value }))
+  const card = (street) => profile({ kind: 'card', sections: [{ fields: [{ label: 'Cardholder name', type: 'text', value: 'Alice Example' }] }, { title: 'Billing address', fields: fields(street, 'Springfield') }, { title: 'Work', fields: fields('2 Work Rd', 'Shelbyville') }] }).values
+  const v = card('1 Main St, Rear')
+  assert.deepEqual([v.street, v.line2, v.city, v.state, v.postal, v.country], ['1 Main St, Rear', 'Apt 4', 'Springfield', 'Illinois', '62701', 'USA'])
+  assert.equal(value('street-address', v, { tag: 'textarea' }), '1 Main St, Rear\nApt 4\nSpringfield, Illinois 62701\nUSA')
+  assert.deepEqual([value('address-level1', v, { maxLength: 2 }), value('country', v, { maxLength: 2 }), value('country', v)], ['IL', 'US', 'USA'])
+  // One with no street yet doesn't take another's.
+  assert.deepEqual([card('').street, card('').city], ['2 Work Rd', 'Shelbyville'])
+  // Postcodes with letters, as core/src/address.rs reads them.
+  const town = (text) => ((a) => [a.city, a.state, a.postal, a.country])(profile({ kind: 'card', sections: [{ fields: [{ label: 'Address', type: 'address', value: text }] }] }).values)
+  assert.deepEqual(town('55 Water St\nVancouver, BC V6B 1A1\nCanada'), ['Vancouver', 'BC', 'V6B 1A1', 'Canada'])
+  assert.deepEqual(town('55 Water St\nVancouver BC V6B 1A1'), ['Vancouver', 'BC', 'V6B 1A1', ''])
+  assert.deepEqual(town('10 Downing St\nLondon SW1A 2AA\nUK'), ['London', '', 'SW1A 2AA', 'UK'])
+})
+
+test("menus of countries and states, by any name or code", () => {
+  const { option } = globalThis.plaintextFields
+  const menu = (...o) => o.map((x) => (Array.isArray(x) ? { value: x[0], text: x[1] } : { value: x, text: x }))
+  assert.equal(option('country', 'USA', menu(['', 'Country'], ['GB', 'United Kingdom'], ['US', 'United States'])), 2)
+  assert.equal(option('country', 'usa', menu(['840', 'United States of America'])), 0)
+  assert.equal(option('country-name', 'Germany', menu(['FR', 'France'], ['DE', 'Deutschland'])), 1)
+  assert.equal(option('country', 'Turkey', menu(['1', 'Türkiye'])), 0)
+  assert.equal(option('country', 'Bosnia and Herzegovina', menu(['1', 'Bosnia & Herzegovina'])), 0)
+  assert.equal(option('country', 'Narnia', menu(['', 'Country'], ['US', 'United States'])), -1)
+  assert.equal(option('address-level1', 'IL', menu(['13', 'Indiana'], ['14', 'Illinois'])), 1)
+  assert.equal(option('address-level1', 'British Columbia', menu('AB', 'BC')), 1)
+  assert.equal(option('address-level1', 'Bavaria', menu('AB', 'BC')), -1)
+  // The core's lists (core/src/address.rs) are these: the names the browser knows, and the two kept here.
+  const rust = readFileSync(new URL('../../core/src/address.rs', import.meta.url), 'utf8')
+  const table = (name) => new RegExp(`const ${name}: &str = "([^"]*)"`).exec(rust)[1].replace(/\\\n\s*/g, '').split('|')
+  const ours = (name) => [...new RegExp(`const ${name} =\n((?: +'.*\n)+)`).exec(readFileSync(new URL('../lib/fields.js', import.meta.url), 'utf8'))[1].matchAll(/'([^']*)'/g)].map((m) => m[1]).join('').split('|')
+  for (const name of ['COUNTRY_ALSO', 'STATES']) assert.deepEqual(ours(name), table(name))
+  assert.equal(table('COUNTRIES').length, 250)
+  for (const x of table('COUNTRIES')) for (const s of [x.slice(0, 2), x.slice(3)]) assert.equal(option('country', s, menu([x.slice(0, 2), '']) ), 0, x)
+})
+
 test('values take the shape the field asks for', () => {
   const v = { month: '07', year: '2029', name: 'Alice B Example', street: '1 Main St', line2: 'Apt 2' }
   assert.equal(value('cc-exp', v, { placeholder: 'MM/YY' }), '07/29')

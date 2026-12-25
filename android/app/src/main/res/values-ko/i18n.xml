@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">그러면 이 휴대폰의 PIN, 패턴 또는 비밀번호를 아는 사람은 누구나 보관함을 열 수 있어요.</string>
     <string name="t_00be99d2cc90">링크가 만료될 때까지 이 링크가 있는 누구나 이 항목을 볼 수 있어요.</string>
     <string name="t_ac6f56a4ad5a">링크가 만료될 때까지 이 링크가 있는 누구나 이 항목을 볼 수 있어요. 키는 링크 자체에 들어 있어서 서버는 항목을 읽을 수 없어요.</string>
+    <string name="t_d83b43319d99">동·호수</string>
     <string name="t_97a628ce7f6e">대신 내 서버 페이지에서 승인</string>
     <string name="t_2621c6fd51a5">아카이브</string>
     <string name="t_eddc813f35b1">아카이브됨</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">은행 계좌</string>
     <string name="t_fc040e0aa92c">은행 계좌</string>
     <string name="t_6d83c93a905b">은행 이름</string>
+    <string name="t_7f3f6883d877">청구지 주소</string>
     <string name="t_8e2f412438af">생년월일</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">유출</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">항목을 선택하면 여기에 표시돼요.</string>
     <string name="t_3fd5588a2f04">파일 선택…</string>
     <string name="t_c34c3c2bc3e5">보관함 선택</string>
+    <string name="t_4271627f4f0b">도시</string>
     <string name="t_719ea396ad92">지우기</string>
     <string name="t_60af929f471f">활동 지우기</string>
     <string name="t_5ac07ba73598">복사한 비밀 정보 지우기</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">요금제</string>
     <string name="t_a59e151e43c3">비행기</string>
     <string name="t_fe035157cda2">포트</string>
+    <string name="t_d7432cda8e62">우편번호</string>
     <string name="t_5b221e9c2a45">인쇄</string>
     <string name="t_c8f7f40f9c43">비상 키트 인쇄</string>
     <string name="t_7b1acb5bb38d">개인 키</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">{title}에 2단계 인증 제안을 중지했어요</string>
     <string name="t_1ad8de09cbe6">이 항목까지 처리하고 멈추는 중…</string>
+    <string name="t_497a500af2ee">도로명 주소</string>
     <string name="t_cf8468705371">강함</string>
     <string name="t_d6981f74767d">구독</string>
     <string name="t_25e4996c235a">{price}에 구독</string>

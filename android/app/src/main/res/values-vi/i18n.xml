@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">Khi đó, bất kỳ ai biết mã PIN, hình mở khóa hoặc mật khẩu của điện thoại này đều có thể mở các kho của bạn.</string>
     <string name="t_00be99d2cc90">Bất kỳ ai có liên kết này đều xem được mục này cho đến khi liên kết hết hạn.</string>
     <string name="t_ac6f56a4ad5a">Bất kỳ ai có liên kết này đều xem được mục này cho đến khi liên kết hết hạn. Khóa nằm ngay trong liên kết, nên máy chủ không đọc được mục.</string>
+    <string name="t_d83b43319d99">Căn hộ</string>
     <string name="t_97a628ce7f6e">Phê duyệt trên trang của máy chủ</string>
     <string name="t_2621c6fd51a5">Lưu trữ</string>
     <string name="t_eddc813f35b1">Đã lưu trữ</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">Tài khoản ngân hàng</string>
     <string name="t_fc040e0aa92c">Tài khoản ngân hàng</string>
     <string name="t_6d83c93a905b">Tên ngân hàng</string>
+    <string name="t_7f3f6883d877">Địa chỉ thanh toán</string>
     <string name="t_8e2f412438af">Ngày sinh</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bị lộ</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">Chọn một mục để xem ở đây.</string>
     <string name="t_3fd5588a2f04">Chọn tệp…</string>
     <string name="t_c34c3c2bc3e5">Chọn kho</string>
+    <string name="t_4271627f4f0b">Thành phố</string>
     <string name="t_719ea396ad92">Xóa</string>
     <string name="t_60af929f471f">Xóa hoạt động</string>
     <string name="t_5ac07ba73598">Xóa dữ liệu bí mật đã sao chép</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">Gói</string>
     <string name="t_a59e151e43c3">Máy bay</string>
     <string name="t_fe035157cda2">Cổng</string>
+    <string name="t_d7432cda8e62">Mã bưu chính</string>
     <string name="t_5b221e9c2a45">In</string>
     <string name="t_c8f7f40f9c43">In bộ khẩn cấp</string>
     <string name="t_7b1acb5bb38d">Khóa riêng tư</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Đã ngừng gợi ý xác thực hai bước cho {title}</string>
     <string name="t_1ad8de09cbe6">Đang dừng sau mục này…</string>
+    <string name="t_497a500af2ee">Địa chỉ đường phố</string>
     <string name="t_cf8468705371">Mạnh</string>
     <string name="t_d6981f74767d">Đăng ký</string>
     <string name="t_25e4996c235a">Đăng ký với giá {price}</string>

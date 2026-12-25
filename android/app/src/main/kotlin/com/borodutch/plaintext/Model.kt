@@ -57,6 +57,7 @@ import uniffi.plaintext_ffi.ownKind
 import uniffi.plaintext_ffi.TemplateData
 import uniffi.plaintext_ffi.itemLink
 import uniffi.plaintext_ffi.itemTemplate
+import uniffi.plaintext_ffi.splitAddress
 import uniffi.plaintext_ffi.newItemId
 import uniffi.plaintext_ffi.sessionId
 import uniffi.plaintext_ffi.setNewLoginsExact
@@ -118,7 +119,8 @@ sealed interface Route {
     data class Edit(val account: String, val vault: String, val item: String?, val data: ItemData, val fresh: Boolean = false) : Route {
         /** The half-filled form and a new item's id, kept here rather than in the editor so a rotation or a fold that
          *  moves the editor between a dialog and the screen keeps them. In memory only, never in saved state. */
-        var draft by mutableStateOf(data)
+        val start = data.copy(sections = splitAddress(data.kind, data.sections)) // a card's address in separate fields
+        var draft by mutableStateOf(start)
         val newId: String by lazy { newItemId() }
         /** A save on its way, and the last one's error. */
         var busy by mutableStateOf(false)

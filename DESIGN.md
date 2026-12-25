@@ -390,9 +390,16 @@ A card's network comes from its number, in the shared Rust (`core::card`), so ev
 - **Without the number.** A share that leaves the number out keeps the Type the number put there. Cutting the number to its last four digits in an editor takes it out, as clearing the number does. A merge of duplicates doesn't carry it over by itself: the number comes along, and says it again.
 - **Where it shows.** The list row's second line has the network before the last four digits, which are all of the number a row ever gets. Search finds a card by it. The tile has the network's logo when neither the title nor a website has one: Visa, Mastercard, American Express, Discover, Diners Club and JCB, whose marks are in Simple Icons. The others have a monogram.
 - **Agents.** The network is no secret, as a Type somebody typed isn't, so an agent that may use a card's secrets sees it in `get_item`. One with names only sees no field's value, and not this either.
-- **Address.** A card has one Address field, its billing address, on several lines as an Identity's is. A card from before it had one gets it from *Add field*. Wherever a card fills, the form around it gets the holder's name and that address too:
+- **Address.** A card's billing address is in separate fields, as checkout forms ask for it: Street address, Apartment, City, State, Postal code and Country, in a section of their own (`core::address`). An Identity's is one field on several lines.
+  - *Add field*, *Address* on a card adds those fields, not one. A second address is a section too, by the name it's given.
+  - An address in one field, as cards had it before, is split when the card opens in an editor and saved that way with it. The town, state and postcode are read off the common ways to write them. Where they can't be told, all of it goes into Street address, so nothing is lost.
+  - `plaintext add` and `edit --field "Address=…"` split it the same way, and a 1Password import keeps the fields the export has.
+- **Filling the address.** Wherever a card fills, the form around it gets the holder's name and that address too:
   - Only fields for a name (full, first, last) or an address, never an email, a phone or a company, and none that says it's for shipping or delivery, which may be somebody else's.
   - A name, and an address, goes in whole or not at all: where the person typed any part of one, theirs stays. A menu, and a country the page chose, don't count as typed, and what another card put there before is replaced.
+  - Of two addresses on a card, the first with a street and a city or postcode fills, never some of each.
+  - A box for the whole address gets the street and apartment where the form asks for the city or postcode itself, and else all of it.
+  - A menu of countries, or of the US states and Canada's provinces, is matched by name or code, however either side writes it ("USA", "United States", `US`). A box for two characters gets the code.
   - The rules are in `extension/lib/fields.js` (`billing`, `holder`) and, for Android, in `Autofill.kt` (`holderFields`). iPhone and iPad list the address among the card's rows.
 - **Autofill.** A website's menu of card types is matched by any name a network goes by ("AMEX", "MasterCard", "China UnionPay"), then by the one option that mentions it. With several ("Visa credit", "Visa debit") none is picked. The spellings are in `core::card` and, for the extension's page script, in `extension/lib/fields.js`.
 

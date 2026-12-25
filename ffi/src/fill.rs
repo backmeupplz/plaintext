@@ -4,7 +4,10 @@
 
 use std::collections::HashMap;
 
-use plaintext_client::plaintext_core::{card, dates, item::Item};
+use plaintext_client::plaintext_core::{
+    address, card, dates,
+    item::{Item, Section},
+};
 
 use crate::{ItemSummary, PlaintextApp, PlaintextError, Res, not_found, summary};
 
@@ -71,7 +74,11 @@ impl PlaintextApp {
             .iter()
             .find(|r| r.account == account && r.vault.to_string() == vault && r.id.to_string() == id && !r.item.archived && !r.item.is_trashed())
             .ok_or_else(|| not_found("that item"))?;
-        let v = profile(&r.item).ok_or_else(|| PlaintextError::Invalid { message: format!("{} isn't a card or an identity", r.item.title) })?;
+        let mut v = profile(&r.item).ok_or_else(|| PlaintextError::Invalid { message: format!("{} isn't a card or an identity", r.item.title) })?;
+        // Beside a city's or a postcode's own field, a box for the address is for the street.
+        if fields.iter().any(|f| matches!(f.token.as_str(), "address-level2" | "postal-code")) && !v["city"].is_empty() {
+            v.remove("full");
+        }
         Ok(fields
             .iter()
             .map(|f| {
@@ -115,34 +122,56 @@ fn words(s: &str) -> String {
     out.trim().to_string()
 }
 
+/// A section's or an item's first value under each label.
+fn by_label<'a>(sections: impl IntoIterator<Item = &'a Section>) -> HashMap<String, String> {
+    let mut by = HashMap::new();
+    for f in sections.into_iter().flat_map(|s| &s.fields).filter(|f| !f.value.trim().is_empty()) {
+        by.entry(words(&f.label)).or_insert_with(|| f.value.trim().to_string());
+    }
+    by
+}
+
+const STREET: &[&str] = &["address", "address 1", "street", "street address", "billing address"];
+const CITY: &[&str] = &["city", "town"];
+const POSTAL: &[&str] = &["postal code", "zip", "zip code", "postcode"];
+
 /// What an item fills, keyed as `value` takes them (`fields.js`'s `profile`). None for other kinds. Never a card's PIN.
 fn profile(item: &Item) -> Option<HashMap<&'static str, String>> {
-    let mut by: HashMap<String, String> = HashMap::new();
+    let by = by_label(&item.sections);
     let mut typed: HashMap<&str, String> = HashMap::new();
     for f in item.sections.iter().flat_map(|s| &s.fields) {
         let v = f.value.trim();
         if v.is_empty() {
             continue;
         }
-        by.entry(words(&f.label)).or_insert_with(|| v.to_string());
         typed.entry(f.kind.as_str()).or_insert_with(|| v.to_string());
     }
-    let get = |names: &[&str]| names.iter().find_map(|n| by.get(*n).filter(|v| !v.is_empty()).cloned()).unwrap_or_default();
+    let of = |by: &HashMap<String, String>, names: &[&str]| names.iter().find_map(|n| by.get(*n).cloned()).unwrap_or_default();
+    let get = |names: &[&str]| of(&by, names);
     let typed = |k: &str| typed.get(k).cloned().unwrap_or_default();
     let or = |a: String, b: String| if a.is_empty() { b } else { a };
     let mut v = HashMap::new();
     if !matches!(item.kind.as_str(), "card" | "identity") {
         return None;
     }
-    let separate = !or(get(&["city", "town"]), get(&["postal code", "zip", "zip code", "postcode"])).is_empty();
-    let a = address(&or(get(&["address", "address 1", "street", "street address", "billing address"]), typed("address")), separate);
-    v.insert("line2", or(get(&["address 2", "address line 2"]), a.line2));
-    v.insert("city", or(get(&["city", "town"]), a.city));
-    v.insert("state", or(get(&["state", "province", "region", "county"]), a.state));
-    v.insert("postal", or(get(&["postal code", "zip", "zip code", "postcode"]), a.postal));
-    v.insert("country", or(get(&["country"]), a.country));
+    // An address in fields of its own is all in one section: of two addresses, the first, never some of each.
+    let has = |by: &HashMap<String, String>, names: &[&str]| names.iter().any(|n| by.contains_key(*n));
+    let own = item.sections.iter().map(|s| by_label([s])).find(|s| has(s, STREET) && (has(s, CITY) || has(s, POSTAL)));
+    let place = |names: &[&str]| of(own.as_ref().unwrap_or(&by), names);
+    let separate = !or(place(CITY), place(POSTAL)).is_empty();
+    let a = address::parse(&or(place(STREET), typed("address")), separate);
+    let (line2, city) = (or(place(&["address 2", "address line 2", "apartment"]), a.line2), or(place(CITY), a.city));
+    let (state, postal) = (or(place(&["state", "province", "region", "county"]), a.state), or(place(POSTAL), a.postal));
+    let country = or(place(&["country"]), a.country);
+    let join = |parts: &[&str], by: &str| parts.iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(by);
+    let town = join(&[&city, &join(&[&state, &postal], " ")], ", ");
+    v.insert("full", if separate && a.full.is_empty() { join(&[&a.street, &line2, &town, &country], "\n") } else { a.full });
+    v.insert("line2", line2);
+    v.insert("city", city);
+    v.insert("state", state);
+    v.insert("postal", postal);
+    v.insert("country", country);
     v.insert("street", a.street);
-    v.insert("full", a.full);
     match item.kind.as_str() {
         "card" => {
             let (year, month) = expiry(&get(&["expiry date", "expiration date", "expiry", "expires", "exp date"]));
@@ -172,94 +201,6 @@ fn profile(item: &Item) -> Option<HashMap<&'static str, String>> {
         }
     }
     Some(v)
-}
-
-#[derive(Default, Debug, PartialEq)]
-struct Address {
-    street: String,
-    full: String,
-    line2: String,
-    city: String,
-    state: String,
-    postal: String,
-    country: String,
-}
-
-/// `fields.js`'s `address`: the street, the whole address, and, when the item keeps no city or postcode of its own
-/// (`separate`), what a later line that reads as a town gives (see there).
-fn address(text: &str, separate: bool) -> Address {
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if lines.len() < 2 {
-        let one = !separate && text.contains(',');
-        return Address {
-            street: if one { text.split(',').next().unwrap_or_default().trim().to_string() } else { text.trim().to_string() },
-            full: if one { text.trim().to_string() } else { String::new() },
-            ..Default::default()
-        };
-    }
-    let mut out = Address { street: lines[0].to_string(), full: lines.join("\n"), ..Default::default() };
-    let last = lines.len() - 1;
-    let at = if lines[last].chars().any(|c| c.is_ascii_digit()) { last } else { last - 1 };
-    let towns = lines.iter().skip(1).filter(|l| town(l).is_some()).count();
-    let Some((city, state, postal)) = (if separate || at < 1 || towns != 1 { None } else { town(lines[at]) }) else { return out };
-    out.city = city;
-    out.state = state;
-    out.postal = postal;
-    out.line2 = lines[1..at].join(", ");
-    out.country = if at < last { lines[last].to_string() } else { String::new() };
-    out
-}
-
-/// `fields.js`'s `town`: "Springfield, IL 62701", "Springfield, 62701-1234", "10115 Berlin", "D-10115 Berlin" or
-/// "1015 CJ Amsterdam" → (city, state, postcode), else None.
-fn town(l: &str) -> Option<(String, String, String)> {
-    let digit = |c: char| c.is_ascii_digit();
-    // City, [state] postcode.
-    if let Some((city, rest)) = l.split_once(',') {
-        let rest = rest.trim_start();
-        let at = rest.find(digit);
-        if !city.is_empty() && !city.contains(digit) && let Some(at) = at {
-            let (state, postal) = rest.split_at(at);
-            let state_ok = state.is_empty() || (state.ends_with(char::is_whitespace) && !state.trim().is_empty() && !state.contains(','));
-            let p: Vec<char> = postal.chars().collect();
-            let postal_ok = (4..=10).contains(&p.len()) && p[p.len() - 1].is_ascii_digit() && p.iter().all(|c| c.is_ascii_digit() || *c == ' ' || *c == '-');
-            if state_ok && postal_ok {
-                return Some((city.trim().to_string(), state.trim().to_string(), postal.to_string()));
-            }
-        }
-    }
-    // [A-] postcode city: "1015 CJ" or four or five digits.
-    let s = match l.split_once('-') {
-        Some((p, rest)) if (1..=2).contains(&p.len()) && p.chars().all(|c| c.is_ascii_uppercase()) => rest,
-        _ => l,
-    };
-    let n = s.chars().take_while(|c| c.is_ascii_digit()).count();
-    let city_of = |rest: &str| -> Option<String> {
-        let t = rest.trim_start();
-        (t.len() < rest.len() && !t.is_empty() && !t.contains(digit) && !t.contains(',')).then(|| t.to_string())
-    };
-    let b = s.as_bytes();
-    let mut found = None;
-    if n == 4 {
-        let letters = if b.get(4) == Some(&b' ') { 5 } else { 4 };
-        if b.len() >= letters + 2 && b[letters..letters + 2].iter().all(u8::is_ascii_uppercase) {
-            found = city_of(&s[letters + 2..]).map(|c| (s[..letters + 2].to_string(), c));
-        }
-    }
-    if found.is_none() && (n == 4 || n == 5) {
-        found = city_of(&s[n..]).map(|c| (s[..n].to_string(), c));
-    }
-    let (postal, city) = found?;
-    let city = city.trim().to_string();
-    // "1200 Market Street" is a street with its number, not a postcode and a town.
-    let end = city.to_lowercase();
-    let end = end.strip_suffix('.').unwrap_or(&end);
-    let last = end.rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next().unwrap_or_default();
-    let streets = ["st", "street", "ave", "avenue", "rd", "road", "blvd", "boulevard", "pkwy", "parkway", "dr", "drive", "ln", "lane", "way", "hwy", "highway", "broadway"];
-    if streets.contains(&last) {
-        return None;
-    }
-    Some((city, String::new(), postal))
 }
 
 /// A card's expiry → (YYYY, MM), else empty: `YYYY-MM` (as the apps keep it), a whole date's, or `MM/YY` or `MM/YYYY`,
@@ -320,9 +261,10 @@ fn value(token: &str, v: &HashMap<&'static str, String>, f: &ProfileField) -> St
         "address-line1" => get("street"),
         "address-line2" => get("line2"),
         "address-level2" => get("city"),
-        "address-level1" => get("state"),
+        // A box for two characters takes the code.
+        "address-level1" => Some(get("state")).map(|s| if f.max_length == 2 { address::state(&s).map_or(s, Into::into) } else { s }).unwrap_or_default(),
         "postal-code" => get("postal"),
-        "country" | "country-name" => get("country"),
+        "country" | "country-name" => Some(get("country")).map(|s| if f.max_length == 2 { address::country(&s).map_or(s, Into::into) } else { s }).unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -352,6 +294,9 @@ fn option(token: &str, text: &str, options: &[String]) -> i32 {
         return index(card::option(text, options));
     }
     let exact = options.iter().position(|o| want.contains(&norm(o)));
+    if exact.is_none() && (token.starts_with("country") || token == "address-level1") {
+        return index(address::option(token != "address-level1", text, options));
+    }
     if exact.is_some() || token != "cc-exp-month" {
         return index(exact);
     }
@@ -477,6 +422,27 @@ mod tests {
         assert_eq!(parts(&own, &["street", "city", "postal", "state"]), ["1 Main St", "Shelbyville", "", ""]);
     }
 
+    /// A card's address in separate fields, as the editors make it.
+    #[test]
+    fn a_cards_separate_address() {
+        let fields = |street: &str, city: &str| {
+            [("Street address", street), ("Apartment", "Apt 4"), ("City", city), ("State", "Illinois"), ("Postal code", "62701"), ("Country", "USA")]
+                .map(|(l, v)| Field { label: l.into(), kind: "text".into(), value: v.into(), ..Default::default() })
+                .to_vec()
+        };
+        let mut card = item("card", &[("Cardholder name", "text", "Alice Example")]);
+        card.sections.push(Section { title: "Billing address".into(), fields: fields("1 Main St, Rear", "Springfield") });
+        card.sections.push(Section { title: "Work".into(), fields: fields("2 Work Rd", "Shelbyville") });
+        let v = profile(&card).unwrap();
+        assert_eq!(parts(&v, &["street", "line2", "city", "state", "postal", "country"]), ["1 Main St, Rear", "Apt 4", "Springfield", "Illinois", "62701", "USA"]);
+        assert_eq!(v["full"], "1 Main St, Rear\nApt 4\nSpringfield, Illinois 62701\nUSA");
+        let two = f(|f| f.max_length = 2);
+        assert_eq!((value("address-level1", &v, &two), value("country", &v, &two)), ("IL".into(), "US".into()));
+        // One with no street yet doesn't take another's.
+        card.sections[1].fields[0].value.clear();
+        assert_eq!(parts(&profile(&card).unwrap(), &["street", "city"]), ["2 Work Rd", "Shelbyville"]);
+    }
+
     #[test]
     fn values_take_the_fields_shape() {
         let v = vals(&[("month", "07"), ("year", "2029"), ("name", "Alice B Example"), ("street", "1 Main St"), ("line2", "Apt 2")]);
@@ -528,6 +494,8 @@ mod tests {
         assert_eq!(option("cc-exp-year", "2029", &s(&["28", "29"])), 1);
         assert_eq!(option("country", "Germany", &s(&["Germany"])), 0);
         assert_eq!(option("country", "Narnia", &s(&["Germany"])), -1);
+        assert_eq!(option("country", "USA", &s(&["Canada", "United States"])), 1);
+        assert_eq!(option("address-level1", "IL", &s(&["Idaho", "Illinois"])), 1);
     }
 
     #[test]

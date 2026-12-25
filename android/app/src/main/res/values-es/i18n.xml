@@ -85,6 +85,7 @@
     <string name="t_ac52d38c0507">Quien conozca el PIN, el patrón o la contraseña de este teléfono podrá entonces abrir tus bóvedas.</string>
     <string name="t_00be99d2cc90">Cualquiera que tenga este enlace puede ver este elemento hasta que caduque.</string>
     <string name="t_ac6f56a4ad5a">Cualquiera que tenga este enlace puede ver este elemento hasta que caduque. La clave está en el propio enlace, así que el servidor no puede leer el elemento.</string>
+    <string name="t_d83b43319d99">Apartamento</string>
     <string name="t_97a628ce7f6e">Aprobar en la página de mi servidor</string>
     <string name="t_2621c6fd51a5">Archivados</string>
     <string name="t_eddc813f35b1">Archivado</string>
@@ -103,6 +104,7 @@
     <string name="t_6d391e1333d9">Cuenta bancaria</string>
     <string name="t_fc040e0aa92c">Cuentas bancarias</string>
     <string name="t_6d83c93a905b">Nombre del banco</string>
+    <string name="t_7f3f6883d877">Dirección de facturación</string>
     <string name="t_8e2f412438af">Fecha de nacimiento</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Filtradas</string>
@@ -141,6 +143,7 @@
     <string name="t_186e563ae46d">Elige un elemento para verlo aquí.</string>
     <string name="t_3fd5588a2f04">Elegir archivo…</string>
     <string name="t_c34c3c2bc3e5">Elegir bóveda</string>
+    <string name="t_4271627f4f0b">Ciudad</string>
     <string name="t_719ea396ad92">Borrar</string>
     <string name="t_60af929f471f">Borrar actividad</string>
     <string name="t_5ac07ba73598">Borrar los secretos copiados</string>
@@ -722,6 +725,7 @@
     <string name="t_ae2f98a099fe">Plan</string>
     <string name="t_a59e151e43c3">Avión</string>
     <string name="t_fe035157cda2">Puerto</string>
+    <string name="t_d7432cda8e62">Código postal</string>
     <string name="t_5b221e9c2a45">Imprimir</string>
     <string name="t_c8f7f40f9c43">Imprimir el kit de emergencia</string>
     <string name="t_7b1acb5bb38d">Clave privada</string>
@@ -923,6 +927,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Se dejó de sugerir la verificación en dos pasos para {title}</string>
     <string name="t_1ad8de09cbe6">Deteniendo después de este elemento…</string>
+    <string name="t_497a500af2ee">Calle y número</string>
     <string name="t_cf8468705371">Fuerte</string>
     <string name="t_d6981f74767d">Suscribirse</string>
     <string name="t_25e4996c235a">Suscribirse por {price}</string>

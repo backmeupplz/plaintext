@@ -46,8 +46,8 @@ sealed class Editor
         this.vault = vault;
         this.item = item;
         Ref = item == null ? null : new ItemRef(account, vault, item);
-        this.original = original ?? data;
-        d = data;
+        this.original = Parted(original ?? data);
+        d = Parted(data);
         error.Foreground = P.Danger;
         save = Primary(L("Save"), () => _ = Save());
         save.HorizontalAlignment = HorizontalAlignment.Right;
@@ -55,6 +55,9 @@ sealed class Editor
         ToolTipService.SetToolTip(save, Lf("Save ({keys})", ("keys", "Ctrl+S")));
         Build();
     }
+
+    /// <summary>A card's address in its separate fields, one from before they were, or just added.</summary>
+    static ItemData Parted(ItemData d) => d with { Sections = Ffi.SplitAddress(d.Kind, d.Sections) };
 
     public UIElement View => host;
     public bool Dirty => !Same(d, original);
@@ -157,7 +160,7 @@ sealed class Editor
                 var sections = d.Sections.ToList();
                 if (sections.Count == 0) sections.Add(new SectionData("", [f]));
                 else sections[^1] = sections[^1] with { Fields = [.. sections[^1].Fields, f] };
-                d = d with { Sections = [.. sections] };
+                d = Parted(d with { Sections = [.. sections] });
                 Build();
             };
             menu.Items.Add(mi);

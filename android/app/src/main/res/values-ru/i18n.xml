@@ -87,6 +87,7 @@
     <string name="t_ac52d38c0507">Тогда любой, кто знает PIN-код, графический ключ или пароль этого телефона, сможет открыть ваши сейфы.</string>
     <string name="t_00be99d2cc90">Любой, у кого есть эта ссылка, может видеть эту запись, пока не истечет срок действия ссылки.</string>
     <string name="t_ac6f56a4ad5a">Любой, у кого есть эта ссылка, может видеть эту запись, пока не истечет срок действия ссылки. Ключ содержится в самой ссылке, поэтому сервер не может прочитать запись.</string>
+    <string name="t_d83b43319d99">Квартира</string>
     <string name="t_97a628ce7f6e">Подтвердить на странице моего сервера</string>
     <string name="t_2621c6fd51a5">Архив</string>
     <string name="t_eddc813f35b1">Перемещено в архив</string>
@@ -105,6 +106,7 @@
     <string name="t_6d391e1333d9">Банковский счет</string>
     <string name="t_fc040e0aa92c">Банковские счета</string>
     <string name="t_6d83c93a905b">Название банка</string>
+    <string name="t_7f3f6883d877">Платежный адрес</string>
     <string name="t_8e2f412438af">Дата рождения</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Скомпрометированные</string>
@@ -145,6 +147,7 @@
     <string name="t_186e563ae46d">Выберите запись, чтобы увидеть ее здесь.</string>
     <string name="t_3fd5588a2f04">Выбрать файл…</string>
     <string name="t_c34c3c2bc3e5">Выбрать сейф</string>
+    <string name="t_4271627f4f0b">Город</string>
     <string name="t_719ea396ad92">Очистить</string>
     <string name="t_60af929f471f">Очистить активность</string>
     <string name="t_5ac07ba73598">Очищать скопированные секреты</string>
@@ -752,6 +755,7 @@
     <string name="t_ae2f98a099fe">Тариф</string>
     <string name="t_a59e151e43c3">Самолет</string>
     <string name="t_fe035157cda2">Порт</string>
+    <string name="t_d7432cda8e62">Почтовый индекс</string>
     <string name="t_5b221e9c2a45">Напечатать</string>
     <string name="t_c8f7f40f9c43">Напечатать аварийный набор</string>
     <string name="t_7b1acb5bb38d">Закрытый ключ</string>
@@ -961,6 +965,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">Двухфакторная аутентификация для «{title}» больше не предлагается</string>
     <string name="t_1ad8de09cbe6">Остановка после этой записи…</string>
+    <string name="t_497a500af2ee">Улица и дом</string>
     <string name="t_cf8468705371">Надежный</string>
     <string name="t_d6981f74767d">Оформить подписку</string>
     <string name="t_25e4996c235a">Оформить подписку за {price}</string>

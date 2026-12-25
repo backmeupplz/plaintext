@@ -85,6 +85,7 @@
     <string name="t_ac52d38c0507">Toute personne qui connaît le code PIN, le schéma ou le mot de passe de ce téléphone peut alors ouvrir vos coffres.</string>
     <string name="t_00be99d2cc90">Toute personne disposant de ce lien peut voir cet élément jusqu’à son expiration.</string>
     <string name="t_ac6f56a4ad5a">Toute personne disposant de ce lien peut voir cet élément jusqu’à son expiration. La clé se trouve dans le lien lui-même : le serveur ne peut donc pas lire l’élément.</string>
+    <string name="t_d83b43319d99">Appartement</string>
     <string name="t_97a628ce7f6e">Approuver plutôt sur la page de mon serveur</string>
     <string name="t_2621c6fd51a5">Archives</string>
     <string name="t_eddc813f35b1">Archivé</string>
@@ -103,6 +104,7 @@
     <string name="t_6d391e1333d9">Compte bancaire</string>
     <string name="t_fc040e0aa92c">Comptes bancaires</string>
     <string name="t_6d83c93a905b">Nom de la banque</string>
+    <string name="t_7f3f6883d877">Adresse de facturation</string>
     <string name="t_8e2f412438af">Date de naissance</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Compromis</string>
@@ -141,6 +143,7 @@
     <string name="t_186e563ae46d">Choisissez un élément pour l’afficher ici.</string>
     <string name="t_3fd5588a2f04">Choisir un fichier…</string>
     <string name="t_c34c3c2bc3e5">Choisir le coffre</string>
+    <string name="t_4271627f4f0b">Ville</string>
     <string name="t_719ea396ad92">Effacer</string>
     <string name="t_60af929f471f">Effacer l’activité</string>
     <string name="t_5ac07ba73598">Effacer les secrets copiés</string>
@@ -722,6 +725,7 @@
     <string name="t_ae2f98a099fe">Forfait</string>
     <string name="t_a59e151e43c3">Avion</string>
     <string name="t_fe035157cda2">Port</string>
+    <string name="t_d7432cda8e62">Code postal</string>
     <string name="t_5b221e9c2a45">Imprimer</string>
     <string name="t_c8f7f40f9c43">Imprimer le kit d’urgence</string>
     <string name="t_7b1acb5bb38d">Clé privée</string>
@@ -923,6 +927,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">La double authentification n’est plus suggérée pour {title}</string>
     <string name="t_1ad8de09cbe6">Arrêt après cet élément…</string>
+    <string name="t_497a500af2ee">Numéro et rue</string>
     <string name="t_cf8468705371">Robuste</string>
     <string name="t_d6981f74767d">S’abonner</string>
     <string name="t_25e4996c235a">S’abonner pour {price}</string>

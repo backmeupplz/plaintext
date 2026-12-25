@@ -124,26 +124,39 @@ globalThis.plaintextFields = (() => {
   function profile(item) {
     const by = new Map()
     const typed = new Map()
+    const sections = [] // each one's own, as `by`
     for (const s of item?.sections ?? []) {
+      const own = new Map()
+      sections.push(own)
       for (const x of s.fields ?? []) {
         const v = String(x.value ?? '').trim()
         if (!v) continue
         const k = words(x.label)
         if (!by.has(k)) by.set(k, v)
+        if (!own.has(k)) own.set(k, v)
         if (!typed.has(x.type)) typed.set(x.type, v)
       }
     }
     const get = (...names) => names.map((n) => by.get(n)).find(Boolean) ?? ''
     const place = () => {
-      const a = address(get('address', 'address 1', 'street', 'street address', 'billing address') || typed.get('address') || '', get('city', 'town') || get('postal code', 'zip', 'zip code', 'postcode'))
-      return {
+      const [street, city, postal] = [['address', 'address 1', 'street', 'street address', 'billing address'], ['city', 'town'], ['postal code', 'zip', 'zip code', 'postcode']]
+      // An address in fields of its own is all in one section: of two addresses, the first, never some of each.
+      const has = (s, names) => names.some((n) => s.has(n))
+      const own = sections.find((s) => has(s, street) && (has(s, city) || has(s, postal))) ?? by
+      const get = (...names) => names.map((n) => own.get(n)).find(Boolean) ?? ''
+      const separate = get(...city) || get(...postal)
+      const a = address(get(...street) || typed.get('address') || '', separate)
+      const out = {
         ...a,
-        line2: get('address 2', 'address line 2') || a.line2 || '',
-        city: get('city', 'town') || a.city || '',
+        line2: get('address 2', 'address line 2', 'apartment') || a.line2 || '',
+        city: get(...city) || a.city || '',
         state: get('state', 'province', 'region', 'county') || a.state || '',
-        postal: get('postal code', 'zip', 'zip code', 'postcode') || a.postal || '',
+        postal: get(...postal) || a.postal || '',
         country: get('country') || a.country || '',
       }
+      const join = (by, ...parts) => parts.filter(Boolean).join(by)
+      if (separate && !out.full) out.full = join('\n', out.street, out.line2, join(', ', out.city, join(' ', out.state, out.postal)), out.country)
+      return out
     }
     if (item?.kind === 'card') {
       const [year, month] = expiry(get('expiry date', 'expiration date', 'expiry', 'expires', 'exp date'))
@@ -205,10 +218,14 @@ globalThis.plaintextFields = (() => {
     if (separate || at < 1 || towns !== 1 || !town(lines[at])) return out
     return { ...out, ...town(lines[at]), line2: lines.slice(1, at).join(', '), country: at < last ? lines[last] : '' }
   }
-  /** "Springfield, IL 62701", "Springfield, 62701-1234", "10115 Berlin", "D-10115 Berlin" or "1015 CJ Amsterdam" →
-   *  its parts, else null. */
+  /** "Springfield, IL 62701", "Springfield, 62701-1234", "10115 Berlin", "D-10115 Berlin", "1015 CJ Amsterdam",
+   *  "Vancouver, BC V6B 1A1" or "London SW1A 2AA" → its parts, else null. */
   function town(l) {
-    let m = /^([^,\d]+),\s*(?:([^,\d]+?)\s+)?(\d[\d -]{2,8}\d)$/.exec(l)
+    // Canada's and the United Kingdom's postcodes, with letters in them.
+    const lettered = '([A-Z]\\d[A-Z] ?\\d[A-Z]\\d|[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2})$'
+    let m = new RegExp(`^([^,\\d]+),\\s*(?:([^,\\d]+?)\\s+)?${lettered}`).exec(l) ?? new RegExp(`^([^,\\d]+?)(?:\\s+([A-Z]{2}))?\\s+${lettered}`).exec(l)
+    if (m) return { city: m[1].trim(), state: m[2]?.trim() ?? '', postal: m[3] }
+    m = /^([^,\d]+),\s*(?:([^,\d]+?)\s+)?(\d[\d -]{2,8}\d)$/.exec(l)
     if (m) return { city: m[1].trim(), state: m[2]?.trim() ?? '', postal: m[3] }
     m = /^(?:[A-Z]{1,2}-)?(\d{4} ?[A-Z]{2}|\d{4,5})\s+([^\d,]+)$/.exec(l)
     // "1200 Market Street" is a street with its number, not a postcode and a town.
@@ -284,12 +301,13 @@ globalThis.plaintextFields = (() => {
       case 'address-level2':
         return v.city ?? ''
       case 'address-level1':
-        return v.state ?? ''
+        // A box for two characters takes the code.
+        return (f.maxLength === 2 && stateCode(v.state)) || (v.state ?? '')
       case 'postal-code':
         return v.postal ?? ''
       case 'country':
       case 'country-name':
-        return v.country ?? ''
+        return (f.maxLength === 2 && countryCode(v.country)) || (v.country ?? '')
     }
     return ''
   }
@@ -333,6 +351,48 @@ globalThis.plaintextFields = (() => {
     return hits.length === 1 ? hits[0] : -1
   }
 
+  // Countries by their code and their names, in English and the person's languages (the browser knows them), and what
+  // else they're called, which core/src/address.rs keeps too, as the states and provinces whose menus go by either.
+  const COUNTRY_ALSO =
+    'usa US|u s a US|u s US|united states of america US|america US|uk GB|u k GB|gbr GB|great britain GB|england GB|scotland GB|wales GB|northern ireland GB|' +
+    'united kingdom of great britain northern ireland GB|holland NL|czech republic CZ|turkey TR|korea KR|korea republic of KR|republic of korea KR|' +
+    'korea democratic people s republic of KP|russian federation RU|viet nam VN|iran islamic republic of IR|syrian arab republic SY|moldova republic of MD|' +
+    'republic of moldova MD|tanzania united republic of TZ|united republic of tanzania TZ|bolivia plurinational state of BO|' +
+    'venezuela bolivarian republic of VE|lao people s democratic republic LA|brunei darussalam BN|macedonia MK|swaziland SZ|burma MM|myanmar MM|' +
+    'cabo verde CV|ivory coast CI|congo CG|congo democratic republic of CD|democratic republic of congo CD|hong kong HK|macau MO|macao MO|' +
+    'taiwan province of china TW|palestine PS|palestine state of PS|state of palestine PS|vatican VA|holy see VA|holy see vatican city state VA|uae AE|' +
+    'east timor TL|micronesia federated states of FM|falkland islands malvinas FK'
+  const STATES =
+    'AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|' +
+    'HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|' +
+    'MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|' +
+    'OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|PR Puerto Rico|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|' +
+    'VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|' +
+    'NL Newfoundland and Labrador|NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|YT Yukon'
+  /** Its words without accents, lower case, less "and" and "the". */
+  const bare = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && w !== 'and' && w !== 'the').join(' ').replace(/\bst /, 'saint ')
+  let countries // bare name or code → code, made when first asked for
+  function countryCode(s) {
+    if (!countries) {
+      countries = new Map()
+      const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+      for (const lang of ['en', ...(globalThis.navigator?.languages ?? [])]) {
+        const names = new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' })
+        for (const code of letters.flatMap((a) => letters.map((b) => a + b))) {
+          const name = names.of(code)
+          // Not one that's gone, or no country (AN, EU, ZZ).
+          if (!name || /^(E[UZ]|UN|QO|X[AB]|ZZ)$/.test(code) || new Intl.Locale(`und-${code}`).region !== code) continue
+          countries.set(code.toLowerCase(), code)
+          if (!countries.has(bare(name))) countries.set(bare(name), code)
+        }
+      }
+      for (const x of COUNTRY_ALSO.split('|')) countries.set(x.slice(0, -3), x.slice(-2))
+    }
+    return countries.get(bare(s))
+  }
+  const states = new Map(STATES.split('|').flatMap((x) => [x.slice(0, 2), x.slice(3)].map((n) => [bare(n), x.slice(0, 2)])))
+  const stateCode = (s) => states.get(bare(s))
+
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
   /** Which of a select's `options` ([{ value, text }]) to pick for `text` of `token`, or -1. */
   function option(token, text, options) {
@@ -345,6 +405,8 @@ globalThis.plaintextFields = (() => {
     if (token === 'cc-exp-year') want.push(text.length === 4 ? text.slice(2) : `20${text}`)
     const exact = options.findIndex((o) => want.includes(norm(o.value)) || want.includes(norm(o.text)))
     if (token === 'cc-type' && exact < 0) return networkOption(text, options)
+    const code = token.startsWith('country') ? countryCode : token === 'address-level1' && stateCode
+    if (code && exact < 0 && code(text)) return options.findIndex((o) => [o.value, o.text].some((x) => code(x) === code(text)))
     if (exact >= 0 || token !== 'cc-exp-month') return exact
     // "01 - January" and the like.
     return options.findIndex((o) => new RegExp(`^0?${Number(text)}\\b`).test(norm(o.text)))

@@ -266,7 +266,7 @@ mod tests {
         assert!(!serde_json::to_string(&t).unwrap().contains("s3cret"), "{t:?}");
         assert_eq!((t.name.as_str(), t.kind.as_str(), t.item_kind()), ("Amex", "card", "card"));
         assert_eq!((t.sections[0].fields[0].label.as_str(), t.sections[0].fields[0].kind.as_str()), ("Password", "concealed"));
-        assert_eq!((t.sections[1].title.as_str(), t.sections[1].fields[0].label.as_str()), ("Work", "Cost center"));
+        assert_eq!((t.sections[2].title.as_str(), t.sections[2].fields[0].label.as_str()), ("Work", "Cost center"));
         let it = t.item();
         assert_eq!((it.kind.as_str(), it.title.as_str(), it.exact_host), ("card", "", false));
         // A login keeps its own fields by its kind, and one of a person's own kinds makes more of that kind.

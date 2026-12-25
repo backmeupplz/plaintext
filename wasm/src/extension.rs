@@ -3073,6 +3073,14 @@ pub fn fill_card_type(kind: String, sections: String) -> String {
     json!(s).to_string()
 }
 
+/// `core::address::split`: an item's sections (JSON) as an editor opens them, a card's address in separate fields.
+#[wasm_bindgen(js_name = splitAddress)]
+pub fn split_address(kind: String, sections: String) -> String {
+    let mut s: Vec<core::item::Section> = serde_json::from_str(&sections).unwrap_or_default();
+    core::address::split(&kind, &mut s);
+    json!(s).to_string()
+}
+
 /// See `brand_tile`, as JSON.
 #[wasm_bindgen(js_name = brandTile)]
 pub fn js_brand_tile(slug: String) -> Option<String> {

@@ -2,7 +2,7 @@
 // the fragment never leaves this browser. We fetch the sealed blob from <server>
 // and decrypt it with Plaintext's own core, compiled to WebAssembly.
 import init, { notesBlocks, open_link, totp } from './plaintext_wasm.b19381cdeea384bb.js'
-import { LANG, LOCALE, t } from './i18n.82a22b56bc7c1c64.js'
+import { LANG, LOCALE, t } from './i18n.33f7f20b0e86daa2.js'
 
 const main = document.getElementById('main')
 const live = document.getElementById('live')

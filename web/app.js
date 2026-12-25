@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, splitAddress, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -2662,6 +2662,9 @@ const fromTemplate = (e, o) => startAs(e, itemFromTemplate(JSON.stringify(o.t)),
 /** The editor: built-in fields for the kind, its sections' fields, notes and tags. */
 function editor(e) {
   const it = e.item
+  // A card's address is in separate fields here, one from before too (DESIGN "Payment cards").
+  const partAddress = () => it.kind === 'card' && (it.sections = JSON.parse(splitAddress(it.kind, JSON.stringify(it.sections ?? []))))
+  partAddress()
   const dirty = () => (e.dirty = true)
   const form = el('form', { class: 'item editor', oninput: dirty, onsubmit: (ev) => (ev.preventDefault(), save()) })
   // Why the last Save wasn't kept, when the editor came back for it.
@@ -2785,9 +2788,11 @@ function editor(e) {
             it.sections ||= []
             if (!it.sections.length) it.sections.push({ fields: [] })
             it.sections.at(-1).fields.push({ label: FIELD_TYPES.find(([v]) => v === addType.value)[1], type: addType.value, value: '' })
+            partAddress()
             dirty()
             drawSections()
-            // Its name, picked to type over.
+            // An address's street, or else its name, picked to type over.
+            if (addType.value === 'address' && it.kind === 'card') return [...sections.querySelectorAll('.section-edit')].at(-1).querySelector('.field-edit > .inline input').focus()
             const name = [...sections.querySelectorAll('.label-input')].at(-1)
             name.focus()
             name.select()

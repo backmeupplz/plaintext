@@ -84,6 +84,7 @@
     <string name="t_ac52d38c0507">オンにすると、このスマートフォンのPIN、パターン、パスワードを知っている人は誰でも保管庫を開けます。</string>
     <string name="t_00be99d2cc90">このリンクを知っている人は誰でも、リンクの有効期限までこのアイテムを見られます。</string>
     <string name="t_ac6f56a4ad5a">このリンクを知っている人は誰でも、リンクの有効期限までこのアイテムを見られます。鍵はリンク自体に含まれているため、サーバーは読めません。</string>
+    <string name="t_d83b43319d99">建物名・部屋番号</string>
     <string name="t_97a628ce7f6e">代わりにサーバーのページで承認</string>
     <string name="t_2621c6fd51a5">アーカイブ</string>
     <string name="t_eddc813f35b1">アーカイブ</string>
@@ -102,6 +103,7 @@
     <string name="t_6d391e1333d9">銀行口座</string>
     <string name="t_fc040e0aa92c">銀行口座</string>
     <string name="t_6d83c93a905b">銀行名</string>
+    <string name="t_7f3f6883d877">請求先住所</string>
     <string name="t_8e2f412438af">生年月日</string>
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">漏洩</string>
@@ -139,6 +141,7 @@
     <string name="t_186e563ae46d">アイテムを選ぶと、ここに表示されます。</string>
     <string name="t_3fd5588a2f04">ファイルを選択…</string>
     <string name="t_c34c3c2bc3e5">保管庫を選択</string>
+    <string name="t_4271627f4f0b">市区町村</string>
     <string name="t_719ea396ad92">消去</string>
     <string name="t_60af929f471f">アクティビティを消去</string>
     <string name="t_5ac07ba73598">コピーした機密情報を消去</string>
@@ -707,6 +710,7 @@
     <string name="t_ae2f98a099fe">プラン</string>
     <string name="t_a59e151e43c3">飛行機</string>
     <string name="t_fe035157cda2">ポート</string>
+    <string name="t_d7432cda8e62">郵便番号</string>
     <string name="t_5b221e9c2a45">印刷</string>
     <string name="t_c8f7f40f9c43">緊急キットを印刷</string>
     <string name="t_7b1acb5bb38d">秘密鍵</string>
@@ -904,6 +908,7 @@
     </plurals>
     <string name="t_c541f1c79fbf">{title}に2要素認証を提案しないようにしました</string>
     <string name="t_1ad8de09cbe6">このアイテムのあとで中止しています…</string>
+    <string name="t_497a500af2ee">番地</string>
     <string name="t_cf8468705371">強力</string>
     <string name="t_d6981f74767d">登録</string>
     <string name="t_25e4996c235a">{price}で登録</string>

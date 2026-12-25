@@ -1458,6 +1458,15 @@ pub fn fill_card_type(kind: String, sections: Vec<SectionData>) -> Vec<SectionDa
     sections_data(&own)
 }
 
+/// The sections of the item in an editor, as it opens and after *Add field* put an `address` in: a payment card's address
+/// in its separate fields (street, apartment, city, state, postal code, country), what it says already read into them.
+#[uniffi::export]
+pub fn split_address(kind: String, sections: Vec<SectionData>) -> Vec<SectionData> {
+    let mut own: Vec<Section> = sections.into_iter().map(section).collect();
+    core::address::split(&kind, &mut own);
+    sections_data(&own)
+}
+
 /// Where an item link leads (`PlaintextApp::open_item_link`).
 #[allow(clippy::large_enum_variant)]
 #[derive(uniffi::Enum)]

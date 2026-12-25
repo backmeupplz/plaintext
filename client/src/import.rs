@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
 use base64::Engine;
+use plaintext_core::address::{self, Address};
 use plaintext_core::api::{B64, Hex};
 use plaintext_core::item::{Field, Item, OldPassword, Passkey, Section, safe_file_name};
 use plaintext_core::new_item_id;
@@ -203,7 +204,18 @@ fn onepux_item(it: &Value) -> Item {
     }
     for sec in d.get("sections").and_then(Value::as_array).into_iter().flatten() {
         let mut fields = Vec::new();
+        let mut addresses = Vec::new();
         for f in sec.get("fields").and_then(Value::as_array).into_iter().flatten() {
+            // A card keeps its address in separate fields, as 1Password does.
+            if let Some(a) = f.pointer("/value/address").filter(|a| item.kind == "card" && a.is_object()) {
+                let street = s(a, "street").replace('\r', "");
+                let (street, line2) = street.split_once('\n').map_or((street.clone(), String::new()), |(s, l)| (s.into(), l.trim().replace('\n', ", ")));
+                let a = Address { street, line2, city: s(a, "city"), state: s(a, "state"), postal: s(a, "zip"), country: s(a, "country"), ..Default::default() };
+                let mut own = address::section(Some(s(f, "title")).filter(|t| !t.is_empty() && !t.eq_ignore_ascii_case("address")).as_deref().unwrap_or(address::SECTION), &a);
+                own.fields.retain(|f| !f.value.is_empty());
+                addresses.extend((!own.fields.is_empty()).then_some(own));
+                continue;
+            }
             let Some((kind, value)) = f.get("value").and_then(onepux_value) else { continue };
             if value.is_empty() {
                 continue;
@@ -222,6 +234,7 @@ fn onepux_item(it: &Value) -> Item {
         if !fields.is_empty() {
             item.sections.push(Section { title: s(sec, "title"), fields });
         }
+        item.sections.append(&mut addresses);
     }
     item.password_history = d
         .get("passwordHistory")
@@ -1748,6 +1761,12 @@ pub(crate) mod tests {
         assert_eq!(card.kind, "card");
         assert_eq!((card.field("number"), card.field("expiry date"), card.field("type")), (Some("1234567890"), Some("2022-06"), Some("mc")));
         assert!(card.field("PIN").is_none(), "empty template fields are skipped");
+        // A card's address comes into its separate fields.
+        let data = r#"{"accounts":[{"vaults":[{"items":[{"categoryUuid":"002","overview":{"title":"Visa"},"details":{"sections":[{"title":"More","fields":[
+          {"title":"address","value":{"address":{"street":"1 Main St\nApt 4","city":"Springfield","country":"us","zip":"62701","state":"IL"}}},{"title":"note","value":{"string":"x"}}]}]}}]}]}]}"#;
+        let it = onepux(&onepux_zip(data)).unwrap().remove(0).items.remove(0).0;
+        assert_eq!(it.sections.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["More", "Billing address"]);
+        assert_eq!(it.sections[1].fields.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["1 Main St", "Apt 4", "Springfield", "IL", "62701", "us"]);
         let (doc, files, _) = by("KeePassXC Logo");
         assert_eq!((doc.kind.as_str(), files[0].0.as_str()), ("document", "keepassxc.png"));
         assert_eq!(by("Login item with Password only").0.password, "f@LGRHG7BEcByVy--xTV8X4U");
