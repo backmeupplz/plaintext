@@ -1,0 +1,2 @@
+Payment cards can carry an address now. Autofill puts it and the holder's name into the checkout form along with the card.
+A new passkey now joins the login it's for (Google's too) instead of becoming one of its own, and Watchtower no longer suggests a passkey you already have.
