@@ -61,6 +61,7 @@ PATHS = [
     (r"packaging/(alpine|apps-repo|casaos|cloudron|fedora|homebrew|nixpkgs|npm|truenas|umbrel|unraid|yunohost)/.*", set()),
     (r"packaging/release-pr-jobs\.py", {EVERYTHING}),
     (r"\.forgejo/workflows/release\.yml", set()),  # job by job, below
+    (r"\.forgejo/workflows/test-builds\.yml", set()),  # for the self-test, which checks its uploads
     (r"packaging/.*", {EVERYTHING}),  # anything new under packaging/ runs it all until it has a line above
 ]
 
@@ -270,6 +271,10 @@ def self_test():
     assert yml.count(upload) == 1 and pr_artifacts(yml.replace(upload, upload[:-1] + " || matrix.upload\n")), upload
     wrapped = upload[:-1] + "\n          || matrix.upload\n"
     assert pr_artifacts(yml.replace(upload, wrapped)), wrapped
+    # an upload whose files are missing fails its job, here and in test-builds.yml
+    for f in (yml, open(".forgejo/workflows/test-builds.yml").read()):
+        uploads = re.findall(r"/upload-artifact@.*\n        with:\n          if-no-files-found: error\n", f)
+        assert uploads and len(uploads) == len(re.findall(r"^[^#\n]*/upload-artifact@", f, re.M)), "if-no-files-found: error on every upload"
     # the desktop job's checks run in the images of the jobs they stand in for, digest for digest
     images = re.findall(r'^      [A-Z]+_IMAGE: ("[^"]+@sha256:[a-f0-9]{64}")$', desktop, re.M)
     assert len(images) == 5 and all(yml.count(i) >= 2 for i in images), images

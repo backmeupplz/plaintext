@@ -20,7 +20,8 @@ linux=$(dirname "$here")
 arch=$(uname -m)
 name=plaintext-linux-$version-$arch
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+part=$(mktemp -d "$out.XXXXXX") # on the same disk, so the files move from it at once
+trap 'rm -rf "$work" "$part"' EXIT
 
 cargo build --release --locked --manifest-path "$linux/Cargo.toml"
 bin=${CARGO_TARGET_DIR:-$linux/target}/release
@@ -40,7 +41,7 @@ sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%F)/" "$here/$id.metainfo
 chmod -R u=rwX,go=rX "$usr" # whatever the umask (CI's gave the metainfo 664)
 desktop-file-validate "$usr/share/applications/$id.desktop"
 appstreamcli validate --no-net "$usr/share/metainfo/$id.metainfo.xml"
-tar --owner=0 --group=0 -czf "$out/$name.tar.gz" -C "$work" usr
+tar --owner=0 --group=0 -czf "$part/$name.tar.gz" -C "$work" usr
 
 # The AppImage: linuxdeploy copies in the libraries both binaries need, and its GTK plugin GTK's modules, pixbuf
 # loaders and GSettings schemas, with an AppRun hook that points GTK at them.
@@ -103,7 +104,9 @@ done | sort -u | while read -r p; do
 done
 install -Dm644 /usr/share/doc/adwaita-icon-theme/copyright "$appdir/usr/share/doc/adwaita-icon-theme/copyright"
 patchelf --force-rpath --set-rpath '$ORIGIN/../lib' "$appdir/usr/bin/plaintext-desktop" "$appdir/usr/bin/plaintext-native-host"
-ARCH=$arch "$tools/appimagetool" --runtime-file "$tools/runtime" "$appdir" "$out/$name.AppImage"
+ARCH=$arch "$tools/appimagetool" --runtime-file "$tools/runtime" "$appdir" "$part/$name.AppImage"
 
+# both at once, at the very end: a build cut short leaves neither (release.yml)
+mv "$part"/* "$out/"
 cd "$out"
 sha256sum "$name.tar.gz" "$name.AppImage"

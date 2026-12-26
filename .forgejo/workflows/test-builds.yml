@@ -118,6 +118,7 @@ jobs:
       - if: github.event_name == 'release'
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: linux
           path: dist/plaintext-linux-*
       # Pull requests: arch's checks, in its image (a container of it with this job's workspace), and plaintext-bin's too

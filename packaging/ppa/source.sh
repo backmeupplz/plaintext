@@ -19,20 +19,21 @@ revision=${PPA_REVISION:-1}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+part=$(mktemp -d "$out.XXXXXX") # on the same disk, so the files move from it at once
+trap 'rm -rf "$work" "$part"' EXIT
 tarflags=(--sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner)
 
-git -C "$root" archive --format=tar --prefix="plaintext-$version/" "${PPA_REF:-HEAD}" | gzip -9n > "$out/plaintext_$version.orig.tar.gz"
+git -C "$root" archive --format=tar --prefix="plaintext-$version/" "${PPA_REF:-HEAD}" | gzip -9n > "$part/plaintext_$version.orig.tar.gz"
 # the crates of the lockfiles in the orig, not of this checkout's
-tar -xzf "$out/plaintext_$version.orig.tar.gz" -C "$work"
+tar -xzf "$part/plaintext_$version.orig.tar.gz" -C "$work"
 cargo vendor -q --locked --manifest-path "$work/plaintext-$version/Cargo.toml" --sync "$work/plaintext-$version/linux/Cargo.toml" "$work/vendor" > /dev/null
 tar "${tarflags[@]}" -C "$work" -cf - vendor | xz -T0 -6 > "$work/vendor.tar.xz"
 
 for release in $releases; do
   src=$work/$release/plaintext-$version
   mkdir -p "$work/$release"
-  ln -s "$out/plaintext_$version.orig.tar.gz" "$work/$release/"
-  tar -xzf "$out/plaintext_$version.orig.tar.gz" -C "$work/$release"
+  ln -s "$part/plaintext_$version.orig.tar.gz" "$work/$release/"
+  tar -xzf "$part/plaintext_$version.orig.tar.gz" -C "$work/$release"
   cp -R "$here/debian" "$src/debian"
   cp "$work/vendor.tar.xz" "$src/debian/"
   cat > "$src/debian/changelog" <<EOF
@@ -44,6 +45,8 @@ plaintext ($version-$revision~${release}1) $release; urgency=medium
 EOF
   # -sa: every release's upload carries the orig, which Launchpad accepts again as long as its bytes are the same
   (cd "$src" && dpkg-buildpackage -S -sa -d -nc -us -uc > "$work/$release.log" 2>&1) || { cat "$work/$release.log"; exit 1; }
-  cp "$work/$release"/plaintext_"$version"-"$revision"~"$release"1{.dsc,.debian.tar.xz,_source.changes,_source.buildinfo} "$out/"
+  cp "$work/$release"/plaintext_"$version"-"$revision"~"$release"1{.dsc,.debian.tar.xz,_source.changes,_source.buildinfo} "$part/"
 done
+# all at once, at the very end: a run cut short leaves none (release.yml)
+mv "$part"/* "$out/"
 ls -l "$out"

@@ -11,12 +11,13 @@ version=$1
 dist=$(cd "$2" && pwd)
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+part=$(mktemp -d "$dist.XXXXXX") # on the same disk, so the files move from it at once
+trap 'rm -rf "$work" "$part"' EXIT
 export VERSION=$version
 
 package() { # config, nfpm arch, deb arch, rpm arch, name; in the folder with the files
-  ARCH=$2 nfpm package -f "$here/nfpm/$1.yaml" -p deb -t "$dist/$5-$version-$3.deb"
-  ARCH=$2 nfpm package -f "$here/nfpm/$1.yaml" -p rpm -t "$dist/$5-$version-$4.rpm"
+  ARCH=$2 nfpm package -f "$here/nfpm/$1.yaml" -p deb -t "$part/$5-$version-$3.deb"
+  ARCH=$2 nfpm package -f "$here/nfpm/$1.yaml" -p rpm -t "$part/$5-$version-$4.rpm"
 }
 
 for arch in x86_64 aarch64; do
@@ -27,14 +28,13 @@ for arch in x86_64 aarch64; do
   case $arch in x86_64) package plaintext amd64 amd64 x86_64 plaintext ;; aarch64) package plaintext arm64 arm64 aarch64 plaintext ;; esac
 done
 
-app=$dist/plaintext-linux-$version-x86_64.tar.gz
-if [ -f "$app" ]; then
-  mkdir "$work/app"
-  tar -xzf "$app" -C "$work/app"
-  cd "$work/app"
-  # the newest glibc symbol the binaries use is the oldest glibc they run on
-  GLIBC=$(objdump -T usr/bin/* | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
-  export GLIBC
-  package plaintext-desktop amd64 amd64 x86_64 plaintext-desktop
-fi
-(cd "$dist" && sha256sum plaintext-*"$version"-*.deb plaintext-*"$version"-*.rpm)
+mkdir "$work/app"
+tar -xzf "$dist/plaintext-linux-$version-x86_64.tar.gz" -C "$work/app"
+cd "$work/app"
+# the newest glibc symbol the binaries use is the oldest glibc they run on
+GLIBC=$(objdump -T usr/bin/* | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+export GLIBC
+package plaintext-desktop amd64 amd64 x86_64 plaintext-desktop
+(cd "$part" && sha256sum *)
+# all at once, at the very end: a run cut short leaves none (release.yml)
+mv "$part"/* "$dist/"

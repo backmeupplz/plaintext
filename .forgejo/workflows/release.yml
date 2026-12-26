@@ -79,6 +79,10 @@
 # Linux distributions' recipes), and the bare images' install steps (ci-fleet's pkgcheck images have those packages;
 # only Renovate's pull requests and releases install them). Pushes to main don't upload what only a release downloads
 # either.
+# A step the runner loses its hold on (the Docker daemon under load) ends early and still counts as passed. So every
+# upload has if-no-files-found: error, and what makes several files moves them into place together as its last act: a
+# job cut short goes red, to be re-run, rather than passing without its files or with some of them. The release job
+# checks it has them all before it signs, for the uploads and downloads that are cut short themselves.
 # Our own pull requests and pushes to main build on linux-fast (the home machines, falling back to Hetzner); releases,
 # Renovate's pull requests and outsiders' run on ubuntu-24.04 (Hetzner), and so do pushes' desktop, packages and ppa,
 # whose big uploads failed over the home uplink (#1639). Releases' packages-check, appimage-check and ppa-check run on
@@ -137,7 +141,7 @@ on:
   release:
     types: [published]
   pull_request:
-    paths: [.forgejo/workflows/release.yml, packaging/**, linux/packaging/**, docs/install, apple/release.sh, apple/direct/**]
+    paths: [.forgejo/workflows/release.yml, .forgejo/workflows/test-builds.yml, packaging/**, linux/packaging/**, docs/install, apple/release.sh, apple/direct/**]
   push:
     branches: [main]
     paths: [Cargo.lock, Cargo.toml, "**/Cargo.toml"]
@@ -297,18 +301,20 @@ jobs:
           case "$TARGET" in
             aarch64-apple-darwin | x86_64-unknown-linux-musl) "$out/plaintext" --version ;; # the ones this runner can run
           esac
-          cd "$DIST" # not the workspace, which outlives the job on the Mac runners
+          mkdir "$DIST/part"
+          cd "$DIST/part" # not the workspace, which outlives the job on the Mac runners
           if [ "$SERVER" = true ]; then
             chmod 755 "$out/plaintext" "$out/plaintext-server"
             tar -czf "plaintext-$TARGET.tar.gz" -C "$out" plaintext
             tar -czf "plaintext-server-$TARGET.tar.gz" -C "$out" plaintext-server
           else
-            (cd "$out" && zip -q "$DIST/plaintext-$TARGET.zip" plaintext.exe)
+            (cd "$out" && zip -q "$DIST/part/plaintext-$TARGET.zip" plaintext.exe)
           fi
           for f in plaintext-*; do /usr/bin/shasum -a 256 "$f" 2>/dev/null || sha256sum "$f"; done
           # Only a release downloads the server (packages and mcpb take the command line), so pull requests and pushes
           # don't upload it over the runners' slow uplink.
           if [ "$GITHUB_EVENT_NAME" != release ]; then rm -f plaintext-server-*; fi
+          mv plaintext-* "$DIST/"
       # ponytail: a restore by the prefix keeps the older dependencies' builds in target/ and saves them again; bounded
       # per pull request (main's saves start empty), a cache entry of its own without restore-keys if it ever matters
       - if: steps.key.outputs.key && steps.restore.outputs.cache-hit != 'true'
@@ -327,6 +333,7 @@ jobs:
       - if: github.event_name == 'release' || github.event_name == 'push' && runner.os != 'macOS'
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: plaintext-${{ matrix.target }}
           path: ${{ env.DIST }}/plaintext-*
       - name: Remove the clone, the toolchain and the build, which would otherwise stay on the Mac runners
@@ -415,6 +422,7 @@ jobs:
       - if: github.event_name == 'release' # a pull request uploads nothing
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: plaintext-macos
           path: ${{ env.DIST }}/plaintext-macos.dmg
       - name: Remove the clone, the key, the toolchain and the build, which would otherwise stay on the Mac runner
@@ -546,6 +554,7 @@ jobs:
       - if: github.event_name != 'pull_request'
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: plaintext-desktop
           path: dist/plaintext-linux-*
       # Pull requests from here on: what the jobs below check on releases and pushes, from the builds above. Each
@@ -644,6 +653,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" != release ]; then rm -f dist/*-arm64.deb dist/*-aarch64.rpm; fi
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: plaintext-packages
           path: |
             dist/*.deb
@@ -744,6 +754,7 @@ jobs:
       - if: github.event_name == 'release' # only snap-store downloads it
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: snap # not plaintext-*: the release job attaches every artifact named that
           path: snap/*.snap
 
@@ -775,6 +786,7 @@ jobs:
       - run: packaging/ppa/source.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" ppa
       - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: ppa
           path: ppa/*
 
@@ -861,6 +873,7 @@ jobs:
       - if: github.event_name == 'release' # only the release job downloads it
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: plaintext-mcpb
           path: dist/plaintext-mcp.mcpb
 
@@ -894,7 +907,14 @@ jobs:
       - name: SHA256SUMS, signed with the release key
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          DMG: ${{ needs.mac-app.result == 'success' && 'plaintext-macos.dmg' || '' }}
         run: |
+          # a download or an upload cut short passes too (see the top): don't sign fewer files (the DMG only if mac-app made it)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          (cd dist && ls plaintext-{,server-}{aarch64,x86_64}-{apple-darwin,unknown-linux-musl}.tar.gz \
+            plaintext-x86_64-pc-windows-gnu.zip plaintext-mcp.mcpb "plaintext-linux-$version-x86_64".{tar.gz,AppImage} \
+            "plaintext-$version-"{amd64.deb,arm64.deb,x86_64.rpm,aarch64.rpm} \
+            "plaintext-desktop-$version-"{amd64.deb,x86_64.rpm} $DMG >/dev/null)
           (cd dist && sha256sum plaintext-* > SHA256SUMS && cat SHA256SUMS)
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
@@ -1494,10 +1514,12 @@ jobs:
           wasm/build.sh web
           cmp web/pkg/plaintext_wasm_bg.wasm "$GITHUB_WORKSPACE/web/pkg/plaintext_wasm_bg.wasm"
           python3 extension/package.py store "$VERSION"
-          mv extension/dist "$GITHUB_WORKSPACE/extension/dist"
+          mv extension/dist "$GITHUB_WORKSPACE/extension/dist.part" # another disk, so a copy; then all at once
+          mv "$GITHUB_WORKSPACE/extension/dist.part" "$GITHUB_WORKSPACE/extension/dist"
       - if: github.event_name == 'release' # only the store jobs, which run on releases, download it
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
+          if-no-files-found: error
           name: extension
           path: extension/dist/plaintext-*
 
