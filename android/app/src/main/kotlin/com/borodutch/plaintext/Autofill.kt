@@ -851,7 +851,7 @@ private fun Picker(form: Form, fill: (title: String, username: String, password:
         Column(m.fillMaxSize().unobscured().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                 Field(t("Search all logins"), query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                LazyColumn(Modifier.fillMaxWidth()) {
+                LazyColumn(Modifier.fillMaxWidth(), rememberListState(saved, found)) {
                     if (saved.isEmpty() && query.isBlank()) item {
                         val name = "name" to form.shown
                         Text(if (form.username == null && form.password == null) t("No login with a one-time code is saved for {name} yet. Search to fill another login.", name) else t("Nothing is saved for {name} yet. Search to fill another login.", name), color = P.muted, modifier = Modifier.padding(16.dp))
@@ -906,7 +906,7 @@ private fun ProfilePicker(p: Profiles, kind: String) {
 
     Screen(t("Fill into {name}", "name" to p.shown), onBack = activity::finish, close = true) { m ->
         Column(m.fillMaxSize().unobscured(), horizontalAlignment = Alignment.CenterHorizontally) {
-            LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+            LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxWidth(), rememberListState(items)) {
                 if (items.isEmpty()) item {
                     Text(if (kind == "card") t("No cards are saved in Plaintext yet.") else t("No identities are saved in Plaintext yet."), color = P.muted, modifier = Modifier.padding(16.dp))
                 }

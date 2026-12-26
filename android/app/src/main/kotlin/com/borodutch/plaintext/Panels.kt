@@ -308,8 +308,9 @@ private fun PickItemSheet(account: String, to: String, onDismiss: () -> Unit) {
             }
             Field(t("Search"), query, { query = it }, modifier = Modifier.padding(16.dp))
             error?.let { Column(Modifier.padding(horizontal = 16.dp)) { ErrorNote(it) } }
-            LazyColumn {
-                items(model.core.items(account, null, query, false), key = { it.ref.key }) { s ->
+            val items = remember(account, query, model.version) { model.core.items(account, null, query, false) }
+            LazyColumn(state = rememberListState(items)) {
+                items(items, key = { it.ref.key }) { s ->
                     ItemRow(s) {
                         error = null
                         model.track(key) {

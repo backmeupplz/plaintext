@@ -283,7 +283,7 @@ fun ItemsScreen() {
                 val rest = if (favorites.isEmpty()) model.items else model.items.filter { !it.favorite }
                 // The item open beside the list on a wide window (under the editor, if one is open over it).
                 val open = (model.stack.lastOrNull { !it.isEditor } as? Route.Item)?.ref
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), rememberListState(model.items), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                     if (favorites.isNotEmpty()) {
                         item { SectionTitle(t("Favorites")) }
                         items(favorites, key = { "f/" + it.ref.key }) { ListRow(it, open) }

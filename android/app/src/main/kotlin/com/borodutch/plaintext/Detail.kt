@@ -380,7 +380,7 @@ private fun RelatedPicker(ref: ItemRef, related: List<ItemSummary>, onDismiss: (
                 Text(t("Pick an item in the same vault. Each will show the other on its page."), color = P.muted)
                 Field(t("Search"), query, { query = it })
                 if (items.isEmpty()) Text(if (query.isEmpty()) t("This vault has no other items to add.") else t("No matches"), color = P.muted)
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                LazyColumn(Modifier.heightIn(max = 320.dp), rememberListState(items)) {
                     items(items, key = { it.id }) { s -> ItemLine(s) { onDismiss(); model.setRelated(ref, s.id, true) } }
                 }
             }
