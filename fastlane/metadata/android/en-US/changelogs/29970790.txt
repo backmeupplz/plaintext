@@ -1,0 +1,1 @@
+A payment card's number is now hidden on the card's page, with buttons to show and copy it.
