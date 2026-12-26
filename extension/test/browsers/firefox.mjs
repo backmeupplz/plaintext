@@ -134,7 +134,7 @@ await d.wait(async () => /^Copied/.test(await $('#status').getText()), 5000).cat
 const copied = (await js(() => window.wrote)).join()
 check(codes().includes(copied), `copies the one-time code from the list (${copied})`)
 await $('.row .row-text').click()
-await d.wait(until.elementLocated(By.css('.fields')), 5000)
+await d.wait(() => js(() => document.querySelector('.fields .label .small-text')?.textContent), 5000) // its code came
 await shot('05-popup-item')
 await closePopup()
 

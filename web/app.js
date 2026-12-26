@@ -2122,12 +2122,13 @@ const tileOf = ({ title, urls, kind, sections }) => ({ title, urls, kind, sectio
 /** An item's fields as rows to read and copy, for the item and for an earlier version of it. */
 function itemFields(it) {
   const fields = []
+  const ticks = [] // the one-time codes' rows, all redrawn by one timer
   if (it.username) fields.push(valueRow('Username', it.username))
   if (it.password) fields.push(secretRow('Password', it.password))
-  if (it.totp) fields.push(otpRow(it.totp))
+  if (it.totp) fields.push(otpRow('One-time code', it.totp, ticks))
   for (const u of it.urls ?? []) fields.push(urlRow(u))
   for (const sec of shownSections(it)) {
-    const rows = sec.fields.filter((f) => f.value).map((f) => (SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : f.type === 'location' ? locationRow(f.label, f.value) : valueRow(f.label, dateText(f.type, f.value))))
+    const rows = sec.fields.filter((f) => f.value).map((f) => (f.type === 'otp' ? otpRow(f.label || 'One-time code', f.value, ticks) : SECRET.has(f.type) ? secretRow(f.label, f.value, f.type === 'ssh_key') : f.type === 'url' ? urlRow(f.value, f.label) : f.type === 'location' ? locationRow(f.label, f.value) : valueRow(f.label, dateText(f.type, f.value))))
     if (rows.length) fields.push(el('div', { class: 'section' }, sec.title && el('h3', {}, t(sec.title)), rows))
   }
   fields.push(wifiQr(it), sshKeyRows(it))
@@ -2138,6 +2139,9 @@ function itemFields(it) {
         : el('div', { class: 'field-view' }, el('span', { class: 'label' }, t('Notes')), el('div', { class: 'value-row' }, notesView(it.notes), iconButton('copy', t('Copy {label}', { label: lower('Notes') }), () => copy(it.notes)))),
     )
   if (it.tags?.length) fields.push(el('div', { class: 'field-view' }, el('span', { class: 'label' }, t('Tags')), el('p', { class: 'tags' }, it.tags.map((t) => el('span', { class: 'tag' }, t)))))
+  // Two views drawn at once (a refresh while one loads) keep one timer, never a stray one that outlives its view.
+  clearInterval(otpTimer)
+  if (ticks.length) otpTimer = setInterval(() => ticks.forEach((f) => f()), 1000)
   return fields
 }
 
@@ -2504,30 +2508,29 @@ function urlRow(url, label = /* i18n */ 'Website') {
   )
 }
 
-function otpRow(spec) {
+/** The current code with its countdown, never its setup. `ticks` gets what redraws it each second. */
+function otpRow(label, spec, ticks) {
+  const row = (...value) => el('div', { class: 'field-view' }, el('span', { class: 'label' }, t(label)), el('div', { class: 'value-row' }, value))
+  if (!totp(spec, 0)) return row(el('span', { class: 'value' }, t('This one-time code setting isn’t valid.')))
+  const period = JSON.parse(totp(spec, 0))[1] // at 0 the whole period is left
   const code = el('span', { class: 'value mono otp' })
   const left = el('span', { class: 'note otp-left' })
   const ring = el('span', { class: 'ring', 'aria-hidden': 'true' })
   // The code after this one, in the last 5 seconds (UI.md "Item detail").
   const next = el('span', { class: 'note otp-next' })
   const group = (c) => `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`
-  let current = ''
   const tick = () => {
     const now = Math.floor(Date.now() / 1000)
-    const got = totp(spec, now)
-    if (!got) return (code.textContent = t('This one-time code setting isn’t valid.'))
-    const [c, s] = JSON.parse(got)
-    current = c
+    const [c, s] = JSON.parse(totp(spec, now))
     code.textContent = group(c)
     left.textContent = t('{seconds} s', { seconds: s })
-    ring.style.setProperty('--left', s / 30)
+    ring.style.setProperty('--left', s / period)
     next.textContent = s <= 5 ? t('Next: {code}', { code: `\u2068${group(JSON.parse(totp(spec, now + s))[0])}\u2069` }) : ''
   }
   tick()
-  // Two views drawn at once (a refresh while one loads) keep one timer, never a stray one that outlives its view.
-  clearInterval(otpTimer)
-  otpTimer = setInterval(tick, 1000)
-  return el('div', { class: 'field-view' }, el('span', { class: 'label' }, t('One-time code')), el('div', { class: 'value-row' }, code, ring, left, next, iconButton('copy', t('Copy one-time code'), () => copy(current))))
+  ticks.push(tick)
+  // The code as it is at the click: a tab in the background ticks late.
+  return row(code, ring, left, next, iconButton('copy', t('Copy {label}', { label: lower(label) }), () => copy(JSON.parse(totp(spec, Date.now() / 1000))[0])))
 }
 
 async function trash(s) {

@@ -111,7 +111,7 @@ async function capture(lang) {
     await popup()
     await p.waitForSelector('.row')
     await p.click('.row .row-text')
-    await p.waitForSelector('.fields')
+    await p.waitForFunction(() => document.querySelector('.fields .label .small-text')?.textContent) // its code came
     raw['popup-item'] = await p.screenshot()
 
     await site.goto('http://shop.example/signup')

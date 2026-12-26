@@ -312,7 +312,7 @@ try {
   await until.fill(months ? '2031-07' : '7/31')
   // One nobody can read is kept as it was typed.
   if (!months) await ed.getByLabel('Valid from', { exact: true }).fill('last May')
-  for (const [type, name, value] of [['text', 'Sort code', '12-34-56'], ['date', 'Opened', '2027-12-05']]) {
+  for (const [type, name, value] of [['text', 'Sort code', '12-34-56'], ['date', 'Opened', '2027-12-05'], ['otp', 'Bank code', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60'], ['otp', 'Card code', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'], ['otp', 'Broken code', 'not base32!']]) {
     await ed.getByLabel('Type of the new field').selectOption(type)
     await ed.getByRole('button', { name: 'Add field' }).click()
     await page.keyboard.type(name) // over the type's name, which is selected
@@ -323,6 +323,15 @@ try {
   await page.locator('.item .field-view', { hasText: 'Sort code' }).first().waitFor()
   const rows = await shown()
   check(['Sort code 12-34-56', 'Expiry date 07/2031', 'Opened 12/05/2027', ...(months ? [] : ['Valid from last May'])].every((r) => rows.some((x) => x.startsWith(r))), `a field shows by the name it was given, and dates as the browser writes them (${rows.join(' | ')})`)
+  // One-time codes in a section show the current code, each counting down by itself, never the setup (UI.md "Item detail").
+  const codeRow = page.locator('.item .field-view', { hasText: 'Bank code' })
+  const broken = rows.find((x) => x.startsWith('Broken code'))
+  const secs = (await page.locator('.item .otp-left').allTextContents()).map((x) => parseInt(x))
+  const off = secs.map((s, i) => (s + Math.floor(Date.now() / 1000)) % [60, 30][i])
+  check(secs.length === 2 && off.every((s) => s <= 3), `each counts down in its own period (${secs}, off by ${off})`)
+  await page.waitForFunction((was) => [...document.querySelectorAll('.item .otp-left')].every((e, i) => parseInt(e.textContent) !== was[i]), secs)
+  check(/^\d{3} \d{3}$/.test((await codeRow.locator('.otp').textContent()).trim()) && (await codeRow.getByRole('button', { name: 'Copy bank code' }).isVisible()) && broken === 'Broken code This one-time code setting isn’t valid.' && !(await page.locator('.item').innerText()).includes('base32'), `a one-time code in a section shows its code, and says when its setup isn’t valid (${broken})`)
+  await shot(page, '05-section-codes')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   check((await ed.getByLabel('Opened', { exact: true }).inputValue()) === '2027-12-05', 'a date is kept in one form')
   await ed.locator('.label-input').evaluateAll((all) => (all.find((i) => i.value === 'Opened').dataset.t = '1'))
@@ -1619,6 +1628,7 @@ try {
   await saves.locator('.history-row').first().click()
   await ap.getByText(/^Version from /).waitFor()
   check((await ap.locator('.item h2').textContent()) === 'Visa' && !(await ap.getByRole('button', { name: 'Edit', exact: true }).count()), 'an earlier version opens read-only in the item’s place')
+  check(/^\d{3} \d{3}$/.test((await ap.locator('.item .otp').first().textContent()).trim()), 'with the current code of its one-time code field')
   await shot(ap, '12b-version')
   await ap.keyboard.press('Escape')
   await ap.locator('.item h2', { hasText: 'Visa renamed' }).waitFor()

@@ -111,6 +111,41 @@ const offsite = await p.evaluate(() => chrome.runtime.sendMessage({ action: 'fil
 await p.close().catch(() => {})
 check(offsite.error?.name === 'refused' && (await field('otp')) === '' && codeAsks() === before, `never fills, or even asks for, a code on another site (${offsite.error?.message})`)
 
+// An item's page: its own code and one in a section, each counting down, never a setup.
+{
+  await site.goto(`${SITE}/login`)
+  const p = await popup()
+  await p.evaluate(() => [...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === 'Demo shop').click())
+  await p.waitForFunction(() => document.querySelectorAll('.fields .value.mono').length === 4 && [...document.querySelectorAll('.fields .value.mono')].every((v) => v.textContent.trim()))
+  const rows = () => p.$$eval('.fields .field', (all) => all.map((f) => [f.querySelector('.label')?.textContent ?? '', f.querySelector('.value')?.textContent ?? '']))
+  const now = await rows()
+  const live = (label) => now.some(([l, v]) => l.startsWith(`${label} `) && codes().includes(v.replace(' ', '')))
+  check(live('One-time code') && live('Second code') && now.some(([l, v]) => l === 'Broken code' && v === 'Unreadable one-time code') && !(await p.$('[aria-label="Show second code"]')), `a one-time code in a section shows its code (${JSON.stringify(now)})`)
+  let went = false
+  for (let t = 0; t < 100 && !went; t++) {
+    await sleep(100)
+    const later = await rows()
+    went = ['One-time code', 'Second code'].every((n) => later.find(([l]) => l.startsWith(n))[0] !== now.find(([l]) => l.startsWith(n))[0])
+  }
+  check(went, 'and both go on counting down')
+  await p.screenshot({ path: `${shots}/02-item-codes.png` })
+  await p.click('[aria-label="Back"]')
+  await p.waitForSelector('.row')
+  // Left at once, before the first second is over, an item's codes aren't asked for any more either.
+  await sleep(1200) // what was already asked for the first visit
+  const asks = codeAsks()
+  await p.evaluate(() => {
+    new MutationObserver((_, o) => document.querySelector('.fields') && (o.disconnect(), document.querySelector('[aria-label="Back"]').click())).observe(document.body, { childList: true, subtree: true })
+    ;[...document.querySelectorAll('.row')].find((r) => r.querySelector('.title').textContent === 'Demo shop').click()
+  })
+  for (let t = 0; t < 50 && codeAsks() < asks + 4; t++) await sleep(100) // the item, then its three codes
+  await sleep(1200)
+  const settled = codeAsks()
+  await sleep(2500)
+  check(settled >= asks + 4 && codeAsks() === settled && (await p.$('.row')), `Back stops asking for codes (${codeAsks() - settled} more)`)
+  await p.close().catch(() => {})
+}
+
 // Safari's full view is the Mac app: Open Plaintext asks the app to come forward. New login saves through the app;
 // editing stays there.
 {

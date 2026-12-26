@@ -788,14 +788,16 @@ async function itemView(r, row) {
     busy(row, false)
   }
   const fields = []
+  const ticks = [] // the one-time codes' rows, all redrawn by one timer
   if (it.username) fields.push(field(t('Username'), it.username))
   if (it.password) fields.push(field(t('Password'), it.password, { secret: true }))
-  if (it.totp) fields.push(await otpField(it.totp))
+  if (it.totp) fields.push(otpField(t('One-time code'), it.totp, ticks))
   for (const u of it.urls ?? []) fields.push(urlField(u))
   for (const s of it.sections ?? []) {
     for (const f of s.fields ?? []) {
       if (!f.value) continue
-      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), dateText(f.type, f.value), { secret: ['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'].includes(f.type) }))
+      if (f.type === 'otp') fields.push(otpField(f.label ? t(f.label) : t('One-time code'), f.value, ticks))
+      else fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), dateText(f.type, f.value), { secret: ['concealed', 'password', 'ssh_key', 'card_number', 'pin'].includes(f.type) }))
     }
   }
   if (it.urls?.length && it.password && r.writable) fields.push(exactHostField(r, it))
@@ -804,6 +806,7 @@ async function itemView(r, row) {
     hidden.querySelector('.value').classList.add('notes')
     fields.push(hidden)
   } else if (it.notes) fields.push(el('div', { class: 'field' }, el('div', { class: 'label' }, t('Notes')), el('div', { class: 'notes' }, it.notes)))
+  const page = el('div', { class: 'fields' }, ...fields)
   main.replaceChildren(
     el(
       'header',
@@ -818,8 +821,21 @@ async function itemView(r, row) {
       ),
     ),
     el('div', { class: 'item-head' }, monogram(it.title, r.brand), el('div', {}, el('h2', { class: 'item-title' }, it.title || t('Untitled')), el('div', { class: 'muted small-text' }, `${vaultName({ name: r.vault_name })} · ${kindName(it.kind)}`))),
-    el('div', { class: 'fields' }, ...fields),
+    page,
   )
+  if (ticks.length) {
+    // Until the page is gone, and never asked again before the last answers came: a late one would put an old code back.
+    let asking = false
+    const tick = async () => {
+      if (!page.isConnected) return clearInterval(timer)
+      if (asking) return
+      asking = true
+      await Promise.all(ticks.map((f) => f()))
+      asking = false
+    }
+    const timer = setInterval(tick, 1000)
+    tick()
+  }
   main.querySelector('button')?.focus()
 }
 
@@ -840,29 +856,27 @@ function field(label, value, { secret = false, mono = secret } = {}) {
   return el('div', { class: 'field' }, el('div', { class: 'field-text' }, el('div', { class: 'label' }, label), shown), actions)
 }
 
-async function otpField(spec) {
-  const code = el('div', { class: 'value mono' })
+/** The current code with its countdown, never its setup. `ticks` gets what draws it, now and each second. */
+function otpField(label, spec, ticks) {
+  const code = el('div', { class: 'value mono' }, '\u00a0') // as tall as the code that comes
   const left = el('span', { class: 'muted small-text' })
   // The code after this one, in the last 5 seconds (UI.md "Item detail"); an older desktop app doesn't send it.
   const next = el('span', { class: 'muted small-text' })
   const group = (c) => `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`
   let current = ''
-  const tick = async () => {
-    if (!code.isConnected && current) return clearInterval(timer)
+  ticks.push(async () => {
     const now = await ask('totp', { spec }).catch(() => null)
     if (!now) return (code.textContent = t('Unreadable one-time code'))
     current = now[0]
     code.textContent = group(current)
     left.textContent = ` ${t('{seconds} s', { seconds: now[1] })}`
     next.textContent = now[1] <= 5 && now[2] ? ` · ${t('Next: {code}', { code: `\u2068${group(now[2])}\u2069` })}` : ''
-  }
-  const timer = setInterval(tick, 1000)
-  await tick()
+  })
   return el(
     'div',
     { class: 'field' },
-    el('div', { class: 'field-text' }, el('div', { class: 'label' }, t('One-time code'), left, next), code),
-    el('div', { class: 'row-actions' }, iconButton('copy', t('Copy one-time code'), () => (current ? copy(current, say) : say(t('That one-time code setting isn’t valid.'), 'error')))),
+    el('div', { class: 'field-text' }, el('div', { class: 'label' }, label, left, next), code),
+    el('div', { class: 'row-actions' }, iconButton('copy', t('Copy {field}', { field: lower(label) }), () => (current ? copy(current, say) : say(t('That one-time code setting isn’t valid.'), 'error')))),
   )
 }
 

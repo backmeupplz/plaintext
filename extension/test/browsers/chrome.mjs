@@ -93,7 +93,7 @@ await site.screenshot({ path: `${shots}/04-site-filled-${theme}.png` })
 p = await popup()
 await p.waitForSelector('.row')
 await p.click('.row .row-text')
-await p.waitForSelector('.fields')
+await p.waitForFunction(() => document.querySelector('.fields .label .small-text')?.textContent) // its code came
 await p.screenshot({ path: `${shots}/05-popup-item-${theme}.png` })
 
 // Copy, then the clear (its alarm fired now instead of in 90 s) empties the clipboard.

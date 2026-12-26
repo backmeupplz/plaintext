@@ -413,7 +413,11 @@ struct ItemFields: View {
             if !fields.isEmpty {
                 Section(t(s.title)) {
                     ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
-                        FieldRow(label: t(f.label), value: dateShown(kind: f.kind, value: f.value, sample: dateSample()), kind: f.kind, largeType: $largeType)
+                        if f.kind == "otp" {
+                            TotpRow(spec: f.value, label: f.label.isEmpty ? t("one-time code") : t(f.label))
+                        } else {
+                            FieldRow(label: t(f.label), value: dateShown(kind: f.kind, value: f.value, sample: dateSample()), kind: f.kind, largeType: $largeType)
+                        }
                     }
                 }
             }
@@ -848,13 +852,15 @@ struct FieldRow: View {
 struct TotpRow: View {
     @EnvironmentObject var model: AppModel
     let spec: String
+    var label = t("one-time code")
+    private var what: String { label.prefix(1).uppercased() + label.dropFirst() }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             if let c = totpCode(spec: spec) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("one-time code").font(.caption).foregroundStyle(Palette.muted)
+                        Text(label).font(.caption).foregroundStyle(Palette.muted)
                         Text(grouped(c.code)).font(.title3.monospaced().weight(.semibold)).foregroundStyle(Palette.fg)
                         if c.remaining <= 5 {
                             Text(t("Next: {code}", ["code": grouped(c.next)])).font(.caption.monospaced()).foregroundStyle(Palette.muted)
@@ -872,16 +878,16 @@ struct TotpRow: View {
                     }
                     .frame(width: 30, height: 30)
                     .accessibilityLabel(t("{n} seconds left", n: Int(c.remaining)))
-                    Button { model.copyValue(c.code, what: t("One-time code")) } label: { Image(systemName: "doc.on.doc") }
+                    Button { model.copyValue(c.code, what: what) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(Palette.accent)
-                        .accessibilityLabel("Copy one-time code")
+                        .accessibilityLabel(t("Copy {label}", ["label": lower(label)]))
                 }
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
-                .onTapGesture { model.copyValue(c.code, what: t("One-time code")) }
+                .onTapGesture { model.copyValue(c.code, what: what) }
             } else {
-                FieldRow(label: t("one-time code"), value: t("That one-time code setup isn't valid."), kind: "text", largeType: .constant(nil))
+                FieldRow(label: label, value: t("That one-time code setup isn't valid."), kind: "text", largeType: .constant(nil))
             }
         }
         .listRowBackground(Palette.surface)

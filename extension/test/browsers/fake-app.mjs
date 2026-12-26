@@ -11,7 +11,7 @@ const ABSENT = Symbol('no answer')
 
 const ACCOUNT = 'alice-account'
 const ITEMS = [
-  { id: 'demo', title: 'Demo shop', username: 'alice@example.com', password: 'hunter2-demo', totp: totpSecret },
+  { id: 'demo', title: 'Demo shop', username: 'alice@example.com', password: 'hunter2-demo', totp: totpSecret, sections: [{ title: 'Bank', fields: [['Second code', 'otp', totpSecret], ['Broken code', 'otp', 'not base32!']] }] },
   { id: 'second', title: 'Second shop', username: 'second@example.com', password: 'second-demo', totp: '' },
   // As wasm/tests/extension.rs seeds them for chrome.mjs, a PIN included.
   { id: 'visa', kind: 'card', title: 'Demo Visa', subtitle: 'Visa •••• 1111', sections: [{ title: '', fields: [['Cardholder name', 'text', 'Alice Example'], ['Number', 'card_number', '4111 1111 1111 1111'], ['Verification number', 'concealed', '123'], ['Expiry date', 'month_year', '2029-07'], ['PIN', 'concealed', '9876']] }, { title: 'Billing address', fields: [['Street address', 'text', '1 Main St'], ['Apartment', 'text', 'Apt 4'], ['City', 'text', 'Springfield'], ['State', 'text', 'IL'], ['Postal code', 'text', '62701'], ['Country', 'text', 'Germany']] }] },
