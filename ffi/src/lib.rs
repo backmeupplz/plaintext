@@ -1542,6 +1542,14 @@ pub fn own_kind(kind: String) -> Option<String> {
     core::template::own_kind(&kind)
 }
 
+/// Whether the item's page hides the value of a field of this kind until it's revealed, a card's number included (UI.md
+/// "Item detail"). A one-time code's kind counts too: what's saved is its setup, and an app shows the code instead. Not
+/// for the editor, which hides fewer: a card's number is typed in sight.
+#[uniffi::export]
+pub fn hidden_kind(kind: String) -> bool {
+    core::item::SECRET_KINDS.contains(&kind.as_str())
+}
+
 /// How a `date` or `month_year` field's value shows, and starts in the editor: as the system writes dates, or as it is
 /// when it isn't one (`core::dates`). Any other kind's comes back as it is. `sample` is how the system writes 22 November
 /// 2033 as a short date.

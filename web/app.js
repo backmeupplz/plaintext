@@ -3067,16 +3067,14 @@ function sectionEditor(it, sec, si, redraw, dirty) {
       control =
         kind === 'ssh_key' || kind === 'address'
           ? el('textarea', { rows: kind === 'ssh_key' ? 4 : 3, class: kind === 'ssh_key' ? 'mono' : '', 'aria-label': props['aria-label'], oninput: props.oninput }, f.value)
-          : SECRET.has(kind)
-            ? passwordField({ value: f.value, autocomplete: 'off', 'aria-label': props['aria-label'], onInput: (v) => {
-                // It's called once as it's made, too, before there's a `control`: only a changed number says what the Type is.
-                if (v === f.value) return
-                f.value = v
-                if (control && kind === 'card_number') typeFromNumber(it, control)
-              } }).box
-            : kind === 'date' || kind === 'month_year'
-              ? dateField(f, props)
-              : input({ ...props, placeholder: kind === 'location' ? t('Address or coordinates') : null, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
+          : kind === 'card_number'
+            ? // Hidden on the item's page, typed in sight here, as in the other apps (UI.md "Item detail").
+              input({ ...props, class: 'mono', inputmode: 'numeric', oninput: (x) => ((f.value = x.target.value), typeFromNumber(it, control)) })
+            : SECRET.has(kind)
+              ? passwordField({ value: f.value, autocomplete: 'off', 'aria-label': props['aria-label'], onInput: (v) => (f.value = v) }).box
+              : kind === 'date' || kind === 'month_year'
+                ? dateField(f, props)
+                : input({ ...props, placeholder: kind === 'location' ? t('Address or coordinates') : null, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
       // A built-in label shows in this language and is kept in English until someone changes it.
       const label = f.label
       return el(

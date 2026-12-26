@@ -93,9 +93,6 @@ internal static partial class Text
     /// <summary>Meters as this language writes them: "120 m", "1.4 km".</summary>
     public static string Distance(double meters) => meters < 999.5 ? Lf("{meters} m", ("meters", meters.ToString("0"))) : Lf("{km} km", ("km", (meters / 1000).ToString("0.#")));
 
-    /// <summary>Field kinds whose values are secrets: dots until revealed, copied as sensitive.</summary>
-    public static bool Concealed(string kind) => kind is "concealed" or "ssh_key";
-
     public static string Strength(byte level) => level switch { 0 => L("Weak"), 1 => L("Fair"), 2 => L("Good"), _ => L("Strong") };
 
     /// <summary>"123 456" for a six-digit code.</summary>

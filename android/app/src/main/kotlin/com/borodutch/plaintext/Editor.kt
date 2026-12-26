@@ -323,7 +323,7 @@ private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, m
                         SecretField(f, options, singleLine = false) { set(f.copy(value = it)) }
                         SshKeyTools(f.value, scope, making, onMaking) { was, key -> onKey(fi, was, key) }
                     }
-                    concealed(f.kind) || f.kind == "otp" -> SecretField(f, options) { set(f.copy(value = it)) }
+                    f.kind == "concealed" || f.kind == "otp" -> SecretField(f, options) { set(f.copy(value = it)) }
                     f.kind == "location" -> Column {
                         Field(fieldName(f.label, t("Location")), f.value, { set(f.copy(value = it)) }, trailing = options, placeholder = t("Address or coordinates"))
                         LocationTools(f.value) { set(f.copy(value = it)) }

@@ -874,7 +874,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         v.add(&row);
                         continue;
                     }
-                    let e: adw::EntryRow = if ui::concealed(&f.kind) || f.kind == "otp" { adw::PasswordEntryRow::new().upcast() } else { adw::EntryRow::new() };
+                    let e: adw::EntryRow = if f.kind == "concealed" || f.kind == "otp" { adw::PasswordEntryRow::new().upcast() } else { adw::EntryRow::new() };
                     // Row titles are markup; a label like "Q&A" must show as typed.
                     let sample = crate::model::date_sample();
                     let hint = if f.kind == "location" { t("Address or coordinates").to_string() } else { plaintext_ffi::date_hint(f.kind.clone(), sample.clone()) };

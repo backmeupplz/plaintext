@@ -785,9 +785,9 @@ struct FieldRow: View {
     @Environment(\.revealOwner) private var owner
     private var revealed: Bool { revealedFor == [owner, value] }
 
-    private var secret: Bool { ["concealed", "ssh_key", "card_number"].contains(kind) }
+    private var secret: Bool { hiddenKind(kind: kind) }
     private var map: URL? { kind == "location" ? locationLink(value: value, maps: "apple").flatMap { URL(string: $0) } : nil }
-    private var mono: Bool { !prose && (secret || ["otp", "card_number"].contains(kind)) }
+    private var mono: Bool { !prose && secret }
     /// Isolated (FSI…PDI), so a value with no letters at its edges, like the password `123!`, keeps its order in
     /// Arabic (UI.md "Right-to-left"); a value in Arabic still reads right to left. Copy takes `value` itself.
     private var shown: String { "\u{2068}\(value)\u{2069}" }

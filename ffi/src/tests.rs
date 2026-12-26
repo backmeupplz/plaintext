@@ -4026,6 +4026,14 @@ fn own_templates() {
     }
 }
 
+/// A card's page hides its number until it's revealed, like its verification number, and nothing else on the card (UI.md
+/// "Item detail").
+#[test]
+fn card_number_is_hidden() {
+    let hidden: Vec<_> = item_template("card".into()).sections.into_iter().flat_map(|s| s.fields).filter(|f| hidden_kind(f.kind.clone())).map(|f| f.label).collect();
+    assert_eq!(hidden, ["Number", "Verification number", "PIN"]);
+}
+
 /// *Nearby* (DESIGN "Locations and Nearby"): what's saved at a place shows there and not elsewhere.
 #[test]
 fn nearby_shows_what_is_there() {

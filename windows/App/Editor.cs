@@ -257,7 +257,7 @@ sealed class Editor
             remove.VerticalAlignment = VerticalAlignment.Bottom;
             UIElement editor;
             if (f.Kind == "concealed" && f.Label.Contains("password", StringComparison.OrdinalIgnoreCase)) editor = PasswordEditor(Lookup(f.Label), f.Value, Set, rename, remove);
-            else if (Text.Concealed(f.Kind) || f.Kind == "otp")
+            else if (f.Kind is "concealed" or "ssh_key" or "otp")
             {
                 editor = f.Kind == "ssh_key"
                     ? new TextBox { Header = Text.FieldName(f.Label, "Hidden"), AcceptsReturn = true, Text = f.Value, MaxHeight = 220, FontFamily = Mono, TextWrapping = TextWrapping.Wrap, CornerRadius = new CornerRadius(8) }.Also(t => t.TextChanged += (_, _) => Set(t.Text.ReplaceLineEndings("\n")))

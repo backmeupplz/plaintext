@@ -2180,7 +2180,7 @@ pub fn fields(model: &Rc<Model>, d: &ItemData, body: &gtk::Box) {
                 "otp" => ui::totp_row(model, &f.value, l),
                 "url" => ui::url_row(model, l, &f.value),
                 "location" => ui::location_row(model, l, &f.value),
-                k => ui::field_row(model, l, &plaintext_ffi::date_shown(f.kind.clone(), f.value.clone(), crate::model::date_sample()), ui::concealed(k), ui::concealed(k) || k == "card_number", true),
+                k => ui::field_row(model, l, &plaintext_ffi::date_shown(f.kind.clone(), f.value.clone(), crate::model::date_sample()), plaintext_ffi::hidden_kind(k.into()), plaintext_ffi::hidden_kind(k.into()), true),
             });
         }
         body.append(&g);

@@ -766,11 +766,6 @@ pub fn strength_meter() -> (gtk::Box, impl Fn(&str)) {
     (b, update)
 }
 
-/// Field kinds whose values are secrets: dots until revealed, copied as sensitive.
-pub fn concealed(kind: &str) -> bool {
-    kind == "concealed" || kind == "ssh_key"
-}
-
 /// Clicking the row, or Enter on it, runs `f`. Through an action: a row's own `activate` signal is only the keyboard's.
 fn on_activate(row: &gtk::ListBoxRow, f: impl Fn() + 'static) {
     let a = gtk::gio::SimpleAction::new("activate", None);

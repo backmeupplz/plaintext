@@ -795,7 +795,7 @@ async function itemView(r, row) {
   for (const s of it.sections ?? []) {
     for (const f of s.fields ?? []) {
       if (!f.value) continue
-      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), dateText(f.type, f.value), { secret: ['concealed', 'password', 'pin', 'card_number'].includes(f.type) }))
+      fields.push(field(f.label || s.title ? t(f.label || s.title) : t('Field'), dateText(f.type, f.value), { secret: ['concealed', 'password', 'ssh_key', 'card_number', 'otp', 'pin'].includes(f.type) }))
     }
   }
   if (it.urls?.length && it.password && r.writable) fields.push(exactHostField(r, it))

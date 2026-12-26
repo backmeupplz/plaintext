@@ -109,6 +109,7 @@ import uniffi.plaintext_ffi.PasskeyData
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.VaultInfo
 import uniffi.plaintext_ffi.TotpCode
+import uniffi.plaintext_ffi.hiddenKind
 import uniffi.plaintext_ffi.historyChange
 import uniffi.plaintext_ffi.itemBrand
 import uniffi.plaintext_ffi.shownSections
@@ -117,9 +118,6 @@ import uniffi.plaintext_ffi.siteIconHost
 import uniffi.plaintext_ffi.totpCode
 import java.io.File
 import java.util.UUID
-
-/** Field kinds whose values are secrets: shown as dots until revealed, copied as sensitive. */
-fun concealed(kind: String) = kind == "concealed" || kind == "ssh_key"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -232,7 +230,7 @@ private fun ItemFields(data: ItemData, onLarge: (String) -> Unit) {
                     f.kind == "otp" -> TotpRow(f.value, t(f.label))
                     f.kind == "url" -> UrlRow(f.value, t(f.label))
                     f.kind == "location" -> LocationRow(fieldName(f.label, t("Location")), f.value)
-                    else -> FieldRow(fieldName(f.label), uniffi.plaintext_ffi.dateShown(f.kind, f.value, sample), secret = concealed(f.kind), mono = concealed(f.kind) || f.kind == "card_number", onLarge = if (concealed(f.kind)) ({ onLarge(f.value) }) else null)
+                    else -> FieldRow(fieldName(f.label), uniffi.plaintext_ffi.dateShown(f.kind, f.value, sample), secret = hiddenKind(f.kind), onLarge = if (hiddenKind(f.kind)) ({ onLarge(f.value) }) else null)
                 }
             }
         }

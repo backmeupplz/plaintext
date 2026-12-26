@@ -296,8 +296,15 @@ try {
   await page.getByRole('button', { name: 'Save' }).click()
   await page.locator('.row', { hasText: 'Visa •••• 1234' }).waitFor()
   check(true, 'a card shows its network and last four digits')
+  // Its number is hidden on its page until revealed, and in sight in the editor (UI.md "Item detail").
+  const row = page.locator('.item .field-view', { hasText: 'Number' }).first()
+  const digits = async () => (await row.innerText()).replace(/\D/g, '')
+  const hidden = await digits()
+  await row.getByRole('button', { name: 'Show number', exact: true }).click()
+  check(hidden === '' && (await digits()).endsWith('1234'), 'a card’s number is hidden on its page until it’s revealed')
   // A field named as it's added and renamed later, and dates in the browser's format (DESIGN "Field names and dates").
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  check((await ed.getByRole('textbox', { name: 'Number', exact: true }).getAttribute('type')) === 'text', 'and in sight in the editor')
   const until = ed.getByLabel('Expiry date', { exact: true })
   // Firefox and Safari have no picker for a month: text, in the browser's format.
   const months = (await until.getAttribute('type')) === 'month' && (await until.evaluate((i) => i.type)) === 'month'
