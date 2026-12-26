@@ -1,0 +1,2 @@
+When your list is at the top, a new item from another device now shows as soon as it syncs. Before, it could stay hidden just above the screen.
+Clearing a search takes you back to the top of the list, unless you scrolled the results.
