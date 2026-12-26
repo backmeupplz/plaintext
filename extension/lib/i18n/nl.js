@@ -1056,6 +1056,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "De Plaintext-server waar deze pagina vandaan komt. Je kluizen komen daar al versleuteld aan, dus niemand die inbreekt kan ze lezen.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "De Plaintext-server die jij of je gezin beheert. Ook daar komen je kluizen al versleuteld aan, dus niemand die inbreekt kan ze lezen.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Het antwoord op deze code kwam niet van een apparaat dat hem heeft gescand: toon een nieuwe.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "De app op deze computer had versie {app} en deze extensie heeft versie {extension}. Als dit blijft gebeuren, werk dan de oudste van de twee bij.",
 "The breach check was stopped.": "De controle op datalekken is gestopt.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "De browser laat Plaintext niet toe op deze pagina, dus het kan hem niet invullen.",
 "The code is for {name}. Type that account’s password.": "De code is voor {name}. Typ het wachtwoord van dat account.",

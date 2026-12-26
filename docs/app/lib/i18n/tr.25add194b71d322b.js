@@ -1056,6 +1056,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Bu sayfanın geldiği Plaintext sunucusu. Kasalarınız ona zaten şifrelenmiş olarak ulaşır, bu yüzden içeri sızan hiç kimse onları okuyamaz.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Sizin ya da ailenizin çalıştırdığı Plaintext sunucusu. Kasalarınız ona da zaten şifrelenmiş olarak ulaşır, bu yüzden içeri sızan hiç kimse onları okuyamaz.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Bu koda verilen yanıt, kodu tarayan bir cihazdan gelmedi: yeni bir kod gösterin.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "Bu bilgisayardaki uygulamanın sürümü {app} idi, bu uzantının sürümü ise {extension}. Bu durum devam ederse ikisinden eski olanı güncelleyin.",
 "The breach check was stopped.": "Veri sızıntısı kontrolü durduruldu.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Tarayıcı Plaintext’in bu sayfaya erişmesine izin vermiyor, bu yüzden Plaintext sayfayı dolduramaz.",
 "The code is for {name}. Type that account’s password.": "Bu kod {name} için. O hesabın parolasını girin.",

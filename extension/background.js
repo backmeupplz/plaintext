@@ -11,6 +11,7 @@
 //            settings {lockMinutes, clipboardSeconds, newExact}
 //            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
+//            appVersion  the app's version when it last answered, for the popup to compare with this one's when it doesn't
 //            pin {<key>: the PIN sealed under that account's key}  *Unlock with a PIN* is on (DESIGN)
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
 //            lockAt, lastSync, pending:<tabId> (a submitted login waiting for the user to save it)
@@ -1276,12 +1277,21 @@ async function fromContent(msg, sender) {
  *  Never a page load's questions. */
 const LAUNCH = new Set(['status', 'unlock', 'open'])
 
+/** To the app's host. Chrome gives a worker that was already running no sendNativeMessage when the permission is granted,
+ *  so until it next starts it asks through a page opened since (lib/ui.js `relay`). */
+async function native(msg) {
+  if (chrome.runtime.sendNativeMessage) return chrome.runtime.sendNativeMessage(HOST, msg)
+  const r = await chrome.runtime.sendMessage({ toHost: HOST, msg })
+  if (!r?.ok) throw Error('no host')
+  return r.ok
+}
+
 async function toApp(action, args = {}) {
   const client = await local('app')
   if (!client) throw fail('unpaired', /* i18n */ 'Plaintext is no longer paired with the app.')
   let r
   try {
-    r = await chrome.runtime.sendNativeMessage(HOST, { ...args, action, client, ...(LAUNCH.has(action) && { launch: true }) })
+    r = await native({ ...args, action, client, ...(LAUNCH.has(action) && { launch: true }) })
   } catch {
     // No host registered (the app isn't installed for this user), or the permission is gone.
     throw fail('no_app', /* i18n */ "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")
@@ -1292,6 +1302,7 @@ async function toApp(action, args = {}) {
     throw fail('unpaired', /* i18n */ "The Plaintext app no longer knows this browser. Pair them again in Plaintext's settings.")
   }
   if (r?.error) throw fail(r.error.name, r.error.message)
+  if (action === 'status' && r?.ok?.version && r.ok.version !== (await local('appVersion'))) await chrome.storage.local.set({ appVersion: r.ok.version })
   return r?.ok
 }
 
@@ -1304,7 +1315,7 @@ const viaApp = appMode(toApp, async () => {
 
 async function toHost(msg) {
   try {
-    return await chrome.runtime.sendNativeMessage(HOST, msg)
+    return await native(msg)
   } catch {
     throw fail('no_app', /* i18n */ "Plaintext couldn't find the Plaintext app on this computer. Install it and open it once, then try again.")
   }

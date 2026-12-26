@@ -220,6 +220,16 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         m.save_settings();
     });
     security.add(&away);
+    let back = adw::SwitchRow::new();
+    back.set_title(t("Return to the browser after unlocking"));
+    back.set_subtitle(t("When you unlock Plaintext for the browser extension, its window goes out of the way by itself."));
+    back.set_active(model.settings.borrow().step_aside);
+    let m = model.clone();
+    back.connect_active_notify(move |r| {
+        m.settings.borrow_mut().step_aside = r.is_active();
+        m.save_settings();
+    });
+    security.add(&back);
     let made = adw::ActionRow::new();
     made.set_title(t("Generator history"));
     made.set_subtitle(t("Passwords and usernames you generated and used"));

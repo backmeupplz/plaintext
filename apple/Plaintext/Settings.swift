@@ -53,6 +53,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.clipboardSeconds) private var clipboard = 90
     #if os(macOS)
     @AppStorage(Prefs.minimizeAfterCopy) private var minimizeAfterCopy = false
+    @AppStorage(Prefs.stepAside) private var stepAside = true
     #endif
     @AppStorage(Prefs.biometrics) private var biometrics = true
     @AppStorage(Prefs.hideOnShare) private var hideOnShare = true
@@ -114,6 +115,10 @@ struct SettingsView: View {
                 Toggle(isOn: $minimizeAfterCopy) {
                     Text("Minimize after copying")
                     Text("After you copy something from an item, Plaintext minimizes, so you can paste right away.")
+                }
+                Toggle(isOn: $stepAside) {
+                    Text("Return to the browser after unlocking")
+                    Text("When you unlock Plaintext for the browser extension, its window goes out of the way by itself.")
                 }
                 #endif
                 Toggle("Hide while sharing the screen", isOn: $hideOnShare)

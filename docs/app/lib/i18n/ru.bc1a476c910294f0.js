@@ -1102,6 +1102,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Сервер Plaintext, с которого открыта эта страница. Ваши сейфы попадают на него уже зашифрованными, поэтому никто, кто его взломает, не может их прочитать.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Сервер Plaintext, который обслуживаете вы или ваша семья. Ваши сейфы тоже попадают на него уже зашифрованными, поэтому никто, кто его взломает, не может их прочитать.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Ответ на этот код пришел не от устройства, которое его отсканировало: покажите новый код.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "У приложения на этом компьютере была версия {app}, а у этого расширения — {extension}. Если это повторится, обновите то, что старее.",
 "The breach check was stopped.": "Проверка на утечки остановлена.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Браузер не дает Plaintext доступ к этой странице, поэтому заполнить ее нельзя.",
 "The code is for {name}. Type that account’s password.": "Это код для {name}. Введите пароль этого аккаунта.",

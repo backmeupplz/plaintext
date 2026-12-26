@@ -1,0 +1,1 @@
+Maintenance release. The fixes in this version are in the Windows app and the browser extension.

@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "このページの配信元のPlaintextサーバーです。保管庫は暗号化された状態で届くため、侵入した人が読むことはできません。",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "あなたやご家族が運営するPlaintextサーバーです。こちらも保管庫は暗号化された状態で届くため、侵入した人が読むことはできません。",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "このコードへの応答は、コードをスキャンしたデバイスから届いたものではありません。新しいコードを表示してください。",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "このコンピューターのアプリはバージョン{app}で、この拡張機能はバージョン{extension}です。何度も起きる場合は、古いほうを更新してください。",
 "The breach check was stopped.": "漏洩チェックを中止しました。",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "ブラウザがこのページへのPlaintextのアクセスを許可していないため、入力できません。",
 "The code is for {name}. Type that account’s password.": "このコードは{name}のものです。そのアカウントのパスワードを入力してください。",

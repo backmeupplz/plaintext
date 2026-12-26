@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "เซิร์ฟเวอร์ Plaintext ที่หน้านี้มาจาก ตู้นิรภัยของคุณไปถึงเซิร์ฟเวอร์ในสภาพที่เข้ารหัสแล้ว ผู้ที่เจาะเข้ามาจึงอ่านไม่ได้",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "เซิร์ฟเวอร์ Plaintext ที่คุณหรือครอบครัวดูแลเอง ตู้นิรภัยของคุณไปถึงเซิร์ฟเวอร์ในสภาพที่เข้ารหัสแล้วเช่นกัน ผู้ที่เจาะเข้ามาจึงอ่านไม่ได้",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "คำตอบของรหัสนี้ไม่ได้มาจากอุปกรณ์ที่สแกนรหัส แสดงรหัสใหม่",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "แอปในคอมพิวเตอร์เครื่องนี้เป็นเวอร์ชัน {app} และส่วนขยายนี้เป็นเวอร์ชัน {extension} หากยังเกิดขึ้นอีก ให้อัปเดตตัวที่เก่ากว่า",
 "The breach check was stopped.": "การตรวจข้อมูลรั่วไหลถูกหยุดแล้ว",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "เบราว์เซอร์ไม่อนุญาตให้ Plaintext เข้าถึงหน้านี้ จึงป้อนไม่ได้",
 "The code is for {name}. Type that account’s password.": "รหัสนี้เป็นของ {name} พิมพ์รหัสผ่านของบัญชีนั้น",

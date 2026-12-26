@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Server Plaintext asal halaman ini. Brankas Anda sampai di sana dalam keadaan sudah terenkripsi, jadi siapa pun yang membobolnya tidak dapat membacanya.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Server Plaintext yang dijalankan oleh Anda atau keluarga Anda. Brankas Anda juga sampai di sana dalam keadaan sudah terenkripsi, jadi siapa pun yang membobolnya tidak dapat membacanya.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Jawaban untuk kode ini tidak berasal dari perangkat yang memindainya: tampilkan kode baru.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "Aplikasi di komputer ini versi {app}, sedangkan ekstensi ini versi {extension}. Jika ini terus terjadi, perbarui yang lebih lama.",
 "The breach check was stopped.": "Pemeriksaan kebocoran data dihentikan.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Browser tidak mengizinkan Plaintext mengakses halaman ini, jadi Plaintext tidak dapat mengisinya.",
 "The code is for {name}. Type that account’s password.": "Kode ini untuk {name}. Ketik kata sandi akun tersebut.",

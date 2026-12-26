@@ -278,7 +278,7 @@ final class Bridge: ObservableObject {
         }
         // `newLogin` and `words`: this app adds logins and makes passphrases for the popup (an older one doesn't).
         // `newExact`: how its New login starts *Fill only on this subdomain*.
-        return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "newExact": AppGroup.newExact, "words": true, "usernames": true]
+        return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": Upgrade.version, "newLogin": true, "newExact": AppGroup.newExact, "words": true, "usernames": true]
     }
 
     /// The app unlocked, after bringing up its window if it's locked; the lock generation it's unlocked in.
@@ -343,7 +343,7 @@ final class Bridge: ObservableObject {
             let wasLocked = !appUnlocked
             let hidden = !NSApp.windows.contains { $0.canBecomeMain && $0.isVisible }
             _ = try await waitUnlocked()
-            if wasLocked { MainWindow.stepAside(hide: hidden) }
+            if wasLocked, UserDefaults.standard.bool(forKey: Prefs.stepAside) { MainWindow.stepAside(hide: hidden) }
             try still(p)
         }
         return (model?.accounts ?? []).map { ["key": $0.id, "ok": true] }

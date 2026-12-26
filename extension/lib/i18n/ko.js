@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "이 페이지를 제공한 Plaintext 서버예요. 보관함은 이미 암호화된 상태로 서버에 도착하므로 침입한 누구도 읽을 수 없어요.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "나 또는 가족이 운영하는 Plaintext 서버예요. 이 경우에도 보관함은 이미 암호화된 상태로 도착하므로 침입한 누구도 읽을 수 없어요.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "이 코드에 대한 응답이 코드를 스캔한 기기에서 오지 않았어요. 새 코드를 표시하세요.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "이 컴퓨터의 앱은 {app} 버전이었고, 이 확장 프로그램은 {extension} 버전이에요. 계속 이런 일이 생기면 둘 중 오래된 쪽을 업데이트하세요.",
 "The breach check was stopped.": "유출 확인이 중지되었어요.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "브라우저가 Plaintext의 이 페이지 접근을 허용하지 않아서 채울 수 없어요.",
 "The code is for {name}. Type that account’s password.": "{name} 계정의 코드예요. 그 계정의 비밀번호를 입력하세요.",

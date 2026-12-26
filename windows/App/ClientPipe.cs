@@ -154,6 +154,7 @@ sealed class ClientPipe : IClientPrompts
 
     Task<JsonObject> OnUi(JsonNode? msg)
     {
+        Passkeys.Stay();
         // The pipe's work after the answer doesn't run on the UI thread.
         var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!window.DispatcherQueue.TryEnqueue(async () =>
@@ -287,6 +288,8 @@ sealed class ClientPipe : IClientPrompts
         var src = Path.Combine(AppContext.BaseDirectory, "plaintext-native-host.exe");
         var host = Path.Combine(dir, "plaintext-native-host.exe");
         if (!File.Exists(src)) return;
+        // What the host starts when the person asks the browser for Plaintext and it isn't running (host/src/main.rs).
+        Write(Path.Combine(dir, "app"), Passkeys.Packaged() ? $@"shell:AppsFolder\{Windows.ApplicationModel.Package.Current.Id.FamilyName}!Plaintext" : Environment.ProcessPath!);
         // A browser still running the old copy holds it open: the next start tries again.
         if (!File.Exists(host) || !File.ReadAllBytes(host).AsSpan().SequenceEqual(File.ReadAllBytes(src))) File.Copy(src, host, overwrite: true);
         static JsonObject Manifest(string host, string key, params string[] ids) => new()

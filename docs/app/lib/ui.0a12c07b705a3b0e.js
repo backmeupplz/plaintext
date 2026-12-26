@@ -503,3 +503,22 @@ export function keyError(x, kinds, why = '') {
       return explain(x)
   }
 }
+
+/** Carries the background's messages to the app while it can't send them itself (background.js `native`), from one page
+ *  at a time: two would ask the app twice. Resolves once this page does it, or needn't. */
+export const relay = () =>
+  new Promise((done) => {
+    if (!chrome.runtime.sendNativeMessage || !navigator.locks) return done()
+    navigator.locks
+      .request('relay', { ifAvailable: true }, (lock) => {
+        if (lock)
+          chrome.runtime.onMessage.addListener((m, sender, reply) => {
+            if (!m?.toHost || sender.id !== chrome.runtime.id || sender.tab) return false
+            chrome.runtime.sendNativeMessage(m.toHost, m.msg).then((ok) => reply({ ok }), () => reply({}))
+            return true
+          })
+        done()
+        return lock && new Promise(() => {}) // until the page closes
+      })
+      .catch(done)
+  })

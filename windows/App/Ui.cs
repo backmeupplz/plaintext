@@ -467,16 +467,19 @@ static class Ui
 
     public static T Also<T>(this T t, Action<T> a) { a(t); return t; }
 
-    /// <summary>Takes a kept element off its old place before it goes in a new one, or XAML throws.</summary>
-    public static T Detach<T>(this T e) where T : UIElement
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIElement, Border> slots = new();
+
+    /// <summary>
+    /// A control kept across redraws, in a new holder to put on the page: it leaves its last one first. The holder is
+    /// remembered, not read from Parent, which is null until the control is first laid out (never, in a hidden window),
+    /// and adding a control that is still somewhere else ends the process.
+    /// </summary>
+    public static Border Detach(this UIElement e)
     {
-        switch ((e as FrameworkElement)?.Parent)
-        {
-            case Panel p: p.Children.Remove(e); break;
-            case Border b: b.Child = null; break;
-            case ContentControl c: c.Content = null; break;
-        }
-        return e;
+        if (slots.TryGetValue(e, out var last)) last.Child = null;
+        var slot = new Border { Child = e };
+        slots.AddOrUpdate(e, slot);
+        return slot;
     }
 
     /// <summary>A scrolling page with a readable width.</summary>

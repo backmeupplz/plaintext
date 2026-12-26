@@ -381,6 +381,8 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
                 ["key"] = k.Id, ["server"] = k.Server, ["username"] = k.Username, ["unlocked"] = open && model.Account(k.Id) != null,
             })]),
             ["unlock"] = "Unlock with Plaintext",
+            // For the extension to say when the two are different versions and the app doesn't answer.
+            ["version"] = Upgrade.Version,
             // This app adds logins, and makes passphrases and usernames (whose history it keeps) for the popup (an older
             // one doesn't). `newExact`: how its New login starts "Fill only on this subdomain".
             ["newLogin"] = true, ["newExact"] = model.Store.NewExact, ["words"] = true, ["usernames"] = true,
@@ -492,7 +494,7 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // it steps aside, so they're back in the browser.
         if (!Open(p))
         {
-            await Unlocked(prompts.StepAside);
+            await Unlocked(model.Store.StepAside ? prompts.StepAside : prompts.KeepShown);
             await Admit(p);
             if (!Open(p)) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
         }

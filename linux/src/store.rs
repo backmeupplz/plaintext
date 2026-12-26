@@ -100,6 +100,8 @@ pub struct Settings {
     pub clipboard_seconds: u32,
     /// Copying an item's value minimizes the window (`Hooks::copied`).
     pub minimize_after_copy: bool,
+    /// Unlocked because a paired browser asked, the window goes back to where it was (native.rs `step_aside`).
+    pub step_aside: bool,
     pub biometrics: bool,
     /// Face unlock through Howdy and polkit: its own opt-in, off unless turned on.
     pub face_unlock: bool,
@@ -156,6 +158,7 @@ impl Default for Settings {
             auto_lock_minutes: 10,
             clipboard_seconds: 90,
             minimize_after_copy: false,
+            step_aside: true,
             biometrics: true,
             face_unlock: false,
             pin: HashMap::new(),
@@ -554,6 +557,7 @@ mod tests {
         assert_eq!(s.auto_lock_minutes, 5);
         assert_eq!(s.clipboard_seconds, 90);
         assert!(!s.minimize_after_copy);
+        assert!(s.step_aside);
         assert_eq!(s.gen_account.kind, GenKind::Words);
         assert!(s.biometrics);
         let k = Known { id: "ab".into(), server: "https://vault.example.com:8443".into(), username: "alex".into() };

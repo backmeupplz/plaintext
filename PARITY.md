@@ -27,6 +27,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Auto-lock only when the device locks | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The web app and the extension offer it only where the browser tells them of the lock: Chromium on Windows and the Mac (the web app once *Lock when you lock the screen* is on). CLI: an unlock lasts 12 hours per terminal. |
 | Clipboard clear time setting | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Browsers can't mark a copy as sensitive. The CLI prints, never copies. |
 | Minimize after copying (Settings, off by default) | — | — | ✓ | ✓ | ✓ | ✓ | — | — | — | UI.md "Item detail". iPhone and iPad: an app can't minimize itself. Web: a page can't minimize its window. Ext: the popup closes by itself once the person clicks the page. The CLI prints, never copies. |
+| Return to the browser after unlocking (Settings, on by default) | — | — | ✓ | — | ✓ | ✓ | — | — | — | UI.md "Item detail". For an unlock the browser extension asked the app for, which only the desktop apps answer (DESIGN "Unlocking through the desktop app"). |
 | Change password; devices and sessions; delete account | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Plan and Subscribe | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | In-app purchase only where a store sells it (App Store, Google Play). |
 | Teams | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |

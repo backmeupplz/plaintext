@@ -1056,6 +1056,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Plaintext-servern som den här sidan kom från. Dina valv når den redan krypterade, så ingen som bryter sig in kan läsa dem.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Plaintext-servern som du eller din familj driver. Dina valv når även den redan krypterade, så ingen som bryter sig in kan läsa dem.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Svaret på koden kom inte från en enhet som skannade den: visa en ny.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "Appen på den här datorn hade version {app}, och det här tillägget har version {extension}. Om det fortsätter, uppdatera den som är äldst.",
 "The breach check was stopped.": "Kontrollen av dataläckor stoppades.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Webbläsaren släpper inte in Plaintext på den här sidan, så den kan inte fyllas i.",
 "The code is for {name}. Type that account’s password.": "Koden gäller {name}. Ange lösenordet för det kontot.",

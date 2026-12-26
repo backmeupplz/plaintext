@@ -74,11 +74,27 @@ fn launch() -> bool {
             });
         }
     }
+    // Firefox runs a host in a job that ends with it, everything it started included, unless that breaks away.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        cmd.creation_flags(CREATE_BREAKAWAY_FROM_JOB);
+        if cmd.spawn().is_ok() {
+            return true;
+        }
+        cmd.creation_flags(0); // a job that lets nothing out
+    }
     cmd.spawn().is_ok()
 }
 
+/// The Microsoft Store's Plaintext, as Windows' shell starts it. It can't write an `app` where this host could read it
+/// (windows/store/README.md), but answers a host that another copy of the app left.
+const STORE_PACKAGE: &str = "BorodutchLabs.PlaintextPasswords_w7hmb7z1pensp";
+
 /// What starts the desktop app: on the Mac its bundle id; elsewhere the command the app wrote next to this host when it
-/// last started (`app`, one line: its executable, or its AppImage). None when there's nothing to start.
+/// last started (`app`, one line: its executable, its AppImage, or the installed Windows app as the shell knows it,
+/// whose folder changes with each update). None when there's nothing to start.
 fn launcher() -> Option<std::process::Command> {
     use std::process::Command;
     Some(if cfg!(target_os = "macos") {
@@ -86,16 +102,40 @@ fn launcher() -> Option<std::process::Command> {
         c.args(["-b", "com.borodutch.plaintext"]);
         c
     } else {
-        let path = std::fs::read_to_string(std::env::current_exe().ok()?.parent()?.join("app")).ok()?;
-        let path = path.lines().next().unwrap_or_default().trim().to_string();
-        if path.is_empty() || !std::path::Path::new(&path).is_file() {
-            return None;
-        }
-        let mut c = Command::new(path);
+        let written = std::fs::read_to_string(std::env::current_exe().ok()?.parent()?.join("app")).unwrap_or_default();
+        let app = written.lines().next().unwrap_or_default().trim();
+        let packages = std::env::var_os("LOCALAPPDATA").map(|d| std::path::Path::new(&d).join("Packages"));
+        let mut c = match start_with(app, |family| packages.as_ref().is_some_and(|p| p.join(family).is_dir()))? {
+            Start::File(path) => Command::new(path),
+            Start::Shell(name) => {
+                let mut c = Command::new(std::path::Path::new(&std::env::var_os("SystemRoot")?).join("explorer.exe"));
+                c.arg(name);
+                c
+            }
+        };
         // The app goes back to the tray once this browser's unlock is done (linux/src/native.rs `unlock`).
         c.env("PLAINTEXT_FOR_BROWSER", "1");
         c
     })
+}
+
+#[derive(Debug, PartialEq)]
+enum Start {
+    File(String),
+    /// `shell:AppsFolder\<package family>!<app>`, for Explorer.
+    Shell(String),
+}
+
+/// How to start what the app wrote (`app`), if it's still there; on Windows, else the Store's, where it's installed.
+fn start_with(app: &str, installed: impl Fn(&str) -> bool) -> Option<Start> {
+    if !app.is_empty() && std::path::Path::new(app).is_file() {
+        return Some(Start::File(app.into()));
+    }
+    if !cfg!(any(windows, test)) {
+        return None;
+    }
+    let family = |name: &str| name.strip_prefix(r"shell:AppsFolder\").and_then(|n| n.split_once('!')).map(|(f, _)| f.to_string());
+    [app.to_string(), format!(r"shell:AppsFolder\{STORE_PACKAGE}!Plaintext")].into_iter().find(|name| family(name).is_some_and(|f| installed(&f))).map(Start::Shell)
 }
 
 /// The app once it listens, for up to 20 seconds after starting it.
@@ -121,6 +161,15 @@ mod tests {
         let reply: serde_json::Value = serde_json::from_slice(&relay(&mut None, br#"{"action":"status"}"#)).unwrap();
         // Not asked to start it: `app_closed` where something could (the Mac, always), else `no_app`.
         assert_eq!(reply["error"]["name"], if cfg!(target_os = "macos") { "app_closed" } else { "no_app" });
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        assert_eq!(start_with(&exe, |_| true), Some(Start::File(exe.clone())));
+        let msix = r"shell:AppsFolder\Plaintext_abc!Plaintext";
+        assert_eq!(start_with(msix, |f| f == "Plaintext_abc"), Some(Start::Shell(msix.into())));
+        // Gone: the Store's, or nothing.
+        let store = format!(r"shell:AppsFolder\{STORE_PACKAGE}!Plaintext");
+        assert_eq!(start_with(msix, |f| f == STORE_PACKAGE), Some(Start::Shell(store.clone())));
+        assert_eq!(start_with("", |f| f == STORE_PACKAGE), Some(Start::Shell(store)));
+        assert_eq!(start_with(msix, |_| false), None);
         let big = vec![b' '; MAX_ASK + 1];
         let reply: serde_json::Value = serde_json::from_slice(&relay(&mut None, &big)).unwrap();
         assert_eq!(reply["error"]["name"], "refused");

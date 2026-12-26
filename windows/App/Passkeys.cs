@@ -80,6 +80,9 @@ static class Passkeys
         QuitWhenIdle();
     }
 
+    /// <summary>A browser or the CLI uses the copy Windows started for a passkey: it stays, as one the person started would.</summary>
+    public static void Stay() => hidden = false;
+
     static void ReadState()
     {
         var c = Clsid;
@@ -249,9 +252,28 @@ static class Passkeys
     static readonly bool PassesPrf = FileVersionInfo.GetVersionInfo(Path.Combine(Environment.SystemDirectory, "webauthn.dll")) is var v
         && (v.FileBuildPart == 26100 ? v.FilePrivatePart >= 9549 : v.FileBuildPart > 28000);
 
-    static async Task<byte[]> MakeCredential(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
+    /// <summary>Windows and the browser only say that a passkey couldn't be saved or used, so Plaintext says why. Not when the
+    /// person cancelled or Plaintext locked; nor what the site and the browser say themselves (it's saved already, none here).</summary>
+    static async Task<byte[]> Explained(string rpId, bool saving, CancellationToken ct, Func<Task<byte[]>> work)
+    {
+        try { return await work(); }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is not (OperationCanceledException or PlaintextException.Locked) && e.HResult is not (HResult.NTE_USER_CANCELLED or HResult.NTE_EXISTS or HResult.NTE_NOT_FOUND))
+        {
+            // The code is what a bug report needs.
+            var error = e is COMException ? Lf("Windows answered with error {code}.", ("code", $"0x{e.HResult:x8}")) : Text.Error(e);
+            window.Notify(saving ? Lf("The passkey for {site} wasn't saved. {error}", ("site", rpId), ("error", error)) : Lf("The passkey for {site} didn't work. {error}", ("site", rpId), ("error", error)));
+            throw;
+        }
+    }
+
+    static Task<byte[]> MakeCredential(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
     {
         var r = Ctap.ParseMakeCredential(body);
+        return Explained(r.RpId, true, ct, () => MakeCredential(r, caller, tx, ct));
+    }
+
+    static async Task<byte[]> MakeCredential(Ctap.MakeCredential r, IntPtr caller, Guid tx, CancellationToken ct)
+    {
         if (!r.Es256) throw new COMException("Only ES256 passkeys.", HResult.NTE_NOT_SUPPORTED);
         // The person is checked first, so a site can't learn which passkeys Plaintext holds without them (as CTAP asks).
         if (!await Open(ct)) await Verify(caller, tx, r.UserName, Lf("Save a passkey for {site}", ("site", r.RpId)), Lf("Save a passkey for {site} as {user}", ("site", r.RpId), ("user", r.UserName)), ct);
@@ -264,9 +286,14 @@ static class Passkeys
         return Ctap.MakeCredentialReply(made.AttestationObject, PassesPrf);
     }
 
-    static async Task<byte[]> GetAssertion(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
+    static Task<byte[]> GetAssertion(byte[] body, IntPtr caller, Guid tx, CancellationToken ct)
     {
         var r = Ctap.ParseGetAssertion(body);
+        return Explained(r.RpId, false, ct, () => GetAssertion(r, caller, tx, ct));
+    }
+
+    static async Task<byte[]> GetAssertion(Ctap.GetAssertion r, IntPtr caller, Guid tx, CancellationToken ct)
+    {
         var unlocked = await Open(ct);
         var found = (await model.Call(c => c.PasskeysFor(r.RpId)))
             .Where(p => r.Allow.Count == 0 || r.Allow.Any(x => x.AsSpan().SequenceEqual(p.CredentialId))).ToList();

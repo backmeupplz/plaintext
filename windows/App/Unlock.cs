@@ -197,7 +197,8 @@ sealed class UnlockScreen : IScreen
         var g = new Grid { Padding = new Thickness(24, 24, 24, 12), RowSpacing = 12 };
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        g.Children.Add(new ScrollViewer { Content = col, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Center });
+        // In a Grid, as Ui.Page: straight in the ScrollViewer it sits right of the middle.
+        g.Children.Add(new ScrollViewer { Content = new Grid { Children = { col } }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Center });
         Grid.SetRow(foot, 1);
         g.Children.Add(foot);
         view.Child = g;

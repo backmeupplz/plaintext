@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Máy chủ Plaintext mà trang này được tải từ đó. Kho của bạn đến máy chủ khi đã được mã hóa, nên không kẻ xâm nhập nào đọc được chúng.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Máy chủ Plaintext do bạn hoặc gia đình bạn vận hành. Kho của bạn cũng đến máy chủ khi đã được mã hóa, nên không kẻ xâm nhập nào đọc được chúng.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "Phản hồi cho mã này không đến từ thiết bị đã quét mã: hãy hiện mã mới.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "Ứng dụng trên máy tính này là phiên bản {app}, còn tiện ích này là phiên bản {extension}. Nếu lỗi tiếp tục xảy ra, hãy cập nhật bên cũ hơn.",
 "The breach check was stopped.": "Đã dừng kiểm tra rò rỉ dữ liệu.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Trình duyệt không cho Plaintext truy cập trang này, nên Plaintext không điền được.",
 "The code is for {name}. Type that account’s password.": "Mã này dành cho {name}. Hãy nhập mật khẩu của tài khoản đó.",

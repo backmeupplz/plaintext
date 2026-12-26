@@ -106,6 +106,8 @@ enum Prefs {
     static let clipboardSeconds = "clipboardSeconds"
     /// Mac: copying an item's value minimizes the window (`MainWindow.stepAside`).
     static let minimizeAfterCopy = "minimizeAfterCopy"
+    /// Mac: unlocked because a paired browser asked, the window goes back to where it was (Bridge.swift `unlock`).
+    static let stepAside = "stepAside"
     static let linkPage = "linkPage"
     static let biometrics = "biometrics"
     static let hideOnShare = "hideOnScreenShare"
@@ -130,7 +132,7 @@ enum Prefs {
         // Launch arguments (`-linkPage …`) would override these settings.
         UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
         #endif
-        UserDefaults.standard.register(defaults: [autoLockMinutes: 10, clipboardSeconds: 90, linkPage: defaultLinkPage(), biometrics: true, hideOnShare: true, quickAccessKey: "⇧⌘Space", keepRunning: true, siteIcons: true])
+        UserDefaults.standard.register(defaults: [autoLockMinutes: 10, clipboardSeconds: 90, linkPage: defaultLinkPage(), biometrics: true, hideOnShare: true, quickAccessKey: "⇧⌘Space", keepRunning: true, siteIcons: true, stepAside: true])
     }
 
     static var clipboard: Int { UserDefaults.standard.integer(forKey: clipboardSeconds) }

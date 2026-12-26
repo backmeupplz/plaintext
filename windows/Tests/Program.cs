@@ -436,6 +436,13 @@ Clients.Wait = TimeSpan.FromSeconds(30);
 var unlocking = clients.Answer(JsonSerializer.SerializeToNode(new { action = "unlock", client = chrome }));
 await m.UnlockWithHello();
 Check((await unlocking)["ok"] != null && prompts.Aside == 1, "unlocked there, the window steps aside and the browser is unlocked");
+m.Lock();
+m.Store.StepAside = false;
+unlocking = clients.Answer(JsonSerializer.SerializeToNode(new { action = "unlock", client = chrome }));
+var stayed = prompts.Kept;
+await m.UnlockWithHello();
+Check((await unlocking)["ok"] != null && prompts.Aside == 1 && prompts.Kept == stayed + 1, "or stays, with Return to the browser after unlocking off");
+m.Store.StepAside = true;
 Clients.Wait = TimeSpan.FromSeconds(1);
 m.Lock();
 var shownLocked = prompts.Shown;
@@ -1411,7 +1418,8 @@ sealed class FakePrompts : IClientPrompts
     public void Done() => Left++;
     public int Left;
     public void ShowUnlock() => Shown++;
-    public void KeepShown() { }
+    public void KeepShown() => Kept++;
+    public int Kept;
     public void StepAside() => Aside++;
     public int Aside;
 }

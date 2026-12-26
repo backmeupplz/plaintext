@@ -507,7 +507,7 @@ static class Dialogs
 
     /// <summary>A step of the Import dialog: as wide as the first, scrolling when a file has many vaults. The bar's step
     /// goes back in after the Stop question, so it leaves its old place first.</summary>
-    static ScrollViewer Step(UIElement content) => new() { Content = content.Detach().Also(c => ((FrameworkElement)c).MaxWidth = 420), MinWidth = 360, MaxHeight = 480 };
+    static ScrollViewer Step(UIElement content) => new() { Content = content.Detach().Also(c => c.MaxWidth = 420), MinWidth = 360, MaxHeight = 480 };
 
     /// <summary>Export: every vault or one, as unencrypted Bitwarden JSON.</summary>
     public static async Task Export(Model model, XamlRoot root)

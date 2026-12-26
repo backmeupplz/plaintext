@@ -2,7 +2,7 @@
 // generator, an item view, and adding or editing a login. Secrets come from the
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
-import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, QUICK_AFTER, quickRows, sendFeedback, unsentText, useKeys } from './lib/ui.js'
+import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, QUICK_AFTER, quickRows, relay, sendFeedback, unsentText, useKeys } from './lib/ui.js'
 import { dateText, LANG, lower, t } from './lib/i18n.js'
 import { takeWanted } from './lib/tabs.js'
 
@@ -68,13 +68,22 @@ const copy = (text, say) => copyText(text, say, native && !app)
 const header = (...right) =>
   el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...right))
 
+/** Under an error from the paired app: its version and this one's, when they aren't the same. */
+async function versions(e) {
+  if (!['no_app', 'app_closed', 'refused'].includes(e.name)) return null
+  const { app: paired, appVersion } = await chrome.storage.local.get(['app', 'appVersion'])
+  const { version } = chrome.runtime.getManifest()
+  if (!paired || !appVersion || appVersion === version) return null
+  return el('p', { class: 'muted pad' }, t('The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.', { app: appVersion, extension: version }))
+}
+
 async function start() {
   let st
   try {
     st = await ask('status')
   } catch (e) {
     // Settings stays at hand: it's where a browser paired with an app that's gone stops using it.
-    return main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('p', { class: 'error pad' }, explain(e)))
+    return main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('p', { class: 'error pad' }, explain(e)), (await versions(e)) ?? '')
   }
   servers = st.accounts.map((a) => a.server).filter(Boolean)
   native = Boolean(st.native)
@@ -1263,4 +1272,5 @@ function clearHistory(done) {
   return b
 }
 
+await relay()
 start()

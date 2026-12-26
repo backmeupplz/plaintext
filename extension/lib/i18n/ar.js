@@ -1148,6 +1148,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "خادم Plaintext الذي جاءت منه هذه الصفحة. تصل إليه خزناتك مشفّرةً مسبقًا، فلا يستطيع أي مخترق قراءتها.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "خادم Plaintext الذي تشغّله أنت أو عائلتك. تصل إليه خزناتك مشفّرةً مسبقًا أيضًا، فلا يستطيع أي مخترق قراءتها.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "لم يأتِ الرد على هذا الرمز من جهاز مسحه: اعرض رمزًا جديدًا.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "كان إصدار التطبيق على هذا الكمبيوتر {app}، وإصدار هذه الإضافة {extension}. إن تكرر ذلك، فحدّث الأقدم منهما.",
 "The breach check was stopped.": "أُوقف فحص التسريبات.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "لا يسمح المتصفح لـ Plaintext بالوصول إلى هذه الصفحة، لذا لا يستطيع ملأها.",
 "The code is for {name}. Type that account’s password.": "هذا الرمز للحساب {name}. اكتب كلمة مرور ذلك الحساب.",

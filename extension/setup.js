@@ -1,6 +1,6 @@
 // Settings: add and remove accounts and the security keys and passkeys that
 // unlock them, unlocking with those, auto-lock, the fill shortcut.
-import { PLATFORM, ask, busy, el, explain, forgetPasskey, icon, keyError as sharedKeyError, keySecret, keyStep, makeKey, named, platformAuthenticator, problemText, sendFeedback, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, busy, el, explain, forgetPasskey, icon, keyError as sharedKeyError, keySecret, keyStep, makeKey, named, platformAuthenticator, problemText, relay, sendFeedback, useKeys } from './lib/ui.js'
 import { LANG, LANGS, LOCALE, choose, chosen, t } from './lib/i18n.js'
 
 const $ = (id) => document.getElementById(id)
@@ -91,10 +91,15 @@ async function pairApp() {
   msg.className = ''
   msg.textContent = ''
   // Right in the click: browsers grant a permission only to one.
-  if (!(await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false))) {
+  if (location.hash !== '#pair' && !(await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false))) {
     msg.className = 'error'
     msg.textContent = t('Plaintext needs your permission to talk to the app.')
     return
+  }
+  // Just granted: Chrome lets only a page loaded since talk to the app, so this one loads again and goes on.
+  if (!chrome.runtime.sendNativeMessage && location.hash !== '#pair') {
+    location.hash = 'pair'
+    return location.reload()
   }
   busy(btn, true)
   try {
@@ -510,7 +515,13 @@ $('lang').append(el('option', { value: '' }, t('Same as this browser')), ...Obje
 $('lang').value = chosen() ?? ''
 $('lang').addEventListener('change', () => choose($('lang').value || null))
 
-refresh()
+await relay()
+await refresh()
+if (location.hash === '#pair') {
+  const paired = $('app-btn').onclick === unpairApp
+  if (!paired) await pairApp()
+  history.replaceState(null, '', location.pathname)
+}
 
 /** What sign-in or unlock said, without the server's notice: the popup shows that, with its OK. */
 function notesOf(r) {

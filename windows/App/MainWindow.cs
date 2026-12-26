@@ -148,7 +148,9 @@ sealed class MainWindow : Window
                 // Hiding and the camera mayn't stop the lock; a lock that fails ends the process instead (fails closed).
                 try { quick?.Hide(); Away?.Invoke(); } catch (Exception) { }
                 try { Model.Lock(); } catch (Exception) { Environment.FailFast("Plaintext couldn't lock before sleep."); }
-                // The decrypted screen goes now too, not when the queued redraw runs after waking.
+                // The decrypted screen goes now too, not when the queued redraw runs after waking. Windows Hello isn't
+                // asked for as the PC goes to sleep.
+                Model.HelloAsked = DateTime.UtcNow;
                 try { Render(); } catch (Exception) { }
             }
             else if (msg == TaskbarBadge.ButtonCreated) DispatcherQueue.TryEnqueue(badge.Recreated);

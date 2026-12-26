@@ -461,7 +461,7 @@ fn status(model: &Rc<Model>, p: &Paired) -> Value {
         .collect();
     // `newLogin`, `words` and `usernames`: this app adds logins, and makes passphrases and usernames (whose history it
     // keeps) for the popup (an older one doesn't). `newExact`: how its New login starts *Fill only on this subdomain*.
-    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true })
+    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": env!("CARGO_PKG_VERSION"), "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true })
 }
 
 /// The popup's generator recipe: characters, words (`type: "memorable"`) or a username, within what the app's own
@@ -572,7 +572,12 @@ async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow
         if !app_unlocked(model) && window.upgrade().is_some_and(|w| w.is_visible() && !w.is_active() && !crate::ui::minimizes(&w)) {
             back_to_tray(model, window);
         }
-        unlocked_then(model, window, || step_aside(model, window, tray || started)).await?;
+        unlocked_then(model, window, || {
+            if model.settings.borrow().step_aside {
+                step_aside(model, window, tray || started);
+            }
+        })
+        .await?;
         still(model, p)?;
     }
     Ok(model.accounts.borrow().iter().map(|a| json!({ "key": a.id, "ok": true })).collect())

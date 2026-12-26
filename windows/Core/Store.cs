@@ -137,6 +137,8 @@ internal sealed class Store
     public int ClipboardSeconds { get => Get("clipboardSeconds", 90); set => Set("clipboardSeconds", value); }
     /// <summary>Copying an item's value minimizes the window (<see cref="Model.ValueCopied"/>).</summary>
     public bool MinimizeAfterCopy { get => Get("minimizeAfterCopy", false); set => Set("minimizeAfterCopy", value); }
+    /// <summary>Unlocked because a paired browser asked, the window goes back to where it was (<see cref="IClientPrompts.StepAside"/>).</summary>
+    public bool StepAside { get => Get("stepAside", true); set => Set("stepAside", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
     /// <summary>The sidebar's Categories are open, listing each kind of item.</summary>

@@ -109697,6 +109697,137 @@
         }
       }
     },
+    "Return to the browser after unlocking": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العودة إلى المتصفح بعد فتح القفل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Entsperren zum Browser zurückkehren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver al navegador después de desbloquear"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir au navigateur après le déverrouillage"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनलॉक करने के बाद ब्राउज़र पर वापस जाएं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kembali ke browser setelah membuka kunci"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna al browser dopo lo sblocco"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロック解除後にブラウザに戻る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금 해제 후 브라우저로 돌아가기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terug naar de browser na ontgrendelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wracaj do przeglądarki po odblokowaniu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar ao navegador depois de desbloquear"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar ao navegador depois de desbloquear"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возвращаться в браузер после разблокировки"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå tillbaka till webbläsaren efter upplåsning"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กลับไปที่เบราว์เซอร์หลังปลดล็อก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilidi açtıktan sonra tarayıcıya dön"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повертатися до браузера після розблокування"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quay lại trình duyệt sau khi mở khóa"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁后返回浏览器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解鎖後返回瀏覽器"
+          }
+        }
+      }
+    },
     "Return types the login into the app you were in, and ⌘Return its one-time code.": {
       "extractionState": "manual",
       "localizations": {
@@ -172125,6 +172256,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這台裝置鎖定時"
+          }
+        }
+      }
+    },
+    "When you unlock Plaintext for the browser extension, its window goes out of the way by itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما تفتح قفل Plaintext لإضافة المتصفح، تختفي نافذته من أمامك من تلقاء نفسها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du Plaintext für die Browsererweiterung entsperrst, macht das Fenster danach von selbst Platz."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando desbloqueas Plaintext para la extensión del navegador, su ventana se quita de en medio por sí sola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand vous déverrouillez Plaintext pour l’extension de navigateur, sa fenêtre s’efface d’elle-même."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जब आप ब्राउज़र एक्सटेंशन के लिए Plaintext अनलॉक करते हैं, तो इसकी विंडो अपने-आप सामने से हट जाती है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat Anda membuka kunci Plaintext untuk ekstensi browser, jendelanya menyingkir dengan sendirinya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando sblocchi Plaintext per l’estensione del browser, la sua finestra si toglie di mezzo da sola."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザ拡張機能のためにPlaintextのロックを解除すると、Plaintextのウィンドウは自動的に隠れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "브라우저 확장 프로그램에서 쓰려고 Plaintext를 잠금 해제하면 Plaintext 창이 자동으로 비켜나요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als je Plaintext ontgrendelt voor de browserextensie, gaat het venster daarna vanzelf uit de weg."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy odblokujesz Plaintext dla rozszerzenia do przeglądarki, jego okno samo zejdzie z drogi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando você desbloqueia o Plaintext para a extensão do navegador, a janela dele sai da frente sozinha."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando desbloqueia o Plaintext para a extensão do navegador, a janela dele sai da frente sozinha."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда вы разблокируете Plaintext для расширения для браузера, его окно само уходит с экрана."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "När du låser upp Plaintext för webbläsartillägget försvinner fönstret ur vägen av sig självt."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อปลดล็อก Plaintext ให้ส่วนขยายเบราว์เซอร์ หน้าต่างของ Plaintext จะหลบไปเองโดยอัตโนมัติ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext’in kilidini tarayıcı uzantısı için açtığınızda penceresi kendiliğinden aradan çekilir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коли ви розблоковуєте Plaintext для розширення для браузера, його вікно саме зникає з екрана."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi bạn mở khóa Plaintext cho tiện ích trình duyệt, cửa sổ Plaintext sẽ tự ẩn đi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为浏览器扩展解锁 Plaintext 后，它的窗口会自动让开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為瀏覽器擴充功能解鎖 Plaintext 後，它的視窗會自動讓開。"
           }
         }
       }

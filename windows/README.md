@@ -69,8 +69,9 @@ the app's vaults instead of signing in on its own: in the extension's settings, 
 that the app shows the same code, and choose **Pair** there. The extension then unlocks with Windows Hello through the
 app and stays unlocked until Plaintext locks; no password or key is kept in the browser. The `plaintext` CLI pairs the
 same way with `plaintext pair`, and `plaintext unlock` then asks Windows Hello through the app. Settings → Browsers and
-the CLI lists what's paired, and **Remove** unpairs it. Plaintext has to be running (closed to the notification area
-counts). The extension's **Open Plaintext** brings the app's window forward.
+the CLI lists what's paired, and **Remove** unpairs it. The extension starts Plaintext when
+it isn't running, and its **Open Plaintext** brings the app's window forward. After an unlock the extension asked for, the
+window goes out of the way (Settings → Security → **Return to the browser after unlocking**).
 
 ## Your account
 

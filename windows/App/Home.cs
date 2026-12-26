@@ -1336,7 +1336,7 @@ sealed class HomeScreen : IScreen
             move.HorizontalAlignment = delete.HorizontalAlignment = HorizontalAlignment.Left;
             manyBar.Child = Col(8, T(Lf("{n} items selected", ("n", picked.Count)), 14, semibold: true), Row(8, move, delete));
         }
-        content.Detach(); // the settings page and the editor are kept across layouts
+        content = content.Detach(); // the settings page and the editor are kept across layouts
         // An earlier version has its own back arrow, to the item: no second one to the list.
         var back = VersionOpen ? null : BackButton();
         if (back == null || pane is Pane.None or Pane.Many) { detailPane.Child = content; NoMatchInList(); return; }

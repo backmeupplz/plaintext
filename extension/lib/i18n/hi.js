@@ -1056,6 +1056,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "वह Plaintext सर्वर जिससे यह पेज आया है। आपके वॉल्ट उस तक पहले से एन्क्रिप्ट होकर पहुंचते हैं, इसलिए सेंध लगाने वाला कोई भी उन्हें पढ़ नहीं सकता।",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "वह Plaintext सर्वर जिसे आप या आपका परिवार चलाता है। आपके वॉल्ट उस तक भी पहले से एन्क्रिप्ट होकर पहुंचते हैं, इसलिए सेंध लगाने वाला कोई भी उन्हें पढ़ नहीं सकता।",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "इस कोड का जवाब उस डिवाइस से नहीं आया जिसने इसे स्कैन किया था: नया कोड दिखाएं।",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "इस कंप्यूटर पर ऐप का वर्शन {app} था और इस एक्सटेंशन का वर्शन {extension} है। अगर ऐसा बार-बार हो, तो दोनों में से जो पुराना है उसे अपडेट करें।",
 "The breach check was stopped.": "डेटा लीक की जांच रोक दी गई।",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "ब्राउज़र Plaintext को इस पेज में आने नहीं देता, इसलिए वह इसे भर नहीं सकता।",
 "The code is for {name}. Type that account’s password.": "यह कोड {name} के लिए है। उस खाते का पासवर्ड लिखें।",

@@ -1033,6 +1033,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "提供此页面的 Plaintext 服务器。你的保险库到达服务器时已经加密，因此任何入侵者都无法读取。",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "由你或家人运行的 Plaintext 服务器。你的保险库到达服务器时同样已经加密，因此任何入侵者都无法读取。",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "对此码的响应并非来自扫描它的设备：请显示一个新码。",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "这台电脑上的应用当时是 {app} 版本，此扩展是 {extension} 版本。如果问题持续，请更新其中较旧的一个。",
 "The breach check was stopped.": "泄露检查已停止。",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "浏览器不允许 Plaintext 访问此页面，因此无法填充。",
 "The code is for {name}. Type that account’s password.": "此码属于 {name}。请输入该账户的密码。",

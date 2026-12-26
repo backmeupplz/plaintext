@@ -1056,6 +1056,7 @@ export default {
 "The Plaintext server this page came from. Your vaults reach it already encrypted, so nobody who breaks in can read them.": "Le serveur Plaintext d’où vient cette page. Vos coffres y arrivent déjà chiffrés : personne qui s’y introduit ne peut les lire.",
 "The Plaintext server you or your family run. Your vaults reach it already encrypted too, so nobody who breaks in can read them.": "Le serveur Plaintext que vous ou votre famille gérez. Vos coffres y arrivent aussi déjà chiffrés : personne qui s’y introduit ne peut les lire.",
 "The answer to this code didn't come from a device that scanned it: show a new one.": "La réponse à ce code ne vient pas d’un appareil qui l’a scanné : affichez-en un nouveau.",
+"The app here was version {app}, and this extension is version {extension}. If this keeps happening, update the older one.": "L’app de cet ordinateur était en version {app}, et cette extension est en version {extension}. Si le problème persiste, mettez à jour la plus ancienne des deux.",
 "The breach check was stopped.": "La recherche de fuites a été interrompue.",
 "The browser doesn’t let Plaintext into this page, so it can’t fill it.": "Le navigateur ne laisse pas Plaintext accéder à cette page : il ne peut donc pas la remplir.",
 "The code is for {name}. Type that account’s password.": "Ce code est celui de {name}. Saisissez le mot de passe de ce compte.",
