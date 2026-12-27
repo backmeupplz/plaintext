@@ -119,6 +119,11 @@ globalThis.plaintextFields = (() => {
     return [...free(fields.filter(named)), ...free(fields.filter((f) => !named(f)))]
   }
 
+  /** Whether `token` is a part of an address, not of a name or anything else. */
+  const place = (token) => BILLING.includes(token) && !NAMES.includes(token)
+  /** Whether a field of `token` is of what `holder` filled: the name when any of that went in, the address likewise. */
+  const along = (token, filled) => filled.some((f) => place(f.token) === place(token))
+
   /** What an item fills: `{ kind, values }`, the values keyed as `value` takes them. Null for other kinds. Never a
    *  card's PIN. */
   function profile(item) {
@@ -491,5 +496,5 @@ globalThis.plaintextFields = (() => {
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
   const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
 
-  return { PAYS, around, classify, billing, holder, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  return { PAYS, around, classify, billing, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

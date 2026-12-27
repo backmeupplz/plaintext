@@ -400,6 +400,7 @@ A card's network comes from its number, in the shared Rust (`core::card`), so ev
   - Of two addresses on a card, the first with a street and a city or postcode fills, never some of each.
   - A box for the whole address gets the street and apartment where the form asks for the city or postcode itself, and else all of it.
   - A menu of countries, or of the US states and Canada's provinces, is matched by name or code, however either side writes it ("USA", "United States", `US`). A box for two characters gets the code.
+  - Another country can have the page draw its form anew, empty (Apple's checkout does). So in a browser a new country goes in first and the address after it. For 15 seconds more, whatever the page emptied goes in again, at most 3 times a field, and it stops once the person edits a field or presses a button. In a provider's frame, only the name and address do.
   - The rules are in `extension/lib/fields.js` (`billing`, `holder`) and, for Android, in `Autofill.kt` (`holderFields`). iPhone and iPad list the address among the card's rows.
 - **Autofill.** A website's menu of card types is matched by any name a network goes by ("AMEX", "MasterCard", "China UnionPay"), then by the one option that mentions it. With several ("Visa credit", "Visa debit") none is picked. The spellings are in `core::card` and, for the extension's page script, in `extension/lib/fields.js`.
 

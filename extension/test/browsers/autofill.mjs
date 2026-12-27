@@ -549,12 +549,36 @@ await prefs({ auto: true, picker: true })
     await site.click('[name=cardnumber]')
     f = await picker()
     if (f) await pickRow(f, 'Demo Visa')
-    await sleep(1200)
+    await sleep(2500) // the address after the country
     v = await values()
     const got = [v.cardnumber, v.cvc, v.fn, v.ln, v.address1, v.address2, v.city, v.state, v.zip, v.country, v.ship, v.city2, v.em].join('|')
     const want = typed ? '4111111111111111|123|Alice|Example|||Shelbyville|||US|||' : '4111111111111111|123|Alice|Example|1 Main St|Apt 4|Springfield|IL|62701|DE|||'
     check(got === want, typed ? `an address begun by hand stays as it is (${got})` : `a pick fills the holder's name and billing address too (${got})`)
     if (!typed) await site.screenshot({ path: `${shots}/13-card-billing-${theme}.png` })
+  }
+
+  // A form drawn anew for the card's country, a moment after the fill, gets the address again, and so does a second pick;
+  // not once the person has changed something.
+  await open('/card-redraw')
+  const address = async () => ((v = await values()), [v.cardnumber, v.country, v.address1, v.address2, v.city, v.zip, v.state].join('|'))
+  for (const again of [false, true]) {
+    if (again) await site.evaluate(() => ((document.querySelector('[name=cardnumber]').value = ''), document.activeElement.blur()))
+    await site.click('[name=cardnumber]')
+    f = await picker()
+    if (f) await pickRow(f, 'Demo Visa')
+    await sleep(3000)
+    check((await address()) === '4111111111111111|Germany|1 Main St|Apt 4|Springfield|62701|IL', `an address form drawn anew for the country is filled again${again ? ', and a second pick leaves it be' : ''} (${await address()})`)
+  }
+  for (const how of ['edits the form', 'presses a button']) {
+    await open('/card-redraw')
+    await site.click('[name=cardnumber]')
+    f = await picker()
+    if (f) await pickRow(f, 'Demo Visa')
+    await sleep(700)
+    if (how === 'edits the form') await site.type('[name=address2]', '5')
+    else await site.evaluate(() => document.querySelector('form').append(Object.assign(document.createElement('button'), { type: 'button', id: 'pay', textContent: 'Pay' }))).then(() => site.click('#pay'))
+    await sleep(3000)
+    check((await address()) === '|Germany|||||', `but not once the person ${how} (${await address()})`)
   }
 
   // A security code in a password box is the card's: no login goes there, though Sign in automatically is on.

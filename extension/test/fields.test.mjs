@@ -187,7 +187,7 @@ test("an item's values: cards, identities, and nothing else", () => {
 })
 
 test("a card's holder: billing fields only, and never over or into what the person typed", () => {
-  const { billing, holder } = globalThis.plaintextFields
+  const { billing, holder, along } = globalThis.plaintextFields
   const takes = (f) => billing(classify(input(f)), input(f))
   for (const f of [{ autocomplete: 'billing postal-code' }, { autocomplete: 'given-name' }, { name: 'zip' }, { name: 'address1', label: 'Billing address (if not your shipping address)' }]) assert.ok(takes(f), JSON.stringify(f))
   for (const f of [{ autocomplete: 'shipping address-line1' }, { name: 'shipping_city' }, { name: 'a', label: 'Delivery address' }, { autocomplete: 'email' }, { autocomplete: 'tel' }, { autocomplete: 'organization' }, { autocomplete: 'cc-name' }]) assert.ok(!takes(f), JSON.stringify(f))
@@ -200,6 +200,9 @@ test("a card's holder: billing fields only, and never over or into what the pers
   assert.deepEqual(filled(f('given-name', 'Alice', 'Bob'), f('family-name', 'Example'), f('postal-code', '62701')), ['postal-code'])
   // What the page chose for the country, and what the card picked before put there, give way.
   assert.deepEqual(filled(f('address-line1', '1 Main St', '2 Work Rd', { ours: '2 Work Rd' }), f('country', 'Germany', 'United States')), ['address-line1', 'country'])
+  // A form drawn anew gets again only what went in: the address, say, but no name where the person typed theirs.
+  const went = holder([f('given-name', 'Alice', 'Bob'), f('country', 'Germany')])
+  assert.ok(along('postal-code', went) && !along('family-name', went))
 })
 
 test("a card's address in separate fields, as the editors make it", () => {
