@@ -197,7 +197,7 @@ sealed class Editor
         var was = d.Sections[si].Title;
         // An unnamed one starts empty, not with what a field without a name goes by.
         if (await Dialogs.AskName(host.XamlRoot, L("Section name"), L("Save"), was.Length == 0 ? "" : Text.FieldNameTyped(was)) is not { } name || model.Locked) return;
-        d = d with { Sections = [.. d.Sections.Select((s, i) => i == si ? s with { Title = Text.FieldNameKept(was, name) } : s)] };
+        d = d with { Sections = [.. d.Sections.Select((s, i) => i == si ? s with { Title = was.Length == 0 ? name : Text.FieldNameKept(was, name) } : s)] };
         Build();
     }
 

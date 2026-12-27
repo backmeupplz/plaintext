@@ -652,18 +652,19 @@
     values = around(fields, values)
     const each = FIELDS.holder(fields.map(([el, token]) => ({ el, token, text: FIELDS.value(token, values, describe(el)), had: el.value, ours: held.get(el), list: el.localName === 'select' })))
     // The card's own go in again only in the page itself: a frame doesn't see the page's Pay button pressed.
-    return putAll(TOP && own.length ? ['holder', 'card'] : ['holder'], [...each, ...own], values, (f) => only(f) && (FIELDS.KIND[f[1]] === 'card' || FIELDS.along(f[1], each)))
+    return putAll(TOP && own.length ? ['holder', 'card'] : ['holder'], [...each, ...own], values, (f) => only(f) && (FIELDS.KIND[f[1]] === 'card' || FIELDS.along(f[1], each)), fields.map(([el]) => el))
   }
-  let settling // the timer of the last `putAll`
+  let settling // ends the last `putAll`, for another that takes these fields
   /** Put `each` (`{ el, token, text, had }`) in, and see it through while the page takes it in; how many went in at once.
    *  Another country may have the page draw its address form anew (Apple's checkout asks its server first, which can take
    *  seconds): that loses the address, and one put in meanwhile can make Apple's lose the card too. So it goes in once the
    *  form is drawn anew, or in a moment where it isn't. Then, until 15 seconds go by with nothing to do, or the person
    *  edits a field or presses a button, the fields of `kinds` in that form that `fits` and are empty (or have a menu that
    *  came later) get their `values`, each at most 3 times: a page that keeps emptying one means it.
+   *  `taken`: fields that are this fill's though it has nothing for them, so an earlier fill puts nothing there any more.
    *  ponytail: a page that replaces the whole <form> gets no second go; find the new one if a site needs it. */
-  function putAll(kinds, each, values, fits) {
-    clearInterval(settling)
+  function putAll(kinds, each, values, fits, taken = []) {
+    settling?.([...taken, ...each.map(({ el }) => el)])
     if (!each.length) return 0
     const form = formOf(each[0].el)
     const turns = each.some(({ el, token, text }) => {
@@ -680,7 +681,7 @@
     const times = {}
     let wait = 5
     let left = 60
-    const timer = (settling = setInterval(() => {
+    const timer = setInterval(() => {
       if (!left--) return stop()
       if (wait-- > 0 && late.length && late.every(({ el }) => el.isConnected)) return
       const fields = kinds.flatMap((kind) => profileFields(kind, null, form))
@@ -700,13 +701,29 @@
       if (!went) return
       left = 60
       if (was?.isConnected) was.focus()
-    }, 250))
+    }, 250)
+    // What still waits goes in now, but for the fields `next`, those of a fill that comes after (an identity, then a card).
+    const rush = (next = []) => {
+      const was = focused()
+      const now = late.filter(({ el, had }) => !next.includes(el) && seen(el) && el.value === had)
+      for (const { el, token, text } of now) if (put(el, token, text)) held.set(el, el.value)
+      if (now.length && was?.isConnected) was.focus()
+    }
     const stop = (e) => {
       if (e && (!e.isTrusted || (e.type === 'click' && !closestTo(target(e), 'button, input[type=submit], input[type=button], input[type=image], a, [role=button]')))) return
+      // What still waits isn't dropped because the person typed in a field that isn't of the fill (an email, say), and
+      // a button takes it along.
+      if (e?.type === 'input' && late.length && !each.some(({ el }) => el === target(e))) return
+      if (e && e.type !== 'input') rush()
+      late = []
       clearInterval(timer)
       for (const type of ['input', 'click', 'submit']) removeEventListener(type, stop, true)
     }
     for (const type of ['input', 'click', 'submit']) addEventListener(type, stop, true)
+    settling = (next) => {
+      rush(next)
+      stop()
+    }
     return n
   }
   /** The menu's option for `text`, -1 for none, or null where `el` is no menu. */

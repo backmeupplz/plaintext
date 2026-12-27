@@ -1,0 +1,1 @@
+You can now rename and remove sections when you edit an item. Removing one asks first if it holds anything.

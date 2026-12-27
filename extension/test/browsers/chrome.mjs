@@ -367,7 +367,7 @@ await site.goto(`${SITE}/checkout`)
 p = await popup()
 await p.waitForSelector('.row button.primary')
 await fillRow('Alice at work')
-await sleep(1000)
+await sleep(2500) // the address after the country
 const work = await site.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
 check(work.street === '2 Work Rd' && work.town === 'Springfield' && work.zip === '62702' && work.country === 'DE', `a multi-line address fills street, town, postcode and country (${JSON.stringify(work)})`)
 await p.close().catch(() => {})

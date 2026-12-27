@@ -295,6 +295,7 @@ await shot('11c-checkout-filled')
 // An identity as the Identity template keeps it: one Address field, on several lines.
 await site('/checkout')
 await fillTitled('Alice at work')
+await sleep(1500) // the address after the country
 const work = await js(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value])))
 check(work.street === '2 Work Rd' && work.town === 'Springfield' && work.zip === '62702' && work.country === 'DE', `a multi-line address fills street, town, postcode and country (${JSON.stringify(work)})`)
 await d.manage().window().setRect({ width: 1000, height: 800 })

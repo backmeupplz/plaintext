@@ -581,6 +581,34 @@ await prefs({ auto: true, picker: true })
     check((await address()) === '|Germany|||||', `but not once the person ${how} (${await address()})`)
   }
 
+  // Where nothing is drawn anew, the address still goes in when the person types elsewhere or presses a button meanwhile.
+  for (const how of ['typing an email', 'pressing a button']) {
+    await open('/card-billing')
+    await site.evaluate(() => document.querySelector('form').append(Object.assign(document.createElement('button'), { type: 'button', id: 'pay', textContent: 'Pay' })))
+    await site.click('[name=cardnumber]')
+    f = await picker()
+    if (f) await pickRow(f, 'Demo Visa')
+    await site.waitForFunction(() => document.querySelector('[name=country]').value === 'DE', { timeout: 5000 }).catch(() => {})
+    const early = (await values()).address1
+    if (how === 'typing an email') await site.type('[name=em]', 'a@b.c', { delay: 60 })
+    else await site.click('#pay')
+    if (how === 'typing an email') await sleep(2500)
+    v = await values()
+    check(early === '' && [v.address1, v.address2, v.city, v.state, v.zip, v.em].join('|') === `1 Main St|Apt 4|Springfield|IL|62701|${how === 'typing an email' ? 'a@b.c' : ''}`, `${how} right after a pick doesn't lose the address (${JSON.stringify([early, v.address1, v.city, v.zip, v.em])})`)
+  }
+
+  // One of the fill's own fields changed meanwhile is the person's from then on: the old number isn't put back.
+  await open('/card-billing')
+  await site.click('[name=cardnumber]')
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await site.waitForFunction(() => document.querySelector('[name=country]').value === 'DE', { timeout: 5000 }).catch(() => {})
+  await site.evaluate(() => (document.querySelector('[name=cardnumber]').focus(), document.querySelector('[name=cardnumber]').select()))
+  await site.keyboard.press('Backspace')
+  await sleep(2500)
+  v = await values()
+  check(v.cardnumber === '' && v.address1 === '', `a number cleared right after a pick stays cleared (${JSON.stringify([v.cardnumber, v.address1])})`)
+
   // A security code in a password box is the card's: no login goes there, though Sign in automatically is on.
   await open('/card-code')
   await sleep(1500)
