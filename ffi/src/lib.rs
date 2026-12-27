@@ -4111,38 +4111,8 @@ impl PlaintextApp {
         }
         let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "couldn't make a passkey".into() })?;
         self.with(&account, |s| {
-            // Choose and edit from the server's latest copies, as `passkey_assert`
-            // does: an extension's may be behind (its last sync failed), and the
-            // stale copy plus the passkey would win the merge over a newer edit.
-            let ids: Vec<Hex> = s.vaults.keys().filter(|v| writable(s, v).is_ok()).copied().collect();
-            let mut pulled = Vec::new();
-            for vid in ids {
-                match s.pull(&vid) {
-                    // A vault that doesn't check out (left, revoked, tampered) doesn't stop
-                    // the save, as in sync, and isn't saved into: its copy is stale.
-                    // Network and session errors still stop it.
-                    Err(ClientError::Core(_) | ClientError::Server(403 | 404, _) | ClientError::NotFound(_) | ClientError::Refused(_)) => {}
-                    r => {
-                        r?;
-                        pulled.push(vid);
-                    }
-                }
-            }
-            let candidates: Vec<(Hex, Hex, &Item)> = s
-                .vaults
-                .iter()
-                // Only vaults nobody else is in: a member of a shared one could plant a login there for the
-                // passkey (with its private key) to land in.
-                .filter(|(vid, _)| pulled.contains(vid) && writable(s, vid).is_ok() && s.private_vault(vid))
-                .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
-                .filter(|(_, _, it)| !it.archived)
-                .collect();
-            let same = |q: &core::item::Passkey| q.rp_id == rp_id && q.user_handle.0 == user_handle;
-            let found = candidates
-                .iter()
-                .find(|(_, _, it)| it.passkeys.iter().any(same))
-                .or_else(|| candidates.iter().filter(|(_, _, it)| theirs(it)).min_by_key(|(_, _, it)| it.username != user_name))
-                .map(|(v, i, it)| (*v, *i, (*it).clone()));
+            // Chosen and edited from the server's latest copies, as `passkey_assert` does.
+            let found = s.passkey_home(&rp_id, &user_handle, &user_name)?;
             match found {
                 Some((vid, iid, old)) => {
                     // ponytail: the older passkey stays until it's deleted in the app;

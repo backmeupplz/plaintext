@@ -29,6 +29,7 @@ async function refresh() {
   $('lock').value = String(st.lockMinutes)
   $('clip').value = String(st.clipboardSeconds)
   $('new-exact').checked = st.newExact
+  $('passkeys').checked = st.passkeys
   if ($('pin-form').hidden) $('pin').checked = st.pinOn
   $('accounts').replaceChildren(
     ...(st.accounts.length
@@ -78,6 +79,9 @@ async function appSection() {
   // the app can't be found.
   $('app').hidden = !paired && !['win', 'linux', 'mac'].includes((await chrome.runtime.getPlatformInfo()).os)
   for (const s of ownSections()) s.hidden = paired
+  // Paired, passkeys stay in the app (on Linux it answers the page, elsewhere as the system's provider). Firefox for
+  // Android has no windows to ask in.
+  $('passkeys-row').hidden = paired || !chrome.windows || (await chrome.runtime.getPlatformInfo()).os === 'android'
   $('app-text').textContent = paired
     ? t('Plaintext fills from the vaults of the Plaintext app on this computer, which asks you before this browser unlocks. No password or key is kept in the browser.')
     : t('With the Plaintext app on this computer, Plaintext can fill from its vaults instead of signing in here. The app asks you before this browser unlocks, with Windows Hello or a fingerprint where it can, and no password or key is kept in the browser.')
@@ -474,6 +478,14 @@ $('new-exact').addEventListener('change', () => {
   ask('settings', { newExact: $('new-exact').checked }).catch((x) => {
     $('new-exact-msg').textContent = explain(x)
     $('new-exact').checked = !$('new-exact').checked
+  })
+})
+
+$('passkeys').addEventListener('change', () => {
+  $('fill-msg').textContent = ''
+  ask('settings', { passkeys: $('passkeys').checked }).catch((x) => {
+    $('fill-msg').textContent = explain(x)
+    $('passkeys').checked = !$('passkeys').checked
   })
 })
 

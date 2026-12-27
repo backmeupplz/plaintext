@@ -1,12 +1,12 @@
 // Runs in the page's own world (top frames only, registered only while paired
-// with the Linux app), before the page's scripts, and wraps
-// navigator.credentials so the Plaintext app on this computer can answer
-// passkey sign-ins and new passkeys (DESIGN "Passkeys in the browser"). It
-// only carries the request to passkeys-relay.js and builds the credential from
-// the app's answer: the keys stay in the app, which also checks the site
-// against the page's real address. Whenever the app doesn't answer (it's
-// locked or has no passkey here, say), the browser's own prompt does, as if
-// this weren't here.
+// with the Linux app, or where the person turned passkeys on for this
+// browser's own accounts), before the page's scripts, and wraps
+// navigator.credentials so Plaintext can answer passkey sign-ins and new
+// passkeys (DESIGN "Passkeys in the browser"). It only carries the request to
+// passkeys-relay.js and builds the credential from the answer: the keys stay
+// in the app or the extension's background, which also checks the site against
+// the page's real address. Whenever Plaintext doesn't answer (it has no
+// passkey here, say), the browser's own prompt does, as if this weren't here.
 ;(() => {
   const creds = navigator.credentials
   const MARK = Symbol.for('plaintext.passkeys')

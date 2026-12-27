@@ -1906,3 +1906,88 @@ fn nearby_items() {
     let placed = |t: &str| items(&s, t, "all", None)[0]["placed"].as_bool().unwrap();
     assert!(placed("Locker") && !placed("Shop"));
 }
+
+/// Passkeys the extension answers by itself (wasm/src/passkeys.rs): made, signed in with and refused as in the apps.
+#[test]
+fn passkeys_without_the_app() {
+    use crate::passkeys::{asked, home, make, rows, sign};
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64URL;
+    let url = server();
+    let (sk, cli) = Session::signup(Http::new(&url), "alice", "pw", None, "cli").unwrap();
+    let mut cli = cli.unwrap();
+    cli.sync().unwrap();
+    let vault = cli.default_vault().unwrap();
+    let gh = core::new_item_id();
+    let login = |title: &str, user: &str, site: &str| Item { kind: "login".into(), title: title.into(), username: user.into(), password: "p".into(), urls: vec![site.into()], ..Default::default() };
+    cli.put_item(&vault, gh, login("GitHub", "alice", "https://github.com")).unwrap();
+    let (mut s, _) = run(add(Later(Http::new(&url)), "pw", &sk.encode(), "Chrome")).unwrap();
+    run(s.sync_async()).unwrap();
+
+    let page = "https://github.com/settings";
+    let create = |rp: &str, user: &str| json!({ "rp": { "id": rp, "name": "Site" }, "user": { "id": "dQ", "name": user, "displayName": "" }, "challenge": "Y2g", "algs": [-7, -257], "attachment": null, "exclude": [], "prf": { "eval": { "first": "aGk" } } });
+    let get = |rp: &str, allow: Value| json!({ "rpId": rp, "challenge": "Y2g", "allow": allow, "prf": { "eval": { "first": "aGk" } } });
+    let refused = |r: Result<Value, Error>| assert_eq!(code(&r.unwrap_err()), "refused");
+
+    // Another site, a public suffix, plain http, a security key, no ES256 and a list that doesn't read: the browser's.
+    assert_eq!(asked(&create("github.com", "alice"), page).unwrap(), json!({ "site": "github.com", "user": "alice" }));
+    refused(asked(&create("github.com", "alice"), "https://github.com.evil.example/"));
+    refused(asked(&create("com", "alice"), page));
+    refused(asked(&get("github.com", json!([])), "http://github.com/"));
+    let with = |k: &str, v: Value| {
+        let mut r = create("github.com", "alice");
+        r[k] = v;
+        r
+    };
+    refused(asked(&with("attachment", json!("cross-platform")), page));
+    refused(asked(&with("algs", json!([-257])), page));
+    refused(asked(&get("github.com", json!(["!"])), page));
+
+    // Made: into the site's login with this username, on the server before the site hears of it.
+    assert_eq!(rows(&s, &get("github.com", json!([])), page).unwrap(), Vec::<Value>::new());
+    assert_eq!(home(&s, &create("github.com", "alice"), page).unwrap(), Some(false));
+    let made = run(make(&mut s, &create("github.com", "alice"), page)).unwrap();
+    assert_eq!(home(&s, &create("github.com", "alice"), page).unwrap(), Some(true));
+    cli.sync().unwrap();
+    let it = cli.vaults[&vault].get(&gh).unwrap().clone();
+    assert_eq!((it.passkeys.len(), it.passkeys[0].rp_id.as_str(), it.password.as_str()), (1, "github.com", "p"));
+    // No login of theirs there: a new one.
+    run(make(&mut s, &create("example.com", "bob"), "https://login.example.com/")).unwrap();
+    cli.sync().unwrap();
+    assert!(cli.vaults[&vault].items().any(|(_, i)| i.title == "Site" && i.username == "bob" && i.passkeys.len() == 1));
+
+    // Signed in with: the same PRF output as when it was made, and the site's lists kept to.
+    let id = made["credentialId"].as_str().unwrap().to_string();
+    let r = rows(&s, &get("github.com", json!([id])), page).unwrap();
+    assert_eq!((r.len(), r[0]["user"].as_str(), r[0]["credential"].as_str()), (1, Some("alice"), Some(id.as_str())));
+    assert!(rows(&s, &get("github.com", json!(["AAAA"])), page).unwrap().is_empty());
+    assert!(rows(&s, &create("github.com", "alice"), page).unwrap().is_empty(), "the site has none of ours");
+    assert_eq!(rows(&s, &with("exclude", json!([id])), page).unwrap().len(), 1);
+    let (v, i) = (vault.to_string(), gh.to_string());
+    let a = run(sign(&mut s, &get("github.com", json!([])), page, &v, &i, &id)).unwrap();
+    assert_eq!((&a["prf"]["results"]["first"], a["userHandle"].as_str()), (&made["prf"]["results"]["first"], Some("dQ")));
+    let data: Value = serde_json::from_slice(&B64URL.decode(a["clientDataJSON"].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!((data["type"].as_str(), data["challenge"].as_str(), data["origin"].as_str()), (Some("webauthn.get"), Some("Y2g"), Some("https://github.com")));
+    refused(run(sign(&mut s, &get("github.com", json!(["AAAA"])), page, &v, &i, &id)));
+    refused(run(sign(&mut s, &get("example.com", json!([])), page, &v, &i, &id)));
+
+    // An imported one that counts goes on from the server's count, and saves it.
+    for n in [3, 7] {
+        run(s.sync_async()).unwrap(); // has the 3, not the 7
+        let mut counted = cli.vaults[&vault].get(&gh).unwrap().clone();
+        counted.passkeys[0].counter = n;
+        cli.put_item(&vault, gh, counted).unwrap();
+    }
+    let a = run(sign(&mut s, &get("github.com", json!([])), page, &v, &i, &id)).unwrap();
+    assert_eq!(B64URL.decode(a["authenticatorData"].as_str().unwrap()).unwrap()[33..], 8u32.to_be_bytes());
+    cli.sync().unwrap();
+    assert_eq!(cli.vaults[&vault].get(&gh).unwrap().passkeys[0].counter, 8);
+
+    // A save the server never took gives the site nothing, and the copies kept before it don't hold it.
+    let (state, kept) = (session_state(&s), local_state(&s));
+    PROXY.set(Some((false, 502)));
+    let r = run(make(&mut s, &create("down.example", "alice"), "https://down.example/"));
+    PROXY.set(None);
+    assert!(r.is_err());
+    let s = restore(Later(Http::new(&url)), &state, &kept).unwrap();
+    assert!(rows(&s, &get("down.example", json!([])), "https://down.example/").unwrap().is_empty());
+}

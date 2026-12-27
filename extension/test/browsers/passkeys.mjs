@@ -1,0 +1,287 @@
+// Passkeys answered by the packaged Chrome extension's own accounts, without the app (Settings → Save and use passkeys
+// with Plaintext; DESIGN "Passkeys in the browser"), against a local server and site.mjs (see run.sh).
+//   node passkeys.mjs <dist dir> <server> <secret key> <password> <shots dir>
+// CHROME_PATH: a Chrome for Testing or Chromium binary. FILEKEY=1 also makes and uses a passkey on the real filekey.app.
+import puppeteer from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+
+const [dist, server, secretKey, password, shots] = process.argv.slice(2)
+mkdirSync(shots, { recursive: true })
+const SITE = 'http://localhost:8090/login'
+const theme = process.env.DARK ? 'dark' : 'light'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let failures = 0
+const check = (ok, what) => (ok ? console.log('[passkeys] ok  ', what) : (failures++, console.log('[passkeys] FAIL', what)))
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: !process.env.HEADFUL, enableExtensions: true, pipe: true, args: ['--window-size=1200,900', '--no-sandbox'] })
+try {
+  const { id } = await browser.installExtension(dist)
+  const setup = await (await browser.waitForTarget((t) => t.type() !== 'tab' && t.url().endsWith('/setup.html'), { timeout: 15000 })).asPage()
+  await setup.setViewport({ width: 800, height: 900 })
+  await setup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
+  await setup.waitForSelector('#passkeys-row:not([hidden])')
+  check(!(await setup.$eval('#passkeys', (e) => e.checked)), 'the setting is off to begin with')
+  await setup.type('#server', server)
+  await setup.type('#sk', secretKey)
+  await setup.type('#pw', password)
+  await setup.click('#add-btn')
+  await setup.waitForFunction(() => /Signed in/.test(document.querySelector('#add-msg').textContent), { timeout: 60000 })
+
+  const site = await browser.newPage()
+  const cdp = await site.createCDPSession()
+  await cdp.send('WebAuthn.enable')
+  // The browser's own authenticator, which answers whenever Plaintext doesn't.
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } })
+  const theirs = async () => (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length
+  const wrapped = () => site.evaluate(() => !/native code/.test(Function.prototype.toString.call(navigator.credentials.get)))
+  const fresh = async () => {
+    await site.goto(SITE)
+    await site.bringToFront()
+  }
+  /** Start a call on the page: its outcome waits in `window.out`. */
+  const start = (op, o = {}) =>
+    site.evaluate(
+      (op, { user = 'alice@example.com', ids = [], salt = 'one' }) => {
+        window.out = null
+        window.stop = new AbortController()
+        const enc = (s) => new TextEncoder().encode(s)
+        const from = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+        const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)))
+        const list = ids.map((i) => ({ type: 'public-key', id: from(i) }))
+        const common = { challenge: enc('challenge'), extensions: { prf: { eval: { first: enc(salt) } } } }
+        const publicKey = op === 'create' ? { ...common, rp: { name: 'Test site' }, user: { id: enc(user), name: user, displayName: user }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, excludeCredentials: list } : { ...common, allowCredentials: list }
+        navigator.credentials[op]({ publicKey, signal: window.stop.signal }).then(
+          async (c) => {
+            const r = c.response
+            const prf = c.getClientExtensionResults().prf?.results?.first
+            window.keys ??= {}
+            const out = { id: b64(c.rawId), prf: prf && b64(prf), client: JSON.parse(new TextDecoder().decode(r.clientDataJSON)) }
+            if (op === 'create') window.keys[out.id] = await crypto.subtle.importKey('spki', r.getPublicKey(), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+            else if (window.keys[out.id]) {
+              // DER to r || s.
+              const der = new Uint8Array(r.signature)
+              const part = (at) => [...der.slice(at + 2, at + 2 + der[at + 1])]
+              const pad = (a) => [...Array(32).fill(0), ...a].slice(-32)
+              const sig = new Uint8Array([...pad(part(2)), ...pad(part(4 + der[3]))])
+              const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', r.clientDataJSON))
+              out.valid = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, window.keys[out.id], sig, new Uint8Array([...new Uint8Array(r.authenticatorData), ...hash]))
+            }
+            window.out = out
+          },
+          (e) => (window.out = { error: e.name }),
+        )
+      },
+      op,
+      o,
+    )
+  const outcome = () => site.waitForFunction(() => window.out, { timeout: 15000 }).then((h) => h.jsonValue())
+  const isPrompt = (t) => t.type() !== 'tab' && t.url().includes('popup.html?passkey=')
+  const prompt = async () => {
+    const p = await (await browser.waitForTarget(isPrompt, { timeout: 10000 })).asPage()
+    await p.setViewport({ width: 380, height: 450 })
+    await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
+    await p.waitForSelector('main form')
+    return p
+  }
+  const asks = (p) => p.$eval('.passkey-question', (e) => e.textContent)
+  const allow = async (p) => {
+    await p.waitForSelector('main form button.primary:not([disabled])')
+    await p.click('main form button.primary')
+  }
+  const button = (p, text) => p.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text).click(), text)
+  /** The page's own call as it loads (puppeteer's calls count as the person's). */
+  const onLoad = async (op) => {
+    const { identifier } = await site.evaluateOnNewDocument((op) => {
+      const b = new Uint8Array(8)
+      const publicKey = op === 'get' ? { challenge: b } : { challenge: b, rp: { name: 'Test site' }, user: { id: b, name: 'load', displayName: 'load' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
+      addEventListener('load', () => navigator.credentials[op]({ publicKey }).then((c) => (window.out = { id: btoa(String.fromCharCode(...new Uint8Array(c.rawId))) }), (e) => (window.out = { error: e.name })))
+    }, op)
+    await fresh()
+    const out = await outcome()
+    await site.removeScriptToEvaluateOnNewDocument(identifier)
+    return out
+  }
+  const noPrompt = async () => (await sleep(500), !browser.targets().some(isPrompt))
+
+  // Off: the page isn't touched.
+  await fresh()
+  check(!(await wrapped()), 'off, the page keeps the browser’s own navigator.credentials')
+  await start('create', { user: 'browser@example.com' })
+  const own = await outcome()
+  check(own.id && (await theirs()) === 1, 'off, the browser makes the passkey')
+
+  await setup.bringToFront()
+  await setup.click('#passkeys')
+  await setup.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.passkeys === true)
+  await setup.$eval('#passkeys-row', (e) => e.scrollIntoView({ block: 'center' }))
+  await setup.screenshot({ path: `${shots}/1-setting-${theme}.png` })
+  await sleep(500)
+  await fresh()
+  check(await wrapped(), 'on, the page asks Plaintext')
+
+  // Nothing here yet for the site: the browser answers, with no window of ours.
+  await start('get')
+  const browsers = await outcome()
+  check(browsers.id === own.id && (await noPrompt()), `no passkey in Plaintext: the browser answers (${JSON.stringify(browsers)})`)
+
+  // A new one.
+  await start('create')
+  let p = await prompt()
+  check((await asks(p)) === 'Save a passkey for alice@example.com on localhost?', `it asks before saving ("${await asks(p)}")`)
+  check(await p.$eval('main form button.primary', (e) => e.disabled), 'the button waits a moment, against a click meant for the page')
+  await sleep(700)
+  await p.screenshot({ path: `${shots}/2-save-${theme}.png` })
+  await allow(p)
+  const made = await outcome()
+  check(made.id && made.prf && made.client.origin === 'http://localhost:8090' && made.client.type === 'webauthn.create', `the page gets the new passkey (${JSON.stringify(made)})`)
+  check((await theirs()) === 1, 'and the browser made none')
+  check(await noPrompt(), 'the window closes by itself')
+
+  // Signed in with: the signature is good, and PRF gives the same output.
+  await start('get')
+  p = await prompt()
+  check((await asks(p)) === 'Sign in to localhost as alice@example.com?', `it asks before signing in ("${await asks(p)}")`)
+  await sleep(700)
+  await p.screenshot({ path: `${shots}/3-sign-in-${theme}.png` })
+  await allow(p)
+  let got = await outcome()
+  check(got.id === made.id && got.valid === true && got.prf === made.prf, `signed in, with the same PRF output (${JSON.stringify(got)})`)
+
+  // Under a click meant for a window the page laid over it.
+  await start('get')
+  p = await prompt()
+  await p.waitForSelector('main form button.primary:not([disabled])')
+  check(await p.evaluate(() => (dispatchEvent(new Event('focus')), document.querySelector('main form button.primary').disabled)), 'the button waits again each time the window gets the focus')
+  await allow(p)
+  await outcome()
+
+  // The site has it already.
+  await start('create', { ids: [made.id] })
+  p = await prompt()
+  check(/^Plaintext already has a passkey for alice@example.com/.test(await asks(p)), 'a passkey the site has already')
+  await allow(p)
+  check((await outcome()).error === 'InvalidStateError', 'the page hears it exists')
+
+  // A second user: which one.
+  await start('create', { user: 'work@example.com' })
+  await allow(await prompt())
+  const second = await outcome()
+  await start('get')
+  p = await prompt()
+  const names = await p.$$eval('.passkey-rows label > span', (a) => a.map((e) => e.firstChild.textContent))
+  check(names.length === 2, `it asks which of two (${names})`)
+  await sleep(700)
+  await p.screenshot({ path: `${shots}/4-choose-${theme}.png` })
+  await p.click(`.passkey-rows label:nth-child(${names.indexOf('work@example.com') + 1})`)
+  await allow(p)
+  check((await outcome()).id === second.id, 'the one picked signs in')
+  await start('get', { ids: [made.id] })
+  p = await prompt()
+  check(!(await p.$('.passkey-rows')), 'a site that names one gets that one')
+
+  // No.
+  await p.close()
+  check((await outcome()).error === 'NotAllowedError', 'closing the window is a no')
+  check((await onLoad('get')).id === own.id && (await noPrompt()), 'after a no, the page can’t bring the window up by itself')
+  check((await onLoad('create')).id && (await noPrompt()), 'nor for a new passkey')
+  await fresh()
+  await start('get')
+  await prompt()
+  await site.evaluate(() => window.stop.abort())
+  check((await outcome()).error === 'AbortError' && (await noPrompt()), 'the page giving up closes the window')
+  await start('get')
+  await button(await prompt(), 'Don’t use Plaintext')
+  got = await outcome()
+  check(got.id === own.id, `the browser's own prompt instead (${JSON.stringify(got)})`)
+
+  // The server is away: nothing is saved, and nothing goes out later.
+  const worker = await (await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().includes(id))).createCDPSession()
+  const network = (offline, latency = 0) => worker.send('Network.emulateNetworkConditions', { offline, latency, downloadThroughput: -1, uploadThroughput: -1 })
+  const offline = (on) => network(on)
+  await worker.send('Network.enable')
+  await start('create', { user: 'offline@example.com' })
+  p = await prompt()
+  await offline(true)
+  await allow(p)
+  await p.waitForFunction(() => document.querySelector('.error')?.textContent, { timeout: 15000 })
+  const why = await p.$eval('.error', (e) => e.textContent)
+  check(/wasn't saved/.test(why), `offline, it says so ("${why}")`)
+  await p.screenshot({ path: `${shots}/5-offline-${theme}.png` })
+  await offline(false)
+  await p.close()
+  check((await outcome()).error === 'NotAllowedError', 'and the page gets a no')
+  await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'sync' }))
+  await start('get')
+  p = await prompt()
+  check((await p.$$('.passkey-rows label')).length === 2, 'the unsaved passkey is nowhere')
+  await p.close()
+  await outcome()
+
+  // A slow server: a yes stays a yes when the window closes, and other calls don't wait for it.
+  await network(false, 1500)
+  await start('create', { user: 'slow@example.com' })
+  p = await prompt()
+  await allow(p)
+  await sleep(300)
+  check(await p.$$eval('main form button', (a) => a.every((b) => b.disabled)), 'while it saves, nothing else to press')
+  await p.close()
+  const slow = await outcome()
+  check(slow.id && slow.prf, `closed while saving, the page still gets the passkey (${JSON.stringify(slow)})`)
+  await network(false, 8000)
+  const syncing = setup.evaluate(() => chrome.runtime.sendMessage({ action: 'sync' }))
+  await sleep(200)
+  await start('get')
+  got = await outcome()
+  check(got.id === own.id && (await noPrompt()), `the core busy, the browser answers (${JSON.stringify(got)})`)
+  await network(false)
+  await syncing
+
+  // Locked: only a page the person has used brings the window up, and it unlocks first.
+  await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'lock' }))
+  check((await onLoad('get')).id === own.id && (await noPrompt()), 'locked, a page that calls as it loads gets the browser')
+  await fresh()
+  await site.click('body')
+  await start('get')
+  p = await prompt()
+  check((await asks(p)) === 'Unlock Plaintext to use a passkey', 'locked, it asks to unlock')
+  await p.screenshot({ path: `${shots}/6-locked-${theme}.png` })
+  await p.type('#pw', password)
+  await p.click('main form button.primary')
+  await p.waitForSelector('.passkey-rows', { timeout: 30000 })
+  await allow(p)
+  check([made.id, second.id].includes((await outcome()).id), 'then signs in')
+
+  if (process.env.FILEKEY) {
+    await site.goto('https://filekey.app/web/')
+    await sleep(2000)
+    const press = (text) => site.evaluate((text) => [...document.querySelectorAll('button, a')].filter((b) => b.textContent.trim().startsWith(text)).at(-1).click(), text)
+    await site.bringToFront()
+    await press('Create')
+    p = await prompt()
+    await sleep(700)
+    await p.screenshot({ path: `${shots}/7-filekey-save.png` })
+    await allow(p)
+    await site.waitForFunction(() => /Passkey created/.test(document.body.innerText), { timeout: 15000 })
+    await press('Unlock')
+    p = await prompt()
+    await sleep(700)
+    await p.screenshot({ path: `${shots}/8-filekey-sign-in.png` })
+    await allow(p)
+    const ok = await site.waitForFunction(() => /Unlocked\. Now drop files|supports PRF/.exec(document.body.innerText)?.[0], { timeout: 15000 }).then((h) => h.jsonValue())
+    check(ok.startsWith('Unlocked'), `filekey.app unlocks (${ok})`)
+    await site.screenshot({ path: `${shots}/9-filekey.png` })
+  }
+
+  // Off again.
+  await setup.bringToFront()
+  await setup.click('#passkeys')
+  await sleep(500)
+  await fresh()
+  check(!(await wrapped()), 'off again, the page is left alone')
+} catch (e) {
+  failures++
+  console.log('[passkeys] FAIL', e)
+} finally {
+  await browser.close()
+}
+console.log(failures ? `[passkeys] ${failures} failed` : '[passkeys] all passed')
+process.exit(failures ? 1 : 0)

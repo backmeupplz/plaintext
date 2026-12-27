@@ -203,7 +203,7 @@ pub fn brand_tile(slug: &str) -> Option<Value> {
     Some(json!({ "slug": b.slug, "title": b.title, "w": b.w, "h": b.h, "path": b.path, "layers": layers, "light": mode(false), "dark": mode(true) }))
 }
 
-fn writable<T: AsyncTransport>(s: &Session<T>, v: &Vault) -> bool {
+pub(crate) fn writable<T: AsyncTransport>(s: &Session<T>, v: &Vault) -> bool {
     v.role(s.username(), now()).is_some_and(|r| r >= Role::Writer)
 }
 
@@ -232,7 +232,7 @@ pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) 
     out.into_iter().map(|(_, _, v)| v).collect()
 }
 
-fn find<'a, T: AsyncTransport>(s: &'a Session<T>, vault: &str, id: &str) -> Result<(Hex, Hex, &'a Item), Error> {
+pub(crate) fn find<'a, T: AsyncTransport>(s: &'a Session<T>, vault: &str, id: &str) -> Result<(Hex, Hex, &'a Item), Error> {
     let nf = || Error::NotFound("item".into());
     let (vid, iid): (Hex, Hex) = (vault.parse().map_err(|_| nf())?, id.parse().map_err(|_| nf())?);
     let it = s.vaults.get(&vid).and_then(|v| v.get(&iid)).ok_or_else(nf)?;
@@ -1640,7 +1640,7 @@ pub fn code(e: &Error) -> &'static str {
 /// Requests go through one JavaScript function, `fetch(method, url, token, body)`
 /// resolving to `[status, Uint8Array]`, which uses the browser's `fetch` with
 /// redirects refused, no cookies, a timeout and a size cap (extension/lib/net.js).
-struct Fetch {
+pub(crate) struct Fetch {
     base: String,
     f: js_sys::Function,
 }
@@ -1682,7 +1682,7 @@ impl AsyncTransport for Fetch {
     }
 }
 
-fn js_err(e: Error) -> JsValue {
+pub(crate) fn js_err(e: Error) -> JsValue {
     let err = js_sys::Error::new(&e.to_string());
     err.set_name(code(&e));
     err.into()
@@ -1726,7 +1726,7 @@ fn outcomes(rs: impl Iterator<Item = Result<Value, (bool, Error)>>) -> String {
     Value::from(rs.map(row).collect::<Vec<_>>()).to_string()
 }
 
-fn parse(json: &str) -> Result<Value, JsValue> {
+pub(crate) fn parse(json: &str) -> Result<Value, JsValue> {
     serde_json::from_str(json).map_err(|_| js_err(Error::Refused("bad JSON from the extension".into())))
 }
 
@@ -1766,11 +1766,16 @@ impl Account {
         Ok(Account(Rc::new(RefCell::new(Some(s)))))
     }
 
-    fn take(&self) -> Result<Session<Fetch>, JsValue> {
+    pub(crate) fn take(&self) -> Result<Session<Fetch>, JsValue> {
         self.0.borrow_mut().take().ok_or_else(busy)
     }
 
-    fn with<R>(&self, f: impl FnOnce(&Session<Fetch>) -> R) -> Result<R, JsValue> {
+    /// What `take` took.
+    pub(crate) fn put_back(&self, s: Session<Fetch>) {
+        *self.0.borrow_mut() = Some(s);
+    }
+
+    pub(crate) fn with<R>(&self, f: impl FnOnce(&Session<Fetch>) -> R) -> Result<R, JsValue> {
         self.0.borrow().as_ref().map(f).ok_or_else(busy)
     }
 

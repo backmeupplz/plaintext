@@ -343,7 +343,8 @@ export function keyStep(w, done) {
         // A popup closes when the browser's security key prompt takes the focus: ask from a tab.
         if (location.pathname.endsWith('/popup.html')) {
           chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#signin=${encodeURIComponent(w.key)}`) })
-          return window.close()
+          // A page's passkey request waits in this one (popup.js PASSKEY): closing it would be a no.
+          return location.search.includes('passkey=') || window.close()
         }
         // Busy while the browser asks the key: a second click would only cancel the first.
         busy(touch, true)

@@ -129,6 +129,11 @@
 <p>You unlock with your password, or with a FIDO2 security key and its PIN, or with the computer's own authenticator, such as Touch ID or Windows Hello, through a passkey. Keys and passkeys have been tried only on emulated authenticators so far. Such a passkey may sync to your other devices through your Apple, Google or Microsoft account, and the extension's settings say so before making one. A key or passkey only releases a copy of the Account Key that already sits in this browser, sealed under the key's PRF output; it never stands in for the Secret Key or for your password on a new device. Losing it costs nothing, because your password still unlocks. Adding one happens in the extension's settings tab, because the toolbar popup closes when the browser's prompt takes the focus.</p>
 <p>You can turn on a PIN in the extension's settings. It asks for your password once each time the browser starts, and for the PIN after that. What the PIN opens is kept in memory only, and five wrong PINs bring the password back. Locking leaves that session open on the server, so the PIN can open it again.</p>
 
+<h2 id="passkeys">Passkeys</h2>
+<p>The extension can sign you in with the passkeys in your vaults and save new ones, in Chrome, Edge and Firefox on a computer. It's off until you turn on <em>Save and use passkeys with Plaintext</em> in its settings. A small Plaintext window then asks you each time, and sites that encrypt your data with a passkey work too.</p>
+<p>It's off to begin with because the Plaintext app is safer. The app keeps a passkey's key out of the browser. In the extension the browser handles the key, so an attack on the browser while Plaintext is unlocked could steal it.</p>
+<p>With the app installed you don't need the setting. On Linux, connect the extension to the app. On a Mac or on Windows, turn on Plaintext for passkeys in the system's settings.</p>
+
 <h2 id="storage">What it keeps</h2>
 <ul>
 <li><strong>In <code>storage.local</code>:</strong> each account's server, username and Secret Key, sealed under your password with Argon2id, and the account's vault copies and keyring, sealed with the Account Key, so rollback guards and pins survive restarts.</li>

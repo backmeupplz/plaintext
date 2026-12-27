@@ -10,6 +10,8 @@ use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "extension")]
 pub mod extension;
+#[cfg(feature = "extension")]
+pub mod passkeys;
 
 /// Decrypt a share link. `blob_b64` is the string `GET /v1/links/{id}` returned.
 /// Gives the item as JSON, or the error code `bad_link` (malformed id),

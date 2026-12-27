@@ -18,11 +18,12 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::api::B64;
 use crate::crypto::{random, sha256};
 use crate::item::{EXTENSIONS, HMAC, Passkey};
+use crate::site;
 
 const UP: u8 = 0x01;
 const UV: u8 = 0x04;
@@ -55,6 +56,73 @@ pub fn new(rp_id: &str, user_handle: &[u8], user_name: &str, now_ms: u64) -> Pas
 /// The salt a site's PRF input stands for (WebAuthn's `prf` extension), for `Passkey::prf`.
 pub fn prf_salt(input: &[u8]) -> [u8; 32] {
     sha256(&[&b"WebAuthn PRF\0"[..], input].concat())
+}
+
+/// A WebAuthn request's bytes: base64url, padded or not.
+pub fn bytes(v: &Value) -> Option<Vec<u8>> {
+    URL_SAFE_NO_PAD.decode(v.as_str()?.trim_end_matches('=')).ok()
+}
+
+/// The salts of one of the `prf` extension's evaluations, `{first, second?}` in base64url: none when it's malformed.
+fn salts(eval: &Value) -> Vec<Vec<u8>> {
+    let one = |k: &str| bytes(&eval[k]).map(|b| prf_salt(&b).to_vec());
+    match (one("first"), eval.get("second").filter(|s| !s.is_null())) {
+        (Some(first), None) => vec![first],
+        (Some(first), Some(_)) => one("second").map_or_else(Vec::new, |second| vec![first, second]),
+        _ => vec![],
+    }
+}
+
+/// What a request's `prf` extension (its JSON: `eval`, `evalByCredential`) wants the passkey `credential_id` to
+/// evaluate, as salts: its own entry, else the one for any passkey. Empty: nothing, or it's malformed.
+pub fn prf_salts(prf: &Value, credential_id: &[u8]) -> Vec<Vec<u8>> {
+    let own = prf["evalByCredential"].as_object().and_then(|m| m.iter().find(|(k, _)| URL_SAFE_NO_PAD.decode(k.trim_end_matches('=')).is_ok_and(|k| k == credential_id)));
+    salts(own.map_or(&prf["eval"], |(_, eval)| eval))
+}
+
+/// The `prf` extension's results for outputs of `passkey_assert` or `passkey_register`, as JSON (`{first, second?}`).
+pub fn prf_results(outputs: &[Vec<u8>]) -> Option<Value> {
+    let mut r = json!({ "first": URL_SAFE_NO_PAD.encode(outputs.first()?) });
+    if let Some(second) = outputs.get(1) {
+        r["second"] = json!(URL_SAFE_NO_PAD.encode(second));
+    }
+    Some(r)
+}
+
+/// The relying party id and origin for a WebAuthn call from `page` (the URL the browser reports for the frame,
+/// never what the page says) naming `rp_id` (empty: the page's host), as a browser checks them: an https page, or
+/// http on localhost, whose host is the rp id or a subdomain of it on the same site, so neither a public suffix
+/// (`github.io`) nor another site can be named. None when the browser would refuse it.
+pub fn relying_party(rp_id: &str, page: &str) -> Option<(String, String)> {
+    let (scheme, rest) = page.trim().split_once("://")?;
+    let (_, host, port) = site::parts(page)?;
+    let scheme = scheme.to_ascii_lowercase();
+    // `parts` lets `user@` through and drops a trailing dot; a browser's frame URL never has the first, and a page
+    // at `example.com.` is another origin than `example.com`.
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.contains('@') || authority.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(authority, |(h, _)| h).ends_with('.') {
+        return None;
+    }
+    let local = host == "localhost" || host.ends_with(".localhost");
+    if scheme != "https" && !(scheme == "http" && local) {
+        return None;
+    }
+    // Browsers give a page on an IP address no WebAuthn.
+    if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with('[') {
+        return None;
+    }
+    let rp = if rp_id.is_empty() { host.clone() } else { rp_id.to_ascii_lowercase() };
+    let within = host.ends_with(&format!(".{rp}")) && site::site(&rp) == site::site(&host);
+    if rp != host && !within {
+        return None;
+    }
+    let origin = match port {
+        Some(443) if scheme == "https" => format!("https://{host}"),
+        Some(80) if scheme == "http" => format!("http://{host}"),
+        Some(p) => format!("{scheme}://{host}:{p}"),
+        None => return None,
+    };
+    Some((rp, origin))
 }
 
 fn key(p: &Passkey) -> Result<SigningKey, BadKey> {
@@ -200,7 +268,6 @@ mod tests {
 
     #[test]
     fn prf_outputs() {
-        use serde_json::Value;
         // Worked out with Python's hashlib and hmac: hmac(b"\x42" * 32, sha256(b"WebAuthn PRF\0" + b"first")).
         let with = |h: Value| Passkey { extra: [(EXTENSIONS.to_string(), json!({ HMAC: h }))].into_iter().collect(), ..fixed(0) };
         let secret = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI";

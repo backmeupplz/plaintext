@@ -103,3 +103,9 @@ label.check { display: flex; align-items: center; gap: 6px; color: var(--fg); ma
 .foot .link, .status .link { border: 0; background: none; padding: 0 4px; min-height: 28px; font-size: 13px; color: var(--muted); }
 .foot .link:hover, .status .link:hover { text-decoration: underline; }
 .status .link { color: var(--accent); min-height: 0; }
+/* A page's passkey request, in a window of its own (popup.js `passkeyPanel`). */
+.passkey-question { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.passkey { min-height: 0; overflow-y: auto; }
+.passkey > * { flex: none; }
+.passkey-rows { display: flex; flex-direction: column; gap: 8px; }
+.passkey-rows label > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

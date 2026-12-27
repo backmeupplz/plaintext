@@ -9,47 +9,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
 
 pub use plaintext_client::plaintext_core::crypto::client_data;
-pub use plaintext_client::plaintext_core::passkey::registration_parts;
 use plaintext_client::plaintext_core::passkey::prf_salt;
-use plaintext_client::plaintext_core::site;
+pub use plaintext_client::plaintext_core::passkey::{bytes, prf_results, prf_salts, registration_parts, relying_party};
 
 use crate::{PasskeyAssertion, PasskeyRegistration};
-
-/// The relying party id and origin for a WebAuthn call from `page` (the URL the browser reports for the frame,
-/// never what the page says) naming `rp_id` (empty: the page's host), as a browser checks them: an https page, or
-/// http on localhost, whose host is the rp id or a subdomain of it on the same site, so neither a public suffix
-/// (`github.io`) nor another site can be named. None when the browser would refuse it.
-pub fn relying_party(rp_id: &str, page: &str) -> Option<(String, String)> {
-    let (scheme, rest) = page.trim().split_once("://")?;
-    let (_, host, port) = site::parts(page)?;
-    let scheme = scheme.to_ascii_lowercase();
-    // `parts` lets `user@` through and drops a trailing dot; a browser's frame URL never has the first, and a page
-    // at `example.com.` is another origin than `example.com`.
-    let authority = rest.split(['/', '?', '#']).next()?;
-    if authority.contains('@') || authority.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(authority, |(h, _)| h).ends_with('.') {
-        return None;
-    }
-    let local = host == "localhost" || host.ends_with(".localhost");
-    if scheme != "https" && !(scheme == "http" && local) {
-        return None;
-    }
-    // Browsers give a page on an IP address no WebAuthn.
-    if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with('[') {
-        return None;
-    }
-    let rp = if rp_id.is_empty() { host.clone() } else { rp_id.to_ascii_lowercase() };
-    let within = host.ends_with(&format!(".{rp}")) && site::site(&rp) == site::site(&host);
-    if rp != host && !within {
-        return None;
-    }
-    let origin = match port {
-        Some(443) if scheme == "https" => format!("https://{host}"),
-        Some(80) if scheme == "http" => format!("http://{host}"),
-        Some(p) => format!("{scheme}://{host}:{p}"),
-        None => return None,
-    };
-    Some((rp, origin))
-}
 
 /// A relying party a caller may name, and the origin its clientDataJSON carries.
 #[derive(uniffi::Record, Debug, PartialEq)]
@@ -79,10 +42,6 @@ pub struct WebauthnRequest {
     pub user_name: String,
     pub rp_name: String,
     pub supported: bool,
-}
-
-fn bytes(v: &Value) -> Option<Vec<u8>> {
-    URL_SAFE_NO_PAD.decode(v.as_str()?.trim_end_matches('=')).ok()
 }
 
 fn b64(b: &[u8]) -> String {
@@ -117,36 +76,10 @@ pub fn webauthn_prf_salt(input: Vec<u8>) -> Vec<u8> {
     prf_salt(&input).to_vec()
 }
 
-/// The salts of one of the `prf` extension's evaluations, `{first, second?}` in base64url: none when it's malformed.
-fn salts(eval: &Value) -> Vec<Vec<u8>> {
-    let one = |k: &str| bytes(&eval[k]).map(webauthn_prf_salt);
-    match (one("first"), eval.get("second").filter(|s| !s.is_null())) {
-        (Some(first), None) => vec![first],
-        (Some(first), Some(_)) => one("second").map_or_else(Vec::new, |second| vec![first, second]),
-        _ => vec![],
-    }
-}
-
-/// What a request's `prf` extension (its JSON: `eval`, `evalByCredential`) wants the passkey `credential_id` to
-/// evaluate, as salts: its own entry, else the one for any passkey. Empty: nothing, or it's malformed.
-pub fn prf_salts(prf: &Value, credential_id: &[u8]) -> Vec<Vec<u8>> {
-    let own = prf["evalByCredential"].as_object().and_then(|m| m.iter().find(|(k, _)| URL_SAFE_NO_PAD.decode(k.trim_end_matches('=')).is_ok_and(|k| k == credential_id)));
-    salts(own.map_or(&prf["eval"], |(_, eval)| eval))
-}
-
 /// [prf_salts] of a whole request (the JSON [webauthn_request] reads). For a new passkey, `credential_id` is empty.
 #[uniffi::export]
 pub fn webauthn_prf_salts(json: String, credential_id: Vec<u8>) -> Vec<Vec<u8>> {
     serde_json::from_str::<Value>(&json).map_or_else(|_| vec![], |v| prf_salts(&v["extensions"]["prf"], &credential_id))
-}
-
-/// The `prf` extension's results for outputs of `passkey_assert` or `passkey_register`, as JSON (`{first, second?}`).
-pub fn prf_results(outputs: &[Vec<u8>]) -> Option<Value> {
-    let mut r = json!({ "first": b64(outputs.first()?) });
-    if let Some(second) = outputs.get(1) {
-        r["second"] = json!(b64(second));
-    }
-    Some(r)
 }
 
 /// clientDataJSON for a caller that didn't hash its own (an app: `origin` is `android:apk-key-hash:…`).

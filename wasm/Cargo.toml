@@ -12,7 +12,7 @@ crate-type = ["cdylib"]
 default = ["extension"]
 # The browser extension's exports: accounts, sync and autofill over fetch. The
 # share-link viewer (docs/s) builds without them (wasm/build.sh).
-extension = ["dep:plaintext-client", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:zeroize", "dep:hex", "dep:qrcode", "dep:rqrr"]
+extension = ["dep:plaintext-client", "dep:js-sys", "dep:wasm-bindgen-futures", "dep:zeroize", "dep:hex", "dep:qrcode", "dep:rqrr", "plaintext-core/passkey"]
 
 [dependencies]
 base64 = "0.23"

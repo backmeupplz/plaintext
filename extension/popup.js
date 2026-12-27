@@ -13,7 +13,9 @@ const status = document.getElementById('status')
 // Firefox for Android shows the popup as a screen of its own, which it fills instead of a desktop popup's box,
 // and where focusing the search would open the keyboard over the list.
 const PHONE = (await chrome.runtime.getPlatformInfo?.())?.os === 'android'
-document.documentElement.classList.toggle('phone', PHONE)
+/** A page's passkey request this window asks about (background.js `openPrompt`), instead of being the toolbar's popup. */
+const PASSKEY = new URLSearchParams(location.search).get('passkey')
+document.documentElement.classList.toggle('phone', PHONE || Boolean(PASSKEY))
 let statusTimer
 function say(text, kind = '') {
   status.textContent = text
@@ -66,7 +68,8 @@ let newExact = true
 /** Safari copies through the Mac app (safari.js), as the app copies. */
 const copy = (text, say) => copyText(text, say, native && !app)
 const header = (...right) =>
-  el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...right))
+  // A passkey's window only asks: its buttons would leave it.
+  el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...(PASSKEY ? [] : right)))
 
 /** Under an error from the paired app: its version and this one's, when they aren't the same. */
 async function versions(e) {
@@ -104,6 +107,7 @@ async function start() {
 /** Unlocked: the generator when the page's focused field wants a new password, or a new account's username
  *  (unless a submitted login is waiting to be saved), the list otherwise. */
 async function landing(problems = []) {
+  if (PASSKEY) return passkeyPanel()
   // The account picker's Generate a password and New login, whatever else waits.
   const wanted = tabId == null ? null : await takeWanted(tabId)
   if (wanted === 'generate') return generator()
@@ -112,13 +116,88 @@ async function landing(problems = []) {
   return signup && (signup !== 'username' || canNames) && !waiting && !problems.length ? generator(signup === 'username') : home(problems)
 }
 
+// ---------- A page's passkey request ----------
+
+/** Asks about it, once unlocked: which passkey signs in, or whether to save a new one. The background answers the page
+ *  and closes this window. */
+let arm = () => {}
+async function passkeyPanel() {
+  const p = await ask('passkeyPrompt', { request: PASSKEY })
+  if (!p) return close()
+  const { site, user } = p
+  const [one] = p.rows
+  const has = p.op === 'create' && Boolean(one)
+  const name = (r) => r.user || r.title
+  const question = has
+    ? user ? t('Plaintext already has a passkey for {user} on {site}', { user, site }) : t('Plaintext already has a passkey for {site}', { site })
+    : p.op === 'create'
+      ? user ? t('Save a passkey for {user} on {site}?', { user, site }) : t('Save a passkey for {site}?', { site })
+      : p.rows.length === 1 ? t('Sign in to {site} as {user}?', { site, user: name(one) }) : t('Sign in to {site}?', { site })
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit', disabled: true }, icon('key-round'), has ? t('OK') : p.op === 'create' ? t('Save passkey') : t('Sign in'))
+  const other = !has && otherPasskey()
+  // A page can bring this window up under a click or an Enter meant for itself, or cover it with a window of its own that
+  // closes under the click: the button waits each time this window gets the focus.
+  let saving = false
+  let timer
+  arm = () => {
+    if (saving) return
+    go.disabled = true
+    clearTimeout(timer)
+    timer = setTimeout(() => (go.disabled = saving), 600)
+  }
+  arm()
+  const form = el(
+    'form',
+    {
+      class: 'center passkey',
+      onsubmit: async (e) => {
+        e.preventDefault()
+        saving = true
+        busy(go, true)
+        if (other) other.disabled = true
+        err.textContent = ''
+        try {
+          await ask('passkeyAllow', { request: PASSKEY, pick: Number(form.querySelector('input:checked')?.value ?? 0) })
+          close()
+        } catch (x) {
+          // Locked meanwhile, or the session ended.
+          if (x.name === 'locked' || x.name === 'signed_out') return start()
+          err.textContent = explain(x)
+        } finally {
+          saving = false
+          busy(go, false)
+          if (other) other.disabled = false
+        }
+      },
+    },
+    el('p', { class: 'passkey-question' }, question),
+    p.op === 'get' && p.rows.length > 1 && el('div', { class: 'passkey-rows', role: 'radiogroup', 'aria-label': t('Passkeys') }, ...p.rows.map((r, i) => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'passkey', value: i, checked: !i }), el('span', {}, name(r), el('span', { class: 'muted small-text' }, r.title))))),
+    err,
+    go,
+    other,
+  )
+  main.replaceChildren(header(), form)
+}
+
+/** The browser's own prompt instead: another password manager, a phone or a security key. */
+const otherPasskey = () => el('button', { type: 'button', onclick: () => ask('passkeyOther', { request: PASSKEY }).finally(() => close()) }, t('Don’t use Plaintext'))
+
+if (PASSKEY) {
+  // The page gave up, or the background forgot (the browser stopped it): nothing to ask any more.
+  setInterval(() => ask('passkeyOpen', { request: PASSKEY }).then((on) => on || close(), () => {}), 5000)
+  // Unlocked elsewhere meanwhile, as in the security key's tab.
+  addEventListener('focus', () => arm())
+  addEventListener('focus', () => ask('status').then((st) => document.querySelector('#pw, #pin, .key-step') && st.accounts.some((a) => a.unlocked) && passkeyPanel(), () => {}))
+}
+
 const hostOf = (server) => new URL(server).host
 /** Unlocking with a security key happens in a settings tab: the browser's prompt for the key would close the popup.
  *  With `key`, the tab unlocks only that account. */
 const keyButton = (keys, cls = '', key = '') =>
   el(
     'button',
-    { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => close()) },
+    { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => PASSKEY || close()) },
     icon('key-round'),
     useKeys(keys.map((k) => k.kind)),
   )
@@ -168,6 +247,7 @@ function locked(accounts, pin = false, why = '') {
   const form = el(
     'form',
     { class: 'center', onsubmit: (e) => unlock(e, pw, go, err) },
+    PASSKEY && el('p', { class: 'passkey-question' }, t('Unlock Plaintext to use a passkey')),
     el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
     ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)),
     el('label', { for: 'pw' }, t('Password')),
@@ -175,6 +255,7 @@ function locked(accounts, pin = false, why = '') {
     err,
     go,
     accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys)),
+    PASSKEY && otherPasskey(),
   )
   main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pw.focus()
@@ -210,6 +291,7 @@ function pinLocked(accounts) {
         }
       },
     },
+    PASSKEY && el('p', { class: 'passkey-question' }, t('Unlock Plaintext to use a passkey')),
     el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
     el('label', { for: 'pin' }, t('PIN')),
     pin,
@@ -217,6 +299,7 @@ function pinLocked(accounts) {
     go,
     accounts.some((a) => a.keys.length) && keyButton(accounts.flatMap((a) => a.keys)),
     el('button', { type: 'button', onclick: () => locked(accounts) }, t('Use your password instead')),
+    PASSKEY && otherPasskey(),
   )
   main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pin.focus()
@@ -252,7 +335,7 @@ function keyPanel(waits) {
     const rest = (await ask('awaitingKey').catch(() => [])).filter((w) => waits.some((x) => x.key === w.key))
     return rest.length ? keyPanel(rest) : landing(r?.problems ?? [])
   }
-  main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next)))
+  main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next), PASSKEY && otherPasskey()))
 }
 
 async function unlock(e, pw, go, err) {

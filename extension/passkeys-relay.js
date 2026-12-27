@@ -1,7 +1,7 @@
 // Carries passkeys.js's requests from the page's world to the background,
-// which asks the Plaintext app, and the answer back (DESIGN "Passkeys in the
-// browser"). Registered only while paired with the Linux app, top frames only,
-// from the start of the page. Nothing here is secret: the page made the
+// which asks the Plaintext app or, where the person turned that on, answers from
+// this browser's own accounts, and the answer back (DESIGN "Passkeys in the
+// browser"). Registered only then, top frames only, from the start of the page. Nothing here is secret: the page made the
 // request and gets only its own answer.
 ;(() => {
   // A sandboxed page's origin is opaque, whatever its address: the browser gives it no WebAuthn, and nor does this.
@@ -18,6 +18,14 @@
     }
   }
 
+  /** The page in front again, or 2 seconds. */
+  const front = () =>
+    new Promise((resolve) => {
+      if (document.hasFocus()) return resolve()
+      addEventListener('focus', resolve, { once: true })
+      setTimeout(resolve, 2000)
+    })
+
   // Asked and not yet answered: the page leaving (reload, navigation, close) gives up on them.
   const open = new Set()
   addEventListener('pagehide', () => open.forEach((id) => send({ op: 'cancel', id })))
@@ -30,8 +38,10 @@
     to('ack', m.id)
     if (m.op !== 'available') open.add(m.id)
     // Only the page in front asks, as with the browser's own prompt.
-    const answer = m.op === 'available' || document.hasFocus() ? send({ op: m.op, data: m.data, id: m.id }) : Promise.resolve(null)
-    answer.then((a) => {
+    const answer = m.op === 'available' || document.hasFocus() ? send({ op: m.op, data: m.data, id: m.id, used: navigator.userActivation?.hasBeenActive ?? false, active: navigator.userActivation?.isActive ?? false }) : Promise.resolve(null)
+    answer.then(async (a) => {
+      // The browser's own prompt is next, and it answers only a page in front: Plaintext's window may still be closing.
+      if (!a && m.op !== 'available') await front()
       open.delete(m.id)
       to('answer', m.id, a)
     })

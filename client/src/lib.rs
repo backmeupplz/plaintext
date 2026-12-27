@@ -2182,6 +2182,54 @@ impl<T: AsyncTransport> Session<T> {
         self.vaults.values().find(|v| v.creator == me && v.meta.name.eq_ignore_ascii_case(name) && self.private_vault(&v.id) && !self.is_my_account_vault(v)).map(|v| v.id)
     }
 
+    /// Where a new passkey for the site `rp_id` goes, among vaults `usable` says: into the item that already holds one
+    /// for this user (`true`; next to it, since the site may never take the new one), else into the site's login with
+    /// this username (`findings::same_user`), one with the very username first. None: a new login. Only in vaults nobody
+    /// else is in: a member of a shared one could plant a login there for the passkey (with its private key) to land in.
+    fn passkey_home_in(&self, rp_id: &str, user_handle: &[u8], user_name: &str, usable: impl Fn(&Hex) -> bool) -> Option<(bool, Hex, Hex)> {
+        let page = format!("https://{rp_id}");
+        // A passkey is good on every host under its `rp_id`, so one for google.com belongs in a login that fills only
+        // on accounts.google.com too.
+        let here = |it: &Item| it.matches_page(&page) || it.urls.iter().any(|u| plaintext_core::site::matches(&page, u, true));
+        let theirs = |it: &Item| here(it) && plaintext_core::findings::same_user(rp_id, &it.username, user_name);
+        let candidates: Vec<(Hex, Hex, &Item)> = self
+            .vaults
+            .iter()
+            .filter(|(vid, _)| usable(vid) && self.may_write(vid).is_ok() && self.private_vault(vid))
+            .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
+            .filter(|(_, _, it)| !it.archived)
+            .collect();
+        let held = candidates.iter().find(|(_, _, it)| it.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
+        held.map(|(v, i, _)| (true, *v, *i)).or_else(|| candidates.iter().filter(|(_, _, it)| theirs(it)).min_by_key(|(_, _, it)| it.username != user_name).map(|(v, i, _)| (false, *v, *i)))
+    }
+
+    /// Whether this account has an item for a new passkey of `rp_id` by this device's copies: one that holds a passkey
+    /// for this user already (`true`), or their login. For picking the account; `passkey_home_async` then picks the item.
+    pub fn passkey_home_here(&self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Option<bool> {
+        self.passkey_home_in(rp_id, user_handle, user_name, |_| true).map(|(held, _, _)| held)
+    }
+
+    /// The item a new passkey of `rp_id` goes into (`passkey_home_in`), from the server's latest copies, pulled now: this
+    /// device's may be behind (its last sync failed), and the stale copy plus the passkey would win the merge over a
+    /// newer edit.
+    pub async fn passkey_home_async(&mut self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Result<Option<(Hex, Hex, Item)>> {
+        let ids: Vec<Hex> = self.vaults.keys().filter(|v| self.may_write(v).is_ok()).copied().collect();
+        let mut pulled = BTreeSet::new();
+        for id in ids {
+            match self.pull_async(&id).await {
+                // A vault that doesn't check out (left, revoked, tampered) doesn't stop the save, as in sync, and isn't
+                // saved into: its copy is stale. Network and session errors still stop it.
+                Err(Error::Core(_) | Error::Server(403 | 404, _) | Error::NotFound(_) | Error::Refused(_)) => {}
+                r => {
+                    r?;
+                    pulled.insert(id);
+                }
+            }
+        }
+        let home = self.passkey_home_in(rp_id, user_handle, user_name, |v| pulled.contains(v));
+        Ok(home.and_then(|(_, v, i)| Some((v, i, self.vaults.get(&v)?.get(&i)?.clone()))))
+    }
+
     /// Whether this account is the only member of vault `id`, so nobody else reads what goes in.
     pub fn private_vault(&self, id: &Hex) -> bool {
         let me = self.username();
@@ -5069,6 +5117,11 @@ impl<T: Transport> Session<T> {
     /// Add or replace an item and push it.
     pub fn put_item(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
         block_on(self.put_item_async(vault, id, item))
+    }
+
+    /// See `passkey_home_async`.
+    pub fn passkey_home(&mut self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Result<Option<(Hex, Hex, Item)>> {
+        block_on(self.passkey_home_async(rp_id, user_handle, user_name))
     }
 
     /// `put_item`, also returning what it did to the vault: the pull it merged
