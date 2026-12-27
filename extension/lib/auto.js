@@ -141,7 +141,7 @@ async function offer(tabId, msg, frame) {
   return nonce
 }
 
-const KINDS = new Set(['username', 'password', 'code', 'google', 'chooser'])
+const KINDS = new Set(['username', 'password', 'code', 'google', 'chooser', 'methods'])
 /** After a click on Sign out (or Use another account), how long nothing signs in by itself on that site in that tab. */
 const OUT_MS = 10 * 60_000
 
@@ -151,9 +151,10 @@ export async function onSignedOut(tabId, page) {
 }
 
 /** A login step the page's content script found (`kind`: username, password, code; google, a page with only
- *  the site's Google button; chooser, an account chooser listing `emails`). Signs in by itself when the rules allow,
- *  else answers `{nonce}` to show the picker, `{choose}` to pick that account in a chooser, or null. `page` is the
- *  browser's word for the tab. */
+ *  the site's Google button; chooser, an account chooser listing `emails`; methods, Google's list of ways to prove
+ *  it's you, with its Authenticator among them). Signs in by itself when the rules allow, else answers `{nonce}` to
+ *  show the picker, `{choose}` to pick that account in a chooser, `{authenticator}` to pick that way, or null. `page`
+ *  is the browser's word for the tab. */
 export async function onStep(ops, tabId, page, msg) {
   const kind = msg.kind
   // A page that settled without a login step: the sign-in going on in this tab got through, so its steps no longer
@@ -178,6 +179,15 @@ export async function onStep(ops, tabId, page, msg) {
     if (!automatic || !flow?.auto || !want) return null
     await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, steps: { ...flow.steps, chooser: Date.now() } })
     return { choose: want }
+  }
+  if (kind === 'methods') {
+    // Only in a sign-in Plaintext is running, whose login has the code the next step asks for. Not once a code was
+    // sent: then it didn't take, or the person came back for another way.
+    if (!automatic || !flow?.auto || looped(flow, 'code')) return null
+    const rows = await ops.list(tabId).then((r) => logins(r.rows), () => [])
+    if (!choose(rows, msg, flow, await lastUsed(tabId, site), fits('code'))) return null
+    await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, steps: { ...flow.steps, methods: Date.now() } })
+    return { authenticator: true }
   }
 
   const google = msg.google ? (await map('google'))[site] : null

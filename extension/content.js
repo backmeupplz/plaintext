@@ -1014,9 +1014,11 @@
     return /\busername\b/.test(user.autocomplete) || FIELDS.signsIn(says)
   }
 
-  /** Without a login step: an account chooser (accounts listed by email, as Google's lists them), or the site's
-   *  Google button alone. */
+  /** Without a login step: Google's list of ways to prove it's you (its Authenticator is type 6, in every language),
+   *  an account chooser (accounts listed by email, as Google's lists them), or the site's Google button alone. */
   function otherStep() {
+    const way = [...document.querySelectorAll('[data-challengetype="6"]:not([data-challengeunavailable="true"])')].find(seen)
+    if (way) return { kind: 'methods', field: way }
     const listed = [...document.querySelectorAll('[data-identifier]')].filter((e) => EMAIL.test(e.dataset.identifier) && seen(e))
     if (listed.length) return { kind: 'chooser', field: listed[0], emails: listed.map((e) => e.dataset.identifier.toLowerCase()) }
     const g = googleButton()
@@ -1040,7 +1042,7 @@
     placePicker()
     watchComponents()
     // Nothing that could be a step (no field, no button or link): nothing to look at further.
-    if (!all('input, [data-identifier], a, button, [role=button]').length) return
+    if (!all('input, [data-identifier], [data-challengetype], a, button, [role=button]').length) return
     const s = loginStep() ?? otherStep()
     if (!s || s.field === reported) return
     reported = s.field
@@ -1052,7 +1054,7 @@
       // A password or code step that shows no username field, whose page names the account by its email if any.
       alone: s.kind === 'code' || (s.kind === 'password' && s.field.type === 'password'),
       // Whether there's a button that signs in: without one, nothing signs in by itself (the picker still fills).
-      submit: s.kind === 'google' || s.kind === 'chooser' || Boolean(submitFor(s.field, true)),
+      submit: ['google', 'chooser', 'methods'].includes(s.kind) || Boolean(submitFor(s.field, true)),
       google: s.kind === 'google' || Boolean(googleButton()),
     })
     // The page may have put the focus there before this looked (Apple's sign-in does).
@@ -1060,6 +1062,7 @@
     // Both settings off: nothing more to look for on this page.
     if (r?.off) return stopWatching()
     if (r?.choose) return chooseAccount(r.choose)
+    if (r?.authenticator) return s.field.click()
     if (r?.unlock) return unlockPrompt()
     if (r?.nonce && reported === s.field && s.field.isConnected) {
       // Offered as the page loads (several logins, say): in the page's top right corner, as other password managers

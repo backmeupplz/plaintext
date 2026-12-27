@@ -269,7 +269,17 @@ await prefs({ auto: true, picker: true })
 await site.goto(`${SITE}/steps/code?u=alice@example.com`)
 check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `Google-style code step: the named login's code, and Next (${await got()})`)
 
-// The same page from the popup's Fill (it once said "couldn't find a login form" there).
+// Google's list of ways to prove it's you: its Authenticator, by itself in a sign-in Plaintext runs, and never otherwise.
+await forget()
+await site.goto(`${SITE}/steps/password?u=alice@example.com&ways=1`)
+check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()), `Google's list of ways: the Authenticator, then its code (${(await got()) || site.url()})`)
+await site.goto(`${SITE}/steps/ways?u=alice@example.com`)
+check(!(await waitUrl(/\/steps\/(code|done)/, 3000)), 'back on the list after the code: the person chooses')
+await forget()
+await site.goto(`${SITE}/steps/ways?u=alice@example.com`)
+check(!(await waitUrl(/\/steps\/(code|done)/, 3000)), 'the list in a sign-in Plaintext has no part in: the person chooses')
+
+// The code page from the popup's Fill (it once said "couldn't find a login form" there).
 await forget()
 await prefs({ auto: false, picker: false })
 await site.goto(`${SITE}/steps/code?u=alice@example.com`)
