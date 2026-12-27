@@ -226,44 +226,55 @@ struct UnlockView: View {
 }
 
 #if os(macOS)
-/// Touch ID as a round target in the accent color with a soft glow, no box around it; it pulses while macOS asks and the vaults open,
-/// and the line under it keeps two lines' height so nothing moves as it changes.
+/// Touch ID as a round target in the accent color with a soft glow, no box around it; it pulses while macOS asks and the vaults open
+/// (30 seconds at most, so a prompt nobody answers doesn't keep drawing), and the line under it keeps two lines' height so nothing moves as it changes.
 private struct RoundTarget: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var still
+    @State private var rested = false
     let short: Bool
 
     var body: some View {
         let size: CGFloat = short ? 64 : 84
+        // Read here, not in the timeline: each read asks coreauthd (#1928).
+        let icon = Biometrics.icon
+        let title = t("Unlock with {name}", ["name": Biometrics.name ?? Biometrics.fallback])
+        let pulsing = model.unlocking && !still && !rested
         VStack(spacing: short ? 8 : 12) {
             Button {
                 Task { await model.unlockWithBiometrics() }
             } label: {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !model.unlocking || still)) { c in
-                    let pulse = model.unlocking && !still ? 1 + 0.05 * sin(c.date.timeIntervalSinceReferenceDate * 3) : 1
-                    Image(systemName: Biometrics.icon)
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !pulsing)) { c in
+                    let pulse = pulsing ? 1 + 0.05 * sin(c.date.timeIntervalSinceReferenceDate * 3) : 1
+                    Image(systemName: icon)
                         .font(.system(size: size * 0.46, weight: .regular))
                         .foregroundStyle(Palette.accentFg)
                         .frame(width: size, height: size)
                         .background(Circle().fill(Palette.accent))
                         .shadow(color: Palette.accent.opacity(0.45), radius: short ? 12 : 18)
                         .scaleEffect(pulse)
+                        .animation(.easeOut(duration: 0.4), value: rested)
                 }
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .disabled(model.unlocking)
-            .accessibilityLabel(t("Unlock with {name}", ["name": Biometrics.name ?? Biometrics.fallback]))
+            .accessibilityLabel(title)
             .accessibilityValue(model.unlocking ? t("Unlocking") : "")
             // The dots while macOS asks and then the vaults open.
             HStack(spacing: 5) {
-                Text(t("Unlock with {name}", ["name": Biometrics.name ?? Biometrics.fallback]))
+                Text(title)
                 if model.unlocking { Dots() }
             }
             .font(.subheadline)
             .foregroundStyle(Palette.muted)
             .frame(height: 36, alignment: .top)
             .accessibilityHidden(true)
+        }
+        .task(id: model.unlocking) {
+            rested = false
+            guard model.unlocking, (try? await Task.sleep(for: .seconds(30))) != nil else { return }
+            rested = true
         }
     }
 }

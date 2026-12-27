@@ -8,12 +8,16 @@ import SwiftUI
 /// Three small dots lighting up one after another, four steps a second (never every frame); still with Reduce Motion.
 struct Dots: View {
     @Environment(\.accessibilityReduceMotion) private var still
+    @State private var lit = 0
 
     var body: some View {
         if still {
             row(-1)
         } else {
-            TimelineView(.periodic(from: .now, by: 0.25)) { c in row(Int(c.date.timeIntervalSinceReferenceDate * 4) % 3) }
+            // Not a TimelineView: a periodic one keeps the frame clock running between its steps (#1928).
+            row(lit).task {
+                while (try? await Task.sleep(for: .milliseconds(250))) != nil { lit = (lit + 1) % 3 }
+            }
         }
     }
 
