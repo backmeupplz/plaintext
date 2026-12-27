@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Gelöschte Einträge bleiben 30 Tage hier und werden danach endgültig gelöscht.</string>
     <string name="t_0a94dd1d869a">Gelöscht am {date}. 30 Tage danach wird er endgültig gelöscht.</string>
     <string name="t_94f9867b2e72">{name} gelöscht</string>
+    <string name="t_dc3decbb9384">Details</string>
     <string name="t_df485c871329">Geräte</string>
     <string name="t_2260ce493064">Ziffern</string>
     <string name="t_9a7d4e0687b1">Deaktivieren</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Nach dem Kopieren minimieren</string>
     <string name="t_176f9c52f29f">Monat und Jahr</string>
     <string name="t_a1e34f91579d">Weitere Aktionen</string>
+    <string name="t_b19ae12b618a">Weitere Felder</string>
     <string name="t_f86e8b756073">Weitere Tresore für {name}</string>
     <string name="t_ea2c08e48ddd">In Tresor verschieben</string>
     <string name="t_85efc795dc09">In Tresor verschieben…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Feld entfernen</string>
     <string name="t_a0831985eb91">Aus Favoriten entfernen</string>
     <string name="t_5b3c8d80461c">Aus Tresor entfernen</string>
+    <string name="t_e7eaff78b315">Abschnitt entfernen</string>
     <string name="t_917b0e6f64fb">Um unter die Zahl der Personen im Team zu gehen, entferne zuerst jemanden.</string>
     <string name="t_bc7b89e404fd">Tag entfernen</string>
     <string name="t_b20b8688b049">Tag entfernen…</string>
     <string name="t_023b28c09513">Tag „{tag}“ entfernen?</string>
+    <string name="t_5ca4b4d832e3">Diesen Abschnitt entfernen?</string>
     <string name="t_585740a39783">Website entfernen</string>
     <string name="t_df7193a589dc">{name} entfernen</string>
     <string name="t_fa8559c5ed14">{name} aus den zugehörigen Einträgen entfernen</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Geheimschlüssel {key}</string>
     <string name="t_04383143da60">Geheimnisse gehen in Befehle und werden ihm nie gezeigt</string>
     <string name="t_75e2b3c1f8d7">Name des Abschnitts</string>
+    <string name="t_f474e7aaf912">Abschnittsoptionen</string>
     <string name="t_eb0f7e17baa7">Sichere Notiz</string>
     <string name="t_5806498fae8f">Sichere Notizen</string>
     <string name="t_f25ce1b8a399">Sicherheit</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Dieses Konto braucht deinen Sicherheitsschlüssel, um sich auf diesem Gerät anzumelden.</string>
     <string name="t_6e8bff3be1c8">Dieses Konto lehnt Anmeldungen ab, die auf der Seite deines Servers freigegeben wurden. Anmelden kannst du dich hier deshalb nur mit deinem Sicherheitsschlüssel oder einem deiner Wiederherstellungscodes.</string>
     <string name="t_fd3aea962b92">Dieser Agent ist nicht verifiziert, deshalb kann er keinen Tresor bekommen.</string>
+    <string name="t_74c8a373b050">Damit werden auch die Felder darin entfernt.</string>
     <string name="t_ec13a0e8d2c0">Diese App kann keine Passkeys für {site} erstellen.</string>
     <string name="t_2a6c2f86623d">Diese App kann keine Passkeys für {site} verwenden.</string>
     <string name="t_fe63a1238d2a">Das lässt sich nicht rückgängig machen.</string>

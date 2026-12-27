@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">已删除的项目会在这里保留 30 天，之后将被永久删除。</string>
     <string name="t_0a94dd1d869a">删除于 {date}。30 天后将被永久删除。</string>
     <string name="t_94f9867b2e72">已删除 {name}</string>
+    <string name="t_dc3decbb9384">详细信息</string>
     <string name="t_df485c871329">设备</string>
     <string name="t_2260ce493064">数字</string>
     <string name="t_9a7d4e0687b1">停用</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">复制后最小化</string>
     <string name="t_176f9c52f29f">年月</string>
     <string name="t_a1e34f91579d">更多操作</string>
+    <string name="t_b19ae12b618a">更多字段</string>
     <string name="t_f86e8b756073">为 {name} 添加更多保险库</string>
     <string name="t_ea2c08e48ddd">移至保险库</string>
     <string name="t_85efc795dc09">移至保险库…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">移除字段</string>
     <string name="t_a0831985eb91">从收藏中移除</string>
     <string name="t_5b3c8d80461c">从保险库中移除</string>
+    <string name="t_e7eaff78b315">移除此部分</string>
     <string name="t_917b0e6f64fb">要减到少于当前成员人数，请先移除成员。</string>
     <string name="t_bc7b89e404fd">移除标签</string>
     <string name="t_b20b8688b049">移除标签…</string>
     <string name="t_023b28c09513">移除标签“{tag}”？</string>
+    <string name="t_5ca4b4d832e3">移除此部分？</string>
     <string name="t_585740a39783">移除网站</string>
     <string name="t_df7193a589dc">移除 {name}</string>
     <string name="t_fa8559c5ed14">从相关项目中移除 {name}</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">秘密密钥 {key}</string>
     <string name="t_04383143da60">机密信息会传入命令，但从不向它显示</string>
     <string name="t_75e2b3c1f8d7">部分名称</string>
+    <string name="t_f474e7aaf912">此部分的选项</string>
     <string name="t_eb0f7e17baa7">安全笔记</string>
     <string name="t_5806498fae8f">安全笔记</string>
     <string name="t_f25ce1b8a399">安全</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">此账户需要你的安全密钥才能在此设备上登录。</string>
     <string name="t_6e8bff3be1c8">此账户拒绝在你的服务器页面上批准的登录，所以只能用你的安全密钥或某个恢复码在这里登录。</string>
     <string name="t_fd3aea962b92">此智能体未经验证，因此不能为它授予保险库。</string>
+    <string name="t_74c8a373b050">其中的字段也会一并移除。</string>
     <string name="t_ec13a0e8d2c0">此应用无法为 {site} 创建通行密钥。</string>
     <string name="t_2a6c2f86623d">此应用无法使用 {site} 的通行密钥。</string>
     <string name="t_fe63a1238d2a">此操作无法撤销。</string>

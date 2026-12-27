@@ -260,6 +260,7 @@
     <string name="t_01e2400efe16">تبقى العناصر المحذوفة هنا 30 يومًا، ثم تُحذف نهائيًا.</string>
     <string name="t_0a94dd1d869a">حُذف في {date}. ويُحذف نهائيًا بعد ذلك بـ 30 يومًا.</string>
     <string name="t_94f9867b2e72">حُذف {name}</string>
+    <string name="t_dc3decbb9384">التفاصيل</string>
     <string name="t_df485c871329">الأجهزة</string>
     <string name="t_2260ce493064">أرقام</string>
     <string name="t_9a7d4e0687b1">تعطيل</string>
@@ -562,6 +563,7 @@
     <string name="t_49db55016f27">التصغير بعد النسخ</string>
     <string name="t_176f9c52f29f">الشهر والسنة</string>
     <string name="t_a1e34f91579d">مزيد من الإجراءات</string>
+    <string name="t_b19ae12b618a">حقول إضافية</string>
     <string name="t_f86e8b756073">خزنات أخرى لـ {name}</string>
     <string name="t_ea2c08e48ddd">نقل إلى خزنة</string>
     <string name="t_85efc795dc09">نقل إلى خزنة…</string>
@@ -812,10 +814,12 @@
     <string name="t_f4e036059f93">إزالة الحقل</string>
     <string name="t_a0831985eb91">إزالة من المفضلة</string>
     <string name="t_5b3c8d80461c">إزالة من الخزنة</string>
+    <string name="t_e7eaff78b315">إزالة القسم</string>
     <string name="t_917b0e6f64fb">أزل أحدًا أولًا لتنزل إلى أقل من عدد الأشخاص فيه.</string>
     <string name="t_bc7b89e404fd">إزالة الوسم</string>
     <string name="t_b20b8688b049">إزالة الوسم…</string>
     <string name="t_023b28c09513">هل تريد إزالة الوسم «{tag}»؟</string>
+    <string name="t_5ca4b4d832e3">هل تريد إزالة هذا القسم؟</string>
     <string name="t_585740a39783">إزالة الموقع</string>
     <string name="t_df7193a589dc">إزالة {name}</string>
     <string name="t_fa8559c5ed14">إزالة {name} من العناصر المرتبطة</string>
@@ -888,6 +892,7 @@
     <string name="t_682637254328">المفتاح السري {key}</string>
     <string name="t_04383143da60">تدخل الأسرار في الأوامر، ولا تُعرض عليه أبدًا</string>
     <string name="t_75e2b3c1f8d7">اسم القسم</string>
+    <string name="t_f474e7aaf912">خيارات القسم</string>
     <string name="t_eb0f7e17baa7">ملاحظة آمنة</string>
     <string name="t_5806498fae8f">الملاحظات الآمنة</string>
     <string name="t_f25ce1b8a399">الأمان</string>
@@ -1138,6 +1143,7 @@
     <string name="t_cbbc671779cd">يحتاج هذا الحساب إلى مفتاح الأمان لتسجيل الدخول على هذا الجهاز.</string>
     <string name="t_6e8bff3be1c8">يرفض هذا الحساب عمليات تسجيل الدخول التي تمت الموافقة عليها في صفحة خادمك، لذا لا يسجّل الدخول هنا إلا مفتاح الأمان أو أحد رموز الاسترداد.</string>
     <string name="t_fd3aea962b92">لم يتم التحقق من هذا الوكيل، لذا لا يمكن منحه خزنة.</string>
+    <string name="t_74c8a373b050">سيؤدي ذلك أيضًا إلى إزالة الحقول الموجودة فيه.</string>
     <string name="t_ec13a0e8d2c0">لا يستطيع هذا التطبيق إنشاء مفاتيح مرور لـ {site}.</string>
     <string name="t_2a6c2f86623d">لا يستطيع هذا التطبيق استخدام مفاتيح المرور لـ {site}.</string>
     <string name="t_fe63a1238d2a">لا يمكن التراجع عن ذلك.</string>

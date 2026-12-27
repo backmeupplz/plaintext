@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Verwijderde items blijven hier 30 dagen staan en worden daarna definitief verwijderd.</string>
     <string name="t_0a94dd1d869a">Verwijderd op {date}. 30 dagen daarna wordt het definitief verwijderd.</string>
     <string name="t_94f9867b2e72">{name} verwijderd</string>
+    <string name="t_dc3decbb9384">Details</string>
     <string name="t_df485c871329">Apparaten</string>
     <string name="t_2260ce493064">Cijfers</string>
     <string name="t_9a7d4e0687b1">Uitschakelen</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Minimaliseren na kopiëren</string>
     <string name="t_176f9c52f29f">Maand en jaar</string>
     <string name="t_a1e34f91579d">Meer acties</string>
+    <string name="t_b19ae12b618a">Meer velden</string>
     <string name="t_f86e8b756073">Meer kluizen voor {name}</string>
     <string name="t_ea2c08e48ddd">Naar kluis verplaatsen</string>
     <string name="t_85efc795dc09">Naar kluis verplaatsen…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Veld verwijderen</string>
     <string name="t_a0831985eb91">Verwijderen uit favorieten</string>
     <string name="t_5b3c8d80461c">Uit kluis verwijderen</string>
+    <string name="t_e7eaff78b315">Sectie verwijderen</string>
     <string name="t_917b0e6f64fb">Verwijder eerst iemand om onder het aantal personen in het team te gaan.</string>
     <string name="t_bc7b89e404fd">Tag verwijderen</string>
     <string name="t_b20b8688b049">Tag verwijderen…</string>
     <string name="t_023b28c09513">Tag “{tag}” verwijderen?</string>
+    <string name="t_5ca4b4d832e3">Deze sectie verwijderen?</string>
     <string name="t_585740a39783">Website verwijderen</string>
     <string name="t_df7193a589dc">{name} verwijderen</string>
     <string name="t_fa8559c5ed14">{name} uit gerelateerde items verwijderen</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Geheime sleutel {key}</string>
     <string name="t_04383143da60">Geheimen gaan in opdrachten en worden hem nooit getoond</string>
     <string name="t_75e2b3c1f8d7">Naam van de sectie</string>
+    <string name="t_f474e7aaf912">Sectieopties</string>
     <string name="t_eb0f7e17baa7">Beveiligde notitie</string>
     <string name="t_5806498fae8f">Beveiligde notities</string>
     <string name="t_f25ce1b8a399">Beveiliging</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Dit account heeft je beveiligingssleutel nodig om op dit apparaat in te loggen.</string>
     <string name="t_6e8bff3be1c8">Dit account weigert inlogpogingen die zijn goedgekeurd op de pagina van je server, dus alleen met je beveiligingssleutel of een van je herstelcodes kun je hier inloggen.</string>
     <string name="t_fd3aea962b92">Deze agent is niet geverifieerd, dus hij kan geen kluis krijgen.</string>
+    <string name="t_74c8a373b050">De velden erin worden ook verwijderd.</string>
     <string name="t_ec13a0e8d2c0">Deze app kan geen toegangssleutels maken voor {site}.</string>
     <string name="t_2a6c2f86623d">Deze app kan geen toegangssleutels gebruiken voor {site}.</string>
     <string name="t_fe63a1238d2a">Dit kan niet ongedaan worden gemaakt.</string>

@@ -252,6 +252,7 @@
     <string name="t_01e2400efe16">Usunięte elementy zostają tutaj przez 30 dni, a potem są usuwane na zawsze.</string>
     <string name="t_0a94dd1d869a">Usunięto {date}. Po 30 dniach zostanie usunięty na zawsze.</string>
     <string name="t_94f9867b2e72">Usunięto konto {name}</string>
+    <string name="t_dc3decbb9384">Szczegóły</string>
     <string name="t_df485c871329">Urządzenia</string>
     <string name="t_2260ce493064">Cyfry</string>
     <string name="t_9a7d4e0687b1">Wyłącz</string>
@@ -544,6 +545,7 @@
     <string name="t_49db55016f27">Minimalizuj po skopiowaniu</string>
     <string name="t_176f9c52f29f">Miesiąc i rok</string>
     <string name="t_a1e34f91579d">Więcej czynności</string>
+    <string name="t_b19ae12b618a">Więcej pól</string>
     <string name="t_f86e8b756073">Kolejne sejfy dla agenta {name}</string>
     <string name="t_ea2c08e48ddd">Przenieś do sejfu</string>
     <string name="t_85efc795dc09">Przenieś do sejfu…</string>
@@ -782,10 +784,12 @@
     <string name="t_f4e036059f93">Usuń pole</string>
     <string name="t_a0831985eb91">Usuń z ulubionych</string>
     <string name="t_5b3c8d80461c">Usuń z sejfu</string>
+    <string name="t_e7eaff78b315">Usuń sekcję</string>
     <string name="t_917b0e6f64fb">Aby zejść poniżej liczby osób w zespole, najpierw kogoś usuń.</string>
     <string name="t_bc7b89e404fd">Usuń tag</string>
     <string name="t_b20b8688b049">Usuń tag…</string>
     <string name="t_023b28c09513">Usunąć tag „{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Usunąć tę sekcję?</string>
     <string name="t_585740a39783">Usuń stronę</string>
     <string name="t_df7193a589dc">Usuń {name}</string>
     <string name="t_fa8559c5ed14">Usuń {name} z powiązanych elementów</string>
@@ -856,6 +860,7 @@
     <string name="t_682637254328">Tajny klucz {key}</string>
     <string name="t_04383143da60">Sekrety trafiają do poleceń, ale nigdy nie są mu pokazywane</string>
     <string name="t_75e2b3c1f8d7">Nazwa sekcji</string>
+    <string name="t_f474e7aaf912">Opcje sekcji</string>
     <string name="t_eb0f7e17baa7">Bezpieczna notatka</string>
     <string name="t_5806498fae8f">Bezpieczne notatki</string>
     <string name="t_f25ce1b8a399">Bezpieczeństwo</string>
@@ -1092,6 +1097,7 @@
     <string name="t_cbbc671779cd">To konto wymaga klucza bezpieczeństwa do logowania na tym urządzeniu.</string>
     <string name="t_6e8bff3be1c8">To konto odrzuca logowania zatwierdzone na stronie Twojego serwera, więc zalogować się tutaj można tylko kluczem bezpieczeństwa lub jednym z kodów odzyskiwania.</string>
     <string name="t_fd3aea962b92">Ten agent nie jest zweryfikowany, więc nie można mu przyznać dostępu do sejfu.</string>
+    <string name="t_74c8a373b050">Spowoduje to też usunięcie pól, które się w niej znajdują.</string>
     <string name="t_ec13a0e8d2c0">Ta aplikacja nie może tworzyć kluczy dostępu dla {site}.</string>
     <string name="t_2a6c2f86623d">Ta aplikacja nie może używać kluczy dostępu dla {site}.</string>
     <string name="t_fe63a1238d2a">Tego nie można cofnąć.</string>

@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">刪除的項目會在這裡保留 30 天，之後就會永久刪除。</string>
     <string name="t_0a94dd1d869a">刪除於 {date}。30 天後會永久刪除。</string>
     <string name="t_94f9867b2e72">已刪除 {name}</string>
+    <string name="t_dc3decbb9384">詳細資料</string>
     <string name="t_df485c871329">裝置</string>
     <string name="t_2260ce493064">數字</string>
     <string name="t_9a7d4e0687b1">停用</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">複製後最小化</string>
     <string name="t_176f9c52f29f">年月</string>
     <string name="t_a1e34f91579d">更多動作</string>
+    <string name="t_b19ae12b618a">更多欄位</string>
     <string name="t_f86e8b756073">給 {name} 更多保險庫</string>
     <string name="t_ea2c08e48ddd">移到保險庫</string>
     <string name="t_85efc795dc09">移到保險庫…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">移除欄位</string>
     <string name="t_a0831985eb91">從我的最愛移除</string>
     <string name="t_5b3c8d80461c">從保險庫移除</string>
+    <string name="t_e7eaff78b315">移除區段</string>
     <string name="t_917b0e6f64fb">若要少於目前的人數，請先移除成員。</string>
     <string name="t_bc7b89e404fd">移除標籤</string>
     <string name="t_b20b8688b049">移除標籤…</string>
     <string name="t_023b28c09513">要移除標籤「{tag}」嗎？</string>
+    <string name="t_5ca4b4d832e3">要移除這個區段嗎？</string>
     <string name="t_585740a39783">移除網站</string>
     <string name="t_df7193a589dc">移除 {name}</string>
     <string name="t_fa8559c5ed14">從相關項目中移除 {name}</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">秘密金鑰 {key}</string>
     <string name="t_04383143da60">機密資料會傳進指令，絕不會顯示給它</string>
     <string name="t_75e2b3c1f8d7">區段名稱</string>
+    <string name="t_f474e7aaf912">區段選項</string>
     <string name="t_eb0f7e17baa7">安全筆記</string>
     <string name="t_5806498fae8f">安全筆記</string>
     <string name="t_f25ce1b8a399">安全性</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">這個帳號需要你的安全金鑰才能在這台裝置上登入。</string>
     <string name="t_6e8bff3be1c8">這個帳號拒絕在你伺服器頁面上核准的登入，所以只有你的安全金鑰或其中一個復原碼能在這裡登入。</string>
     <string name="t_fd3aea962b92">這個代理程式尚未驗證，所以無法授予它保險庫。</string>
+    <string name="t_74c8a373b050">其中的欄位也會一併移除。</string>
     <string name="t_ec13a0e8d2c0">這個應用程式無法為 {site} 建立密碼金鑰。</string>
     <string name="t_2a6c2f86623d">這個應用程式無法使用 {site} 的密碼金鑰。</string>
     <string name="t_fe63a1238d2a">這個動作無法復原。</string>

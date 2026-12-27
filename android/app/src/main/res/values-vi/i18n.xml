@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">Mục đã xóa được giữ ở đây 30 ngày, sau đó sẽ bị xóa vĩnh viễn.</string>
     <string name="t_0a94dd1d869a">Đã xóa {date}. Mục sẽ bị xóa vĩnh viễn 30 ngày sau đó.</string>
     <string name="t_94f9867b2e72">Đã xóa {name}</string>
+    <string name="t_dc3decbb9384">Chi tiết</string>
     <string name="t_df485c871329">Thiết bị</string>
     <string name="t_2260ce493064">Chữ số</string>
     <string name="t_9a7d4e0687b1">Vô hiệu hóa</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">Thu nhỏ sau khi sao chép</string>
     <string name="t_176f9c52f29f">Tháng và năm</string>
     <string name="t_a1e34f91579d">Thao tác khác</string>
+    <string name="t_b19ae12b618a">Thêm trường</string>
     <string name="t_f86e8b756073">Thêm kho cho {name}</string>
     <string name="t_ea2c08e48ddd">Chuyển đến kho</string>
     <string name="t_85efc795dc09">Chuyển đến kho…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">Gỡ trường</string>
     <string name="t_a0831985eb91">Bỏ khỏi mục ưa thích</string>
     <string name="t_5b3c8d80461c">Gỡ khỏi kho</string>
+    <string name="t_e7eaff78b315">Gỡ phần</string>
     <string name="t_917b0e6f64fb">Để giảm xuống dưới số người trong nhóm, hãy gỡ bớt người trước.</string>
     <string name="t_bc7b89e404fd">Gỡ thẻ</string>
     <string name="t_b20b8688b049">Gỡ thẻ…</string>
     <string name="t_023b28c09513">Gỡ thẻ “{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Gỡ phần này?</string>
     <string name="t_585740a39783">Gỡ trang web</string>
     <string name="t_df7193a589dc">Gỡ {name}</string>
     <string name="t_fa8559c5ed14">Gỡ {name} khỏi các mục liên quan</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">Khóa bí mật {key}</string>
     <string name="t_04383143da60">Dữ liệu bí mật được đưa vào lệnh, không bao giờ hiện cho tác nhân</string>
     <string name="t_75e2b3c1f8d7">Tên phần</string>
+    <string name="t_f474e7aaf912">Tùy chọn phần</string>
     <string name="t_eb0f7e17baa7">Ghi chú bảo mật</string>
     <string name="t_5806498fae8f">Ghi chú bảo mật</string>
     <string name="t_f25ce1b8a399">Bảo mật</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">Tài khoản này cần khóa bảo mật để đăng nhập trên thiết bị này.</string>
     <string name="t_6e8bff3be1c8">Tài khoản này từ chối các lần đăng nhập được phê duyệt trên trang của máy chủ, nên chỉ khóa bảo mật hoặc một trong các mã khôi phục của bạn mới đăng nhập được ở đây.</string>
     <string name="t_fd3aea962b92">Tác nhân này chưa được xác minh, nên không thể được cấp kho.</string>
+    <string name="t_74c8a373b050">Các trường trong phần này cũng sẽ bị gỡ.</string>
     <string name="t_ec13a0e8d2c0">Ứng dụng này không thể tạo khóa truy cập cho {site}.</string>
     <string name="t_2a6c2f86623d">Ứng dụng này không thể dùng khóa truy cập cho {site}.</string>
     <string name="t_fe63a1238d2a">Không thể hoàn tác việc này.</string>

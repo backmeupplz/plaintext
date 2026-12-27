@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Los elementos eliminados se quedan aquí 30 días y luego se eliminan definitivamente.</string>
     <string name="t_0a94dd1d869a">Eliminado el {date}. Se elimina definitivamente 30 días después.</string>
     <string name="t_94f9867b2e72">Se eliminó {name}</string>
+    <string name="t_dc3decbb9384">Detalles</string>
     <string name="t_df485c871329">Dispositivos</string>
     <string name="t_2260ce493064">Números</string>
     <string name="t_9a7d4e0687b1">Desactivar</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Minimizar después de copiar</string>
     <string name="t_176f9c52f29f">Mes y año</string>
     <string name="t_a1e34f91579d">Más acciones</string>
+    <string name="t_b19ae12b618a">Más campos</string>
     <string name="t_f86e8b756073">Más bóvedas para {name}</string>
     <string name="t_ea2c08e48ddd">Mover a una bóveda</string>
     <string name="t_85efc795dc09">Mover a una bóveda…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Quitar campo</string>
     <string name="t_a0831985eb91">Quitar de Favoritos</string>
     <string name="t_5b3c8d80461c">Quitar de la bóveda</string>
+    <string name="t_e7eaff78b315">Quitar sección</string>
     <string name="t_917b0e6f64fb">Para bajar del número de personas que hay, quita primero a alguien.</string>
     <string name="t_bc7b89e404fd">Quitar etiqueta</string>
     <string name="t_b20b8688b049">Quitar etiqueta…</string>
     <string name="t_023b28c09513">¿Quitar la etiqueta “{tag}”?</string>
+    <string name="t_5ca4b4d832e3">¿Quitar esta sección?</string>
     <string name="t_585740a39783">Quitar sitio web</string>
     <string name="t_df7193a589dc">Quitar {name}</string>
     <string name="t_fa8559c5ed14">Quitar {name} de los elementos relacionados</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Clave secreta {key}</string>
     <string name="t_04383143da60">Los secretos van a los comandos y nunca se le muestran</string>
     <string name="t_75e2b3c1f8d7">Nombre de la sección</string>
+    <string name="t_f474e7aaf912">Opciones de la sección</string>
     <string name="t_eb0f7e17baa7">Nota segura</string>
     <string name="t_5806498fae8f">Notas seguras</string>
     <string name="t_f25ce1b8a399">Seguridad</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Esta cuenta necesita tu llave de seguridad para iniciar sesión en este dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta cuenta rechaza los inicios de sesión aprobados en la página de tu servidor, así que aquí solo sirven para iniciar sesión tu llave de seguridad o uno de tus códigos de recuperación.</string>
     <string name="t_fd3aea962b92">Este agente no está verificado, así que no se le puede dar una bóveda.</string>
+    <string name="t_74c8a373b050">También se quitarán los campos que contiene.</string>
     <string name="t_ec13a0e8d2c0">Esta app no puede crear llaves de acceso para {site}.</string>
     <string name="t_2a6c2f86623d">Esta app no puede usar llaves de acceso para {site}.</string>
     <string name="t_fe63a1238d2a">No se puede deshacer.</string>

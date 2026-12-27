@@ -2023,6 +2023,17 @@ fn hidden_notes_flag() {
     assert!(hidden.matches("step"), "search still finds it");
 }
 
+/// An editor's save keeps a section for its fields, filled in or not, never for its name alone.
+#[test]
+fn a_section_without_fields_isnt_kept() {
+    let s = |title: &str, fields: Vec<item::Field>| item::Section { title: title.into(), fields };
+    let empty = item::Field { label: "Text".into(), kind: "text".into(), ..Default::default() };
+    let next = Item { title: "Visa".into(), sections: vec![s("", vec![]), s("Address", vec![]), s("Bank", vec![empty.clone()]), s("", vec![empty])], ..Default::default() };
+    // One an older app saved goes with the next save too.
+    let kept = next.clone().edited(next).sections;
+    assert_eq!(kept.iter().map(|s| (s.title.as_str(), s.fields.len())).collect::<Vec<_>>(), [("Bank", 1), ("", 1)]);
+}
+
 /// Watchtower dismissals sync sealed with the item: code from before the field
 /// (or that doesn't know a name in it) saves the item without losing any.
 #[test]

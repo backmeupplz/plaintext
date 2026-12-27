@@ -894,6 +894,64 @@ final class AutoFillTests: XCTestCase {
         XCTAssertFalse(shown("two-secret").exists, "the page shows the field that took the revealed one's place")
     }
 
+    /// *Remove section* in the editor (SECTIONS=1): an empty one goes at once, one that holds something asks first, the ones
+    /// after it stay as they were, and one left without fields isn't there after a Save.
+    func testRemoveSection() throws {
+        try signIn(autoFill: false)
+        let names = app.textFields.matching(identifier: "Section name")
+        let removes = app.buttons.matching(identifier: "Remove section")
+        func titles() -> [String] { names.allElementsBoundByIndex.map { $0.value as? String ?? "" } }
+        func add(_ name: String, _ value: String) {
+            let i = names.count
+            app.buttons["Add section"].coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            wait(names.element(boundBy: i)).tap()
+            app.typeText(name + "\n")
+            guard !value.isEmpty else { return }
+            app.textFields.matching(identifier: "Value").element(boundBy: i).tap()
+            app.typeText(value + "\n")
+        }
+        wait(app.buttons["New item"]).tap()
+        wait(app.staticTexts["Secure Note"]).tap()
+        wait(app.textFields["Title"]).tap()
+        app.typeText("Sections\n")
+        // Two at a time: rows off the screen aren't there to ask about.
+        add("One", "first")
+        add("Two", "")
+        removes.element(boundBy: 1).tap()
+        XCTAssertTrue(removes.element(boundBy: 1).waitForNonExistence(timeout: 10))
+        XCTAssertEqual(titles(), ["One"], "an empty section goes at once")
+        add("Three", "third")
+        shot("sections")
+        removes.element(boundBy: 0).tap()
+        _ = wait(app.staticTexts["This also removes the fields in it."])
+        shot("sections-asked")
+        // The question's own button, over the form's.
+        app.buttons.matching(NSPredicate(format: "label == 'Remove section'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.staticTexts["This also removes the fields in it."].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(titles(), ["Three"])
+        XCTAssertEqual(app.textFields["Value"].firstMatch.value as? String, "third")
+        add("Left empty", "")
+        app.buttons.matching(identifier: "Field options").element(boundBy: 1).tap()
+        wait(app.buttons["Remove field"]).tap()
+        XCTAssertTrue(app.textFields.matching(identifier: "Value").element(boundBy: 1).waitForNonExistence(timeout: 10))
+        shot("sections-left-empty")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Save"].waitForNonExistence(timeout: 10))
+        shot("sections-page")
+        wait(app.buttons["Edit"].firstMatch).tap()
+        _ = wait(names.firstMatch)
+        XCTAssertEqual(titles(), ["Three"])
+        shot("sections-again")
+        // The only one, and a new one in its place asks nothing by itself.
+        removes.element(boundBy: 0).tap()
+        _ = wait(app.staticTexts["This also removes the fields in it."])
+        app.buttons.matching(NSPredicate(format: "label == 'Remove section'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(names.firstMatch.waitForNonExistence(timeout: 10))
+        add("Four", "")
+        XCTAssertFalse(app.staticTexts["This also removes the fields in it."].waitForExistence(timeout: 2))
+        XCTAssertEqual(titles(), ["Four"])
+    }
+
     /// Two items made related from one's page and opened from each other's, and item links: copied, then opened from
     /// outside over the list, over an open editor (asking first), bad and unknown ones, and with the app not running, where
     /// Face ID comes first.

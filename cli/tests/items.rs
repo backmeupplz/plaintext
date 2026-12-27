@@ -455,4 +455,15 @@ fn locations() {
     assert!(out.contains("Location") && !out.contains("52.5"), "{out}");
     assert_eq!(ok(&url, &blind, &["ls", "--near", "52.5219, 13.4132"]).trim(), "");
     assert!(!cli(&url, &blind, &["edit", "Locker", "--location", "1.5, 2.5"]).0);
+    // Nor its sections, nor two fields at once: the history would say whether two values are equal.
+    for no in [vec!["--rename-section", "/=A"], vec!["--remove-section", "/"], vec!["--rename-field", "Location=A", "--rename-field", "A=B"]] {
+        let (fine, out) = cli(&url, &blind, &[vec!["edit", "Locker"], no].concat());
+        assert!(!fine && out.contains("one field at a time"), "{out}");
+    }
+    ok(&url, &blind, &["edit", "Locker", "--rename-field", "Location=Where"]);
+    ok(&url, &key, &["edit", "Locker", "--rename-section", "/=Place"]);
+    let it = find(&mut alice, &work, "Locker").unwrap();
+    assert_eq!((it.sections[0].title.as_str(), it.field("where"), it.history_lines()[0].1.join(", ").as_str()), ("Place", Some("52.52190, 13.41320"), "Edited"));
+    ok(&url, &key, &["edit", "Locker", "--remove-section", "place"]);
+    assert!(find(&mut alice, &work, "Locker").unwrap().sections.is_empty());
 }

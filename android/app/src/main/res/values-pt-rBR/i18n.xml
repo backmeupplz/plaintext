@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Os itens apagados ficam aqui por 30 dias e depois são apagados de vez.</string>
     <string name="t_0a94dd1d869a">Apagado em {date}. Ele será apagado de vez 30 dias depois disso.</string>
     <string name="t_94f9867b2e72">{name} foi apagada</string>
+    <string name="t_dc3decbb9384">Detalhes</string>
     <string name="t_df485c871329">Dispositivos</string>
     <string name="t_2260ce493064">Números</string>
     <string name="t_9a7d4e0687b1">Desativar</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Minimizar depois de copiar</string>
     <string name="t_176f9c52f29f">Mês e ano</string>
     <string name="t_a1e34f91579d">Mais ações</string>
+    <string name="t_b19ae12b618a">Mais campos</string>
     <string name="t_f86e8b756073">Mais cofres para {name}</string>
     <string name="t_ea2c08e48ddd">Mover para cofre</string>
     <string name="t_85efc795dc09">Mover para cofre…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Remover campo</string>
     <string name="t_a0831985eb91">Remover dos Favoritos</string>
     <string name="t_5b3c8d80461c">Remover do cofre</string>
+    <string name="t_e7eaff78b315">Remover seção</string>
     <string name="t_917b0e6f64fb">Para ficar abaixo do número de pessoas na equipe, remova alguém primeiro.</string>
     <string name="t_bc7b89e404fd">Remover tag</string>
     <string name="t_b20b8688b049">Remover tag…</string>
     <string name="t_023b28c09513">Remover a tag “{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Remover esta seção?</string>
     <string name="t_585740a39783">Remover site</string>
     <string name="t_df7193a589dc">Remover {name}</string>
     <string name="t_fa8559c5ed14">Remover {name} dos itens relacionados</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Chave secreta {key}</string>
     <string name="t_04383143da60">Os segredos vão para comandos, sem nunca serem mostrados a ele</string>
     <string name="t_75e2b3c1f8d7">Nome da seção</string>
+    <string name="t_f474e7aaf912">Opções da seção</string>
     <string name="t_eb0f7e17baa7">Nota segura</string>
     <string name="t_5806498fae8f">Notas seguras</string>
     <string name="t_f25ce1b8a399">Segurança</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Esta conta precisa da sua chave de segurança para entrar neste dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta conta recusa entradas aprovadas na página do seu servidor, então só sua chave de segurança ou um dos seus códigos de recuperação permite entrar aqui.</string>
     <string name="t_fd3aea962b92">Este agente não está verificado, então não pode receber um cofre.</string>
+    <string name="t_74c8a373b050">Os campos dentro dela também serão removidos.</string>
     <string name="t_ec13a0e8d2c0">Este app não pode criar chaves de acesso para {site}.</string>
     <string name="t_2a6c2f86623d">Este app não pode usar chaves de acesso para {site}.</string>
     <string name="t_fe63a1238d2a">Não é possível desfazer.</string>

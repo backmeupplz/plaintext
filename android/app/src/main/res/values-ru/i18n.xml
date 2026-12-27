@@ -252,6 +252,7 @@
     <string name="t_01e2400efe16">Удаленные записи хранятся здесь 30 дней, а затем удаляются навсегда.</string>
     <string name="t_0a94dd1d869a">Удалено {date}. Через 30 дней после этого запись будет удалена навсегда.</string>
     <string name="t_94f9867b2e72">Аккаунт {name} удален</string>
+    <string name="t_dc3decbb9384">Подробности</string>
     <string name="t_df485c871329">Устройства</string>
     <string name="t_2260ce493064">Цифры</string>
     <string name="t_9a7d4e0687b1">Отключить</string>
@@ -544,6 +545,7 @@
     <string name="t_49db55016f27">Сворачивать после копирования</string>
     <string name="t_176f9c52f29f">Месяц и год</string>
     <string name="t_a1e34f91579d">Другие действия</string>
+    <string name="t_b19ae12b618a">Дополнительные поля</string>
     <string name="t_f86e8b756073">Другие сейфы для {name}</string>
     <string name="t_ea2c08e48ddd">Переместить в сейф</string>
     <string name="t_85efc795dc09">Переместить в сейф…</string>
@@ -782,10 +784,12 @@
     <string name="t_f4e036059f93">Удалить поле</string>
     <string name="t_a0831985eb91">Убрать из избранного</string>
     <string name="t_5b3c8d80461c">Удалить из сейфа</string>
+    <string name="t_e7eaff78b315">Удалить раздел</string>
     <string name="t_917b0e6f64fb">Чтобы мест стало меньше, чем людей в команде, сначала удалите кого-нибудь.</string>
     <string name="t_bc7b89e404fd">Удалить тег</string>
     <string name="t_b20b8688b049">Удалить тег…</string>
     <string name="t_023b28c09513">Удалить тег «{tag}»?</string>
+    <string name="t_5ca4b4d832e3">Удалить этот раздел?</string>
     <string name="t_585740a39783">Удалить сайт</string>
     <string name="t_df7193a589dc">Удалить {name}</string>
     <string name="t_fa8559c5ed14">Убрать {name} из связанных записей</string>
@@ -856,6 +860,7 @@
     <string name="t_682637254328">Секретный ключ {key}</string>
     <string name="t_04383143da60">Секреты подставляются в команды и никогда не показываются агенту</string>
     <string name="t_75e2b3c1f8d7">Название раздела</string>
+    <string name="t_f474e7aaf912">Параметры раздела</string>
     <string name="t_eb0f7e17baa7">Защищенная заметка</string>
     <string name="t_5806498fae8f">Защищенные заметки</string>
     <string name="t_f25ce1b8a399">Безопасность</string>
@@ -1092,6 +1097,7 @@
     <string name="t_cbbc671779cd">Для входа в этот аккаунт на этом устройстве нужен ваш ключ безопасности.</string>
     <string name="t_6e8bff3be1c8">Этот аккаунт не принимает входы, подтвержденные на странице вашего сервера, поэтому войти здесь можно только с вашим ключом безопасности или одним из кодов восстановления.</string>
     <string name="t_fd3aea962b92">Этот агент не проверен, поэтому ему нельзя дать доступ к сейфу.</string>
+    <string name="t_74c8a373b050">Поля в нем тоже будут удалены.</string>
     <string name="t_ec13a0e8d2c0">Это приложение не может создавать ключи доступа для {site}.</string>
     <string name="t_2a6c2f86623d">Это приложение не может использовать ключи доступа для {site}.</string>
     <string name="t_fe63a1238d2a">Это нельзя отменить.</string>

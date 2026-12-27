@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Raderade objekt ligger kvar här i 30 dagar och raderas sedan för gott.</string>
     <string name="t_0a94dd1d869a">Raderat {date}. Det raderas för gott 30 dagar därefter.</string>
     <string name="t_94f9867b2e72">{name} har raderats</string>
+    <string name="t_dc3decbb9384">Detaljer</string>
     <string name="t_df485c871329">Enheter</string>
     <string name="t_2260ce493064">Siffror</string>
     <string name="t_9a7d4e0687b1">Inaktivera</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Minimera efter kopiering</string>
     <string name="t_176f9c52f29f">Månad och år</string>
     <string name="t_a1e34f91579d">Fler åtgärder</string>
+    <string name="t_b19ae12b618a">Fler fält</string>
     <string name="t_f86e8b756073">Fler valv för {name}</string>
     <string name="t_ea2c08e48ddd">Flytta till valv</string>
     <string name="t_85efc795dc09">Flytta till valv…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Ta bort fält</string>
     <string name="t_a0831985eb91">Ta bort från favoriter</string>
     <string name="t_5b3c8d80461c">Ta bort från valvet</string>
+    <string name="t_e7eaff78b315">Ta bort avsnitt</string>
     <string name="t_917b0e6f64fb">Ta först bort någon för att kunna gå under antalet personer i teamet.</string>
     <string name="t_bc7b89e404fd">Ta bort tagg</string>
     <string name="t_b20b8688b049">Ta bort tagg…</string>
     <string name="t_023b28c09513">Ta bort taggen ”{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Ta bort det här avsnittet?</string>
     <string name="t_585740a39783">Ta bort webbplats</string>
     <string name="t_df7193a589dc">Ta bort {name}</string>
     <string name="t_fa8559c5ed14">Ta bort {name} från relaterade objekt</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Hemlig nyckel {key}</string>
     <string name="t_04383143da60">Hemligheter skickas in i kommandon och visas aldrig för den</string>
     <string name="t_75e2b3c1f8d7">Avsnittets namn</string>
+    <string name="t_f474e7aaf912">Avsnittsalternativ</string>
     <string name="t_eb0f7e17baa7">Säker anteckning</string>
     <string name="t_5806498fae8f">Säkra anteckningar</string>
     <string name="t_f25ce1b8a399">Säkerhet</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Det här kontot behöver din säkerhetsnyckel för att logga in på den här enheten.</string>
     <string name="t_6e8bff3be1c8">Det här kontot nekar inloggningar som godkänts på din servers sida, så bara din säkerhetsnyckel eller en av dina återställningskoder kan logga in här.</string>
     <string name="t_fd3aea962b92">Agenten är inte verifierad, så den kan inte få något valv.</string>
+    <string name="t_74c8a373b050">Fälten i avsnittet tas också bort.</string>
     <string name="t_ec13a0e8d2c0">Appen kan inte skapa lösennycklar för {site}.</string>
     <string name="t_2a6c2f86623d">Appen kan inte använda lösennycklar för {site}.</string>
     <string name="t_fe63a1238d2a">Det går inte att ångra.</string>

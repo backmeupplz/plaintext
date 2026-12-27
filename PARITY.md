@@ -62,6 +62,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Look up an address's coordinates | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — | Apple: the search in *Pick on a map…*. Android: the system's `Geocoder`, where the device has one. Windows' needs a map key, and Linux, browsers and terminals offer none. |
 | Your own item templates: make one, from an item too, edit, delete, start an item from it | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DESIGN "Item templates". Ext: in its full view. CLI: `kinds`, `template new`, `edit` and `rm`, `add --kind NAME`. |
 | Add fields and sections in the editor | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every app (the extension in its full view) and the CLI (`--field 'Section/label=value'`) add a new section. |
+| Rename a section, and remove one with its fields | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | UI.md "Add / edit". Ext: in its full view. CLI: `edit --rename-section 'Bank=My bank'` and `--remove-section Bank`. |
 | Name a field when adding it, and rename any field | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DESIGN "Field names and dates". Ext: in its full view. CLI: `--field 'Label=value'` names it, `edit --rename-field 'Label=New name'` renames it, and so does MCP's `update_item`. |
 | Dates shown and typed in the system's regional format | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Stored in one form everywhere (DESIGN "Field names and dates"). The popup and the share page show them so too. The CLI prints and takes that stored form, for scripts. |
 | Hide notes until revealed | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |

@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">मिटाए गए आइटम 30 दिन तक यहां रहते हैं, फिर हमेशा के लिए मिट जाते हैं।</string>
     <string name="t_0a94dd1d869a">{date} को मिटाया गया। उसके 30 दिन बाद यह हमेशा के लिए मिट जाएगा।</string>
     <string name="t_94f9867b2e72">{name} मिटा दिया गया</string>
+    <string name="t_dc3decbb9384">विवरण</string>
     <string name="t_df485c871329">डिवाइस</string>
     <string name="t_2260ce493064">अंक</string>
     <string name="t_9a7d4e0687b1">बंद करें</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">कॉपी करने के बाद मिनिमाइज़ करें</string>
     <string name="t_176f9c52f29f">महीना और साल</string>
     <string name="t_a1e34f91579d">और कार्रवाइयां</string>
+    <string name="t_b19ae12b618a">और फ़ील्ड</string>
     <string name="t_f86e8b756073">{name} के लिए और वॉल्ट</string>
     <string name="t_ea2c08e48ddd">वॉल्ट में ले जाएं</string>
     <string name="t_85efc795dc09">वॉल्ट में ले जाएं…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">फ़ील्ड हटाएं</string>
     <string name="t_a0831985eb91">पसंदीदा से हटाएं</string>
     <string name="t_5b3c8d80461c">वॉल्ट से हटाएं</string>
+    <string name="t_e7eaff78b315">सेक्शन हटाएं</string>
     <string name="t_917b0e6f64fb">इसमें मौजूद लोगों से कम सीटों पर जाने के लिए पहले किसी को हटाएं।</string>
     <string name="t_bc7b89e404fd">टैग हटाएं</string>
     <string name="t_b20b8688b049">टैग हटाएं…</string>
     <string name="t_023b28c09513">टैग “{tag}” हटाएं?</string>
+    <string name="t_5ca4b4d832e3">यह सेक्शन हटाएं?</string>
     <string name="t_585740a39783">वेबसाइट हटाएं</string>
     <string name="t_df7193a589dc">{name} हटाएं</string>
     <string name="t_fa8559c5ed14">{name} को संबंधित आइटम से हटाएं</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">सीक्रेट कुंजी {key}</string>
     <string name="t_04383143da60">सीक्रेट कमांड में जाते हैं, इसे कभी दिखाए नहीं जाते</string>
     <string name="t_75e2b3c1f8d7">सेक्शन का नाम</string>
+    <string name="t_f474e7aaf912">सेक्शन के विकल्प</string>
     <string name="t_eb0f7e17baa7">सुरक्षित नोट</string>
     <string name="t_5806498fae8f">सुरक्षित नोट</string>
     <string name="t_f25ce1b8a399">सुरक्षा</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">इस डिवाइस पर साइन इन करने के लिए इस खाते को आपकी सुरक्षा कुंजी चाहिए।</string>
     <string name="t_6e8bff3be1c8">यह खाता आपके सर्वर के पेज पर मंज़ूर किए गए साइन-इन अस्वीकार करता है, इसलिए यहां सिर्फ़ आपकी सुरक्षा कुंजी या आपका कोई रिकवरी कोड ही साइन इन करता है।</string>
     <string name="t_fd3aea962b92">यह एजेंट सत्यापित नहीं है, इसलिए इसे कोई वॉल्ट नहीं दिया जा सकता।</string>
+    <string name="t_74c8a373b050">इससे इसमें मौजूद फ़ील्ड भी हट जाएंगे।</string>
     <string name="t_ec13a0e8d2c0">यह ऐप {site} के लिए पासकी नहीं बना सकता।</string>
     <string name="t_2a6c2f86623d">यह ऐप {site} के लिए पासकी इस्तेमाल नहीं कर सकता।</string>
     <string name="t_fe63a1238d2a">इसे पहले जैसा नहीं किया जा सकता।</string>

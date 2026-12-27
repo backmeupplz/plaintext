@@ -597,11 +597,31 @@ impl Item {
         }
         let shown = |l: &str| if l.is_empty() { "Field".to_string() } else { l.to_string() };
         let ((was, was_by), (is, is_by)) = (fields(old), fields(new));
+        // One that's in another section now as it was, whose section was renamed say, is neither added nor removed: by
+        // label and value, how many left a section, less those that turned up in another.
+        type Counts<'a> = BTreeMap<(&'a str, &'a str), usize>;
+        let mut left = Counts::new();
+        for (k, v) in was.iter().filter(|(k, _)| !is_by.contains_key(k)) {
+            *left.entry((k.1, v)).or_default() += 1;
+        }
+        fn take<'a>(from: &mut Counts<'a>, label: &'a str, value: &'a str) -> bool {
+            match from.get_mut(&(label, value)) {
+                Some(n) if *n > 0 => {
+                    *n -= 1;
+                    true
+                }
+                _ => false,
+            }
+        }
         for (k, v) in &is {
-            said(&mut out, &shown(k.1), was_by.get(k).copied().unwrap_or_default(), v, "changed");
+            if was_by.contains_key(k) || !take(&mut left, k.1, v) {
+                said(&mut out, &shown(k.1), was_by.get(k).copied().unwrap_or_default(), v, "changed");
+            }
         }
         for (k, v) in was.iter().filter(|(k, _)| !is_by.contains_key(k)) {
-            said(&mut out, &shown(k.1), v, "", "changed");
+            if take(&mut left, k.1, v) {
+                said(&mut out, &shown(k.1), v, "", "changed");
+            }
         }
         said(&mut out, "Notes", &old.notes, &new.notes, "edited");
         if new.conceal_notes != old.conceal_notes {
@@ -714,7 +734,7 @@ impl Item {
     }
 
     /// What an editor's save makes of this item: its editable fields from
-    /// `next` (URLs, tags and locations tidied, empty ones and empty sections dropped, the
+    /// `next` (URLs, tags and locations tidied, empty ones and sections without fields dropped, the
     /// exact-host setting), and everything else (attachments, passkeys, unknown
     /// fields, Recently Deleted) as it is here. Attachments and related items change only on their
     /// own, so an editor open meanwhile can't drop a file another device just attached.
@@ -733,7 +753,7 @@ impl Item {
         it.totp = next.totp.trim().to_string();
         it.notes = next.notes;
         it.conceal_notes = next.conceal_notes;
-        it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty() || !s.title.is_empty()).collect();
+        it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty()).collect();
         for f in it.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == crate::place::KIND) {
             f.value = crate::place::tidy(&f.value);
         }
@@ -1006,6 +1026,18 @@ mod tests {
                 assert_eq!(new.changes(&old), ["z added", "Field removed"], "{order:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_renamed_section_adds_and_removes_nothing() {
+        let sec = |title: &str, fields: &[(&str, &str)]| Section { title: title.into(), fields: fields.iter().map(|(l, v)| Field { label: (*l).into(), kind: "text".into(), value: (*v).into(), ..Default::default() }).collect() };
+        let item = |sections| Item { sections, ..Default::default() };
+        let old = item(vec![sec("Bank", &[("PIN", "1"), ("PIN", "1"), ("Desk", "12")]), sec("Work", &[("PIN", "1")])]);
+        assert_eq!(item(vec![sec("My bank", &[("PIN", "1"), ("PIN", "1"), ("Desk", "12")]), sec("Work", &[("PIN", "1")])]).changes(&old), ["Edited"]);
+        // What else that save changed is still said, once for each field.
+        assert_eq!(item(vec![sec("My bank", &[("PIN", "1"), ("Desk", "13")]), sec("Work", &[("PIN", "1")])]).changes(&old), ["Desk added", "PIN removed", "Desk removed"]);
+        assert_eq!(item(vec![sec("Work", &[("PIN", "1")])]).changes(&old), ["PIN removed", "PIN removed", "Desk removed"]);
+        assert_eq!(old.changes(&item(vec![sec("My bank", &[("PIN", "1")])])), ["PIN added", "Desk added", "PIN added"]);
     }
 
     #[test]

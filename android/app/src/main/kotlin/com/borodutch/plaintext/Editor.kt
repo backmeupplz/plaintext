@@ -36,6 +36,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -65,8 +66,9 @@ val fieldKinds get() = listOf(
 /** A field's name as it shows: a built-in one, stored in English, in the app's language. */
 fun fieldName(label: String, none: String = t("Field")) = if (label.isEmpty()) none else t(label)
 
-/** A field being named: [label] is what it starts with, [new] one being added, whose type's name can stay. */
-private class Naming(val label: String, val new: Boolean, val done: (String) -> Unit)
+/** A field being named: [label] is what it starts with, [new] one being added, whose type's name can stay. Or a
+ *  [section], which starts empty when it has no name. */
+private class Naming(val label: String, val new: Boolean, val section: Boolean = false, val done: (String) -> Unit)
 
 @Composable
 fun ItemEditor(r: Route.Edit) {
@@ -84,6 +86,12 @@ fun ItemEditor(r: Route.Edit) {
     // The name Add section is asking for; null when it isn't asking.
     var sectionName by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Naming?>(null) }
+    // The section to take off, once they say so; null when it isn't asking.
+    var removing by remember { mutableStateOf<Int?>(null) }
+    // Sections and their fields are told apart by their place, so once a section goes, those after it start over: none
+    // shows a hidden value because the one whose place it took did.
+    var removed by remember { mutableStateOf(0) }
+    fun removeSection(si: Int) { removed++; d = d.copy(sections = d.sections.filterIndexed { i, _ -> i != si }) }
     // A field just added is the one typed into next: the keyboard is still up from its name.
     var added by remember { mutableStateOf(0) }
     val lastField = remember { FocusRequester() }
@@ -202,11 +210,16 @@ fun ItemEditor(r: Route.Edit) {
                     )
                 }
             }
-            d.sections.forEachIndexed { si, s ->
+            d.sections.forEachIndexed { si, s -> key(removed) {
+                if (s.title.isNotEmpty() || s.fields.isNotEmpty()) SectionHeading(
+                    if (s.title.isNotEmpty()) t(s.title) else if (loginish) t("More fields") else t("Details"),
+                    onRename = { naming = Naming(s.title, false, section = true) { name -> d = d.copy(sections = d.sections.mapIndexed { i, x -> if (i == si) x.copy(title = name) else x }) } },
+                    onRemove = { if (s.fields.any { it.value.isNotEmpty() }) removing = si else removeSection(si) },
+                )
                 SectionEditor(s, site, model.scope, making, { making = it }, if (si == d.sections.lastIndex) Modifier.focusRequester(lastField).focusGroup() else Modifier, onRename = { fi ->
                     naming = Naming(s.fields[fi].label, false) { name -> d = d.copy(sections = d.sections.mapIndexed { i, x -> if (i == si) x.copy(fields = x.fields.mapIndexed { j, f -> if (j == fi) f.copy(label = name) else f }) else x }) }
                 }, onKey = { fi, was, key -> d = sshFill(d, si.toUInt(), fi.toUInt(), was, key) }, onNumber = { ns -> d = d.copy(sections = fillCardType(d.kind, d.sections.toMutableList().also { it[si] = ns })) }, onChange = { ns -> d = d.copy(sections = d.sections.toMutableList().also { it[si] = ns }) })
-            }
+            } }
             AddField { kind, label ->
                 naming = Naming(label, true) { name ->
                     val sections = d.sections.toMutableList()
@@ -231,7 +244,16 @@ fun ItemEditor(r: Route.Edit) {
             sectionName = null
         }
     }
-    naming?.let { n -> FieldNameDialog(n) { naming = null } }
+    naming?.let { n -> NamingDialog(n) { naming = null } }
+    removing?.let { si ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(t("Remove this section?")) },
+            text = { Text(t("This also removes the fields in it.")) },
+            confirmButton = { TextButton(onClick = { removing = null; removeSection(si) }) { Text(t("Remove section"), color = P.danger) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(t("Cancel")) } },
+        )
+    }
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false; if (model.linkFound) model.dropLink() },
         title = { Text(t("Discard your changes?")) },
@@ -256,15 +278,15 @@ fun SectionNameDialog(name: String, onName: (String?) -> Unit, onAdd: (SectionDa
     dismissButton = { TextButton(onClick = { onName(null) }) { Text(t("Cancel")) } },
 )
 
-/** Asks for a field's name. A built-in one left as it's shown, translated, stays in English. */
+/** Asks for a field's or a section's name. A built-in one left as it's shown, translated, stays in English. */
 @Composable
-private fun FieldNameDialog(n: Naming, onDismiss: () -> Unit) {
-    val shown = fieldName(n.label)
+private fun NamingDialog(n: Naming, onDismiss: () -> Unit) {
+    val shown = fieldName(n.label, if (n.section) "" else t("Field"))
     var name by remember { mutableStateOf(shown) }
     fun done() { if (name.isNotBlank()) { onDismiss(); n.done(if (name.trim() == shown.trim()) n.label else name.trim()) } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(t("Field name")) },
+        title = { Text(if (n.section) t("Section name") else t("Field name")) },
         text = { Field(t("Name"), name, { name = it }, suggested = true, onDone = ::done) },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = ::done) { Text(if (n.new) t("Add") else t("Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
@@ -296,10 +318,25 @@ private fun SecretField(f: FieldData, options: @Composable () -> Unit, singleLin
     )
 }
 
+/** A section's name, with its own options. */
+@Composable
+private fun SectionHeading(name: String, onRename: () -> Unit, onRemove: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), color = P.muted, style = MaterialTheme.typography.labelLarge)
+        Box {
+            IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "${t("Section options")}: $name", tint = P.muted) }
+            DropdownMenu(open, { open = false }) {
+                DropdownMenuItem({ Text(t("Rename")) }, { open = false; onRename() })
+                DropdownMenuItem({ Text(t("Remove section")) }, { open = false; onRemove() })
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, making: Boolean, onMaking: (Boolean) -> Unit, last: Modifier, onRename: (Int) -> Unit, onKey: (Int, String, String) -> Unit, onNumber: (SectionData) -> Unit, onChange: (SectionData) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (s.title.isNotEmpty()) Text(t(s.title), color = P.muted, style = MaterialTheme.typography.labelLarge)
         // Fields are told apart by their place, so once one goes, those after it start over: none shows its value because
         // the one whose place it took did.
         var removed by remember { mutableStateOf(0) }

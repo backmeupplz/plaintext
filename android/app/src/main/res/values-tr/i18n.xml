@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Silinen öğeler 30 gün burada kalır, ardından kalıcı olarak silinir.</string>
     <string name="t_0a94dd1d869a">Silinme: {date}. Bundan 30 gün sonra kalıcı olarak silinir.</string>
     <string name="t_94f9867b2e72">{name} silindi</string>
+    <string name="t_dc3decbb9384">Ayrıntılar</string>
     <string name="t_df485c871329">Cihazlar</string>
     <string name="t_2260ce493064">Rakamlar</string>
     <string name="t_9a7d4e0687b1">Devre dışı bırak</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Kopyaladıktan sonra simge durumuna küçült</string>
     <string name="t_176f9c52f29f">Ay ve yıl</string>
     <string name="t_a1e34f91579d">Diğer işlemler</string>
+    <string name="t_b19ae12b618a">Diğer alanlar</string>
     <string name="t_f86e8b756073">{name} için daha fazla kasa</string>
     <string name="t_ea2c08e48ddd">Kasaya taşı</string>
     <string name="t_85efc795dc09">Kasaya taşı…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Alanı kaldır</string>
     <string name="t_a0831985eb91">Favorilerden çıkar</string>
     <string name="t_5b3c8d80461c">Kasadan çıkar</string>
+    <string name="t_e7eaff78b315">Bölümü kaldır</string>
     <string name="t_917b0e6f64fb">Ekipteki kişi sayısının altına inmek için önce birini çıkarın.</string>
     <string name="t_bc7b89e404fd">Etiketi kaldır</string>
     <string name="t_b20b8688b049">Etiketi kaldır…</string>
     <string name="t_023b28c09513">“{tag}” etiketi kaldırılsın mı?</string>
+    <string name="t_5ca4b4d832e3">Bu bölüm kaldırılsın mı?</string>
     <string name="t_585740a39783">Web sitesini kaldır</string>
     <string name="t_df7193a589dc">Kaldır: {name}</string>
     <string name="t_fa8559c5ed14">İlgili öğelerden kaldır: {name}</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Gizli anahtar {key}</string>
     <string name="t_04383143da60">Gizli bilgiler komutlara aktarılır, ona asla gösterilmez</string>
     <string name="t_75e2b3c1f8d7">Bölüm adı</string>
+    <string name="t_f474e7aaf912">Bölüm seçenekleri</string>
     <string name="t_eb0f7e17baa7">Güvenli Not</string>
     <string name="t_5806498fae8f">Güvenli Notlar</string>
     <string name="t_f25ce1b8a399">Güvenlik</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Bu hesabın bu cihazda oturum açması için güvenlik anahtarınız gerekiyor.</string>
     <string name="t_6e8bff3be1c8">Bu hesap, sunucunuzun sayfasında onaylanan oturum açmaları reddeder, bu yüzden burada yalnızca güvenlik anahtarınızla ya da kurtarma kodlarınızdan biriyle oturum açılabilir.</string>
     <string name="t_fd3aea962b92">Bu ajan doğrulanmadı, bu yüzden ona kasa verilemez.</string>
+    <string name="t_74c8a373b050">İçindeki alanlar da kaldırılır.</string>
     <string name="t_ec13a0e8d2c0">Bu uygulama {site} için geçiş anahtarı oluşturamaz.</string>
     <string name="t_2a6c2f86623d">Bu uygulama {site} için geçiş anahtarlarını kullanamaz.</string>
     <string name="t_fe63a1238d2a">Bu işlem geri alınamaz.</string>

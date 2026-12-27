@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Les éléments supprimés restent ici 30 jours, puis ils sont supprimés définitivement.</string>
     <string name="t_0a94dd1d869a">Supprimé le {date}. Il sera supprimé définitivement 30 jours après.</string>
     <string name="t_94f9867b2e72">{name} supprimé</string>
+    <string name="t_dc3decbb9384">Détails</string>
     <string name="t_df485c871329">Appareils</string>
     <string name="t_2260ce493064">Chiffres</string>
     <string name="t_9a7d4e0687b1">Désactiver</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Réduire après la copie</string>
     <string name="t_176f9c52f29f">Mois et année</string>
     <string name="t_a1e34f91579d">Plus d’actions</string>
+    <string name="t_b19ae12b618a">Autres champs</string>
     <string name="t_f86e8b756073">Plus de coffres pour {name}</string>
     <string name="t_ea2c08e48ddd">Déplacer vers un coffre</string>
     <string name="t_85efc795dc09">Déplacer vers un coffre…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Retirer le champ</string>
     <string name="t_a0831985eb91">Retirer des favoris</string>
     <string name="t_5b3c8d80461c">Retirer du coffre</string>
+    <string name="t_e7eaff78b315">Retirer la section</string>
     <string name="t_917b0e6f64fb">Pour descendre sous le nombre de personnes dans l’équipe, retirez d’abord quelqu’un.</string>
     <string name="t_bc7b89e404fd">Retirer l’étiquette</string>
     <string name="t_b20b8688b049">Retirer l’étiquette…</string>
     <string name="t_023b28c09513">Retirer l’étiquette « {tag} » ?</string>
+    <string name="t_5ca4b4d832e3">Retirer cette section ?</string>
     <string name="t_585740a39783">Retirer le site web</string>
     <string name="t_df7193a589dc">Retirer {name}</string>
     <string name="t_fa8559c5ed14">Retirer {name} des éléments associés</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Clé secrète {key}</string>
     <string name="t_04383143da60">Les secrets vont dans des commandes, sans jamais lui être montrés</string>
     <string name="t_75e2b3c1f8d7">Nom de la section</string>
+    <string name="t_f474e7aaf912">Options de la section</string>
     <string name="t_eb0f7e17baa7">Note sécurisée</string>
     <string name="t_5806498fae8f">Notes sécurisées</string>
     <string name="t_f25ce1b8a399">Sécurité</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Ce compte a besoin de votre clé de sécurité pour se connecter sur cet appareil.</string>
     <string name="t_6e8bff3be1c8">Ce compte refuse les connexions approuvées sur la page de votre serveur : seule votre clé de sécurité ou l’un de vos codes de récupération permet de se connecter ici.</string>
     <string name="t_fd3aea962b92">Cet agent n’est pas vérifié : on ne peut donc pas lui donner de coffre.</string>
+    <string name="t_74c8a373b050">Les champs qu’elle contient seront aussi retirés.</string>
     <string name="t_ec13a0e8d2c0">Cette app ne peut pas créer de clés d’accès pour {site}.</string>
     <string name="t_2a6c2f86623d">Cette app ne peut pas utiliser de clés d’accès pour {site}.</string>
     <string name="t_fe63a1238d2a">Cette action est irréversible.</string>

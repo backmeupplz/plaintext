@@ -244,6 +244,7 @@
     <string name="t_01e2400efe16">Gli elementi eliminati restano qui per 30 giorni, poi vengono eliminati per sempre.</string>
     <string name="t_0a94dd1d869a">Eliminato il {date}. Verrà eliminato per sempre 30 giorni dopo.</string>
     <string name="t_94f9867b2e72">{name} eliminato</string>
+    <string name="t_dc3decbb9384">Dettagli</string>
     <string name="t_df485c871329">Dispositivi</string>
     <string name="t_2260ce493064">Cifre</string>
     <string name="t_9a7d4e0687b1">Disattiva</string>
@@ -526,6 +527,7 @@
     <string name="t_49db55016f27">Riduci a icona dopo la copia</string>
     <string name="t_176f9c52f29f">Mese e anno</string>
     <string name="t_a1e34f91579d">Altre azioni</string>
+    <string name="t_b19ae12b618a">Altri campi</string>
     <string name="t_f86e8b756073">Altre casseforti per {name}</string>
     <string name="t_ea2c08e48ddd">Sposta in una cassaforte</string>
     <string name="t_85efc795dc09">Sposta in una cassaforte…</string>
@@ -752,10 +754,12 @@
     <string name="t_f4e036059f93">Rimuovi campo</string>
     <string name="t_a0831985eb91">Rimuovi dai preferiti</string>
     <string name="t_5b3c8d80461c">Rimuovi dalla cassaforte</string>
+    <string name="t_e7eaff78b315">Rimuovi sezione</string>
     <string name="t_917b0e6f64fb">Per scendere sotto il numero di persone nel team, rimuovi prima qualcuno.</string>
     <string name="t_bc7b89e404fd">Rimuovi tag</string>
     <string name="t_b20b8688b049">Rimuovi tag…</string>
     <string name="t_023b28c09513">Rimuovere il tag “{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Rimuovere questa sezione?</string>
     <string name="t_585740a39783">Rimuovi sito web</string>
     <string name="t_df7193a589dc">Rimuovi {name}</string>
     <string name="t_fa8559c5ed14">Rimuovi {name} dagli elementi correlati</string>
@@ -824,6 +828,7 @@
     <string name="t_682637254328">Chiave segreta {key}</string>
     <string name="t_04383143da60">I segreti finiscono nei comandi, senza mai essergli mostrati</string>
     <string name="t_75e2b3c1f8d7">Nome della sezione</string>
+    <string name="t_f474e7aaf912">Opzioni della sezione</string>
     <string name="t_eb0f7e17baa7">Nota sicura</string>
     <string name="t_5806498fae8f">Note sicure</string>
     <string name="t_f25ce1b8a399">Sicurezza</string>
@@ -1046,6 +1051,7 @@
     <string name="t_cbbc671779cd">Questo account ha bisogno della tua chiave di sicurezza per accedere su questo dispositivo.</string>
     <string name="t_6e8bff3be1c8">Questo account rifiuta gli accessi approvati sulla pagina del tuo server, quindi qui consentono l’accesso solo la tua chiave di sicurezza o uno dei tuoi codici di recupero.</string>
     <string name="t_fd3aea962b92">Questo agente non è verificato, quindi non gli si può dare una cassaforte.</string>
+    <string name="t_74c8a373b050">Verranno rimossi anche i campi che contiene.</string>
     <string name="t_ec13a0e8d2c0">Questa app non può creare passkey per {site}.</string>
     <string name="t_2a6c2f86623d">Questa app non può usare passkey per {site}.</string>
     <string name="t_fe63a1238d2a">Non si può annullare.</string>

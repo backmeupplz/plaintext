@@ -192,6 +192,24 @@ sealed class Editor
         Build();
     }
 
+    async Task RenameSection(int si)
+    {
+        var was = d.Sections[si].Title;
+        // An unnamed one starts empty, not with what a field without a name goes by.
+        if (await Dialogs.AskName(host.XamlRoot, L("Section name"), L("Save"), was.Length == 0 ? "" : Text.FieldNameTyped(was)) is not { } name || model.Locked) return;
+        d = d with { Sections = [.. d.Sections.Select((s, i) => i == si ? s with { Title = Text.FieldNameKept(was, name) } : s)] };
+        Build();
+    }
+
+    /// <summary>Takes a section off with its fields, asking first when one of them holds something.</summary>
+    async Task RemoveSection(int si)
+    {
+        if (d.Sections[si].Fields.Any(f => f.Value.Length > 0)
+            && (!await Confirm(host.XamlRoot, L("Remove this section?"), L("This also removes the fields in it."), L("Remove section")) || model.Locked)) return;
+        d = d with { Sections = [.. d.Sections.Where((_, i) => i != si)] };
+        Build();
+    }
+
     /// <summary>
     /// The one-time code's Scan QR code: from the webcam, the screen or an image, as signing in reads codes. A code that
     /// is a one-time code setup goes into the field; the field itself takes a pasted one.
@@ -220,7 +238,13 @@ sealed class Editor
     {
         var s = d.Sections[si];
         var col = Col(10);
-        if (s.Title.Length > 0) col.Children.Add(Label(Lookup(s.Title)));
+        if (s.Title.Length > 0 || s.Fields.Length > 0)
+        {
+            var name = Label(s.Title.Length > 0 ? Lookup(s.Title) : d.Kind is "login" or "password" ? L("More fields") : L("Details"));
+            name.VerticalAlignment = VerticalAlignment.Center;
+            Button Option(Symbol symbol, string what, Func<int, Task> run) => Icon(symbol, what, () => _ = run(si)).Also(b => AutomationProperties.SetName(b, $"{what}: {name.Text}"));
+            col.Children.Add(Spread(name, Option(Symbol.Rename, L("Rename"), RenameSection), Option(Symbol.Remove, L("Remove section"), RemoveSection)));
+        }
         for (var fi = 0; fi < s.Fields.Length; fi++)
         {
             var index = fi;

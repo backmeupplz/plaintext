@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">削除したアイテムは30日間ここに残り、その後完全に削除されます。</string>
     <string name="t_0a94dd1d869a">{date}に削除しました。その30日後に完全に削除されます。</string>
     <string name="t_94f9867b2e72">{name}を削除しました</string>
+    <string name="t_dc3decbb9384">詳細</string>
     <string name="t_df485c871329">デバイス</string>
     <string name="t_2260ce493064">数字</string>
     <string name="t_9a7d4e0687b1">無効にする</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">コピー後に最小化</string>
     <string name="t_176f9c52f29f">年月</string>
     <string name="t_a1e34f91579d">その他の操作</string>
+    <string name="t_b19ae12b618a">その他のフィールド</string>
     <string name="t_f86e8b756073">{name}にほかの保管庫を許可</string>
     <string name="t_ea2c08e48ddd">保管庫に移動</string>
     <string name="t_85efc795dc09">保管庫に移動…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">フィールドを削除</string>
     <string name="t_a0831985eb91">お気に入りから削除</string>
     <string name="t_5b3c8d80461c">保管庫から外す</string>
+    <string name="t_e7eaff78b315">セクションを削除</string>
     <string name="t_917b0e6f64fb">在籍人数より少なくするには、先に誰かを外してください。</string>
     <string name="t_bc7b89e404fd">タグを削除</string>
     <string name="t_b20b8688b049">タグを削除…</string>
     <string name="t_023b28c09513">タグ「{tag}」を削除しますか？</string>
+    <string name="t_5ca4b4d832e3">このセクションを削除しますか？</string>
     <string name="t_585740a39783">ウェブサイトを削除</string>
     <string name="t_df7193a589dc">{name}を削除</string>
     <string name="t_fa8559c5ed14">関連アイテムから{name}を外す</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">シークレットキー：{key}</string>
     <string name="t_04383143da60">機密情報はコマンドに渡され、エージェントには一切表示されません</string>
     <string name="t_75e2b3c1f8d7">セクション名</string>
+    <string name="t_f474e7aaf912">セクションのオプション</string>
     <string name="t_eb0f7e17baa7">セキュアメモ</string>
     <string name="t_5806498fae8f">セキュアメモ</string>
     <string name="t_f25ce1b8a399">セキュリティ</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">このアカウントでこのデバイスにサインインするには、セキュリティキーが必要です。</string>
     <string name="t_6e8bff3be1c8">このアカウントはサーバーのページで承認されたサインインを拒否しているため、ここでサインインできるのはセキュリティキーかリカバリーコードだけです。</string>
     <string name="t_fd3aea962b92">このエージェントは確認されていないため、保管庫を許可できません。</string>
+    <string name="t_74c8a373b050">セクション内のフィールドも削除されます。</string>
     <string name="t_ec13a0e8d2c0">このアプリは{site}のパスキーを作成できません。</string>
     <string name="t_2a6c2f86623d">このアプリは{site}のパスキーを使用できません。</string>
     <string name="t_fe63a1238d2a">この操作は取り消せません。</string>

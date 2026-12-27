@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">Item yang dihapus tetap di sini selama 30 hari, lalu dihapus secara permanen.</string>
     <string name="t_0a94dd1d869a">Dihapus {date}. Item ini dihapus permanen 30 hari setelahnya.</string>
     <string name="t_94f9867b2e72">{name} dihapus</string>
+    <string name="t_dc3decbb9384">Detail</string>
     <string name="t_df485c871329">Perangkat</string>
     <string name="t_2260ce493064">Angka</string>
     <string name="t_9a7d4e0687b1">Nonaktifkan</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">Kecilkan setelah menyalin</string>
     <string name="t_176f9c52f29f">Bulan dan tahun</string>
     <string name="t_a1e34f91579d">Tindakan lainnya</string>
+    <string name="t_b19ae12b618a">Kolom lainnya</string>
     <string name="t_f86e8b756073">Brankas lain untuk {name}</string>
     <string name="t_ea2c08e48ddd">Pindahkan ke brankas</string>
     <string name="t_85efc795dc09">Pindahkan ke brankas…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">Hapus kolom</string>
     <string name="t_a0831985eb91">Hapus dari Favorit</string>
     <string name="t_5b3c8d80461c">Keluarkan dari brankas</string>
+    <string name="t_e7eaff78b315">Hapus bagian</string>
     <string name="t_917b0e6f64fb">Keluarkan seseorang terlebih dahulu untuk mengurangi jumlah di bawah jumlah anggota tim.</string>
     <string name="t_bc7b89e404fd">Hapus tag</string>
     <string name="t_b20b8688b049">Hapus tag…</string>
     <string name="t_023b28c09513">Hapus tag “{tag}”?</string>
+    <string name="t_5ca4b4d832e3">Hapus bagian ini?</string>
     <string name="t_585740a39783">Hapus situs web</string>
     <string name="t_df7193a589dc">Hapus {name}</string>
     <string name="t_fa8559c5ed14">Hapus {name} dari item terkait</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">Kunci rahasia {key}</string>
     <string name="t_04383143da60">Rahasia masuk ke perintah, tidak pernah ditampilkan kepadanya</string>
     <string name="t_75e2b3c1f8d7">Nama bagian</string>
+    <string name="t_f474e7aaf912">Opsi bagian</string>
     <string name="t_eb0f7e17baa7">Catatan Aman</string>
     <string name="t_5806498fae8f">Catatan Aman</string>
     <string name="t_f25ce1b8a399">Keamanan</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">Akun ini memerlukan kunci keamanan Anda untuk masuk di perangkat ini.</string>
     <string name="t_6e8bff3be1c8">Akun ini menolak proses masuk yang disetujui di halaman server Anda, jadi hanya kunci keamanan Anda atau salah satu kode pemulihan Anda yang dapat dipakai masuk di sini.</string>
     <string name="t_fd3aea962b92">Agen ini belum diverifikasi, jadi tidak dapat diberi brankas.</string>
+    <string name="t_74c8a373b050">Kolom di dalamnya juga akan dihapus.</string>
     <string name="t_ec13a0e8d2c0">Aplikasi ini tidak dapat membuat kunci sandi untuk {site}.</string>
     <string name="t_2a6c2f86623d">Aplikasi ini tidak dapat memakai kunci sandi untuk {site}.</string>
     <string name="t_fe63a1238d2a">Ini tidak dapat diurungkan.</string>

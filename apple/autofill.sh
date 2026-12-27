@@ -30,6 +30,7 @@
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
 # With REVEAL=1 it removes and moves revealed fields in the editor: the fields that take their places stay hidden.
+# With SECTIONS=1 it removes sections in the editor, an empty one and one that holds something, which asks first.
 # With TEMPLATES=1 it makes an item template from a card and one from scratch, an item from it, then deletes the template.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
 # With RATE=1 it copies a username in an app first opened long ago, and iOS's rating dialog comes up, once.
@@ -222,6 +223,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${NOTES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNotesAndWifiCode
 [ "${SSH:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSSHKeys
 [ "${REVEAL:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRevealStaysWithItsField
+[ "${SECTIONS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRemoveSection
 [ "${TEMPLATES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testOwnTemplates
 [ "${NEARBY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNearby
 [ "${RELATED:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRelatedItemsAndItemLinks

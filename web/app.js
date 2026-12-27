@@ -3062,7 +3062,17 @@ function sectionEditor(it, sec, si, redraw, dirty) {
   return el(
     'fieldset',
     { class: 'section-edit' },
-    el('legend', {}, input({ value: sec.title ?? '', placeholder: t('Section (optional)'), 'aria-label': t('Section name'), oninput: (x) => (sec.title = x.target.value) })),
+    el(
+      'legend',
+      { class: 'inline' },
+      input({ value: sec.title ?? '', placeholder: t('Section (optional)'), 'aria-label': t('Section name'), oninput: (x) => (sec.title = x.target.value) }),
+      iconButton('x', t('Remove section'), () => {
+        if (sec.fields.some((f) => f.value) && !confirm(`${t('Remove this section?')} ${t('This also removes the fields in it.')}`)) return
+        it.sections.splice(si, 1)
+        dirty()
+        redraw()
+      }),
+    ),
     sec.fields.map((f, fi) => {
       const kind = f.type
       const props = { value: f.value, 'aria-label': f.label ? t(f.label) : t('Value'), oninput: (x) => (f.value = x.target.type === 'checkbox' ? String(x.target.checked) : x.target.value) }

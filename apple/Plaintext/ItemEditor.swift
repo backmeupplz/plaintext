@@ -24,6 +24,8 @@ struct ItemEditor: View {
     @State private var saved = false
     /// An SSH key is being made: saving now would leave it out.
     @State private var making = false
+    /// The section to take off, once they say so.
+    @State private var removing: Int?
 
     init(request: EditorRequest) {
         self.request = request
@@ -134,14 +136,24 @@ struct ItemEditor: View {
             }
             ForEach(d.sections.indices, id: \.self) { si in
                 Section {
-                    TextField("Section name", text: $d.sections[si].title).font(.subheadline.weight(.semibold))
-                    ForEach(ids[si], id: \.self) { id in
-                        FieldEditor(field: field(si, id), site: site, making: $making, numbered: { d.sections = fillCardType(kind: d.kind, sections: d.sections) }, fill: { was, key in
-                            guard let fi = ids[si].firstIndex(of: id) else { return }
+                    HStack {
+                        TextField("Section name", text: $d.sections.element(si, or: SectionData(title: "", fields: [])).title).font(.subheadline.weight(.semibold))
+                        Button {
+                            if si < d.sections.count, d.sections[si].fields.contains(where: { !$0.value.isEmpty }) { removing = si } else { removeSection(si) }
+                        } label: { Image(systemName: "minus.circle.fill").foregroundStyle(Palette.danger) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove section")
+                            .confirmationDialog("Remove this section?", isPresented: Binding(get: { removing == si }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                                Button("Remove section", role: .destructive) { removeSection(si) }
+                            } message: { Text("This also removes the fields in it.") }
+                    }
+                    ForEach(si < ids.count ? ids[si] : [], id: \.self) { id in
+                        FieldEditor(field: field(id), site: site, making: $making, numbered: { d.sections = fillCardType(kind: d.kind, sections: d.sections) }, fill: { was, key in
+                            guard let (si, fi) = place(id) else { return }
                             d = sshFill(item: d, section: UInt32(si), field: UInt32(fi), was: was, privateKey: key)
                             ids = Self.ids(d.sections, ids)
                         }) {
-                            guard let fi = ids[si].firstIndex(of: id) else { return }
+                            guard let (si, fi) = place(id) else { return }
                             ids[si].remove(at: fi)
                             d.sections[si].fields.remove(at: fi)
                         }
@@ -203,14 +215,28 @@ struct ItemEditor: View {
         }
     }
 
+    /// Where the field with this id is now: its section and its place there. Nil once it's gone.
+    private func place(_ id: UUID) -> (Int, Int)? {
+        for (si, s) in ids.enumerated() { if let fi = s.firstIndex(of: id) { return (si, fi) } }
+        return nil
+    }
+
     /// The field with this id. A row that SwiftUI is still tearing down reads and writes its own once more: it's gone by
     /// then, and the one in its place isn't it.
-    private func field(_ si: Int, _ id: UUID) -> Binding<FieldData> {
+    private func field(_ id: UUID) -> Binding<FieldData> {
         Binding(get: {
-            ids[si].firstIndex(of: id).map { d.sections[si].fields[$0] } ?? FieldData(label: "", kind: "text", value: "", extraJson: "")
+            place(id).map { d.sections[$0].fields[$1] } ?? FieldData(label: "", kind: "text", value: "", extraJson: "")
         }, set: {
-            if let fi = ids[si].firstIndex(of: id) { d.sections[si].fields[fi] = $0 }
+            if let (si, fi) = place(id) { d.sections[si].fields[fi] = $0 }
         })
+    }
+
+    private func removeSection(_ si: Int) {
+        // The row that asks goes with its section, before it says it's done asking.
+        removing = nil
+        guard si < d.sections.count else { return }
+        ids.remove(at: si)
+        d.sections.remove(at: si)
     }
 
     private func choose(_ new: ItemData) {

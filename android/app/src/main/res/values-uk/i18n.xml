@@ -252,6 +252,7 @@
     <string name="t_01e2400efe16">Видалені записи зберігаються тут 30 днів, а потім видаляються назавжди.</string>
     <string name="t_0a94dd1d869a">Видалено {date}. Через 30 днів після цього запис буде видалено назавжди.</string>
     <string name="t_94f9867b2e72">{name} видалено</string>
+    <string name="t_dc3decbb9384">Подробиці</string>
     <string name="t_df485c871329">Пристрої</string>
     <string name="t_2260ce493064">Цифри</string>
     <string name="t_9a7d4e0687b1">Вимкнути</string>
@@ -544,6 +545,7 @@
     <string name="t_49db55016f27">Згортати після копіювання</string>
     <string name="t_176f9c52f29f">Місяць і рік</string>
     <string name="t_a1e34f91579d">Інші дії</string>
+    <string name="t_b19ae12b618a">Більше полів</string>
     <string name="t_f86e8b756073">Інші сейфи для {name}</string>
     <string name="t_ea2c08e48ddd">Перемістити в сейф</string>
     <string name="t_85efc795dc09">Перемістити в сейф…</string>
@@ -782,10 +784,12 @@
     <string name="t_f4e036059f93">Вилучити поле</string>
     <string name="t_a0831985eb91">Вилучити з обраного</string>
     <string name="t_5b3c8d80461c">Вилучити із сейфа</string>
+    <string name="t_e7eaff78b315">Вилучити розділ</string>
     <string name="t_917b0e6f64fb">Щоб місць стало менше, ніж людей у команді, спершу вилучіть когось.</string>
     <string name="t_bc7b89e404fd">Вилучити тег</string>
     <string name="t_b20b8688b049">Вилучити тег…</string>
     <string name="t_023b28c09513">Вилучити тег «{tag}»?</string>
+    <string name="t_5ca4b4d832e3">Вилучити цей розділ?</string>
     <string name="t_585740a39783">Вилучити вебсайт</string>
     <string name="t_df7193a589dc">Вилучити {name}</string>
     <string name="t_fa8559c5ed14">Вилучити {name} з пов’язаних записів</string>
@@ -856,6 +860,7 @@
     <string name="t_682637254328">Секретний ключ {key}</string>
     <string name="t_04383143da60">Секрети підставляються в команди й ніколи не показуються агенту</string>
     <string name="t_75e2b3c1f8d7">Назва розділу</string>
+    <string name="t_f474e7aaf912">Параметри розділу</string>
     <string name="t_eb0f7e17baa7">Захищена нотатка</string>
     <string name="t_5806498fae8f">Захищені нотатки</string>
     <string name="t_f25ce1b8a399">Безпека</string>
@@ -1092,6 +1097,7 @@
     <string name="t_cbbc671779cd">Для входу на цьому пристрої цьому обліковому запису потрібен ваш ключ безпеки.</string>
     <string name="t_6e8bff3be1c8">Цей обліковий запис забороняє входи, схвалені на сторінці вашого сервера, тож увійти тут можна лише вашим ключем безпеки або одним із ваших кодів відновлення.</string>
     <string name="t_fd3aea962b92">Цього агента не перевірено, тож йому не можна надати сейф.</string>
+    <string name="t_74c8a373b050">Поля в ньому також буде вилучено.</string>
     <string name="t_ec13a0e8d2c0">Цей застосунок не може створювати ключі доступу для {site}.</string>
     <string name="t_2a6c2f86623d">Цей застосунок не може використовувати ключі доступу для {site}.</string>
     <string name="t_fe63a1238d2a">Цю дію не можна скасувати.</string>

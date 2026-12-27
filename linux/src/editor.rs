@@ -335,6 +335,47 @@ fn ask_field_name(parent: &impl IsA<gtk::Widget>, label: &str, new: bool, done: 
     crate::settings::name_dialog_from(parent, t("Field name"), if new { t("Add") } else { t("Save") }, &shown.clone(), new, None, move |_, name| done(if name == shown.trim() { label.clone() } else { name }));
 }
 
+/// The menu in a section's heading, which shows as `heading`: another name for it, or taking it off with its fields,
+/// asked first when one of them holds something.
+fn section_options(page: &adw::PreferencesPage, d: &Rc<RefCell<ItemData>>, si: usize, heading: &str, redraw: impl Fn() + Clone + 'static) -> gtk::MenuButton {
+    // Weak: the page holds this menu.
+    let (on, dd, again) = (page.downgrade(), d.clone(), redraw.clone());
+    let rename = move || {
+        let (Some(on), dd, again) = (on.upgrade(), dd.clone(), again.clone()) else { return };
+        let now = dd.borrow().sections.get(si).map(|s| if s.title.is_empty() { String::new() } else { l10n::lookup(&s.title) }).unwrap_or_default();
+        crate::settings::name_dialog(&on, t("Section name"), t("Save"), &now, None, move |_, name| {
+            if let Some(s) = dd.borrow_mut().sections.get_mut(si) {
+                s.title = name;
+            }
+            again();
+        });
+    };
+    let (on, dd) = (page.downgrade(), d.clone());
+    let remove = move || {
+        let (dd, again) = (dd.clone(), redraw.clone());
+        let filled = dd.borrow().sections.get(si).is_some_and(|s| s.fields.iter().any(|f| !f.value.is_empty()));
+        let go = move || {
+            if si < dd.borrow().sections.len() {
+                dd.borrow_mut().sections.remove(si);
+            }
+            again();
+        };
+        match on.upgrade() {
+            Some(on) if filled => drop(ui::confirm(&on, t("Remove this section?"), t("This also removes the fields in it."), t("Remove section"), go)),
+            _ => go(),
+        }
+    };
+    let more = ui::menu_button("", vec![(t("Rename").to_string(), Box::new(rename) as Box<dyn Fn()>), (t("Remove section").to_string(), Box::new(remove))]);
+    more.set_icon_name("view-more-symbolic");
+    more.add_css_class("flat");
+    more.set_valign(gtk::Align::Center);
+    // In line with the menus of the fields under it.
+    more.set_margin_end(14);
+    more.set_tooltip_text(Some(t("Section options")));
+    more.update_property(&[gtk::accessible::Property::Label(&format!("{}: {heading}", t("Section options")))]);
+    more
+}
+
 /// The one-time code's *Scan QR code*: from a picture (a photo, a screenshot) or from the screen, as sign-in reads codes.
 /// What it reads goes into the setup key, if it's a one-time code setup; otherwise the editor's banner says why.
 fn scan_otp(model: &Rc<Model>, key: &adw::PasswordEntryRow, error: &adw::Banner) -> gtk::MenuButton {
@@ -727,13 +768,18 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     let dd = d.clone();
     hide.connect_active_notify(move |r| dd.borrow_mut().conceal_notes = r.is_active());
     notes_group.add(&hide);
-    // Add section: a new section with a name, under the others, where Add field then puts new fields.
+    // Under the sections: Add field, which goes on the last one, and Add section, a new one with a name.
     let section_group = adw::PreferencesGroup::new();
+    let add_field = gtk::MenuButton::new();
+    add_field.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(t("Add field")).build()));
+    add_field.add_css_class("flat");
     let add_section = gtk::Button::new();
     add_section.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(t("Add section")).build()));
     add_section.add_css_class("flat");
-    add_section.set_halign(gtk::Align::Start);
-    section_group.add(&add_section);
+    let adds = hbox(6);
+    adds.append(&add_field);
+    adds.append(&add_section);
+    section_group.add(&adds);
     let tags_group = adw::PreferencesGroup::new();
     let tags = adw::EntryRow::new();
     tags.set_title(t("Tags"));
@@ -746,15 +792,11 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     hint.set_margin_start(2);
     tags_group.add(&hint);
 
-    // Sections, each a group of fields; Add field sits on the last one.
-    let add_field = gtk::MenuButton::new();
-    add_field.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(t("Add field")).build()));
-    add_field.add_css_class("flat");
-    add_field.set_valign(gtk::Align::Center);
+    // Sections, each a group of fields, with its options in its heading.
     let rebuild_sections: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     {
         // Weak, as the websites' above.
-        let (dd, sb, m, rs, af) = (d.clone(), page.downgrade(), model.clone(), Rc::downgrade(&rebuild_sections), add_field.downgrade());
+        let (dd, sb, m, rs) = (d.clone(), page.downgrade(), model.clone(), Rc::downgrade(&rebuild_sections));
         // Save waits for SSH keys being made: how many are.
         let making: Rc<dyn Fn(bool)> = {
             let (save, n) = (save.downgrade(), Cell::new(0));
@@ -767,26 +809,36 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
         let kind = kind.clone();
         let groups: Rc<RefCell<Vec<adw::PreferencesGroup>>> = Rc::default();
         *rebuild_sections.borrow_mut() = Some(Rc::new(move || {
-            let (Some(page), Some(af)) = (sb.upgrade(), af.upgrade()) else { return };
+            let Some(page) = sb.upgrade() else { return };
             for g in groups.borrow_mut().drain(..) {
-                g.set_header_suffix(None::<&gtk::Widget>);
                 page.remove(&g);
             }
             let mut sections = dd.borrow().sections.clone();
-            if sections.is_empty() {
+            // With none, an empty one to say what fields are for: it isn't in the item, so it has no options.
+            let none = sections.is_empty();
+            if none {
                 sections.push(SectionData { title: String::new(), fields: vec![] });
             }
-            let n = sections.len();
+            let redraw = {
+                let rs = rs.clone();
+                move || {
+                    let f = rs.upgrade().and_then(|r| r.borrow().clone());
+                    if let Some(f) = f {
+                        f();
+                    }
+                }
+            };
             // The one-line fields' rows, by section and place: a card's number fills its Type's.
             let rows: Rc<RefCell<Rows>> = Rc::default();
             for (si, s) in sections.iter().enumerate() {
                 let v = adw::PreferencesGroup::new();
-                v.set_title(&glib::markup_escape_text(&if !s.title.is_empty() { l10n::lookup(&s.title) } else if kind == "login" || kind == "password" { t("More fields").into() } else { t("Details").into() }));
+                let heading = if !s.title.is_empty() { l10n::lookup(&s.title) } else if kind == "login" || kind == "password" { t("More fields").into() } else { t("Details").into() };
+                v.set_title(&glib::markup_escape_text(&heading));
                 if s.fields.is_empty() {
                     v.set_description(Some(t("Anything else to keep with it: a PIN, recovery codes, a security question.")));
                 }
-                if si + 1 == n {
-                    v.set_header_suffix(Some(&af));
+                if !none {
+                    v.set_header_suffix(Some(&section_options(&page, &dd, si, &heading, redraw.clone())));
                 }
                 for (fi, f) in s.fields.iter().enumerate() {
                     let set = {
@@ -798,15 +850,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                         }
                     };
                     let title = field_name(&f.label);
-                    let redraw = {
-                        let rs = rs.clone();
-                        move || {
-                            let f = rs.upgrade().and_then(|r| r.borrow().clone());
-                            if let Some(f) = f {
-                                f();
-                            }
-                        }
-                    };
+                    let redraw = redraw.clone();
                     // Weak: the page holds this menu.
                     let (d2, again, label_now, on) = (dd.clone(), redraw.clone(), f.label.clone(), page.downgrade());
                     let rename = move || {

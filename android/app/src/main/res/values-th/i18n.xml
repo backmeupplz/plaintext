@@ -240,6 +240,7 @@
     <string name="t_01e2400efe16">รายการที่ลบจะอยู่ที่นี่ 30 วัน จากนั้นจะถูกลบถาวร</string>
     <string name="t_0a94dd1d869a">ลบเมื่อ {date} และจะถูกลบถาวรหลังจากนั้น 30 วัน</string>
     <string name="t_94f9867b2e72">ลบ {name} แล้ว</string>
+    <string name="t_dc3decbb9384">รายละเอียด</string>
     <string name="t_df485c871329">อุปกรณ์</string>
     <string name="t_2260ce493064">ตัวเลข</string>
     <string name="t_9a7d4e0687b1">ปิดใช้งาน</string>
@@ -517,6 +518,7 @@
     <string name="t_49db55016f27">ย่อหน้าต่างหลังคัดลอก</string>
     <string name="t_176f9c52f29f">เดือนและปี</string>
     <string name="t_a1e34f91579d">การทำงานเพิ่มเติม</string>
+    <string name="t_b19ae12b618a">ช่องเพิ่มเติม</string>
     <string name="t_f86e8b756073">ตู้นิรภัยเพิ่มเติมสำหรับ {name}</string>
     <string name="t_ea2c08e48ddd">ย้ายไปยังตู้นิรภัย</string>
     <string name="t_85efc795dc09">ย้ายไปยังตู้นิรภัย…</string>
@@ -737,10 +739,12 @@
     <string name="t_f4e036059f93">นำช่องออก</string>
     <string name="t_a0831985eb91">นำออกจากรายการโปรด</string>
     <string name="t_5b3c8d80461c">นำออกจากตู้นิรภัย</string>
+    <string name="t_e7eaff78b315">นำส่วนออก</string>
     <string name="t_917b0e6f64fb">หากต้องการให้น้อยกว่าจำนวนคนในทีม ให้นำใครสักคนออกก่อน</string>
     <string name="t_bc7b89e404fd">นำแท็กออก</string>
     <string name="t_b20b8688b049">นำแท็กออก…</string>
     <string name="t_023b28c09513">นำแท็ก “{tag}” ออกใช่ไหม</string>
+    <string name="t_5ca4b4d832e3">นำส่วนนี้ออกใช่ไหม</string>
     <string name="t_585740a39783">นำเว็บไซต์ออก</string>
     <string name="t_df7193a589dc">นำ {name} ออก</string>
     <string name="t_fa8559c5ed14">นำ {name} ออกจากรายการที่เกี่ยวข้อง</string>
@@ -808,6 +812,7 @@
     <string name="t_682637254328">คีย์ลับ {key}</string>
     <string name="t_04383143da60">ข้อมูลลับถูกส่งเข้าคำสั่ง โดยไม่แสดงให้เอเจนต์เห็นเลย</string>
     <string name="t_75e2b3c1f8d7">ชื่อส่วน</string>
+    <string name="t_f474e7aaf912">ตัวเลือกส่วน</string>
     <string name="t_eb0f7e17baa7">โน้ตที่ปลอดภัย</string>
     <string name="t_5806498fae8f">โน้ตที่ปลอดภัย</string>
     <string name="t_f25ce1b8a399">ความปลอดภัย</string>
@@ -1023,6 +1028,7 @@
     <string name="t_cbbc671779cd">บัญชีนี้ต้องใช้คีย์ความปลอดภัยของคุณเพื่อลงชื่อเข้าใช้บนอุปกรณ์นี้</string>
     <string name="t_6e8bff3be1c8">บัญชีนี้ไม่รับการลงชื่อเข้าใช้ที่อนุมัติบนหน้าของเซิร์ฟเวอร์ของคุณ จึงลงชื่อเข้าใช้ที่นี่ได้ด้วยคีย์ความปลอดภัยหรือรหัสกู้คืนของคุณเท่านั้น</string>
     <string name="t_fd3aea962b92">เอเจนต์นี้ยังไม่ได้ยืนยัน จึงให้ตู้นิรภัยแก่เอเจนต์นี้ไม่ได้</string>
+    <string name="t_74c8a373b050">ช่องในส่วนนี้จะถูกนำออกด้วย</string>
     <string name="t_ec13a0e8d2c0">แอปนี้สร้างพาสคีย์สำหรับ {site} ไม่ได้</string>
     <string name="t_2a6c2f86623d">แอปนี้ใช้พาสคีย์สำหรับ {site} ไม่ได้</string>
     <string name="t_fe63a1238d2a">การดำเนินการนี้ย้อนกลับไม่ได้</string>

@@ -289,7 +289,18 @@ try {
   await page.keyboard.type('2 Work Rd')
   const another = ed.locator('.section-edit').last()
   check((await another.locator('.field-edit').count()) === 6 && (await another.getByRole('textbox', { name: 'Street address', exact: true }).inputValue()) === '2 Work Rd', 'Add field, Address adds another')
-  for (let i = 6; i > 0; i--) await another.getByRole('button', { name: 'Remove', exact: false }).last().click()
+  // Off again whole, which asks first as something was typed there; an empty one goes at once, and one left with a name but
+  // no fields isn't kept.
+  const count = await ed.locator('.section-edit').count()
+  page.dialogs.length = 0
+  await another.getByRole('button', { name: 'Remove section', exact: true }).click()
+  await ed.getByRole('button', { name: 'Add section' }).click()
+  await page.keyboard.type('Nothing here')
+  await another.getByRole('button', { name: 'Remove section', exact: true }).click()
+  check(page.dialogs.length === 1 && page.dialogs[0].startsWith('Remove this section?') && (await ed.locator('.section-edit').count()) === count - 1, `Remove section takes one off, asking only when something is in it (${page.dialogs})`)
+  await ed.getByRole('button', { name: 'Add section' }).click()
+  await page.keyboard.type('Left empty')
+  await another.getByRole('button', { name: 'Remove Text', exact: true }).click()
   // Its notes hidden until revealed (UI.md "Item detail").
   await ed.getByLabel('Notes', { exact: true }).fill('Bank hotline 0800 555 0199')
   await ed.getByLabel('Hide notes until revealed').check()
@@ -305,6 +316,8 @@ try {
   // A field named as it's added and renamed later, and dates in the browser's format (DESIGN "Field names and dates").
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   check((await ed.getByRole('textbox', { name: 'Number', exact: true }).getAttribute('type')) === 'text', 'and in sight in the editor')
+  const titles = await ed.getByLabel('Section name', { exact: true }).evaluateAll((all) => all.map((i) => i.value))
+  check(titles.length === count - 1 && !titles.includes('Left empty') && !titles.includes('Nothing here'), `a removed section and one without fields are gone after a save (${titles})`)
   const until = ed.getByLabel('Expiry date', { exact: true })
   // Firefox and Safari have no picker for a month: text, in the browser's format.
   const months = (await until.getAttribute('type')) === 'month' && (await until.evaluate((i) => i.type)) === 'month'

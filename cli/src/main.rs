@@ -248,6 +248,13 @@ enum Cmd {
         /// Give a field another name, as Label=New name or Section/Label=New name. It keeps its value and type
         #[arg(long, value_name = "LABEL=NAME")]
         rename_field: Vec<String>,
+        /// Take a section off, with every field in it and what they hold; `/` is the one without a name. The version
+        /// from before stays in the item's history (`plaintext restore ITEM --version 1` brings it back)
+        #[arg(long, value_name = "SECTION")]
+        remove_section: Vec<String>,
+        /// Give a section another name, as Section=New name (`/=New name` for the one without)
+        #[arg(long, value_name = "SECTION=NAME")]
+        rename_section: Vec<String>,
         #[command(flatten)]
         fields: Fields,
         #[arg(long)]
@@ -1558,6 +1565,53 @@ fn rename_field(item: &mut Item, spec: &str) -> Res<()> {
     Ok(())
 }
 
+/// Whether someone who sees names only may make this `--rename-field`: not from a label another field has, nor to one.
+/// The item's history says which labels' values changed, so two fields taking each other's places would say whether their
+/// values are equal (as MCP's `update_item`; DESIGN "History, values left out").
+fn blind_rename(item: &Item, spec: &str) -> Res<()> {
+    let Some((from, to)) = spec.split_once('=') else { return Ok(()) };
+    let (Some((i, j)), ..) = find_field(item, from)? else { return Ok(()) };
+    let from = &item.sections[i].fields[j].label;
+    let called = |l: &str| item.sections.iter().flat_map(|s| &s.fields).filter(|f| f.label.eq_ignore_ascii_case(l)).count();
+    if called(from) > 1 || (called(to.trim()) > 0 && !to.trim().eq_ignore_ascii_case(from)) {
+        return Err(format!("another field of {} has that label: with names only, you can't rename {from} to {}", item.title, to.trim()).into());
+    }
+    Ok(())
+}
+
+/// The section called `title` (the first, when an import made two), or the one without a name for `/`.
+fn find_section(item: &Item, title: &str) -> Res<usize> {
+    let title = match title.trim() {
+        "" => return Err("say which section, by its name (/ is the one without)".into()),
+        "/" => "",
+        t => t,
+    };
+    item.sections.iter().position(|s| s.title.eq_ignore_ascii_case(title)).ok_or_else(|| match title {
+        "" => format!("every section of {} has a name", item.title).into(),
+        t => format!("{} has no section called {t}", item.title).into(),
+    })
+}
+
+/// The section to take off by `title`: never one of several called that, which would say nothing of the others.
+fn sole_section(item: &Item, title: &str) -> Res<usize> {
+    let i = find_section(item, title)?;
+    match item.sections.iter().filter(|s| s.title.eq_ignore_ascii_case(&item.sections[i].title)).count() {
+        1 => Ok(i),
+        n => Err(format!("{} has {n} sections called {}: --rename-section gives the first another name", item.title, title.trim()).into()),
+    }
+}
+
+/// `--rename-section Section=New name`.
+fn rename_section(item: &mut Item, spec: &str) -> Res<()> {
+    let (from, to) = spec.split_once('=').map(|(f, t)| (f.trim(), t.trim())).filter(|(_, t)| !["", "/"].contains(t)).ok_or("--rename-section takes Section=New name")?;
+    let i = find_section(item, from)?;
+    if item.sections.iter().enumerate().any(|(n, s)| n != i && s.title.eq_ignore_ascii_case(to)) {
+        return Err(format!("there's a section called {to} already").into());
+    }
+    item.sections[i].title = to.into();
+    Ok(())
+}
+
 /// `--field` / `--concealed`: the field called `label` (`find_field`) gets `value`, a date or a month in the form every
 /// app reads. It keeps its place and kind, but turns hidden for `--concealed`, so a kind's fields fill in by label;
 /// else a new field of `kind` goes at the end of the section, which is made if it isn't there.
@@ -2082,7 +2136,7 @@ fn run(cli: Cli) -> Res<()> {
                 say_key(&item);
             }
         }
-        Cmd::Edit { item, title, rename_field: renames, fields, vault } => {
+        Cmd::Edit { item, title, rename_field: renames, remove_section: gone, rename_section: titles, fields, vault } => {
             let mut s = state::open()?;
             let (vid, id, mut it) = s.one(&item, vault_opt(&s, &vault)?.as_ref())?;
             let was = it.clone();
@@ -2098,6 +2152,19 @@ fn run(cli: Cli) -> Res<()> {
             if let Some(k) = &fields.kind {
                 let of = new_of_kind(&s, &vid, k)?;
                 (next.kind, next.icon) = (of.kind, of.icon);
+            }
+            if s.policy(&vid).contents == Contents::Names {
+                if !gone.is_empty() || !titles.is_empty() || renames.len() > 1 {
+                    return Err(format!("{} sees names only in {}: it may rename one field at a time there, and no sections", s.username(), s.vaults[&vid].meta.name).into());
+                }
+                renames.iter().try_for_each(|r| blind_rename(&next, r))?;
+            }
+            for s in &gone {
+                let i = sole_section(&next, s)?;
+                next.sections.remove(i);
+            }
+            for r in &titles {
+                rename_section(&mut next, r)?;
             }
             for r in &renames {
                 rename_field(&mut next, r)?;
@@ -3856,6 +3923,28 @@ mod tests {
         assert!(f("Expiry date").is_none());
         for (bad, why) in [("Nope=x", "no field called Nope"), ("Number", "takes Label=New name"), ("Number= ", "takes Label=New name"), ("Number=pin", "called pin beside it")] {
             assert!(super::rename_field(&mut it, bad).unwrap_err().to_string().contains(why), "{bad}");
+        }
+        // A section renamed keeps its fields.
+        super::rename_section(&mut it, "bank = My bank").unwrap();
+        let i = super::find_section(&it, "my bank").unwrap();
+        assert_eq!((it.sections[i].title.as_str(), it.sections[i].fields[0].value.as_str()), ("My bank", "556"));
+        for (bad, why) in [("Bank=x", "no section called Bank"), ("Work", "takes Section=New name"), ("Work= ", "takes Section=New name"), ("Work=/", "takes Section=New name"), ("Work=my bank", "called my bank already"), ("=x", "by its name")] {
+            assert!(super::rename_section(&mut it, bad).unwrap_err().to_string().contains(why), "{bad}");
+        }
+        super::rename_section(&mut it, "/=Card").unwrap();
+        assert_eq!(super::find_section(&it, "Card").unwrap(), 0);
+        assert!(super::find_section(&it, "/").is_err());
+        // One of two that share a name isn't taken off until they're told apart.
+        assert_eq!(super::sole_section(&it, "Card").unwrap(), 0);
+        it.sections.push(super::Section { title: "card".into(), fields: vec![] });
+        assert!(super::sole_section(&it, "Card").unwrap_err().to_string().contains("2 sections called Card"));
+        super::rename_section(&mut it, "Card=First").unwrap();
+        assert_eq!(super::sole_section(&it, "Card").unwrap(), it.sections.len() - 1);
+        // With names only, no rename that would have the history compare two fields.
+        let field = |l: &str| super::Field { label: l.into(), ..Default::default() };
+        let two = super::Item { sections: vec![super::Section { title: "A".into(), fields: vec![field("PIN"), field("Desk")] }, super::Section { title: "B".into(), fields: vec![field("PIN")] }], ..Default::default() };
+        for (spec, fine) in [("Desk=Seat", true), ("Desk=desk", true), ("A/PIN=Code", false), ("Desk=pin", false)] {
+            assert_eq!(super::blind_rename(&two, spec).is_ok(), fine, "{spec}");
         }
     }
 
