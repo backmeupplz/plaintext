@@ -44,6 +44,9 @@ internal static class Ctap
         return w.Encode();
     }
 
+    /// <summary>A name in the site's own words: nothing that reorders or breaks the line of a prompt it's shown in.</summary>
+    static string Plain(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"[\p{Cc}\p{Cf}\u2028\u2029]", "");
+
     public static MakeCredential ParseMakeCredential(byte[] cbor)
     {
         byte[]? hash = null, userId = null;
@@ -57,8 +60,8 @@ internal static class Ctap
             switch (key)
             {
                 case 1: hash = r.ReadByteString(); break;
-                case 2: ReadTextMap(r, k => { if (k == "id") rpId = r.ReadTextString(); else if (k == "name") rpName = r.ReadTextString(); else r.SkipValue(); }); break;
-                case 3: ReadTextMap(r, k => { if (k == "id") userId = r.ReadByteString(); else if (k == "name") userName = r.ReadTextString(); else r.SkipValue(); }); break;
+                case 2: ReadTextMap(r, k => { if (k == "id") rpId = r.ReadTextString(); else if (k == "name") rpName = Plain(r.ReadTextString()); else r.SkipValue(); }); break;
+                case 3: ReadTextMap(r, k => { if (k == "id") userId = r.ReadByteString(); else if (k == "name") userName = Plain(r.ReadTextString()); else r.SkipValue(); }); break;
                 case 4:
                     ReadArray(r, () =>
                     {

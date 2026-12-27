@@ -109,3 +109,8 @@ label.check { display: flex; align-items: center; gap: 6px; color: var(--fg); ma
 .passkey > * { flex: none; }
 .passkey-rows { display: flex; flex-direction: column; gap: 8px; }
 .passkey-rows label > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.passkey-places { display: flex; flex-direction: column; gap: 6px; }
+.passkey-places h2 { margin: 4px 0 0; }
+.passkey-places .passkey-rows { max-height: 190px; overflow-y: auto; }
+.passkey-places .search { margin: 0; }
+.passkey-places p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }

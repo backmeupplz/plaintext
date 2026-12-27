@@ -282,6 +282,7 @@
     <string name="t_ee0137b66e2b">모든 보관함</string>
     <string name="t_87dfa7a708a1">이 보관함의 모든 사람이 쓸 수 있어요.</string>
     <string name="t_4ab362c19c4f">{vault}의 모든 사람이 이 템플릿을 쓸 수 없게 돼요. 이 템플릿으로 만든 항목은 그대로 남아요.</string>
+    <string name="t_1e185af7ec88">{vault}의 모든 사람도 이 패스키를 쓸 수 있게 돼요: {names}.</string>
     <string name="t_57010e2e5885">이 서버의 모든 사용자</string>
     <string name="t_59dba69289bd">보기 권한이 있는 사람처럼 모든 것</string>
     <string name="t_6d1704748e0c">펼쳐짐</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">항목을 절대 변경하거나 삭제하지 않아요</string>
     <string name="t_d200d92a331a">새 에이전트</string>
     <string name="t_4a91d6da8265">새 항목</string>
+    <string name="t_79c15ebad75d">새 로그인 정보</string>
     <string name="t_00df5eeb7566">새 로그인 정보를 해당 하위 도메인에서만 채우기</string>
     <string name="t_d43bded873fb">새 소유자</string>
     <string name="t_d850ee188c7c">새 비밀번호</string>
@@ -783,9 +785,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">기기 설정과 동일</string>
     <string name="t_efc007a393f6">저장</string>
+    <string name="t_1c7481031f64">{site}의 패스키를 저장할까요?</string>
+    <string name="t_55c25c59070c">{site}의 {user}용 패스키를 저장할까요?</string>
     <string name="t_cb2425a779bc">PDF로 저장</string>
     <string name="t_e438319cba9a">템플릿으로 저장</string>
     <string name="t_97ff73fee01c">파일 저장…</string>
+    <string name="t_88033daedfdf">패스키 저장</string>
     <string name="t_dce547332da6">개인 키 저장…</string>
     <string name="t_1930c007dc79">비상 키트를 PDF로 저장</string>
     <string name="t_15ccf9594eb3">개인 키를 파일로 저장할까요?</string>
@@ -813,6 +818,7 @@
     <string name="t_bce06414177f">검색</string>
     <string name="t_6f85075619d1">Plaintext 검색</string>
     <string name="t_dc88ce5cbfdd">모든 로그인 정보 검색</string>
+    <string name="t_c90bed7a90eb">로그인 정보 검색</string>
     <string name="t_692aab502737">좌석</string>
     <string name="t_2969a1865c85">비밀 키(Secret Key)</string>
     <string name="t_682637254328">비밀 키 {key}</string>
@@ -858,6 +864,7 @@
     <string name="t_efb6d4014a72">공유 링크</string>
     <string name="t_cb9031d10b19">보관함 공유</string>
     <string name="t_c5d39978d81e">{title} 공유</string>
+    <string name="t_3a8ea503e4bf">{names}와(과) 공유됨</string>
     <string name="t_a7bb9e6a7ff2">{name}와(과) 공유됨</string>
     <string name="t_24897bc1ceb8">공유…</string>
     <string name="t_d97d1ee339e4">보기</string>
@@ -899,6 +906,7 @@
     <string name="t_f9e9b17dbcf7">소프트웨어 라이선스</string>
     <string name="t_bd0410c8d9c9">소프트웨어 라이선스</string>
     <string name="t_0ff9e8b1dd12">일부는 서버에 전달되지 않았을 수 있어요. 그 파일을 다시 가져오기 전에 항목을 확인하고, 그때까지 파일을 보관하세요.</string>
+    <string name="t_18921538a4c5">이제 또 다른 사람이 그 보관함을 열 수 있어서 패스키를 저장하지 못했어요. 다시 시도하세요.</string>
     <string name="t_4244e822a06c">문제가 생겼어요. 다시 시도하세요.</string>
     <string name="t_57821e0d59aa">최근 변경순으로 정렬</string>
     <string name="t_22a35fbebff4">소스 코드</string>
@@ -970,6 +978,7 @@
     <string name="t_9fd694eaf05b">Plaintext 항목으로 연결되는 링크가 아니에요.</string>
     <string name="t_6ffce346294d">이 링크의 항목은 여기 있는 내 보관함에 없어요. 삭제되었거나 옮겨졌을 수 있고, 보관함이 나와 공유되지 않았을 수도 있어요.</string>
     <string name="t_7fd1da3f8d4b">그 로그인 정보에는 사용자 이름도 비밀번호도 없어요.</string>
+    <string name="t_0765de72de26">그 로그인 정보가 삭제, 이동 또는 변경되어서 패스키를 저장하지 못했어요. 다시 시도하세요.</string>
     <string name="t_ea504387e019">일회용 코드 설정이 올바르지 않아요.</string>
     <string name="t_08d0a4766346">일회용 코드 설정이 올바르지 않아요.</string>
     <string name="t_476c1bd13d09">브라우저에서 서버의 페이지가 열리고, 그 페이지가 보안 키를 요청해요. 그런 다음 여기로 돌아와 계속하세요. 방금 직접 시작한 로그인만 승인하세요. 다른 사람이 그 페이지를 보냈을 수도 있으므로, 이 휴대폰은 다음 로그인 때 보안 키를 다시 요청해요.</string>
@@ -1044,6 +1053,7 @@
     <string name="t_fa5a6dd9d249">이 기기</string>
     <string name="t_c5afc2e76ee0">이 기기에서 계정과 그 사본이 지워져요. 다시 로그인하려면 비상 키트가 필요해요.</string>
     <string name="t_979e4a69b32d">이 변경 사항은 이 기기에만 있어서 버리면 복구할 수 없어요.</string>
+    <string name="t_1ce356ce882c">이 사이트의 로그인 정보가 방금 이 기기에 도착해서 패스키를 저장하지 못했어요. 다시 시도하면 그 로그인 정보에 추가할 수 있어요.</string>
     <string name="t_87e710e89752">이 기기가 아는 현재 위치는 오차가 {distance}까지 날 수 있어서, 일부 항목은 더 멀리 있을 수 있어요.</string>
     <string name="t_44423857843f">이 기기에 저장된 비밀 키 사본이 사라졌어요. 비상 키트로 다시 로그인하세요.</string>
     <string name="t_c315216a451b">이 기기가 로그아웃되었어요. 다시 로그인하려면 비밀번호를 입력하세요.</string>
@@ -1198,6 +1208,7 @@
     <string name="t_be07fc13c43e">이 기기가 잠길 때</string>
     <string name="t_45dda0cb4d44">보관함이 어디에 있나요?</string>
     <string name="t_991367efc145">저장할 위치</string>
+    <string name="t_bf9c35e88b49">저장할 위치</string>
     <string name="t_478155808b4c">어느 항목을 남길까요?</string>
     <string name="t_47b45c329e6b">누가 열람하고, 항목을 저장하거나 삭제하고, 접근 권한을 변경했는지</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1214,6 +1225,7 @@
     <string name="t_1173bad8af74">이 파일을 다시 가져올 수 있어요.</string>
     <string name="t_06c1371aa49c">이제 {name}은(는) 읽기만 할 수 있어서 이 기기의 변경 사항을 보낼 수 없어요.</string>
     <string name="t_6c6cd4313bc8">이제 {name}은(는) 읽기만 할 수 있어서 이 기기의 다음 변경 사항을 보낼 수 없어요:</string>
+    <string name="t_2320bb9287a3">이제 그 보관함은 보기만 할 수 있어서 패스키를 저장하지 못했어요. 다시 시도하세요.</string>
     <string name="t_429958b9e617">이 보관함은 보기만 할 수 있어요.</string>
     <string name="t_ea9d37a148b3">{name}은(는) 보기만 할 수 있어서 대상이 기본 보관함으로 설정돼 있어요.</string>
     <string name="t_ff42d8627b0a">{name}은(는) 보기만 할 수 있어서 대상이 {vault}(으)로 설정돼 있어요.</string>

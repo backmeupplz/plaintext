@@ -36,7 +36,7 @@ pw='correct horse battery staple'
 SITE=http://localhost:8090
 seed
 node "$here/chrome.mjs" chrome "$root/extension/dist/chrome" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/chrome"
-seed
+PLAINTEXT_SEED_SHARED=1 seed
 node "$here/passkeys.mjs" "$root/extension/dist/chrome" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/passkeys"
 seed
 node "$here/firefox.mjs" "$(ls "$root"/extension/dist/plaintext-firefox-*.xpi | head -1)" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/firefox"

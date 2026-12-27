@@ -891,6 +891,13 @@ rs256Only.WriteInt32(3); rs256Only.WriteStartMap(1); rs256Only.WriteTextString("
 rs256Only.WriteInt32(4); rs256Only.WriteStartArray(1); rs256Only.WriteStartMap(2); rs256Only.WriteTextString("alg"); rs256Only.WriteInt32(-257); rs256Only.WriteTextString("type"); rs256Only.WriteTextString("public-key"); rs256Only.WriteEndMap(); rs256Only.WriteEndArray();
 rs256Only.WriteEndMap();
 Check(!Ctap.ParseMakeCredential(rs256Only.Encode()).Es256, "a site that takes only RS256 isn't offered ES256");
+var tricky = new System.Formats.Cbor.CborWriter();
+tricky.WriteStartMap(3);
+tricky.WriteInt32(1); tricky.WriteByteString(new byte[32]);
+tricky.WriteInt32(2); tricky.WriteStartMap(1); tricky.WriteTextString("id"); tricky.WriteTextString("webauthn.io"); tricky.WriteEndMap();
+tricky.WriteInt32(3); tricky.WriteStartMap(2); tricky.WriteTextString("id"); tricky.WriteByteString([1]); tricky.WriteTextString("name"); tricky.WriteTextString("al\u202Eice\nÅsa 🙂"); tricky.WriteEndMap();
+tricky.WriteEndMap();
+Check(Ctap.ParseMakeCredential(tricky.Encode()).UserName == "aliceÅsa 🙂", "a user's name can't reorder or break the prompt's line");
 try { Ctap.ParseGetAssertion([0xa0]); Check(false, "a request without its rpId is refused"); }
 catch (System.Formats.Cbor.CborContentException) { Check(true, "a request without its rpId is refused"); }
 Check(Convert.ToHexString(Ctap.Info(Guid.Empty, false)) == "A50182684649444F5F325F30684649444F5F325F3103500000000000000000000000000000000004A362726BF5627570F5627576F5098168696E7465726E616C0A81A263616C672664747970656A7075626C69632D6B6579"
@@ -898,7 +905,9 @@ Check(Convert.ToHexString(Ctap.Info(Guid.Empty, false)) == "A50182684649444F5F32
     "authenticatorGetInfo, as Windows took it");
 
 // Replies from real passkeys, checked as a site would.
-var made = await m.Call(c => c.PasskeyRegister(null, "webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray(), []));
+var place = m.Core.PasskeyPlaces("webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray(), "").First();
+Check(place.Picked && place.Item.Length == 0 && place.Title == "WebAuthn.io" && place.Others.Length == 0, "with nothing saved for the site, a new passkey goes into a new login");
+var made = await m.Call(c => c.PasskeyRegister(place, "webauthn.io", "WebAuthn.io", "alice", "uh-1"u8.ToArray(), []));
 var mcReply = new System.Formats.Cbor.CborReader(Ctap.MakeCredentialReply(made.AttestationObject, true), System.Formats.Cbor.CborConformanceMode.Ctap2Canonical);
 mcReply.ReadStartMap();
 Check(mcReply.ReadInt32() == 1 && mcReply.ReadTextString() == "none" && mcReply.ReadInt32() == 2, "the makeCredential reply is {1: \"none\", 2: authData, 3: {}} in CTAP2 canonical form");

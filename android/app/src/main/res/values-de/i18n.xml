@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Alle Tresore</string>
     <string name="t_87dfa7a708a1">Alle in diesem Tresor können sie verwenden.</string>
     <string name="t_4ab362c19c4f">Alle in {vault} verlieren sie. Einträge, die daraus erstellt wurden, bleiben, wie sie sind.</string>
+    <string name="t_1e185af7ec88">Wer Zugriff auf {vault} hat, kann diesen Passkey dann ebenfalls verwenden: {names}.</string>
     <string name="t_57010e2e5885">Alle auf diesem Server</string>
     <string name="t_59dba69289bd">Alles, wie jemand, der ansehen kann</string>
     <string name="t_6d1704748e0c">Ausgeklappt</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Ändert oder löscht nie einen Eintrag</string>
     <string name="t_d200d92a331a">Neuer Agent</string>
     <string name="t_4a91d6da8265">Neuer Eintrag</string>
+    <string name="t_79c15ebad75d">Neues Login</string>
     <string name="t_00df5eeb7566">Neue Logins nur auf ihrer Subdomain ausfüllen</string>
     <string name="t_d43bded873fb">Neuer Eigentümer</string>
     <string name="t_d850ee188c7c">Neues Passwort</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Wie dieses Gerät</string>
     <string name="t_efc007a393f6">Speichern</string>
+    <string name="t_1c7481031f64">Passkey für {site} speichern?</string>
+    <string name="t_55c25c59070c">Passkey für {user} auf {site} speichern?</string>
     <string name="t_cb2425a779bc">Als PDF sichern</string>
     <string name="t_e438319cba9a">Als Vorlage speichern</string>
     <string name="t_97ff73fee01c">Datei speichern…</string>
+    <string name="t_88033daedfdf">Passkey speichern</string>
     <string name="t_dce547332da6">Privaten Schlüssel speichern…</string>
     <string name="t_1930c007dc79">Notfall-Kit als PDF speichern</string>
     <string name="t_15ccf9594eb3">Privaten Schlüssel als Datei speichern?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Suchen</string>
     <string name="t_6f85075619d1">Plaintext durchsuchen</string>
     <string name="t_dc88ce5cbfdd">Alle Logins durchsuchen</string>
+    <string name="t_c90bed7a90eb">Logins durchsuchen</string>
     <string name="t_692aab502737">Plätze</string>
     <string name="t_2969a1865c85">Geheimschlüssel</string>
     <string name="t_682637254328">Geheimschlüssel {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Freigabelinks</string>
     <string name="t_cb9031d10b19">Tresor teilen</string>
     <string name="t_c5d39978d81e">{title} teilen</string>
+    <string name="t_3a8ea503e4bf">Geteilt mit {names}</string>
     <string name="t_a7bb9e6a7ff2">Geteilt mit {name}</string>
     <string name="t_24897bc1ceb8">Teilen…</string>
     <string name="t_d97d1ee339e4">Anzeigen</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Softwarelizenz</string>
     <string name="t_bd0410c8d9c9">Softwarelizenzen</string>
     <string name="t_0ff9e8b1dd12">Möglicherweise hat nicht alles den Server erreicht. Prüfe deine Einträge, bevor du die Datei erneut importierst, und behalte die Datei bis dahin.</string>
+    <string name="t_18921538a4c5">Jetzt kann noch jemand diesen Tresor öffnen, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal.</string>
     <string name="t_4244e822a06c">Etwas ist schiefgelaufen. Versuch es noch einmal.</string>
     <string name="t_57821e0d59aa">Nach letzter Änderung sortieren</string>
     <string name="t_22a35fbebff4">Quellcode</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Das ist kein Link zu einem Eintrag in Plaintext.</string>
     <string name="t_6ffce346294d">Der Eintrag zu diesem Link ist nicht in deinen Tresoren hier. Vielleicht wurde er gelöscht oder verschoben, oder sein Tresor ist nicht mit dir geteilt.</string>
     <string name="t_7fd1da3f8d4b">Dieses Login hat keinen Benutzernamen und kein Passwort.</string>
+    <string name="t_0765de72de26">Dieses Login wurde gelöscht, verschoben oder geändert, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal.</string>
     <string name="t_ea504387e019">Diese Einmalcode-Einstellung ist ungültig.</string>
     <string name="t_08d0a4766346">Diese Einmalcode-Einrichtung ist ungültig.</string>
     <string name="t_476c1bd13d09">Dadurch öffnet sich im Browser eine Seite auf deinem Server, die deinen Sicherheitsschlüssel abfragt. Komm dann hierher zurück und fahre fort. Gib nur eine Anmeldung frei, die du gerade selbst gestartet hast. Weil dir jemand anderes diese Seite geschickt haben könnte, fragt dieses Handy bei seiner nächsten Anmeldung erneut nach dem Sicherheitsschlüssel.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Dieses Gerät</string>
     <string name="t_c5afc2e76ee0">Dieses Gerät vergisst das Konto und seine Kopien. Um dich erneut anzumelden, brauchst du dein Notfall-Kit.</string>
     <string name="t_979e4a69b32d">Nur dieses Gerät hat diese Änderungen, deshalb lassen sie sich nach dem Verwerfen nicht wiederherstellen.</string>
+    <string name="t_1ce356ce882c">Dieses Gerät hat gerade erst dein Login für diese Website erhalten, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal, um ihn dort hinzuzufügen.</string>
     <string name="t_87e710e89752">Dieses Gerät kennt deinen Standort nur auf {distance} genau, deshalb können manche dieser Einträge weiter weg sein.</string>
     <string name="t_44423857843f">Dieses Gerät hat seine Kopie des Geheimschlüssels verloren. Melde dich mit deinem Notfall-Kit erneut an.</string>
     <string name="t_c315216a451b">Dieses Gerät wurde abgemeldet. Gib dein Passwort ein, um dich erneut anzumelden.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Wenn dieses Gerät gesperrt wird</string>
     <string name="t_45dda0cb4d44">Wo sind deine Tresore?</string>
     <string name="t_991367efc145">Ziel</string>
+    <string name="t_bf9c35e88b49">Speicherort</string>
     <string name="t_478155808b4c">Welchen möchtest du behalten?</string>
     <string name="t_47b45c329e6b">Wer ihn gelesen, Einträge gespeichert oder gelöscht und den Zugriff geändert hat</string>
     <string name="t_780ff71c8f1f">WLAN</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Du kannst diese Datei erneut importieren.</string>
     <string name="t_06c1371aa49c">Du kannst {name} jetzt nur noch lesen, deshalb können diese Änderungen auf diesem Gerät nicht gesendet werden.</string>
     <string name="t_6c6cd4313bc8">Du kannst {name} jetzt nur noch lesen, deshalb können diese Änderungen auf diesem Gerät nicht gesendet werden:</string>
+    <string name="t_2320bb9287a3">Du kannst diesen Tresor jetzt nur noch ansehen, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal.</string>
     <string name="t_429958b9e617">Du kannst diesen Tresor nur ansehen.</string>
     <string name="t_ea9d37a148b3">Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf deinem Standardtresor.</string>
     <string name="t_ff42d8627b0a">Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf {vault}.</string>

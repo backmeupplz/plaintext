@@ -23,7 +23,7 @@
 //            pairing {id, secret} a pairing with the app whose code is showing in Settings
 //   local    rev:<key>  a new value with each write of local:<key>, here or by the full view (app.html, the web
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
-import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, passkeyAsked, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
+import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, passkeyAsked, passkeyOrder, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
 import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
@@ -1515,7 +1515,7 @@ const passkeyRows = (on, r, page) => on.flatMap(([a, acct]) => JSON.parse(acct.p
 /** Over the page's top right corner, where the toolbar's popup opens. */
 async function openPrompt(request, from) {
   const at = await chrome.windows.get(from).catch(() => ({}))
-  const make = (place) => chrome.windows.create({ url: `popup.html?passkey=${request}`, type: 'popup', focused: true, ...PROMPT, ...place })
+  const make = (place) => chrome.windows.create({ url: `popup.html?passkey=${request}`, type: 'popup', focused: true, ...PROMPT, ...(prompts.get(request)?.op === 'create' && { height: 640 }), ...place })
   const place = Number.isInteger(at.left) && at.width ? { left: Math.max(0, at.left + at.width - PROMPT.width - 24), top: Math.max(0, at.top + 80) } : {}
   // Chrome refuses a place that's mostly off the screen.
   const w = await make(place).catch(() => make({}))
@@ -1559,7 +1559,16 @@ const OWN_PASSKEYS = {
     if (p.op === 'get' && !p.rows.length) return void (await endPrompt(request, null))
     return { op: p.op, site: p.site, user: p.user, rows: p.rows.map(({ title, user }) => ({ title, user })) }
   },
-  /** Yes, with the passkey `pick` of `rows`. */
+  /** Where a new passkey can go (DESIGN "Where it's saved"): this site's logins, or those matching `query`. */
+  passkeyPlaces: async (request, query) => {
+    const p = prompts.get(request)
+    if (!p) return null
+    const on = await unlocked()
+    if (!on.length) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+    const places = on.flatMap(([a, acct]) => JSON.parse(acct.passkeyPlaces(p.r, p.page, query)).map((x) => ({ ...x, account: a.key })))
+    return JSON.parse(passkeyOrder(JSON.stringify(places)))
+  },
+  /** Yes: with the passkey `pick` of `rows`, or for a new one in the place `pick` of `passkeyPlaces`. */
   passkeyAllow: async (request, pick) => {
     const p = prompts.get(request)
     if (!p) return null
@@ -1569,17 +1578,18 @@ const OWN_PASSKEYS = {
     // The site learns there's one here only now that the person saw it (WebAuthn asks for that consent).
     if (p.op === 'create' && p.rows?.length) return void (await endPrompt(request, EXISTS))
     const row = p.rows?.[pick ?? 0]
-    // A new one goes to the account that has this user's passkey for the site, else their login, else the first.
-    const home = (acct) => ({ true: 2, false: 1 })[acct.passkeyHome(p.r, p.page)] ?? 0
-    const [a, acct] = p.op === 'get' ? (on.find(([x]) => x.key === row?.account) ?? []) : on.map((x) => [...x, home(x[1])]).sort((x, y) => y[2] - x[2])[0]
+    const from = p.op === 'get' ? row?.account : pick?.account
+    const [a, acct] = on.find(([x]) => x.key === from) ?? []
     if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
     let credential
     p.saving = p.op === 'create'
     try {
-      credential = JSON.parse(p.op === 'get' ? await acct.passkeySign(p.r, p.page, row.vault, row.id, row.credential) : await acct.passkeyMake(p.r, p.page))
+      credential = JSON.parse(p.op === 'get' ? await acct.passkeySign(p.r, p.page, row.vault, row.id, row.credential) : await acct.passkeyMake(p.r, p.page, JSON.stringify(pick)))
     } catch (e) {
       p.saving = false
       if (p.windowId == null) refuse(request, p)
+      // The login or its vault changed since the prompt: nothing was made, and what it pulled shows in the next list.
+      if (e.name === 'place') throw (await save(a.key, acct).catch(() => {}), e)
       // What it changed here must never go out later, since the site hears of nothing: opened again from the copies kept.
       open.get(a.key)?.free()
       open.delete(a.key)
@@ -1638,7 +1648,7 @@ async function answer(msg, sender) {
   if (mine && OWN_PASSKEYS[msg?.action]) {
     return serial(async () => {
       await lockIfIdle()
-      return OWN_PASSKEYS[msg.action](msg.request, msg.pick)
+      return OWN_PASSKEYS[msg.action](msg.request, msg.pick ?? msg.query)
     })
   }
   return serial(() => (mine ? fromPage(msg) : fromContent(msg, sender)))

@@ -212,6 +212,8 @@ final class AutoFillModel: ObservableObject {
     /// The server ended the only open sessions: unlocking again can't help.
     @Published var signedOut = false
     @Published var query = ""
+    /// Where the person said the new passkey goes (`placesNow`).
+    @Published var picked: PasskeyPlace?
     /// What saving does (`save_offer`), once caught up.
     @Published var saveOffer: SaveOffer?
 
@@ -368,20 +370,40 @@ final class AutoFillModel: ObservableObject {
         }
     }
 
-    func register() async {
+    // MARK: Where a new passkey goes (DESIGN "Where it's saved")
+
+    /// The site's logins and *New login*, or with a `query` every login matching it.
+    private func places(_ query: String) -> [PasskeyPlace] {
+        guard case let .register(rp, user, handle, _, _) = request else { return [] }
+        return core.passkeyPlaces(rpId: rp, rpName: "", userName: user, userHandle: handle, query: query)
+    }
+
+    /// What to list, and where Save goes: what the person picked, else what's picked for them, which catching up may
+    /// change. Picked, then searched past, it stays in sight.
+    var placesNow: (list: [PasskeyPlace], place: PasskeyPlace?) {
+        let found = places(query)
+        guard let p = picked ?? (query.isEmpty ? found : places("")).first(where: \.picked) else { return (found, nil) }
+        if let listed = found.first(where: { $0.key == p.key }) { return (found, listed) }
+        return ([p] + found, p)
+    }
+
+    /// `place`: as the sheet showed it. Read afresh here, one a sync just changed could hold somebody it never named.
+    func register(_ place: PasskeyPlace) async {
         guard #available(iOS 17, *), case let .register(rp, user, handle, hash, prf) = request, !busy else { return }
         busy = true
         defer { busy = false }
         let core = core
         do {
             // Off the main thread: it waits for the server.
-            let r = try await Task.detached { try core.passkeyRegister(account: nil, rpId: rp, rpName: "", userName: user, userHandle: handle, prfSalts: prf.any) }.value
+            let r = try await Task.detached { try core.passkeyRegister(place: place, rpId: rp, rpName: "", userName: user, userHandle: handle, prfSalts: prf.any) }.value
             let c = ASPasskeyRegistrationCredential(relyingParty: rp, clientDataHash: hash, credentialID: r.credentialId, attestationObject: r.attestationObject)
             if #available(iOS 18, macOS 15, *), prf.asked {
                 c.extensionOutput = .init(prf: r.prf.first.map { .init(first: SymmetricKey(data: $0), second: r.prf.dropFirst().first.map { SymmetricKey(data: $0) }) } ?? .supported)
             }
             _ = await context.completeRegistrationRequest(using: c)
         } catch {
+            // The login or its vault changed since it was listed: it's picked again.
+            if case PlaintextError.Invalid = error { (picked, query) = (nil, "") }
             problem = Self.sheetError(error, saving: true)
         }
     }
@@ -499,4 +521,9 @@ final class AutoFillModel: ObservableObject {
         finished = true
         context.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userCanceled.rawValue))
     }
+}
+
+extension PasskeyPlace {
+    /// Two accounts can open the same vault.
+    var key: String { "\(account)/\(vault)/\(item)" }
 }

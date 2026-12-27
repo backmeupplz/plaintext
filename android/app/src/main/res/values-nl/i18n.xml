@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Alle kluizen</string>
     <string name="t_87dfa7a708a1">Iedereen in deze kluis kan het gebruiken.</string>
     <string name="t_4ab362c19c4f">Iedereen in {vault} raakt het kwijt. Items die ermee zijn gemaakt, blijven zoals ze zijn.</string>
+    <string name="t_1e185af7ec88">Ook iedereen in {vault} zal deze toegangssleutel kunnen gebruiken: {names}.</string>
     <string name="t_57010e2e5885">Iedereen op deze server</string>
     <string name="t_59dba69289bd">Alles, zoals iemand die kan bekijken</string>
     <string name="t_6d1704748e0c">Uitgeklapt</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Wijzigt of verwijdert nooit een item</string>
     <string name="t_d200d92a331a">Nieuwe agent</string>
     <string name="t_4a91d6da8265">Nieuw item</string>
+    <string name="t_79c15ebad75d">Nieuwe login</string>
     <string name="t_00df5eeb7566">Nieuwe logins alleen invullen op hun subdomein</string>
     <string name="t_d43bded873fb">Nieuwe eigenaar</string>
     <string name="t_d850ee188c7c">Nieuw wachtwoord</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Zoals dit apparaat</string>
     <string name="t_efc007a393f6">Opslaan</string>
+    <string name="t_1c7481031f64">Toegangssleutel voor {site} opslaan?</string>
+    <string name="t_55c25c59070c">Toegangssleutel voor {user} op {site} opslaan?</string>
     <string name="t_cb2425a779bc">Opslaan als PDF</string>
     <string name="t_e438319cba9a">Opslaan als sjabloon</string>
     <string name="t_97ff73fee01c">Bestand opslaan…</string>
+    <string name="t_88033daedfdf">Toegangssleutel opslaan</string>
     <string name="t_dce547332da6">Privésleutel opslaan…</string>
     <string name="t_1930c007dc79">Noodkit opslaan als PDF</string>
     <string name="t_15ccf9594eb3">De privésleutel als bestand opslaan?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Zoeken</string>
     <string name="t_6f85075619d1">Zoeken in Plaintext</string>
     <string name="t_dc88ce5cbfdd">Alle logins zoeken</string>
+    <string name="t_c90bed7a90eb">Logins zoeken</string>
     <string name="t_692aab502737">Plaatsen</string>
     <string name="t_2969a1865c85">Geheime sleutel (Secret Key)</string>
     <string name="t_682637254328">Geheime sleutel {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Deellinks</string>
     <string name="t_cb9031d10b19">Kluis delen</string>
     <string name="t_c5d39978d81e">{title} delen</string>
+    <string name="t_3a8ea503e4bf">Gedeeld met {names}</string>
     <string name="t_a7bb9e6a7ff2">Gedeeld met {name}</string>
     <string name="t_24897bc1ceb8">Delen…</string>
     <string name="t_d97d1ee339e4">Weergeven</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Softwarelicentie</string>
     <string name="t_bd0410c8d9c9">Softwarelicenties</string>
     <string name="t_0ff9e8b1dd12">Misschien heeft niet alles de server bereikt. Controleer je items voordat je dat bestand opnieuw importeert, en bewaar het bestand tot dan.</string>
+    <string name="t_18921538a4c5">Nu kan nog iemand die kluis openen, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw.</string>
     <string name="t_4244e822a06c">Er ging iets mis. Probeer het opnieuw.</string>
     <string name="t_57821e0d59aa">Sorteren op laatst gewijzigd</string>
     <string name="t_22a35fbebff4">Broncode</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Dat is geen link naar een item in Plaintext.</string>
     <string name="t_6ffce346294d">Het item van die link staat hier niet in je kluizen. Misschien is het verwijderd of verplaatst, of is de kluis niet met je gedeeld.</string>
     <string name="t_7fd1da3f8d4b">Die login heeft geen gebruikersnaam of wachtwoord.</string>
+    <string name="t_0765de72de26">Die login is verwijderd, verplaatst of gewijzigd, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw.</string>
     <string name="t_ea504387e019">Die instelling voor de eenmalige code is ongeldig.</string>
     <string name="t_08d0a4766346">Die instelling voor de eenmalige code is ongeldig.</string>
     <string name="t_476c1bd13d09">Daarmee open je in de browser een pagina op je server die om je beveiligingssleutel vraagt. Kom daarna hier terug en ga verder. Keur alleen inloggen goed dat je zelf net bent begonnen. Omdat iemand anders je die pagina kan hebben gestuurd, vraagt deze telefoon bij de volgende keer inloggen opnieuw om de beveiligingssleutel.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Dit apparaat</string>
     <string name="t_c5afc2e76ee0">Dit apparaat vergeet het account en de kopieën ervan. Om opnieuw in te loggen heb je je noodkit nodig.</string>
     <string name="t_979e4a69b32d">Alleen dit apparaat heeft deze wijzigingen, dus als je ze weggooit, kunnen ze niet worden hersteld.</string>
+    <string name="t_1ce356ce882c">Dit apparaat heeft net je login voor deze site ontvangen, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw om hem daar toe te voegen.</string>
     <string name="t_87e710e89752">Dit apparaat weet maar tot op {distance} waar je bent, dus sommige van deze items zijn misschien verder weg.</string>
     <string name="t_44423857843f">Dit apparaat is zijn kopie van de geheime sleutel kwijt. Log opnieuw in met je noodkit.</string>
     <string name="t_c315216a451b">Dit apparaat is uitgelogd. Voer je wachtwoord in om opnieuw in te loggen.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Als dit apparaat wordt vergrendeld</string>
     <string name="t_45dda0cb4d44">Waar staan je kluizen?</string>
     <string name="t_991367efc145">Waar het naartoe gaat</string>
+    <string name="t_bf9c35e88b49">Opslaan in</string>
     <string name="t_478155808b4c">Welke wil je houden?</string>
     <string name="t_47b45c329e6b">Wie de kluis heeft gelezen, items heeft opgeslagen of verwijderd, en de toegang heeft gewijzigd</string>
     <string name="t_780ff71c8f1f">Wifi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Je kunt dit bestand opnieuw importeren.</string>
     <string name="t_06c1371aa49c">Je kunt {name} nu alleen nog lezen, dus deze wijzigingen op dit apparaat kunnen niet worden verstuurd.</string>
     <string name="t_6c6cd4313bc8">Je kunt {name} nu alleen nog lezen, dus deze wijzigingen op dit apparaat kunnen niet worden verstuurd:</string>
+    <string name="t_2320bb9287a3">Je kunt die kluis nu alleen nog bekijken, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw.</string>
     <string name="t_429958b9e617">Je kunt deze kluis alleen bekijken.</string>
     <string name="t_ea9d37a148b3">Je kunt {name} alleen bekijken, dus Naar begint bij je standaardkluis.</string>
     <string name="t_ff42d8627b0a">Je kunt {name} alleen bekijken, dus Naar begint bij {vault}.</string>

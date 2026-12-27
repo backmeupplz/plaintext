@@ -13,19 +13,28 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
@@ -71,9 +80,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.plaintext_ffi.PasskeyPlace
+import uniffi.plaintext_ffi.PasskeyRegistration
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.RelyingParty
 import uniffi.plaintext_ffi.assetLinksAllow
@@ -261,6 +273,8 @@ private const val PROBLEM = "problem"
 class CredentialActivity : UnlockingActivity() {
     private var problem by mutableStateOf<String?>(null)
     private var answering = false
+    /** Where a new passkey goes, being asked. */
+    private var asking by mutableStateOf<PasskeyAsk?>(null)
     /** Plaintext had to be unlocked when this opened: the unlock opens from this device's copies, and syncs after. */
     private var wasLocked = false
 
@@ -280,7 +294,7 @@ class CredentialActivity : UnlockingActivity() {
             if (p != null) Screen("Plaintext", onBack = ::finish, close = true) { m ->
                 Box(m.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Text(p, color = P.fg, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(16.dp)) }
             }
-            else {
+            else asking?.takeIf { it.chosen == null }?.let { PasskeyPrompt(it, onBack = ::finish) } ?: run {
                 // Leaving mid-save would keep a passkey the site never hears about.
                 BackHandler(enabled = pin.first() == "create") {}
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -299,7 +313,8 @@ class CredentialActivity : UnlockingActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(ANSWERING, answering)
+        // While it still asks where a new passkey goes, nothing is under way: it asks again.
+        outState.putBoolean(ANSWERING, answering && (problem != null || asking.let { it == null || it.chosen != null }))
         outState.putString(PROBLEM, problem)
     }
 
@@ -412,9 +427,74 @@ class CredentialActivity : UnlockingActivity() {
         }
         val browserHash = c.clientDataHash?.takeIf { !rp.origin.startsWith("android:") }
         val clientData = if (browserHash == null) webauthnClientData("webauthn.create", r.challenge, rp.origin) else null
-        // It reaches the server before the site hears back, or nothing is saved.
-        val reg = model.call { it.passkeyRegister(null, r.rpId, r.rpName, r.userName, r.userHandle, webauthnPrfSalts(c.requestJson, byteArrayOf())) }
+        val ask = PasskeyAsk(r.rpId, r.userName) { model.core.passkeyPlaces(r.rpId, r.rpName, r.userName, r.userHandle, it) }
+        asking = ask
+        var reg: PasskeyRegistration? = null
+        while (reg == null) {
+            val place = snapshotFlow { ask.chosen }.filterNotNull().first()
+            // It reaches the server before the site hears back, or nothing is saved.
+            reg = try {
+                model.call { it.passkeyRegister(place, r.rpId, r.rpName, r.userName, r.userHandle, webauthnPrfSalts(c.requestJson, byteArrayOf())) }
+            } catch (e: PlaintextException.Invalid) {
+                // The login or its vault changed since it was listed: it's asked again.
+                ask.again(errorText(e))
+                null
+            }
+        }
         val json = webauthnRegistrationJson(reg, clientData, c.requestJson) ?: return refuseCreate(t("Plaintext couldn't make a passkey."))
         reply { PendingIntentHandler.setCreateCredentialResponse(it, CreatePublicKeyCredentialResponse(json)) }
+    }
+}
+
+/** A new passkey for [user] on [site], until the person says where it goes; [places] lists where it can, by a search. */
+private class PasskeyAsk(val site: String, val user: String, val places: (String) -> List<PasskeyPlace>) {
+    /** Where, once they pressed Save: it's being saved. */
+    var chosen by mutableStateOf<PasskeyPlace?>(null)
+    /** Why the last place wouldn't do. */
+    var problem by mutableStateOf<String?>(null)
+        private set
+
+    fun again(why: String) { problem = why; chosen = null }
+}
+
+/** Where a new passkey goes (DESIGN "Where it's saved"): the site's logins and *New login*, one picked, or any login by a search. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PasskeyPrompt(ask: PasskeyAsk, onBack: () -> Unit) {
+    val model = LocalContext.current.model
+    var query by remember { mutableStateOf("") }
+    // What the person picked, else what's picked for them, which a sync still running may change.
+    var picked by remember { mutableStateOf<PasskeyPlace?>(null) }
+    val first = remember(model.version) { ask.places("").firstOrNull { it.picked } }
+    val found = remember(model.version, query) { ask.places(query) }
+    fun same(a: PasskeyPlace, b: PasskeyPlace) = a.account == b.account && a.vault == b.vault && a.item == b.item
+    val place = (picked ?: first)?.let { p -> found.firstOrNull { same(it, p) } ?: p }
+    val site = "site" to ask.site.take(100)
+    // With the keyboard up, a phone has room only for what the search found: a pick or Done brings the rest back.
+    val typing = WindowInsets.isImeVisible
+    val focus = LocalFocusManager.current
+    StepPage(
+        if (typing) "" else if (ask.user.isEmpty()) t("Save a passkey for {site}?", site) else t("Save a passkey for {user} on {site}?", "user" to ask.user.take(60), site),
+        onBack = onBack,
+        actions = {
+            // Beside the button, so it's seen before it's pressed.
+            if (!typing && place != null && place.others.isNotEmpty()) Note(t("Everyone in {vault} will be able to use this passkey too: {names}.", "vault" to vaultName(place.vaultName), "names" to place.others.joinToString()))
+            if (!typing) PrimaryButton(t("Save passkey"), { ask.chosen = place }, enabled = place != null)
+        },
+    ) {
+        ask.problem?.let { Note(it, P.danger) }
+        if (!typing) Text(t("Where to save it"), color = P.muted, style = MaterialTheme.typography.labelLarge)
+        Field(t("Search logins"), query, { query = it })
+        Group {
+            // Picked, then searched past: it stays in sight, since Save passkey goes there.
+            (if (typing || place == null || place in found) found else listOf(place) + found).forEach { p ->
+                Choice(p == place, { picked = p; focus.clearFocus() }) {
+                    Text(if (p.item.isEmpty()) t("New login") else p.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                    val account = if (model.accounts.size > 1) model.account(p.account)?.let { accountLabel(it.server, it.username) }.orEmpty() else ""
+                    Text(listOf(p.username, vaultName(p.vaultName), account).filter { it.isNotEmpty() }.joinToString(" · "), color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
+                    if (p.others.isNotEmpty()) Text(t("Shared with {names}", "names" to p.others.joinToString()), color = P.warn, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }

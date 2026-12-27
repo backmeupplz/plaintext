@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Every vault</string>
     <string name="t_87dfa7a708a1">Everyone in this vault can use it.</string>
     <string name="t_4ab362c19c4f">Everyone in {vault} loses it. Items made from it stay as they are.</string>
+    <string name="t_1e185af7ec88">Everyone in {vault} will be able to use this passkey too: {names}.</string>
     <string name="t_57010e2e5885">Everyone on this server</string>
     <string name="t_59dba69289bd">Everything, as someone who can view</string>
     <string name="t_6d1704748e0c">Expanded</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Never changes or deletes an item</string>
     <string name="t_d200d92a331a">New agent</string>
     <string name="t_4a91d6da8265">New item</string>
+    <string name="t_79c15ebad75d">New login</string>
     <string name="t_00df5eeb7566">New logins fill only on their subdomain</string>
     <string name="t_d43bded873fb">New owner</string>
     <string name="t_d850ee188c7c">New password</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Same as this device</string>
     <string name="t_efc007a393f6">Save</string>
+    <string name="t_1c7481031f64">Save a passkey for {site}?</string>
+    <string name="t_55c25c59070c">Save a passkey for {user} on {site}?</string>
     <string name="t_cb2425a779bc">Save as PDF</string>
     <string name="t_e438319cba9a">Save as template</string>
     <string name="t_97ff73fee01c">Save file…</string>
+    <string name="t_88033daedfdf">Save passkey</string>
     <string name="t_dce547332da6">Save private key…</string>
     <string name="t_1930c007dc79">Save the Emergency Kit as PDF</string>
     <string name="t_15ccf9594eb3">Save the private key as a file?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Search</string>
     <string name="t_6f85075619d1">Search Plaintext</string>
     <string name="t_dc88ce5cbfdd">Search all logins</string>
+    <string name="t_c90bed7a90eb">Search logins</string>
     <string name="t_692aab502737">Seats</string>
     <string name="t_2969a1865c85">Secret Key</string>
     <string name="t_682637254328">Secret Key {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Share links</string>
     <string name="t_cb9031d10b19">Share vault</string>
     <string name="t_c5d39978d81e">Share {title}</string>
+    <string name="t_3a8ea503e4bf">Shared with {names}</string>
     <string name="t_a7bb9e6a7ff2">Shared with {name}</string>
     <string name="t_24897bc1ceb8">Share…</string>
     <string name="t_d97d1ee339e4">Show</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Software License</string>
     <string name="t_bd0410c8d9c9">Software Licenses</string>
     <string name="t_0ff9e8b1dd12">Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.</string>
+    <string name="t_18921538a4c5">Someone else can open that vault now, so the passkey wasn\'t saved. Try again.</string>
     <string name="t_4244e822a06c">Something went wrong. Try again.</string>
     <string name="t_57821e0d59aa">Sort by recently changed</string>
     <string name="t_22a35fbebff4">Source code</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">That isn’t a link to an item in Plaintext.</string>
     <string name="t_6ffce346294d">That link’s item isn’t in your vaults here. It may have been deleted or moved, or its vault isn’t shared with you.</string>
     <string name="t_7fd1da3f8d4b">That login has no username or password.</string>
+    <string name="t_0765de72de26">That login was deleted, moved or changed, so the passkey wasn\'t saved. Try again.</string>
     <string name="t_ea504387e019">That one-time code setting isn’t valid.</string>
     <string name="t_08d0a4766346">That one-time code setup isn\'t valid.</string>
     <string name="t_476c1bd13d09">That opens a page on your server in the browser, which asks your key. Then come back here and continue. Only approve a sign-in you just started yourself. Because that page could be sent to you by someone else, this phone will ask for the key again at its next sign-in.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">This device</string>
     <string name="t_c5afc2e76ee0">This device forgets the account and its copies. You\'ll need your Emergency Kit to sign in again.</string>
     <string name="t_979e4a69b32d">This device has the only copy of these changes, so they can\'t be recovered once dropped.</string>
+    <string name="t_1ce356ce882c">This device just got your login for this site, so the passkey wasn\'t saved. Try again to add it there.</string>
     <string name="t_87e710e89752">This device knows where you are only to within {distance}, so some of these may be farther away.</string>
     <string name="t_44423857843f">This device lost its copy of the Secret Key. Sign in again with your Emergency Kit.</string>
     <string name="t_c315216a451b">This device was signed out. Enter your password to sign in again.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">When this device locks</string>
     <string name="t_45dda0cb4d44">Where are your vaults?</string>
     <string name="t_991367efc145">Where it goes</string>
+    <string name="t_bf9c35e88b49">Where to save it</string>
     <string name="t_478155808b4c">Which one do you want to keep?</string>
     <string name="t_47b45c329e6b">Who read it, saved or deleted items, and changed who has access</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">You can import this file again.</string>
     <string name="t_06c1371aa49c">You can only read {name} now, so these changes on this device can\'t be sent.</string>
     <string name="t_6c6cd4313bc8">You can only read {name} now, so these changes on this device can\'t be sent:</string>
+    <string name="t_2320bb9287a3">You can only view that vault now, so the passkey wasn\'t saved. Try again.</string>
     <string name="t_429958b9e617">You can only view this vault.</string>
     <string name="t_ea9d37a148b3">You can only view {name}, so Into starts on your default vault.</string>
     <string name="t_ff42d8627b0a">You can only view {name}, so Into starts on {vault}.</string>

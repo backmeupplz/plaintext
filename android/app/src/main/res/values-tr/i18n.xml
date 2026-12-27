@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Tüm kasalar</string>
     <string name="t_87dfa7a708a1">Bu kasadaki herkes kullanabilir.</string>
     <string name="t_4ab362c19c4f">{vault} kasasındaki herkes bu şablonu kaybeder. Bu şablondan oluşturulan öğeler olduğu gibi kalır.</string>
+    <string name="t_1e185af7ec88">{vault} kasasındaki herkes de bu geçiş anahtarını kullanabilecek: {names}.</string>
     <string name="t_57010e2e5885">Bu sunucudaki herkes</string>
     <string name="t_59dba69289bd">Görüntüleyebilen biri gibi her şeyi</string>
     <string name="t_6d1704748e0c">Genişletildi</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Hiçbir öğeyi değiştirmez veya silmez</string>
     <string name="t_d200d92a331a">Yeni ajan</string>
     <string name="t_4a91d6da8265">Yeni öğe</string>
+    <string name="t_79c15ebad75d">Yeni giriş bilgisi</string>
     <string name="t_00df5eeb7566">Yeni giriş bilgilerini yalnızca kendi alt alan adında doldur</string>
     <string name="t_d43bded873fb">Yeni sahip</string>
     <string name="t_d850ee188c7c">Yeni parola</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Bu cihazla aynı</string>
     <string name="t_efc007a393f6">Kaydet</string>
+    <string name="t_1c7481031f64">{site} için geçiş anahtarı kaydedilsin mi?</string>
+    <string name="t_55c25c59070c">{site} üzerinde {user} için bir geçiş anahtarı kaydedilsin mi?</string>
     <string name="t_cb2425a779bc">PDF olarak kaydet</string>
     <string name="t_e438319cba9a">Şablon olarak kaydet</string>
     <string name="t_97ff73fee01c">Dosyayı kaydet…</string>
+    <string name="t_88033daedfdf">Geçiş anahtarını kaydet</string>
     <string name="t_dce547332da6">Özel anahtarı kaydet…</string>
     <string name="t_1930c007dc79">Acil durum kitini PDF olarak kaydet</string>
     <string name="t_15ccf9594eb3">Özel anahtar dosya olarak kaydedilsin mi?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Ara</string>
     <string name="t_6f85075619d1">Plaintext’te ara</string>
     <string name="t_dc88ce5cbfdd">Tüm giriş bilgilerinde ara</string>
+    <string name="t_c90bed7a90eb">Giriş bilgilerinde ara</string>
     <string name="t_692aab502737">Koltuklar</string>
     <string name="t_2969a1865c85">Gizli anahtar (Secret Key)</string>
     <string name="t_682637254328">Gizli anahtar {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Paylaşım bağlantıları</string>
     <string name="t_cb9031d10b19">Kasayı paylaş</string>
     <string name="t_c5d39978d81e">{title} öğesini paylaş</string>
+    <string name="t_3a8ea503e4bf">{names} ile paylaşıldı</string>
     <string name="t_a7bb9e6a7ff2">{name} ile paylaşıldı</string>
     <string name="t_24897bc1ceb8">Paylaş…</string>
     <string name="t_d97d1ee339e4">Göster</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Yazılım Lisansı</string>
     <string name="t_bd0410c8d9c9">Yazılım Lisansları</string>
     <string name="t_0ff9e8b1dd12">Bir kısmı sunucuya ulaşmamış olabilir. O dosyayı yeniden içe aktarmadan önce öğelerinizi kontrol edin ve o zamana kadar dosyayı saklayın.</string>
+    <string name="t_18921538a4c5">Artık o kasayı başka biri de açabiliyor, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin.</string>
     <string name="t_4244e822a06c">Bir sorun oluştu. Tekrar deneyin.</string>
     <string name="t_57821e0d59aa">Son değiştirilene göre sırala</string>
     <string name="t_22a35fbebff4">Kaynak kodu</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Bu, Plaintext’teki bir öğenin bağlantısı değil.</string>
     <string name="t_6ffce346294d">Bu bağlantının öğesi buradaki kasalarınızda yok. Silinmiş veya taşınmış olabilir ya da kasası sizinle paylaşılmamıştır.</string>
     <string name="t_7fd1da3f8d4b">Bu giriş bilgisinde kullanıcı adı veya parola yok.</string>
+    <string name="t_0765de72de26">O giriş bilgisi silindi, taşındı veya değiştirildi, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin.</string>
     <string name="t_ea504387e019">Bu tek kullanımlık kod ayarı geçerli değil.</string>
     <string name="t_08d0a4766346">Bu tek kullanımlık kod kurulumu geçerli değil.</string>
     <string name="t_476c1bd13d09">Bu, tarayıcıda sunucunuzdaki bir sayfayı açar ve sayfa güvenlik anahtarınızı ister. Ardından buraya dönüp devam edin. Yalnızca az önce kendinizin başlattığı bir oturum açmayı onaylayın. O sayfa size başka biri tarafından gönderilmiş olabileceğinden, bu telefon bir sonraki oturum açmada güvenlik anahtarını yeniden isteyecek.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Bu cihaz</string>
     <string name="t_c5afc2e76ee0">Bu cihaz hesabı ve kopyalarını unutur. Yeniden oturum açmak için acil durum kitinize ihtiyacınız olacak.</string>
     <string name="t_979e4a69b32d">Bu değişikliklerin tek kopyası bu cihazda, bu yüzden atıldıktan sonra kurtarılamazlar.</string>
+    <string name="t_1ce356ce882c">Bu site için giriş bilginiz bu cihaza az önce ulaştı, bu yüzden geçiş anahtarı kaydedilmedi. Oraya eklemek için tekrar deneyin.</string>
     <string name="t_87e710e89752">Bu cihaz nerede olduğunuzu yalnızca {distance} hata payıyla biliyor, bu yüzden bunlardan bazıları daha uzakta olabilir.</string>
     <string name="t_44423857843f">Bu cihaz gizli anahtar kopyasını kaybetti. Acil durum kitinizle yeniden oturum açın.</string>
     <string name="t_c315216a451b">Bu cihazın oturumu kapatıldı. Yeniden oturum açmak için parolanızı girin.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Bu cihaz kilitlendiğinde</string>
     <string name="t_45dda0cb4d44">Kasalarınız nerede?</string>
     <string name="t_991367efc145">Nereye gideceği</string>
+    <string name="t_bf9c35e88b49">Kaydedilecek yer</string>
     <string name="t_478155808b4c">Hangisini tutmak istiyorsunuz?</string>
     <string name="t_47b45c329e6b">Kim okudu, öğe kaydetti veya sildi ve erişimi değiştirdi</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Bu dosyayı yeniden içe aktarabilirsiniz.</string>
     <string name="t_06c1371aa49c">Artık {name} kasasını yalnızca okuyabilirsiniz, bu yüzden bu cihazdaki bu değişiklikler gönderilemez.</string>
     <string name="t_6c6cd4313bc8">Artık {name} kasasını yalnızca okuyabilirsiniz, bu yüzden bu cihazdaki şu değişiklikler gönderilemez:</string>
+    <string name="t_2320bb9287a3">Artık o kasayı yalnızca görüntüleyebilirsiniz, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin.</string>
     <string name="t_429958b9e617">Bu kasayı yalnızca görüntüleyebilirsiniz.</string>
     <string name="t_ea9d37a148b3">{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef varsayılan kasanızla başlar.</string>
     <string name="t_ff42d8627b0a">{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef {vault} ile başlar.</string>

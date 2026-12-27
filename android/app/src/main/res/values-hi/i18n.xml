@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">हर वॉल्ट</string>
     <string name="t_87dfa7a708a1">इस वॉल्ट में मौजूद सभी लोग इसका इस्तेमाल कर सकते हैं।</string>
     <string name="t_4ab362c19c4f">यह {vault} में मौजूद सभी लोगों के लिए हट जाएगा। इससे बने आइटम वैसे ही रहेंगे।</string>
+    <string name="t_1e185af7ec88">{vault} में मौजूद सभी लोग भी इस पासकी का इस्तेमाल कर सकेंगे: {names}।</string>
     <string name="t_57010e2e5885">इस सर्वर पर हर कोई</string>
     <string name="t_59dba69289bd">सब कुछ, देख सकने वाले किसी व्यक्ति की तरह</string>
     <string name="t_6d1704748e0c">फैला हुआ</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">कभी कोई आइटम नहीं बदलता या मिटाता</string>
     <string name="t_d200d92a331a">नया एजेंट</string>
     <string name="t_4a91d6da8265">नया आइटम</string>
+    <string name="t_79c15ebad75d">नया लॉगिन</string>
     <string name="t_00df5eeb7566">नए लॉगिन सिर्फ़ उनके सबडोमेन पर भरें</string>
     <string name="t_d43bded873fb">नया मालिक</string>
     <string name="t_d850ee188c7c">नया पासवर्ड</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">इस डिवाइस जैसी</string>
     <string name="t_efc007a393f6">सेव करें</string>
+    <string name="t_1c7481031f64">{site} के लिए पासकी सेव करें?</string>
+    <string name="t_55c25c59070c">{site} पर {user} के लिए पासकी सेव करें?</string>
     <string name="t_cb2425a779bc">PDF के रूप में सेव करें</string>
     <string name="t_e438319cba9a">टेम्पलेट के रूप में सेव करें</string>
     <string name="t_97ff73fee01c">फ़ाइल सेव करें…</string>
+    <string name="t_88033daedfdf">पासकी सेव करें</string>
     <string name="t_dce547332da6">प्राइवेट कुंजी सेव करें…</string>
     <string name="t_1930c007dc79">इमरजेंसी किट को PDF के रूप में सेव करें</string>
     <string name="t_15ccf9594eb3">प्राइवेट कुंजी को फ़ाइल के रूप में सेव करें?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">खोजें</string>
     <string name="t_6f85075619d1">Plaintext में खोजें</string>
     <string name="t_dc88ce5cbfdd">सभी लॉगिन खोजें</string>
+    <string name="t_c90bed7a90eb">लॉगिन खोजें</string>
     <string name="t_692aab502737">सीटें</string>
     <string name="t_2969a1865c85">सीक्रेट कुंजी (Secret Key)</string>
     <string name="t_682637254328">सीक्रेट कुंजी {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">शेयर लिंक</string>
     <string name="t_cb9031d10b19">वॉल्ट शेयर करें</string>
     <string name="t_c5d39978d81e">{title} शेयर करें</string>
+    <string name="t_3a8ea503e4bf">{names} के साथ शेयर किया गया</string>
     <string name="t_a7bb9e6a7ff2">{name} के साथ शेयर किया गया</string>
     <string name="t_24897bc1ceb8">शेयर करें…</string>
     <string name="t_d97d1ee339e4">दिखाएं</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">सॉफ़्टवेयर लाइसेंस</string>
     <string name="t_bd0410c8d9c9">सॉफ़्टवेयर लाइसेंस</string>
     <string name="t_0ff9e8b1dd12">हो सकता है इसका कुछ हिस्सा सर्वर तक न पहुंचा हो। वह फ़ाइल फिर से इंपोर्ट करने से पहले अपने आइटम जांचें, और तब तक फ़ाइल रखें।</string>
+    <string name="t_18921538a4c5">अब कोई और भी वह वॉल्ट खोल सकता है, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।</string>
     <string name="t_4244e822a06c">कुछ गड़बड़ हो गई। फिर से कोशिश करें।</string>
     <string name="t_57821e0d59aa">हाल में बदले गए के हिसाब से क्रम में लगाएं</string>
     <string name="t_22a35fbebff4">सोर्स कोड</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">यह Plaintext के किसी आइटम का लिंक नहीं है।</string>
     <string name="t_6ffce346294d">इस लिंक का आइटम यहां आपके वॉल्ट में नहीं है। हो सकता है कि इसे मिटा दिया गया हो या कहीं और ले जाया गया हो, या इसका वॉल्ट आपके साथ शेयर न किया गया हो।</string>
     <string name="t_7fd1da3f8d4b">उस लॉगिन में कोई उपयोगकर्ता नाम या पासवर्ड नहीं है।</string>
+    <string name="t_0765de72de26">वह लॉगिन मिटा दिया गया, दूसरी जगह ले जाया गया या बदल दिया गया, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।</string>
     <string name="t_ea504387e019">वन-टाइम कोड की यह सेटिंग मान्य नहीं है।</string>
     <string name="t_08d0a4766346">वन-टाइम कोड का यह सेटअप मान्य नहीं है।</string>
     <string name="t_476c1bd13d09">इससे ब्राउज़र में आपके सर्वर का एक पेज खुलता है, जो आपकी सुरक्षा कुंजी से पूछता है। फिर यहां वापस आकर जारी रखें। सिर्फ़ वही साइन-इन मंज़ूर करें जो आपने अभी खुद शुरू किया है। क्योंकि वह पेज आपको कोई और भी भेज सकता है, इसलिए यह फ़ोन अपने अगले साइन-इन पर फिर से सुरक्षा कुंजी मांगेगा।</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">यह डिवाइस</string>
     <string name="t_c5afc2e76ee0">यह डिवाइस खाते और उसकी कॉपियों को भूल जाएगा। फिर से साइन इन करने के लिए आपको अपनी इमरजेंसी किट की ज़रूरत होगी।</string>
     <string name="t_979e4a69b32d">इन बदलावों की इकलौती कॉपी इसी डिवाइस पर है, इसलिए छोड़ने के बाद इन्हें रिकवर नहीं किया जा सकता।</string>
+    <string name="t_1ce356ce882c">इस डिवाइस को इस साइट का आपका लॉगिन अभी मिला है, इसलिए पासकी सेव नहीं हुई। उसे उसी लॉगिन में जोड़ने के लिए फिर से कोशिश करें।</string>
     <string name="t_87e710e89752">यह डिवाइस आपकी जगह सिर्फ़ {distance} तक की सटीकता से जानता है, इसलिए इनमें से कुछ ज़्यादा दूर हो सकते हैं।</string>
     <string name="t_44423857843f">इस डिवाइस पर सीक्रेट कुंजी की कॉपी नहीं रही। अपनी इमरजेंसी किट से फिर से साइन इन करें।</string>
     <string name="t_c315216a451b">यह डिवाइस साइन आउट हो गया। फिर से साइन इन करने के लिए अपना पासवर्ड लिखें।</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">यह डिवाइस लॉक होने पर</string>
     <string name="t_45dda0cb4d44">आपके वॉल्ट कहां हैं?</string>
     <string name="t_991367efc145">यह कहां जाएगा</string>
+    <string name="t_bf9c35e88b49">कहां सेव करें</string>
     <string name="t_478155808b4c">आप किसे रखना चाहते हैं?</string>
     <string name="t_47b45c329e6b">किसने इसे पढ़ा, आइटम सेव किए या मिटाए, और एक्सेस में बदलाव किए</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">आप यह फ़ाइल फिर से इंपोर्ट कर सकते हैं।</string>
     <string name="t_06c1371aa49c">अब आप {name} को सिर्फ़ पढ़ सकते हैं, इसलिए इस डिवाइस के ये बदलाव भेजे नहीं जा सकते।</string>
     <string name="t_6c6cd4313bc8">अब आप {name} को सिर्फ़ पढ़ सकते हैं, इसलिए इस डिवाइस के ये बदलाव भेजे नहीं जा सकते:</string>
+    <string name="t_2320bb9287a3">अब आप वह वॉल्ट सिर्फ़ देख सकते हैं, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।</string>
     <string name="t_429958b9e617">आप यह वॉल्ट सिर्फ़ देख सकते हैं।</string>
     <string name="t_ea9d37a148b3">आप {name} सिर्फ़ देख सकते हैं, इसलिए “कहां” में पहले आपका डिफ़ॉल्ट वॉल्ट चुना गया है।</string>
     <string name="t_ff42d8627b0a">आप {name} सिर्फ़ देख सकते हैं, इसलिए “कहां” में पहले {vault} चुना गया है।</string>

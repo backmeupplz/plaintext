@@ -40505,6 +40505,137 @@
         }
       }
     },
+    "Everyone in {vault} will be able to use this passkey too: {names}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتمكن كل من في {vault} أيضًا من استخدام مفتاح المرور هذا: {names}."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer Zugriff auf {vault} hat, kann diesen Passkey dann ebenfalls verwenden: {names}."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera que tenga acceso a {vault} también podrá usar esta llave de acceso: {names}."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne ayant accès à {vault} pourra aussi utiliser cette clé d’accès : {names}."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault} में मौजूद सभी लोग भी इस पासकी का इस्तेमाल कर सकेंगे: {names}।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua orang di {vault} juga akan dapat menggunakan kunci sandi ini: {names}."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche chiunque altro abbia accesso a {vault} potrà usare questa passkey: {names}."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault}の全員もこのパスキーを使えるようになります：{names}。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault}의 모든 사람도 이 패스키를 쓸 수 있게 돼요: {names}."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook iedereen in {vault} zal deze toegangssleutel kunnen gebruiken: {names}."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każdy, kto ma dostęp do sejfu {vault}, też będzie mógł używać tego klucza dostępu: {names}."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer pessoa com acesso a {vault} também poderá usar esta chave de acesso: {names}."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer pessoa com acesso a {vault} também poderá utilizar esta chave de acesso: {names}."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждый, у кого есть доступ к сейфу «{vault}», тоже сможет пользоваться этим ключом доступа: {names}."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alla i {vault} kommer också att kunna använda den här lösennyckeln: {names}."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ทุกคนใน {vault} จะใช้พาสคีย์นี้ได้ด้วย: {names}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault} kasasındaki herkes de bu geçiş anahtarını kullanabilecek: {names}."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кожен, хто має доступ до сейфа «{vault}», теж зможе користуватися цим ключем доступу: {names}."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mọi người trong {vault} cũng sẽ dùng được khóa truy cập này: {names}."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{vault}”中的所有人也将可以使用此通行密钥：{names}。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「{vault}」中的所有人也將可以使用這個密碼金鑰：{names}。"
+          }
+        }
+      }
+    },
     "Everyone on this server": {
       "extractionState": "manual",
       "localizations": {
@@ -57033,137 +57164,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "它會取得其他項目有而它沒有的所有內容。其他項目會移到「最近刪除」。"
-          }
-        }
-      }
-    },
-    "It goes into your login for this site, or a new one in your default vault, and syncs to your other devices.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يُحفظ في بيانات تسجيل الدخول الخاصة بهذا الموقع، أو في بيانات تسجيل دخول جديدة في خزنتك الافتراضية، ويُزامَن مع أجهزتك الأخرى."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Er kommt in dein Login für diese Website oder in ein neues in deinem Standardtresor und wird mit deinen anderen Geräten synchronisiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se guarda en tu credencial de este sitio, o en una nueva en tu bóveda predeterminada, y se sincroniza con tus otros dispositivos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elle est ajoutée à votre identifiant pour ce site, ou à un nouvel identifiant dans votre coffre par défaut, et se synchronise avec vos autres appareils."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह इस साइट के आपके लॉगिन में जाती है, या आपके डिफ़ॉल्ट वॉल्ट में एक नए लॉगिन में, और आपके दूसरे डिवाइस पर सिंक होती है।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kunci sandi ini masuk ke info masuk Anda untuk situs ini, atau info masuk baru di brankas default Anda, lalu disinkronkan ke perangkat Anda yang lain."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viene aggiunta al tuo login per questo sito, o a uno nuovo nella tua cassaforte predefinita, e si sincronizza con gli altri tuoi dispositivi."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このサイトのログイン、またはデフォルトの保管庫の新しいログインに保存され、ほかのデバイスに同期されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 사이트의 로그인 정보에 저장되거나, 없으면 기본 보관함에 새로 만들어지고, 다른 기기에 동기화돼요."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hij komt in je login voor deze site, of in een nieuwe in je standaardkluis, en wordt gesynchroniseerd met je andere apparaten."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trafi do Twoich danych logowania dla tej strony albo do nowych w domyślnym sejfie i zsynchronizuje się z innymi urządzeniami."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ela vai para o seu login deste site, ou para um novo no seu cofre padrão, e é sincronizada com seus outros dispositivos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fica na sua credencial deste site, ou numa nova no seu cofre predefinido, e é sincronizada com os seus outros dispositivos."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Он будет добавлен в ваш логин для этого сайта или в новый логин в сейфе по умолчанию и синхронизируется с другими вашими устройствами."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den läggs till i din inloggning för den här webbplatsen, eller i en ny i ditt standardvalv, och synkroniseras till dina andra enheter."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "พาสคีย์จะถูกเก็บในข้อมูลเข้าสู่ระบบของเว็บไซต์นี้ หรือในข้อมูลเข้าสู่ระบบใหม่ในตู้นิรภัยเริ่มต้นของคุณ และจะซิงค์ไปยังอุปกรณ์อื่นๆ ของคุณ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu site için giriş bilginize ya da varsayılan kasanızdaki yeni bir giriş bilgisine kaydedilir ve diğer cihazlarınızla eşzamanlanır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Його буде збережено у ваш логін для цього сайту або в новий у сейфі за замовчуванням, і він синхронізується з іншими вашими пристроями."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khóa truy cập sẽ được thêm vào thông tin đăng nhập của bạn cho trang web này, hoặc vào một thông tin đăng nhập mới trong kho mặc định, và được đồng bộ sang các thiết bị khác của bạn."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它会存入你在此网站的登录信息，或存入默认保险库中的一条新登录信息，并同步到你的其他设备。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它會存進你這個網站的登入資料，或存進你預設保險庫中的一筆新登入資料，並同步到你的其他裝置。"
           }
         }
       }
@@ -77389,6 +77389,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增項目"
+          }
+        }
+      }
+    },
+    "New login": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بيانات تسجيل دخول جديدة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Login"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva credencial"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvel identifiant"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नया लॉगिन"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info masuk baru"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo login"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいログイン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 로그인 정보"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe login"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowe dane logowania"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novo login"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova credencial"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый логин"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny inloggning"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อมูลเข้าสู่ระบบใหม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni giriş bilgisi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новий логін"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông tin đăng nhập mới"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建登录信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增登入資料"
           }
         }
       }
@@ -129818,6 +129949,137 @@
         }
       }
     },
+    "Someone else can open that vault now, so the passkey wasn't saved. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح بإمكان شخص آخر فتح تلك الخزنة، فلم يُحفظ مفتاح المرور. حاول مرة أخرى."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt kann noch jemand diesen Tresor öffnen, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora alguien más puede abrir esa bóveda, así que no se guardó la llave de acceso. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelqu’un d’autre peut désormais ouvrir ce coffre : la clé d’accès n’a pas été enregistrée. Réessayez."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अब कोई और भी वह वॉल्ट खोल सकता है, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sekarang ada orang lain lagi yang dapat membuka brankas itu, jadi kunci sandi tidak disimpan. Coba lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora anche qualcun altro può aprire quella cassaforte, quindi la passkey non è stata salvata. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その保管庫を開ける人が増えたため、パスキーは保存されませんでした。もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 또 다른 사람이 그 보관함을 열 수 있어서 패스키를 저장하지 못했어요. 다시 시도하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu kan nog iemand die kluis openen, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten sejf może teraz otworzyć ktoś jeszcze, więc klucz dostępu nie został zapisany. Spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora mais alguém pode abrir esse cofre, então a chave de acesso não foi salva. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora mais alguém pode abrir esse cofre, por isso a chave de acesso não foi guardada. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь этот сейф может открыть кто-то еще, поэтому ключ доступа не сохранен. Повторите попытку."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu kan någon mer öppna det valvet, så lösennyckeln sparades inte. Försök igen."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตอนนี้มีคนอื่นเปิดตู้นิรภัยนั้นได้เพิ่มขึ้น จึงไม่ได้บันทึกพาสคีย์ ลองอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artık o kasayı başka biri de açabiliyor, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тепер цей сейф може відкрити ще хтось, тож ключ доступу не збережено. Спробуйте ще раз."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giờ có thêm người mở được kho đó, nên khóa truy cập chưa được lưu. Hãy thử lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在又有其他人可以打开该保险库，因此通行密钥未保存。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在又有其他人可以開啟那個保險庫，所以密碼金鑰沒有儲存。請再試一次。"
+          }
+        }
+      }
+    },
     "Sort by recently changed": {
       "extractionState": "manual",
       "localizations": {
@@ -140188,6 +140450,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這筆登入資料已經不在 Plaintext 中了。"
+          }
+        }
+      }
+    },
+    "That login was deleted, moved or changed, so the passkey wasn't saved. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُذفت بيانات تسجيل الدخول تلك أو نُقلت أو تغيّرت، فلم يُحفظ مفتاح المرور. حاول مرة أخرى."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Login wurde gelöscht, verschoben oder geändert, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa credencial se eliminó, se movió o cambió, así que no se guardó la llave de acceso. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet identifiant a été supprimé, déplacé ou modifié : la clé d’accès n’a pas été enregistrée. Réessayez."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वह लॉगिन मिटा दिया गया, दूसरी जगह ले जाया गया या बदल दिया गया, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info masuk itu telah dihapus, dipindahkan, atau diubah, jadi kunci sandi tidak disimpan. Coba lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quel login è stato eliminato, spostato o modificato, quindi la passkey non è stata salvata. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのログインは削除、移動、または変更されたため、パスキーは保存されませんでした。もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 로그인 정보가 삭제, 이동 또는 변경되어서 패스키를 저장하지 못했어요. 다시 시도하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die login is verwijderd, verplaatst of gewijzigd, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te dane logowania zostały usunięte, przeniesione lub zmienione, więc klucz dostępu nie został zapisany. Spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse login foi apagado, movido ou alterado, então a chave de acesso não foi salva. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa credencial foi apagada, movida ou alterada, por isso a chave de acesso não foi guardada. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот логин удален, перемещен или изменен, поэтому ключ доступа не сохранен. Повторите попытку."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den inloggningen har raderats, flyttats eller ändrats, så lösennyckeln sparades inte. Försök igen."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อมูลเข้าสู่ระบบนั้นถูกลบ ย้าย หรือเปลี่ยนแปลงแล้ว จึงไม่ได้บันทึกพาสคีย์ ลองอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O giriş bilgisi silindi, taşındı veya değiştirildi, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей логін видалено, переміщено або змінено, тож ключ доступу не збережено. Спробуйте ще раз."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông tin đăng nhập đó đã bị xóa, di chuyển hoặc thay đổi, nên khóa truy cập chưa được lưu. Hãy thử lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该登录信息已被删除、移动或更改，因此通行密钥未保存。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那筆登入資料已刪除、移動或變更，所以密碼金鑰沒有儲存。請再試一次。"
           }
         }
       }
@@ -151454,6 +151847,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這些變更只存在於這台裝置上，一旦捨棄就無法救回。"
+          }
+        }
+      }
+    },
+    "This device just got your login for this site, so the passkey wasn't saved. Try again to add it there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصلت بيانات تسجيل دخولك إلى هذا الموقع إلى هذا الجهاز للتو، فلم يُحفظ مفتاح المرور. حاول مرة أخرى لإضافته إليها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät hat gerade erst dein Login für diese Website erhalten, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal, um ihn dort hinzuzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo acaba de recibir tu credencial de este sitio, así que no se guardó la llave de acceso. Vuelve a intentarlo para añadirla ahí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil vient de recevoir votre identifiant pour ce site : la clé d’accès n’a pas été enregistrée. Réessayez pour l’y ajouter."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस डिवाइस को इस साइट का आपका लॉगिन अभी मिला है, इसलिए पासकी सेव नहीं हुई। उसे उसी लॉगिन में जोड़ने के लिए फिर से कोशिश करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perangkat ini baru saja menerima info masuk Anda untuk situs ini, jadi kunci sandi tidak disimpan. Coba lagi untuk menambahkannya di sana."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo dispositivo ha appena ricevuto il tuo login per questo sito, quindi la passkey non è stata salvata. Riprova per aggiungerla lì."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサイトのログインがこのデバイスに届いたばかりのため、パスキーは保存されませんでした。もう一度お試しいただくと、そのログインに追加できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사이트의 로그인 정보가 방금 이 기기에 도착해서 패스키를 저장하지 못했어요. 다시 시도하면 그 로그인 정보에 추가할 수 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit apparaat heeft net je login voor deze site ontvangen, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw om hem daar toe te voegen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To urządzenie właśnie otrzymało Twoje dane logowania do tej witryny, więc klucz dostępu nie został zapisany. Spróbuj ponownie, aby go do nich dodać."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo acabou de receber seu login deste site, então a chave de acesso não foi salva. Tente de novo para adicioná-la a ele."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo acabou de receber a sua credencial deste site, por isso a chave de acesso não foi guardada. Tente novamente para a adicionar aí."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это устройство только что получило ваш логин для этого сайта, поэтому ключ доступа не сохранен. Повторите попытку, чтобы добавить его туда."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här enheten har precis fått din inloggning för den här webbplatsen, så lösennyckeln sparades inte. Försök igen för att lägga till den där."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อุปกรณ์นี้เพิ่งได้รับข้อมูลเข้าสู่ระบบของคุณสำหรับเว็บไซต์นี้ จึงไม่ได้บันทึกพาสคีย์ ลองอีกครั้งเพื่อเพิ่มพาสคีย์ไว้ที่นั่น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu site için giriş bilginiz bu cihaza az önce ulaştı, bu yüzden geçiş anahtarı kaydedilmedi. Oraya eklemek için tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей пристрій щойно отримав ваш логін для цього сайту, тож ключ доступу не збережено. Спробуйте ще раз, щоб додати його туди."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thiết bị này vừa nhận được thông tin đăng nhập của bạn cho trang web này, nên khóa truy cập chưa được lưu. Hãy thử lại để thêm khóa truy cập vào đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备刚刚收到你在该网站的登录信息，因此通行密钥未保存。请重试以将其添加到那里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置剛收到你在這個網站的登入資料，所以密碼金鑰沒有儲存。請再試一次，將它加到那裡。"
           }
         }
       }
@@ -173858,6 +174382,137 @@
         }
       }
     },
+    "Where to save it": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكان الحفظ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherort"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dónde guardarla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où l’enregistrer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कहां सेव करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempat menyimpannya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dove salvarla"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存先"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장할 위치"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opslaan in"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdzie go zapisać"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde salvar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde guardar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Куда сохранить"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara i"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกไว้ที่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilecek yer"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Куди зберегти"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nơi lưu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存位置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存位置"
+          }
+        }
+      }
+    },
     "Which one do you want to keep?": {
       "extractionState": "manual",
       "localizations": {
@@ -175950,6 +176605,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "你現在只能讀取 {name}，所以這台裝置上的以下變更無法送出："
+          }
+        }
+      }
+    },
+    "You can only view that vault now, so the passkey wasn't saved. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد بإمكانك سوى عرض تلك الخزنة، فلم يُحفظ مفتاح المرور. حاول مرة أخرى."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst diesen Tresor jetzt nur noch ansehen, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora solo puedes ver esa bóveda, así que no se guardó la llave de acceso. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez désormais seulement consulter ce coffre : la clé d’accès n’a pas été enregistrée. Réessayez."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अब आप वह वॉल्ट सिर्फ़ देख सकते हैं, इसलिए पासकी सेव नहीं हुई। फिर से कोशिश करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sekarang Anda hanya dapat melihat brankas itu, jadi kunci sandi tidak disimpan. Coba lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora puoi solo visualizzare quella cassaforte, quindi la passkey non è stata salvata. Riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その保管庫は閲覧のみ可能になったため、パスキーは保存されませんでした。もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 그 보관함은 보기만 할 수 있어서 패스키를 저장하지 못했어요. 다시 시도하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt die kluis nu alleen nog bekijken, dus de toegangssleutel is niet opgeslagen. Probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Możesz teraz tylko przeglądać ten sejf, więc klucz dostępu nie został zapisany. Spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora você só pode ver esse cofre, então a chave de acesso não foi salva. Tente de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora só pode ver esse cofre, por isso a chave de acesso não foi guardada. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сейф теперь доступен вам только для просмотра, поэтому ключ доступа не сохранен. Повторите попытку."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan nu bara visa det valvet, så lösennyckeln sparades inte. Försök igen."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตอนนี้คุณดูตู้นิรภัยนั้นได้อย่างเดียว จึงไม่ได้บันทึกพาสคีย์ ลองอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artık o kasayı yalnızca görüntüleyebilirsiniz, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тепер цей сейф можна лише переглядати, тож ключ доступу не збережено. Спробуйте ще раз."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giờ bạn chỉ có thể xem kho đó, nên khóa truy cập chưa được lưu. Hãy thử lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你现在只能查看该保险库，因此通行密钥未保存。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你現在只能檢視那個保險庫，所以密碼金鑰沒有儲存。請再試一次。"
           }
         }
       }

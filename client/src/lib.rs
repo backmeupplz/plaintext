@@ -428,6 +428,109 @@ pub struct VaultMember {
     pub is_me: bool,
 }
 
+/// A site's request for a new passkey, as far as where to keep it goes.
+pub struct NewPasskey<'a> {
+    pub rp_id: &'a str,
+    /// The site's own name for itself, the new login's title when there is one.
+    pub rp_name: &'a str,
+    pub user_handle: &'a [u8],
+    pub user_name: &'a str,
+}
+
+impl NewPasskey<'_> {
+    /// What a new login for it is called.
+    pub fn title(&self) -> &str {
+        if self.rp_name.is_empty() { self.rp_id } else { self.rp_name }
+    }
+}
+
+/// One place a new passkey can go, as the prompts list them (DESIGN "Where it's saved"). `passkey_target_async` takes
+/// the one picked.
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
+pub struct PasskeyPlace {
+    /// Whose vault it is, in an app's own words for its accounts (the caller fills it in).
+    pub account: String,
+    pub vault: String,
+    pub vault_name: String,
+    /// The login's id, or "" for a new login.
+    pub item: String,
+    pub title: String,
+    pub username: String,
+    /// The vault's other members, agents included: whoever gets the passkey too.
+    pub others: Vec<String>,
+    /// `passkey_fit`; a new login's says nothing.
+    pub fit: u8,
+    /// Picked until the person picks another.
+    pub picked: bool,
+    /// Not what was searched for: here only for `order_passkey_places`, which would else pick a new login over it.
+    pub aside: bool,
+}
+
+/// How well an item suits a new passkey, 0 best: it holds one for this user already (the new one goes next to it, since
+/// the site may never take the new one), it's their login there with the very username, their login with the username
+/// written another way (`findings::same_user`), another item for the site, any other login. None: it can't take one.
+pub fn passkey_fit(it: &Item, new: &NewPasskey) -> Option<u8> {
+    let page = format!("https://{}", new.rp_id);
+    // By host alone: a passkey is good on any port, and on every host under its `rp_id`, so one for google.com belongs
+    // in a login that fills only on accounts.google.com too.
+    let here = || plaintext_core::findings::web_hosts(it).iter().map(|h| format!("https://{h}")).any(|h| plaintext_core::site::matches(&h, &page, it.exact_host) || plaintext_core::site::matches(&page, &h, true));
+    match () {
+        _ if it.archived => None,
+        _ if it.passkeys.iter().any(|q| q.rp_id == new.rp_id && q.user_handle.0 == new.user_handle) => Some(0),
+        // Somebody's login, not a card or a note kept for the site: with no username, that would match one too.
+        _ if here() => Some(if it.kind != "login" { 3 } else if it.username == new.user_name { 1 } else if plaintext_core::findings::same_user(new.rp_id, &it.username, new.user_name) { 2 } else { 3 }),
+        _ => (it.kind == "login").then_some(4),
+    }
+}
+
+/// The places in one vault the account may write to: its items for the site, or with a `query` every one that matches,
+/// and in the account's default vault a new login. `others`: its other members.
+pub fn passkey_places<'a>(vault: &Hex, name: &str, others: Vec<String>, default: bool, items: impl Iterator<Item = (&'a Hex, &'a Item)>, new: &NewPasskey, query: &str) -> Vec<PasskeyPlace> {
+    let say = |s: &str| safe_text(s, 100, false);
+    let place = |item: String, title: &str, username: &str, fit: u8| PasskeyPlace { account: String::new(), vault: vault.to_string(), vault_name: say(name), item, title: say(title), username: say(username), others: others.clone(), fit, picked: false, aside: false };
+    let query = query.trim();
+    let mut out: Vec<_> = items
+        .filter_map(|(id, it)| {
+            let found = query.is_empty() || it.matches(query);
+            // Only one that could be picked matters unlisted, told by its user first: reading websites is slow (40 ms for
+            // 5,000 logins, at each key typed).
+            let theirs = || !it.passkeys.is_empty() || it.username == new.user_name || plaintext_core::findings::same_user(new.rp_id, &it.username, new.user_name);
+            if !found && !(others.is_empty() && theirs()) {
+                return None;
+            }
+            let fit = passkey_fit(it, new)?;
+            let listed = if found { fit < 4 || !query.is_empty() } else { fit <= 2 };
+            listed.then(|| PasskeyPlace { aside: !found, ..place(id.to_string(), &it.title, &it.username, fit) })
+        })
+        .collect();
+    if default {
+        out.push(place(String::new(), new.title(), new.user_name, 4));
+    }
+    out
+}
+
+/// How many logins `order_passkey_places` keeps: past that, a search finds the one.
+const PLACES: usize = 50;
+
+/// Every account's places in the order to list them, with one picked: the best fit for this user (`passkey_fit` up to 2)
+/// in a vault nobody else is in, else a new login in the first account. A member of a shared vault could plant a login
+/// there for the passkey, with its private key, to land in, so only the person picks one of those. The picked one is
+/// first, then the best fits, then the other new logins. With a search that doesn't find the picked one, none is.
+pub fn order_passkey_places(mut places: Vec<PasskeyPlace>) -> Vec<PasskeyPlace> {
+    let best = places.iter().enumerate().filter(|(_, p)| !p.item.is_empty() && p.fit <= 2 && p.others.is_empty()).min_by_key(|(_, p)| p.fit).map(|(i, _)| i);
+    if let Some(i) = best.or_else(|| places.iter().position(|p| p.item.is_empty())) {
+        places[i].picked = true;
+    }
+    places.retain(|p| !p.aside);
+    places.sort_by_key(|p| (!p.picked, p.item.is_empty(), p.fit, !p.others.is_empty(), p.title.to_lowercase()));
+    let mut kept = 0;
+    places.retain(|p| {
+        kept += usize::from(!p.item.is_empty());
+        p.item.is_empty() || kept <= PLACES
+    });
+    places
+}
+
 /// Someone on the server, as `Session::people_async` lists them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Person {
@@ -870,6 +973,8 @@ pub struct Session<T: AsyncTransport> {
     /// (`change_kept_async`), or it would wait in memory and go out with a later push after the person was told it
     /// wasn't saved (or twice, once they try again).
     pub keeps_nothing: bool,
+    /// For the one change after `passkey_target_async`: the vault it's for and the members its prompt named.
+    named: Option<(Hex, Vec<String>)>,
 }
 
 /// Something the last sync couldn't do, in words (which may end with a CLI hint).
@@ -1006,6 +1111,7 @@ impl<T: AsyncTransport> Session<T> {
             files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: keyring_dirty,
             fetched: Some(Box::new(acct.clone())),
             keeps_nothing: false,
+            named: None,
         }
     }
 
@@ -1014,7 +1120,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let (keyring, keyring_dirty) = server_keyring(&t, &token, &account, &acct).await?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty, pinned: BTreeSet::new(), admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: keyring_dirty, fetched: Some(Box::new(acct)), keeps_nothing: false })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty, pinned: BTreeSet::new(), admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: keyring_dirty, fetched: Some(Box::new(acct)), keeps_nothing: false, named: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -1023,7 +1129,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -1605,7 +1711,26 @@ impl<T: AsyncTransport> Session<T> {
         if let Err(e) = self.may_write(id) {
             return if self.vaults[id].roster.is_none() { pulled.and(Err(e)) } else { Err(e) };
         }
+        self.only_named(id)?;
         Ok(pulled)
+    }
+
+    /// Refused when vault `id` has a member the prompt for a new passkey didn't name (`named`), so its key never goes to
+    /// somebody the person wasn't told about, even one added while it's being saved.
+    fn only_named(&self, id: &Hex) -> Result<()> {
+        match &self.named {
+            Some((vault, names)) if vault == id && self.others_in(id).is_none_or(|o| o.iter().any(|m| !names.contains(m))) => {
+                Err(Error::Refused("Someone else can open that vault now, so the passkey wasn't saved. Try again.".into()))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The other members of vault `id`, safe to show; none for one never pulled.
+    fn others_in(&self, id: &Hex) -> Option<Vec<String>> {
+        let me = self.username();
+        let roster = self.vaults.get(id)?.roster.as_ref()?;
+        Some(roster.members.iter().filter(|m| m.username != me).map(|m| safe_text(&m.username, 100, false)).collect())
     }
 
     fn may_write(&self, id: &Hex) -> Result<()> {
@@ -1653,6 +1778,12 @@ impl<T: AsyncTransport> Session<T> {
     /// `change_async`, also returning the pull it merged (none if it failed), then
     /// with `log` what the push did (`Step`).
     async fn change_kept_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault), log: bool) -> (Result<()>, Vec<Step>) {
+        let r = self.change_logged_async(id, f, log).await;
+        self.named = None;
+        r
+    }
+
+    async fn change_logged_async(&mut self, id: &Hex, f: impl FnOnce(&mut Vault), log: bool) -> (Result<()>, Vec<Step>) {
         let before = match self.change_here(id, f) {
             Ok(b) => b,
             Err(e) => return (Err(e), vec![]),
@@ -1857,6 +1988,7 @@ impl<T: AsyncTransport> Session<T> {
                     if let Some(l) = log.as_mut() {
                         l.push(Step::Pulled(resp));
                     }
+                    self.only_named(id)?;
                 }
                 Err(Error::Server(409, _)) => return Err(Error::Server(409, "the vault kept changing; try again".into())),
                 // Over the quota a push must remove items: send the deletes on their
@@ -2182,52 +2314,61 @@ impl<T: AsyncTransport> Session<T> {
         self.vaults.values().find(|v| v.creator == me && v.meta.name.eq_ignore_ascii_case(name) && self.private_vault(&v.id) && !self.is_my_account_vault(v)).map(|v| v.id)
     }
 
-    /// Where a new passkey for the site `rp_id` goes, among vaults `usable` says: into the item that already holds one
-    /// for this user (`true`; next to it, since the site may never take the new one), else into the site's login with
-    /// this username (`findings::same_user`), one with the very username first. None: a new login. Only in vaults nobody
-    /// else is in: a member of a shared one could plant a login there for the passkey (with its private key) to land in.
-    fn passkey_home_in(&self, rp_id: &str, user_handle: &[u8], user_name: &str, usable: impl Fn(&Hex) -> bool) -> Option<(bool, Hex, Hex)> {
-        let page = format!("https://{rp_id}");
-        // A passkey is good on every host under its `rp_id`, so one for google.com belongs in a login that fills only
-        // on accounts.google.com too.
-        let here = |it: &Item| it.matches_page(&page) || it.urls.iter().any(|u| plaintext_core::site::matches(&page, u, true));
-        let theirs = |it: &Item| here(it) && plaintext_core::findings::same_user(rp_id, &it.username, user_name);
-        let candidates: Vec<(Hex, Hex, &Item)> = self
-            .vaults
+    /// Where a new passkey can go in this account's vaults, by this device's copies (`passkey_places`), unordered:
+    /// `order_passkey_places` puts the accounts' together.
+    pub fn passkey_places(&self, new: &NewPasskey, query: &str) -> Vec<PasskeyPlace> {
+        let default = self.default_vault().ok();
+        self.vaults
             .iter()
-            .filter(|(vid, _)| usable(vid) && self.may_write(vid).is_ok() && self.private_vault(vid))
-            .flat_map(|(vid, v)| v.items().map(move |(iid, it)| (*vid, *iid, it)))
-            .filter(|(_, _, it)| !it.archived)
-            .collect();
-        let held = candidates.iter().find(|(_, _, it)| it.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
-        held.map(|(v, i, _)| (true, *v, *i)).or_else(|| candidates.iter().filter(|(_, _, it)| theirs(it)).min_by_key(|(_, _, it)| it.username != user_name).map(|(v, i, _)| (false, *v, *i)))
+            .filter(|(id, _)| self.may_write(id).is_ok())
+            .flat_map(|(id, v)| {
+                let others = self.others_in(id).unwrap_or_default();
+                passkey_places(id, &v.meta.name, others, default == Some(*id), v.items(), new, query)
+            })
+            .collect()
     }
 
-    /// Whether this account has an item for a new passkey of `rp_id` by this device's copies: one that holds a passkey
-    /// for this user already (`true`), or their login. For picking the account; `passkey_home_async` then picks the item.
-    pub fn passkey_home_here(&self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Option<bool> {
-        self.passkey_home_in(rp_id, user_handle, user_name, |_| true).map(|(held, _, _)| held)
-    }
-
-    /// The item a new passkey of `rp_id` goes into (`passkey_home_in`), from the server's latest copies, pulled now: this
+    /// The login the person picked for a new passkey (none: a new one), with its vault's latest copy pulled now: this
     /// device's may be behind (its last sync failed), and the stale copy plus the passkey would win the merge over a
-    /// newer edit.
-    pub async fn passkey_home_async(&mut self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Result<Option<(Hex, Hex, Item)>> {
-        let ids: Vec<Hex> = self.vaults.keys().filter(|v| self.may_write(v).is_ok()).copied().collect();
-        let mut pulled = BTreeSet::new();
-        for id in ids {
-            match self.pull_async(&id).await {
-                // A vault that doesn't check out (left, revoked, tampered) doesn't stop the save, as in sync, and isn't
-                // saved into: its copy is stale. Network and session errors still stop it.
-                Err(Error::Core(_) | Error::Server(403 | 404, _) | Error::NotFound(_) | Error::Refused(_)) => {}
-                r => {
-                    r?;
-                    pulled.insert(id);
-                }
-            }
+    /// newer edit. Refused where the prompt no longer holds, rather than saved anywhere they didn't pick: the login is
+    /// gone, archived or not theirs to change any more, or somebody who wasn't named (`others`) can open the vault now,
+    /// which the change that saves it checks again after its own pulls (`only_named`). A new login that was `picked` for
+    /// them is refused too once this account turns out to have theirs, from another device: this one was only behind.
+    pub async fn passkey_target_async(&mut self, new: &NewPasskey<'_>, vault: &Hex, item: Option<&Hex>, others: &[String], picked: bool) -> Result<Option<Item>> {
+        self.named = None;
+        let gone = || Error::Refused("That login was deleted, moved or changed, so the passkey wasn't saved. Try again.".into());
+        match self.pull_async(vault).await {
+            Err(Error::Server(403 | 404, _) | Error::NotFound(_)) => return Err(gone()),
+            r => r?,
         }
-        let home = self.passkey_home_in(rp_id, user_handle, user_name, |v| pulled.contains(v));
-        Ok(home.and_then(|(_, v, i)| Some((v, i, self.vaults.get(&v)?.get(&i)?.clone()))))
+        if self.may_write(vault).is_err() {
+            return Err(Error::Refused("You can only view that vault now, so the passkey wasn't saved. Try again.".into()));
+        }
+        let found = match item {
+            Some(id) => Some(self.vaults.get(vault).and_then(|v| v.get(id)).filter(|it| passkey_fit(it, new).is_some()).cloned().ok_or_else(gone)?),
+            None if self.default_vault()? != *vault => return Err(gone()),
+            None if picked => {
+                let ids: Vec<Hex> = self.vaults.keys().filter(|v| *v != vault && self.may_write(v).is_ok()).copied().collect();
+                for id in ids {
+                    match self.pull_async(&id).await {
+                        // A vault that doesn't check out (left, revoked, tampered) doesn't stop the save, as in sync.
+                        Err(Error::Core(_) | Error::Server(403 | 404, _) | Error::NotFound(_) | Error::Refused(_)) => {}
+                        r => r?,
+                    }
+                }
+                if order_passkey_places(self.passkey_places(new, "")).first().is_some_and(|p| p.picked && !p.item.is_empty()) {
+                    return Err(Error::Refused("This device just got your login for this site, so the passkey wasn't saved. Try again to add it there.".into()));
+                }
+                None
+            }
+            None => None,
+        };
+        self.named = Some((*vault, others.to_vec()));
+        if let Err(e) = self.only_named(vault) {
+            self.named = None; // no save follows: not the next edit's business
+            return Err(e);
+        }
+        Ok(found)
     }
 
     /// Whether this account is the only member of vault `id`, so nobody else reads what goes in.
@@ -4652,7 +4793,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -5119,9 +5260,9 @@ impl<T: Transport> Session<T> {
         block_on(self.put_item_async(vault, id, item))
     }
 
-    /// See `passkey_home_async`.
-    pub fn passkey_home(&mut self, rp_id: &str, user_handle: &[u8], user_name: &str) -> Result<Option<(Hex, Hex, Item)>> {
-        block_on(self.passkey_home_async(rp_id, user_handle, user_name))
+    /// See `passkey_target_async`.
+    pub fn passkey_target(&mut self, new: &NewPasskey, vault: &Hex, item: Option<&Hex>, others: &[String], picked: bool) -> Result<Option<Item>> {
+        block_on(self.passkey_target_async(new, vault, item, others, picked))
     }
 
     /// `put_item`, also returning what it did to the vault: the pull it merged

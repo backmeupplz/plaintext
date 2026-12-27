@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Alla valv</string>
     <string name="t_87dfa7a708a1">Alla i det här valvet kan använda den.</string>
     <string name="t_4ab362c19c4f">Alla i {vault} förlorar den. Objekt som skapats från den förblir som de är.</string>
+    <string name="t_1e185af7ec88">Alla i {vault} kommer också att kunna använda den här lösennyckeln: {names}.</string>
     <string name="t_57010e2e5885">Alla på den här servern</string>
     <string name="t_59dba69289bd">Allt, som någon som kan visa</string>
     <string name="t_6d1704748e0c">Expanderat</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Ändrar eller raderar aldrig ett objekt</string>
     <string name="t_d200d92a331a">Ny agent</string>
     <string name="t_4a91d6da8265">Nytt objekt</string>
+    <string name="t_79c15ebad75d">Ny inloggning</string>
     <string name="t_00df5eeb7566">Fyll bara i nya inloggningar på deras underdomän</string>
     <string name="t_d43bded873fb">Ny ägare</string>
     <string name="t_d850ee188c7c">Nytt lösenord</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Samma som enheten</string>
     <string name="t_efc007a393f6">Spara</string>
+    <string name="t_1c7481031f64">Spara en lösennyckel för {site}?</string>
+    <string name="t_55c25c59070c">Spara en lösennyckel för {user} på {site}?</string>
     <string name="t_cb2425a779bc">Spara som PDF</string>
     <string name="t_e438319cba9a">Spara som mall</string>
     <string name="t_97ff73fee01c">Spara fil…</string>
+    <string name="t_88033daedfdf">Spara lösennyckel</string>
     <string name="t_dce547332da6">Spara privat nyckel…</string>
     <string name="t_1930c007dc79">Spara nödkitet som PDF</string>
     <string name="t_15ccf9594eb3">Spara den privata nyckeln som en fil?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Sök</string>
     <string name="t_6f85075619d1">Sök i Plaintext</string>
     <string name="t_dc88ce5cbfdd">Sök bland alla inloggningar</string>
+    <string name="t_c90bed7a90eb">Sök inloggningar</string>
     <string name="t_692aab502737">Platser</string>
     <string name="t_2969a1865c85">Hemlig nyckel (Secret Key)</string>
     <string name="t_682637254328">Hemlig nyckel {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Delningslänkar</string>
     <string name="t_cb9031d10b19">Dela valv</string>
     <string name="t_c5d39978d81e">Dela {title}</string>
+    <string name="t_3a8ea503e4bf">Delat med {names}</string>
     <string name="t_a7bb9e6a7ff2">Delat med {name}</string>
     <string name="t_24897bc1ceb8">Dela…</string>
     <string name="t_d97d1ee339e4">Visa</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Programvarulicens</string>
     <string name="t_bd0410c8d9c9">Programvarulicenser</string>
     <string name="t_0ff9e8b1dd12">En del kanske inte har nått servern. Kontrollera dina objekt innan du importerar filen igen, och behåll filen tills dess.</string>
+    <string name="t_18921538a4c5">Nu kan någon mer öppna det valvet, så lösennyckeln sparades inte. Försök igen.</string>
     <string name="t_4244e822a06c">Något gick fel. Försök igen.</string>
     <string name="t_57821e0d59aa">Sortera efter senast ändrade</string>
     <string name="t_22a35fbebff4">Källkod</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Det där är inte en länk till ett objekt i Plaintext.</string>
     <string name="t_6ffce346294d">Länkens objekt finns inte i dina valv här. Det kan ha raderats eller flyttats, eller så är valvet inte delat med dig.</string>
     <string name="t_7fd1da3f8d4b">Inloggningen har inget användarnamn eller lösenord.</string>
+    <string name="t_0765de72de26">Den inloggningen har raderats, flyttats eller ändrats, så lösennyckeln sparades inte. Försök igen.</string>
     <string name="t_ea504387e019">Inställningen för engångskoden är ogiltig.</string>
     <string name="t_08d0a4766346">Konfigurationen för engångskoden är ogiltig.</string>
     <string name="t_476c1bd13d09">Då öppnas en sida på din server i webbläsaren som ber om din säkerhetsnyckel. Kom sedan tillbaka hit och fortsätt. Godkänn bara en inloggning som du själv nyss startade. Eftersom någon annan kan ha skickat den sidan till dig ber telefonen om säkerhetsnyckeln igen vid nästa inloggning.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Den här enheten</string>
     <string name="t_c5afc2e76ee0">Den här enheten glömmer kontot och dess kopior. Du behöver ditt nödkit för att logga in igen.</string>
     <string name="t_979e4a69b32d">Den här enheten har den enda kopian av ändringarna, så de kan inte återställas när de har slängts.</string>
+    <string name="t_1ce356ce882c">Den här enheten har precis fått din inloggning för den här webbplatsen, så lösennyckeln sparades inte. Försök igen för att lägga till den där.</string>
     <string name="t_87e710e89752">Den här enheten vet bara var du är inom {distance}, så några av dem kan vara längre bort.</string>
     <string name="t_44423857843f">Den här enheten har förlorat sin kopia av den hemliga nyckeln. Logga in igen med ditt nödkit.</string>
     <string name="t_c315216a451b">Den här enheten loggades ut. Ange ditt lösenord för att logga in igen.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">När den här enheten låses</string>
     <string name="t_45dda0cb4d44">Var finns dina valv?</string>
     <string name="t_991367efc145">Var det hamnar</string>
+    <string name="t_bf9c35e88b49">Spara i</string>
     <string name="t_478155808b4c">Vilket vill du behålla?</string>
     <string name="t_47b45c329e6b">Vem som läste det, sparade eller raderade objekt och ändrade vem som har åtkomst</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Du kan importera filen igen.</string>
     <string name="t_06c1371aa49c">Du kan nu bara läsa {name}, så de här ändringarna på enheten kan inte skickas.</string>
     <string name="t_6c6cd4313bc8">Du kan nu bara läsa {name}, så de här ändringarna på enheten kan inte skickas:</string>
+    <string name="t_2320bb9287a3">Du kan nu bara visa det valvet, så lösennyckeln sparades inte. Försök igen.</string>
     <string name="t_429958b9e617">Du kan bara visa det här valvet.</string>
     <string name="t_ea9d37a148b3">Du kan bara visa {name}, så Till är inställt på ditt standardvalv.</string>
     <string name="t_ff42d8627b0a">Du kan bara visa {name}, så Till är inställt på {vault}.</string>

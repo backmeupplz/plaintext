@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using uniffi.plaintext_ffi;
 using static Plaintext.Ui;
@@ -33,6 +34,8 @@ static class Passkeys
     static MainWindow window = null!;
     static Model model = null!;
     static bool hidden;
+    /// <summary><see cref="hidden"/> from before a new passkey's prompt brought the window up.</summary>
+    static bool unseen;
     static readonly Authenticator authenticator = new();
     static readonly object syncGate = new();
     static WebAuthn.StatusCallback? statusCallback; // kept alive: Windows calls it for the process's lifetime
@@ -81,7 +84,7 @@ static class Passkeys
     }
 
     /// <summary>A browser or the CLI uses the copy Windows started for a passkey: it stays, as one the person started would.</summary>
-    public static void Stay() => hidden = false;
+    public static void Stay() => (hidden, unseen) = (false, false);
 
     static void ReadState()
     {
@@ -281,7 +284,14 @@ static class Passkeys
         var mine = await model.Call(c => c.PasskeysFor(r.RpId));
         if (mine.Any(p => r.Exclude.Any(x => x.AsSpan().SequenceEqual(p.CredentialId))))
             throw new COMException("This account already has a passkey here.", HResult.NTE_EXISTS);
-        var made = await model.Call(c => c.PasskeyRegister(null, r.RpId, r.RpName, r.UserName, r.UserId, []));
+        var made = await window.Pipe.Clients.InTurn(async () =>
+        {
+            ct.ThrowIfCancellationRequested(); // given up on while it waited its turn
+            var place = await Place(r, ct);
+            // The window goes back only once it's saved: that can lock Plaintext (Auto-lock: Immediately), and the save with it.
+            try { return await model.Call(c => c.PasskeyRegister(place, r.RpId, r.RpName, r.UserName, r.UserId, [])); }
+            finally { Back(); }
+        });
         model.Reload();
         return Ctap.MakeCredentialReply(made.AttestationObject, PassesPrf);
     }
@@ -390,6 +400,93 @@ static class Passkeys
             if (await d.ShowAsync() != ContentDialogResult.Primary || list.SelectedIndex < 0 || ct.IsCancellationRequested) throw new OperationCanceledException();
         }
         return found[list.SelectedIndex];
+    }
+
+    /// <summary>
+    /// Where a new passkey goes (DESIGN "Where it's saved"), asked in the window: the site's logins and New login, one of
+    /// them picked, or any login by a search. The window goes back where it was after a no, else with <see cref="Back"/>.
+    /// </summary>
+    static async Task<PasskeyPlace> Place(Ctap.MakeCredential r, CancellationToken ct)
+    {
+        unseen = hidden;
+        window.Pipe.ShowUnlock();
+        raised = true;
+        var picked = false;
+        try
+        {
+            for (var i = 0; i < 100 && window.Content.XamlRoot == null; i++) await Task.Delay(50, ct); // a window just shown
+            // Only one dialog can be open: one the person left there is in front of them now, to close first.
+            while (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Any(p => p.Child is ContentDialog)) await Task.Delay(200, ct);
+            if (model.Locked) throw new OperationCanceledException();
+            var d = new ContentDialog();
+            var search = new TextBox { PlaceholderText = L("Search logins"), CornerRadius = new CornerRadius(8) };
+            AutomationProperties.SetName(search, L("Search logins"));
+            // Enter is for the list, not a yes.
+            search.KeyDown += (_, e) => e.Handled = e.Key == Windows.System.VirtualKey.Enter;
+            var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 300, MinWidth = 320 };
+            AutomationProperties.SetName(list, L("Where to save it"));
+            var shared = T("", 13, P.Warn);
+            AutomationProperties.SetLiveSetting(shared, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+            PasskeyPlace? pick = null;
+            var filling = false;
+            static bool Same(PasskeyPlace a, PasskeyPlace b) => a.Account == b.Account && a.Vault == b.Vault && a.Item == b.Item;
+            void Tell()
+            {
+                shared.Text = pick is { Others.Length: > 0 } p ? Lf("Everyone in {vault} will be able to use this passkey too: {names}.", ("vault", Text.VaultName(p.VaultName)), ("names", string.Join(", ", p.Others))) : "";
+                shared.Visibility = shared.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                d.IsPrimaryButtonEnabled = pick != null;
+            }
+            ListViewItem Line(PasskeyPlace p)
+            {
+                var title = p.Item.Length == 0 ? L("New login") : Text.Untitled(p.Title);
+                var account = model.Accounts.Length > 1 ? model.Accounts.FirstOrDefault(a => a.Id == p.Account) : null;
+                var under = string.Join(" · ", new[] { p.Username, Text.VaultName(p.VaultName), account == null ? "" : Text.AccountLabel(account.Server, account.Username) }.Where(s => s.Length > 0));
+                var with = p.Others.Length > 0 ? Lf("Shared with {names}", ("names", string.Join(", ", p.Others))) : null;
+                var row = new ListViewItem { Tag = p, Padding = new Thickness(12, 8, 12, 8), Content = Col(0, T(title, 15), Muted(under, 12), with == null ? null : T(with, 12, P.Warn)) };
+                AutomationProperties.SetName(row, string.Join(", ", new[] { title, under, with }.Where(s => s != null)));
+                return row;
+            }
+            void Fill()
+            {
+                var places = model.Core.PasskeyPlaces(r.RpId, r.RpName, r.UserName, r.UserId, search.Text).ToList();
+                pick ??= places.Find(p => p.Picked);
+                // Picked, then searched past: it stays in sight, since Save passkey goes there.
+                if (pick != null) { if (places.Find(p => Same(p, pick)) is { } listed) pick = listed; else places.Insert(0, pick); }
+                filling = true;
+                list.Items.Clear();
+                foreach (var p in places) list.Items.Add(Line(p));
+                list.SelectedIndex = pick == null ? -1 : places.FindIndex(p => Same(p, pick));
+                filling = false;
+                Tell();
+            }
+            list.SelectionChanged += (_, _) =>
+            {
+                if (filling) return;
+                pick = (list.SelectedItem as ListViewItem)?.Tag as PasskeyPlace; // none after a Ctrl+click on the picked one: no Save
+                Tell();
+            };
+            Fill();
+            search.TextChanged += (_, _) => Fill();
+            d.XamlRoot = window.Content.XamlRoot;
+            d.Title = r.UserName.Length > 0 ? Lf("Save a passkey for {user} on {site}?", ("user", r.UserName), ("site", r.RpId)) : Lf("Save a passkey for {site}?", ("site", r.RpId));
+            d.Content = Col(12, Label(L("Where to save it")), search, list, shared);
+            (d.PrimaryButtonText, d.CloseButtonText, d.DefaultButton) = (L("Save passkey"), L("Cancel"), ContentDialogButton.Primary);
+            d.Localized();
+            using (ct.Register(() => window.DispatcherQueue.TryEnqueue(d.Hide)))
+            {
+                if (await d.ShowAsync() != ContentDialogResult.Primary || pick == null || ct.IsCancellationRequested) throw new OperationCanceledException();
+            }
+            picked = true;
+            return pick;
+        }
+        finally { if (!picked) Back(); }
+    }
+
+    /// <summary>The window goes back where it was before <see cref="Place"/>.</summary>
+    static void Back()
+    {
+        window.Pipe.Done();
+        hidden = unseen;
     }
 
     /// <summary>Started by Windows and never shown: quit a minute after the last operation, so it doesn't linger unseen.</summary>

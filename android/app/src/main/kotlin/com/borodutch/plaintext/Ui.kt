@@ -132,7 +132,7 @@ fun StepPage(
                 Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = P.fg)
+                if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = P.fg)
                 if (subtitle != null) Text(subtitle, color = P.muted, style = MaterialTheme.typography.bodyLarge)
                 content()
             }

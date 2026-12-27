@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Todas las bóvedas</string>
     <string name="t_87dfa7a708a1">Todas las personas de esta bóveda pueden usarla.</string>
     <string name="t_4ab362c19c4f">Todas las personas de {vault} la pierden. Los elementos creados con ella se quedan como están.</string>
+    <string name="t_1e185af7ec88">Cualquiera que tenga acceso a {vault} también podrá usar esta llave de acceso: {names}.</string>
     <string name="t_57010e2e5885">Todas las personas de este servidor</string>
     <string name="t_59dba69289bd">Todo, como alguien que puede ver</string>
     <string name="t_6d1704748e0c">Desplegado</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Nunca cambia ni elimina un elemento</string>
     <string name="t_d200d92a331a">Nuevo agente</string>
     <string name="t_4a91d6da8265">Nuevo elemento</string>
+    <string name="t_79c15ebad75d">Nueva credencial</string>
     <string name="t_00df5eeb7566">Rellenar las credenciales nuevas solo en su subdominio</string>
     <string name="t_d43bded873fb">Nuevo propietario</string>
     <string name="t_d850ee188c7c">Contraseña nueva</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">El mismo que el dispositivo</string>
     <string name="t_efc007a393f6">Guardar</string>
+    <string name="t_1c7481031f64">¿Guardar una llave de acceso para {site}?</string>
+    <string name="t_55c25c59070c">¿Guardar una llave de acceso para {user} en {site}?</string>
     <string name="t_cb2425a779bc">Guardar como PDF</string>
     <string name="t_e438319cba9a">Guardar como plantilla</string>
     <string name="t_97ff73fee01c">Guardar archivo…</string>
+    <string name="t_88033daedfdf">Guardar llave de acceso</string>
     <string name="t_dce547332da6">Guardar clave privada…</string>
     <string name="t_1930c007dc79">Guardar el kit de emergencia como PDF</string>
     <string name="t_15ccf9594eb3">¿Guardar la clave privada como archivo?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Buscar</string>
     <string name="t_6f85075619d1">Buscar en Plaintext</string>
     <string name="t_dc88ce5cbfdd">Buscar en todas las credenciales</string>
+    <string name="t_c90bed7a90eb">Buscar credenciales</string>
     <string name="t_692aab502737">Puestos</string>
     <string name="t_2969a1865c85">Clave secreta (Secret Key)</string>
     <string name="t_682637254328">Clave secreta {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Enlaces para compartir</string>
     <string name="t_cb9031d10b19">Compartir bóveda</string>
     <string name="t_c5d39978d81e">Compartir {title}</string>
+    <string name="t_3a8ea503e4bf">Compartida con {names}</string>
     <string name="t_a7bb9e6a7ff2">Se compartió con {name}</string>
     <string name="t_24897bc1ceb8">Compartir…</string>
     <string name="t_d97d1ee339e4">Mostrar</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Licencia de software</string>
     <string name="t_bd0410c8d9c9">Licencias de software</string>
     <string name="t_0ff9e8b1dd12">Puede que una parte no haya llegado al servidor. Revisa tus elementos antes de volver a importar ese archivo y consérvalo hasta entonces.</string>
+    <string name="t_18921538a4c5">Ahora alguien más puede abrir esa bóveda, así que no se guardó la llave de acceso. Vuelve a intentarlo.</string>
     <string name="t_4244e822a06c">Algo salió mal. Vuelve a intentarlo.</string>
     <string name="t_57821e0d59aa">Ordenar por cambios recientes</string>
     <string name="t_22a35fbebff4">Código fuente</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Eso no es un enlace a un elemento de Plaintext.</string>
     <string name="t_6ffce346294d">El elemento de ese enlace no está en tus bóvedas aquí. Puede que se haya eliminado o movido, o que su bóveda no esté compartida contigo.</string>
     <string name="t_7fd1da3f8d4b">Esa credencial no tiene nombre de usuario ni contraseña.</string>
+    <string name="t_0765de72de26">Esa credencial se eliminó, se movió o cambió, así que no se guardó la llave de acceso. Vuelve a intentarlo.</string>
     <string name="t_ea504387e019">Esa configuración del código de un solo uso no es válida.</string>
     <string name="t_08d0a4766346">La configuración de ese código de un solo uso no es válida.</string>
     <string name="t_476c1bd13d09">Eso abre en el navegador una página de tu servidor, que pide tu llave de seguridad. Luego vuelve aquí y continúa. Aprueba solo un inicio de sesión que acabes de empezar tú. Como otra persona podría enviarte esa página, este teléfono volverá a pedir la llave de seguridad en su próximo inicio de sesión.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Este dispositivo</string>
     <string name="t_c5afc2e76ee0">Este dispositivo olvida la cuenta y sus copias. Necesitarás tu kit de emergencia para volver a iniciar sesión.</string>
     <string name="t_979e4a69b32d">Este dispositivo tiene la única copia de estos cambios, así que no se pueden recuperar una vez descartados.</string>
+    <string name="t_1ce356ce882c">Este dispositivo acaba de recibir tu credencial de este sitio, así que no se guardó la llave de acceso. Vuelve a intentarlo para añadirla ahí.</string>
     <string name="t_87e710e89752">Este dispositivo solo sabe dónde estás con un margen de {distance}, así que algunos de estos pueden estar más lejos.</string>
     <string name="t_44423857843f">Este dispositivo perdió su copia de la clave secreta. Vuelve a iniciar sesión con tu kit de emergencia.</string>
     <string name="t_c315216a451b">Se cerró la sesión en este dispositivo. Escribe tu contraseña para volver a iniciar sesión.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Cuando se bloquee este dispositivo</string>
     <string name="t_45dda0cb4d44">¿Dónde están tus bóvedas?</string>
     <string name="t_991367efc145">Adónde va</string>
+    <string name="t_bf9c35e88b49">Dónde guardarla</string>
     <string name="t_478155808b4c">¿Cuál quieres conservar?</string>
     <string name="t_47b45c329e6b">Quién la leyó, guardó o eliminó elementos y cambió quién tiene acceso</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Puedes volver a importar este archivo.</string>
     <string name="t_06c1371aa49c">Ahora solo puedes leer {name}, así que estos cambios de este dispositivo no se pueden enviar.</string>
     <string name="t_6c6cd4313bc8">Ahora solo puedes leer {name}, así que estos cambios de este dispositivo no se pueden enviar:</string>
+    <string name="t_2320bb9287a3">Ahora solo puedes ver esa bóveda, así que no se guardó la llave de acceso. Vuelve a intentarlo.</string>
     <string name="t_429958b9e617">Solo puedes ver esta bóveda.</string>
     <string name="t_ea9d37a148b3">Solo puedes ver {name}, así que Destino empieza en tu bóveda predeterminada.</string>
     <string name="t_ff42d8627b0a">Solo puedes ver {name}, así que Destino empieza en {vault}.</string>

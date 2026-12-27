@@ -123,5 +123,11 @@ fn seed() {
     bob.sync().unwrap();
     let bv = bob.default_vault().unwrap();
     bob.put_item(&bv, plaintext_client::plaintext_core::new_item_id(), login("Bob's shop", "bob@example.com", "bob-demo", &site)).unwrap();
+    // A login in a vault alice shares with him, for passkeys.mjs.
+    if std::env::var_os("PLAINTEXT_SEED_SHARED").is_some() {
+        let family = s.create_vault("Family").unwrap();
+        s.put_item(&family, plaintext_client::plaintext_core::new_item_id(), login("Family forum", "family@example.com", "family-demo", "https://localhost")).unwrap();
+        s.share_vault(&family, "bob", plaintext_client::plaintext_core::api::Role::Writer, None).unwrap();
+    }
     println!("server {url}\nusername alice\npassword {pw}\nsecret key {}\nbob secret key {}", sk.encode(), bob_sk.encode());
 }

@@ -12,7 +12,7 @@ use plaintext_client::plaintext_core::crypto::{SecretKey, derive};
 use plaintext_client::plaintext_core::item::{Field, Item, Section};
 use plaintext_client::plaintext_core::template::Template;
 use plaintext_client::plaintext_core::{self as core, Account, Content, link, tools};
-use plaintext_client::{Error as ClientError, Http, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms, ssh};
+use plaintext_client::{Error as ClientError, Http, NewPasskey, Pending, Session, SignIn, Step, Transport, import, l10n, now, now_ms, ssh};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -1308,6 +1308,31 @@ pub struct PasskeyInfo {
     pub user_name: String,
     pub credential_id: Vec<u8>,
     pub user_handle: Vec<u8>,
+}
+
+/// One place a new passkey can go (`passkey_places`), which `passkey_register` takes as it was listed. Names are safe to
+/// show as they are.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct PasskeyPlace {
+    pub account: String,
+    pub vault: String,
+    pub vault_name: String,
+    /// The login's id, or "" for a new login.
+    pub item: String,
+    /// The login's, or what the new one will have.
+    pub title: String,
+    pub username: String,
+    /// The vault's other members, agents included: whoever will be able to use the passkey too, to name before saving.
+    pub others: Vec<String>,
+    /// Picked until the person picks another. Never a login in a vault anyone else is in. None is when a search doesn't
+    /// find the one that was.
+    pub picked: bool,
+}
+
+impl From<plaintext_client::PasskeyPlace> for PasskeyPlace {
+    fn from(p: plaintext_client::PasskeyPlace) -> Self {
+        PasskeyPlace { account: p.account, vault: p.vault, vault_name: p.vault_name, item: p.item, title: p.title, username: p.username, others: p.others, picked: p.picked }
+    }
 }
 
 /// A passkey sign-in, as the system hands it to the site.
@@ -4089,44 +4114,47 @@ impl PlaintextApp {
         })
     }
 
-    /// Make a passkey for `rp_id` and save it: into the item that already holds
-    /// one for this user (next to it, since the site may never take the new one),
-    /// else into the site's login with this
-    /// username (`findings::same_user`), else into a new login in `account`'s default vault. With no
-    /// `account`: the one holding such an item (a passkey first, in any account,
-    /// then a login), else the first unlocked one, picked from the copies lists
-    /// use, so another account's sync doesn't hold it up. It must reach the
-    /// server, or nothing is saved. `prf_salts` as in `passkey_assert`.
-    pub fn passkey_register(&self, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyRegistration> {
-        let page = format!("https://{rp_id}");
-        // This user's login: one with the very username the site gave goes first. A passkey is good on every host under
-        // its `rp_id`, so one for google.com belongs in a login that fills only on accounts.google.com too.
-        let here = |it: &Item| it.matches_page(&page) || it.urls.iter().any(|u| core::site::matches(&page, u, true));
-        let theirs = |it: &Item| here(it) && core::findings::same_user(&rp_id, &it.username, &user_name);
-        let account = match account {
-            Some(a) => a,
-            None => {
-                // Locks in the file's order: accounts, then rows.
-                let first = self.accounts.read().expect("lock").first().map(|a| a.id.clone());
-                // As below: only vaults this account is alone in (the roster lists just us).
-                let editable: std::collections::HashSet<(String, String)> = self.vaults.read().expect("lock").iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner)) && v.members.len() <= 1).map(|v| (v.account_id.clone(), v.id.clone())).collect();
-                let rows = self.rows.read().expect("lock");
-                let mine: Vec<&Row> = rows.iter().filter(|r| !r.item.archived && editable.contains(&(r.account.clone(), r.vault.to_string()))).collect();
-                let held = mine.iter().find(|r| r.item.passkeys.iter().any(|q| q.rp_id == rp_id && q.user_handle.0 == user_handle));
-                let home = held.or_else(|| mine.iter().filter(|r| theirs(&r.item)).min_by_key(|r| r.item.username != user_name)).map(|r| r.account.clone());
-                home.or(first).ok_or(PlaintextError::Locked)?
+    /// Where a new passkey for `rp_id` can go, to list in the prompt that asks to save it (DESIGN "Where it's saved"):
+    /// this site's logins in every vault of every unlocked account the person may write to, or with a `query` every login
+    /// that matches it, and a new login in each account's default vault. With no `query` one is `picked` (the first): start with it, and
+    /// name its `others` before saving. Read from the copies lists use, so a sync in progress doesn't hold it up.
+    pub fn passkey_places(&self, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, query: String) -> Vec<PasskeyPlace> {
+        let new = NewPasskey { rp_id: &rp_id, rp_name: &rp_name, user_handle: &user_handle, user_name: &user_name };
+        let mut out = Vec::new();
+        // Locks in the file's order (`persist`): accounts, then rows, then vaults.
+        let accounts = self.accounts.read().expect("lock");
+        let rows = self.rows.read().expect("lock");
+        let vaults = self.vaults.read().expect("lock");
+        for a in accounts.iter() {
+            let me = a.info.read().expect("lock").username.clone();
+            for v in vaults.iter().filter(|v| v.account_id == a.id && matches!(v.role, Some(Role::Writer | Role::Owner))) {
+                let Ok(id) = v.id.parse::<Hex>() else { continue };
+                let others = v.members.iter().filter(|m| **m != me).map(|m| core::api::safe_text(m, 100, false)).collect();
+                let items = rows.iter().filter(|r| r.account == a.id && r.vault == id).map(|r| (&r.id, &r.item));
+                out.extend(plaintext_client::passkey_places(&id, &v.name, others, v.is_default, items, &new, &query).into_iter().map(|p| plaintext_client::PasskeyPlace { account: a.id.clone(), ..p }));
             }
-        };
+        }
+        plaintext_client::order_passkey_places(out).into_iter().map(PasskeyPlace::from).collect()
+    }
+
+    /// Make a passkey for `rp_id` and save it in `place`, one of `passkey_places` as it was listed: next to what the
+    /// login has, or in a new login. Refused when the login is gone, archived or read-only by now, or its vault has
+    /// members `place.others` didn't name. It must reach the server, or nothing is saved. `prf_salts` as in
+    /// `passkey_assert`.
+    pub fn passkey_register(&self, place: PasskeyPlace, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyRegistration> {
+        let vid = hex_id(&place.vault)?;
+        let iid = if place.item.is_empty() { None } else { Some(hex_id(&place.item)?) };
         let mut p = core::passkey::new(&rp_id, &user_handle, &user_name, now_ms());
         if !rp_name.is_empty() {
             p.extra.insert("rp_name".into(), rp_name.clone().into());
         }
         let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "couldn't make a passkey".into() })?;
-        self.with(&account, |s| {
-            // Chosen and edited from the server's latest copies, as `passkey_assert` does.
-            let found = s.passkey_home(&rp_id, &user_handle, &user_name)?;
-            match found {
-                Some((vid, iid, old)) => {
+        let mut sent = false;
+        let r = self.with(&place.account, |s| {
+            let new = NewPasskey { rp_id: &rp_id, rp_name: &rp_name, user_handle: &user_handle, user_name: &user_name };
+            // Edited from the server's latest copy, as `passkey_assert` does.
+            match iid.zip(s.passkey_target(&new, &vid, iid.as_ref(), &place.others, place.picked)?) {
+                Some((iid, old)) => {
                     // ponytail: the older passkey stays until it's deleted in the app;
                     // dropping it needs the site's excludedCredentials (iOS 18, macOS 15).
                     // Added without a new version, like a sign count: the app's sync then
@@ -4189,13 +4217,15 @@ impl PlaintextApp {
                     })
                 }
                 None => {
-                    let vid = s.default_vault()?;
-                    let title = if rp_name.is_empty() { rp_id.clone() } else { rp_name.clone() };
-                    let it = Item { kind: "login".into(), title, username: user_name.clone(), urls: vec![page.clone()], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
+                    let it = Item { kind: "login".into(), title: new.title().into(), username: user_name.clone(), urls: vec![format!("https://{rp_id}")], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
                     put_new(s, &vid, core::new_item_id(), it)
                 }
             }
-        })?;
+            .inspect(|_| sent = true)
+        });
+        // The server has it, so the site hears of it even if this device couldn't keep its copy (a full disk): asked again,
+        // it would get a second one. The next sync brings it.
+        r.or_else(|e| if sent && !matches!(e, PlaintextError::Locked) { Ok(()) } else { Err(e) })?;
         let prf = prf(&p, &prf_salts);
         Ok(PasskeyRegistration { credential_id: p.credential_id.0, attestation_object, prf })
     }

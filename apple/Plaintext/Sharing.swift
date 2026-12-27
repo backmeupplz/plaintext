@@ -9,11 +9,6 @@ func roleName(_ r: Role?) -> String {
     }
 }
 
-func accountLabel(_ a: AccountInfo?) -> String {
-    guard let a else { return "" }
-    return "\(a.username)@\(a.server.components(separatedBy: "://").last ?? a.server)"
-}
-
 /// Initials in small circles: who a vault is shared with.
 struct Avatars: View {
     let names: [String]

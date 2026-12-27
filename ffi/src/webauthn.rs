@@ -9,6 +9,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
 
 pub use plaintext_client::plaintext_core::crypto::client_data;
+use plaintext_client::plaintext_core::api::safe_text;
 use plaintext_client::plaintext_core::passkey::prf_salt;
 pub use plaintext_client::plaintext_core::passkey::{bytes, prf_results, prf_salts, registration_parts, relying_party};
 
@@ -59,7 +60,7 @@ pub fn webauthn_request(json: String) -> Option<WebauthnRequest> {
     let list = if create { &v["excludeCredentials"] } else { &v["allowCredentials"] };
     // One that doesn't read fails it all: an allow list without it would allow any.
     let credentials = list.as_array().map_or(Some(vec![]), |a| a.iter().map(|c| bytes(&c["id"])).collect())?;
-    let text = |v: &Value| v.as_str().unwrap_or_default().chars().take(256).collect::<String>();
+    let text = |v: &Value| safe_text(v.as_str().unwrap_or_default(), 256, false);
     let (mut user_handle, mut user_name, mut supported) = (vec![], String::new(), false);
     if create {
         user_handle = bytes(&v["user"]["id"]).filter(|u| !u.is_empty() && u.len() <= 64)?;

@@ -428,6 +428,15 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         if (!await asking.WaitAsync(Wait)) throw new Refusal("refused", "Plaintext is asking about something else. Answer it there, then try again.");
     }
 
+    /// <summary>Ask something of its own (a new passkey's prompt) in its turn: until it's done, no other request brings a
+    /// prompt up or takes the window down.</summary>
+    public async Task<T> InTurn<T>(Func<Task<T>> ask)
+    {
+        await Turn();
+        try { return await ask(); }
+        finally { asking.Release(); }
+    }
+
     /// <summary>Ask the person, unless <paramref name="done"/> already holds once it's this question's turn; then check the app hasn't locked meanwhile.</summary>
     async Task Allowed(string message, int epoch, Func<bool>? done = null)
     {

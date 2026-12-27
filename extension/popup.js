@@ -140,6 +140,7 @@ async function passkeyPanel() {
   // closes under the click: the button waits each time this window gets the focus.
   let saving = false
   let timer
+  const places = p.op === 'create' && !has ? await passkeyPlaces() : null
   arm = () => {
     if (saving) return
     go.disabled = true
@@ -153,19 +154,26 @@ async function passkeyPanel() {
       class: 'center passkey',
       onsubmit: async (e) => {
         e.preventDefault()
+        // Nothing to pick for them (no vault of their own to start a login in): the person picks.
+        if (places && !places.picked()) return void places.box.querySelector('.passkey-rows input')?.focus()
         saving = true
+        // What's said is where it's going.
+        if (places) places.box.inert = true
         busy(go, true)
         if (other) other.disabled = true
         err.textContent = ''
         try {
-          await ask('passkeyAllow', { request: PASSKEY, pick: Number(form.querySelector('input:checked')?.value ?? 0) })
+          await ask('passkeyAllow', { request: PASSKEY, pick: places ? places.picked() : Number(form.querySelector('input:checked')?.value ?? 0) })
           close()
         } catch (x) {
           // Locked meanwhile, or the session ended.
           if (x.name === 'locked' || x.name === 'signed_out') return start()
           err.textContent = explain(x)
+          // Where it was going may be gone, or shared with someone new.
+          if (x.name === 'place') await places.again().catch(() => {})
         } finally {
           saving = false
+          if (places) places.box.inert = false
           busy(go, false)
           if (other) other.disabled = false
         }
@@ -173,11 +181,57 @@ async function passkeyPanel() {
     },
     el('p', { class: 'passkey-question' }, question),
     p.op === 'get' && p.rows.length > 1 && el('div', { class: 'passkey-rows', role: 'radiogroup', 'aria-label': t('Passkeys') }, ...p.rows.map((r, i) => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'passkey', value: i, checked: !i }), el('span', {}, name(r), el('span', { class: 'muted small-text' }, r.title))))),
+    places?.box,
     err,
     go,
     other,
   )
   main.replaceChildren(header(), form)
+}
+
+/** Where a new passkey goes (DESIGN "Where it's saved"): the site's logins and *New login*, with one picked, and a search
+ *  for any other login. `picked()` is the choice; `again()` drops one that won't do any more and lists afresh. */
+async function passkeyPlaces() {
+  const rows = el('div', { class: 'passkey-rows', role: 'radiogroup', 'aria-label': t('Where to save it') })
+  const shared = el('p', { class: 'warn', role: 'status' })
+  let pick = null
+  const same = (a, b) => a.account === b?.account && a.vault === b?.vault && a.item === b?.item
+  const tell = () => (shared.textContent = pick?.others.length ? t('Everyone in {vault} will be able to use this passkey too: {names}.', { vault: vaultName({ name: pick.vault_name }), names: pick.others.join(', ') }) : '')
+  const row = (p, several) => {
+    const under = [p.username, vaultName({ name: p.vault_name }), several && p.account].filter(Boolean).join(' · ')
+    return el(
+      'label',
+      { class: 'check' },
+      el('input', { type: 'radio', name: 'place', checked: same(p, pick), onchange: () => ((pick = p), tell()) }),
+      el('span', {}, p.item ? p.title || t('Untitled') : t('New login'), el('span', { class: 'muted small-text' }, under), p.others.length > 0 && el('span', { class: 'warn small-text' }, t('Shared with {names}', { names: p.others.join(', ') }))),
+    )
+  }
+  let turn = 0
+  const list = async (fresh) => {
+    const mine = ++turn
+    const got = await ask('passkeyPlaces', { request: PASSKEY, query: search.value })
+    if (!got || mine !== turn) return
+    if (fresh) pick = null
+    pick ??= got.find((p) => p.picked)
+    const listed = pick && got.find((p) => same(p, pick))
+    // Picked, then searched past: it stays in sight, since the button saves there.
+    const places = listed || !pick ? got : [pick, ...got]
+    pick = listed ?? pick
+    const several = new Set(places.map((p) => p.account)).size > 1
+    rows.replaceChildren(...places.map((p) => row(p, several)))
+    tell()
+  }
+  const search = el('input', {
+    type: 'search',
+    placeholder: t('Search logins'),
+    'aria-label': t('Search logins'),
+    autocomplete: 'off',
+    oninput: () => list().catch(() => {}),
+    // Enter is for the list, not a yes.
+    onkeydown: (e) => e.key === 'Enter' && e.preventDefault(),
+  })
+  await list()
+  return { box: el('div', { class: 'passkey-places' }, el('h2', {}, t('Where to save it')), el('label', { class: 'search' }, icon('search'), search), rows, shared), picked: () => pick, again: () => ((search.value = ''), list(true)) }
 }
 
 /** The browser's own prompt instead: another password manager, a phone or a security key. */

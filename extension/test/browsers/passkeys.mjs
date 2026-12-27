@@ -80,6 +80,7 @@ try {
     await p.setViewport({ width: 380, height: 450 })
     await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }])
     await p.waitForSelector('main form')
+    if (await p.$('.passkey-places')) await p.setViewport({ width: 380, height: 610 })
     return p
   }
   const asks = (p) => p.$eval('.passkey-question', (e) => e.textContent)
@@ -87,6 +88,9 @@ try {
     await p.waitForSelector('main form button.primary:not([disabled])')
     await p.click('main form button.primary')
   }
+  /** The places a new passkey can go, as `*title|username · vault|shared with`, the picked one with the star. */
+  const places = (p) => p.$$eval('.passkey-rows label', (a) => a.map((l) => (l.querySelector('input').checked ? '*' : '') + [l.querySelector('span').firstChild.textContent, ...[...l.querySelectorAll('span span')].map((s) => s.textContent)].join('|')))
+  const warning = (p) => p.$eval('.passkey-places p', (e) => e.textContent)
   const button = (p, text) => p.evaluate((text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text).click(), text)
   /** The page's own call as it loads (puppeteer's calls count as the person's). */
   const onLoad = async (op) => {
@@ -130,6 +134,8 @@ try {
   check(await p.$eval('main form button.primary', (e) => e.disabled), 'the button waits a moment, against a click meant for the page')
   await sleep(700)
   await p.screenshot({ path: `${shots}/2-save-${theme}.png` })
+  let where = await places(p)
+  check(where[0] === '*Demo shop|alice@example.com · Personal' && where.includes('New login|alice@example.com · Personal'), `it says where the passkey goes (${JSON.stringify(where)})`)
   await allow(p)
   const made = await outcome()
   check(made.id && made.prf && made.client.origin === 'http://localhost:8090' && made.client.type === 'webauthn.create', `the page gets the new passkey (${JSON.stringify(made)})`)
@@ -160,6 +166,76 @@ try {
   check(/^Plaintext already has a passkey for alice@example.com/.test(await asks(p)), 'a passkey the site has already')
   await allow(p)
   check((await outcome()).error === 'InvalidStateError', 'the page hears it exists')
+
+  // Their login is in a vault someone else is in: listed, not picked, and picking it says who gets the passkey too.
+  await start('create', { user: 'family@example.com' })
+  p = await prompt()
+  where = await places(p)
+  check(where[0] === '*New login|family@example.com · Personal' && where[1] === 'Family forum|family@example.com · Family|Shared with bob', `a login in a shared vault isn't picked by itself (${JSON.stringify(where)})`)
+  check((await warning(p)) === '', 'and nothing is said until it is')
+  await p.click('.passkey-rows label:nth-child(2)')
+  check((await warning(p)) === 'Everyone in Family will be able to use this passkey too: bob.', `picked, it says who will be able to use the passkey ("${await warning(p)}")`)
+  await sleep(700)
+  await p.screenshot({ path: `${shots}/2b-shared-${theme}.png` })
+  // A search for a login that isn't for this site; the picked one stays in sight, and Enter saves nothing.
+  await p.type('.passkey-places input[type=search]', 'github')
+  await p.waitForFunction(() => [...document.querySelectorAll('.passkey-rows label')].some((l) => l.textContent.startsWith('GitHub')))
+  await p.keyboard.press('Enter')
+  where = await places(p)
+  check(where[0].startsWith('*Family forum|') && where.some((w) => w.startsWith('GitHub|alice · Personal')) && !(await p.$eval('main form button.primary', (e) => e.disabled)), `a search finds any login (${JSON.stringify(where)})`)
+  await p.screenshot({ path: `${shots}/2c-search-${theme}.png` })
+  const found = async (title) => JSON.parse((await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'list', query: '' }).then((r) => JSON.stringify(r.ok.rows))))).filter((r) => r.title === title)
+  const before = (await found('Family forum')).length
+  await allow(p)
+  const family = await outcome()
+  check(family.id && before === 1 && (await found('Family forum')).length === 1, `it goes into the login picked (${JSON.stringify(family)})`)
+  await start('get', { ids: [family.id] })
+  p = await prompt()
+  check((await asks(p)) === 'Sign in to localhost as family@example.com?', 'and signs in from there')
+  await allow(p)
+  check((await outcome()).valid === true, 'with a good signature')
+
+  /** Another device of alice's: a call of its own on the account of the login *Family forum*. */
+  const elsewhere = async (call, args) => {
+    const r = (await found('Family forum'))[0]
+    await setup.evaluate(async (account, call, args) => {
+      const { default: init, Account } = await import('./pkg/plaintext_wasm.js')
+      const { send } = await import('./lib/net.js')
+      await init()
+      const { accounts, ...kept } = await chrome.storage.local.get(null)
+      const { server } = accounts.find((a) => a.key === account)
+      const other = Account.restore(send, server, (await chrome.storage.session.get(null))[`session:${account}`], kept[`local:${account}`])
+      await other[call](...args)
+    }, r.account, call, args(r))
+  }
+
+  // Another device adds their login while *New login* is picked for them: no second one is made, and it's picked next.
+  await start('create', { user: 'away@example.com' })
+  p = await prompt()
+  check((await places(p))[0] === '*New login|away@example.com · Personal', 'no login of theirs here yet')
+  await elsewhere('saveLogin', () => ['https://localhost/', 'away@example.com', 'away-demo'])
+  await allow(p)
+  await p.waitForFunction(() => document.querySelector('.error')?.textContent, { timeout: 15000 })
+  const behind = await p.$eval('.error', (e) => e.textContent)
+  where = await places(p)
+  check(/^This device just got your login/.test(behind) && /^\*(?!New login).*\|away@example\.com · Personal$/.test(where[0]), `their login came from another device: it's picked now ("${behind}", ${JSON.stringify(where)})`)
+  await p.screenshot({ path: `${shots}/2e-behind-${theme}.png` })
+  await p.close()
+  check((await outcome()).error === 'NotAllowedError', 'and nothing was saved')
+
+  // Another device puts the login picked in Recently Deleted meanwhile: it says so, and saves nothing anywhere.
+  await start('create', { user: 'late@example.com' })
+  p = await prompt()
+  await p.evaluate(() => [...document.querySelectorAll('.passkey-rows label')].find((l) => l.textContent.startsWith('Family forum')).click())
+  await elsewhere('setTrashed', (r) => [r.vault, r.id, true])
+  await allow(p)
+  await p.waitForFunction(() => document.querySelector('.error')?.textContent, { timeout: 15000 })
+  const lost = await p.$eval('.error', (e) => e.textContent)
+  where = await places(p)
+  check(/^That login was deleted/.test(lost) && where[0].startsWith('*New login') && !where.some((w) => w.startsWith('Family')), `the login picked is gone: it says so and asks again ("${lost}", ${JSON.stringify(where)})`)
+  await p.screenshot({ path: `${shots}/2d-gone-${theme}.png` })
+  await p.close()
+  check((await outcome()).error === 'NotAllowedError' && (await found('localhost')).length === 1, 'and nothing is saved, but for the login added elsewhere above')
 
   // A second user: which one.
   await start('create', { user: 'work@example.com' })
@@ -248,7 +324,7 @@ try {
   await p.click('main form button.primary')
   await p.waitForSelector('.passkey-rows', { timeout: 30000 })
   await allow(p)
-  check([made.id, second.id].includes((await outcome()).id), 'then signs in')
+  check([made.id, second.id, slow.id].includes((await outcome()).id), 'then signs in')
 
   if (process.env.FILEKEY) {
     await site.goto('https://filekey.app/web/')

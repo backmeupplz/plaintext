@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Tous les coffres</string>
     <string name="t_87dfa7a708a1">Toutes les personnes de ce coffre peuvent l’utiliser.</string>
     <string name="t_4ab362c19c4f">Toutes les personnes de {vault} le perdent. Les éléments créés à partir de ce modèle restent tels quels.</string>
+    <string name="t_1e185af7ec88">Toute personne ayant accès à {vault} pourra aussi utiliser cette clé d’accès : {names}.</string>
     <string name="t_57010e2e5885">Tout le monde sur ce serveur</string>
     <string name="t_59dba69289bd">Tout, comme une personne qui peut consulter</string>
     <string name="t_6d1704748e0c">Développé</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Ne modifie ni ne supprime jamais d’élément</string>
     <string name="t_d200d92a331a">Nouvel agent</string>
     <string name="t_4a91d6da8265">Nouvel élément</string>
+    <string name="t_79c15ebad75d">Nouvel identifiant</string>
     <string name="t_00df5eeb7566">Remplir les nouveaux identifiants uniquement sur leur sous-domaine</string>
     <string name="t_d43bded873fb">Nouveau propriétaire</string>
     <string name="t_d850ee188c7c">Nouveau mot de passe</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Celle de l’appareil</string>
     <string name="t_efc007a393f6">Enregistrer</string>
+    <string name="t_1c7481031f64">Enregistrer une clé d’accès pour {site} ?</string>
+    <string name="t_55c25c59070c">Enregistrer une clé d’accès pour {user} sur {site} ?</string>
     <string name="t_cb2425a779bc">Enregistrer en PDF</string>
     <string name="t_e438319cba9a">Enregistrer comme modèle</string>
     <string name="t_97ff73fee01c">Enregistrer le fichier…</string>
+    <string name="t_88033daedfdf">Enregistrer la clé d’accès</string>
     <string name="t_dce547332da6">Enregistrer la clé privée…</string>
     <string name="t_1930c007dc79">Enregistrer le kit d’urgence en PDF</string>
     <string name="t_15ccf9594eb3">Enregistrer la clé privée dans un fichier ?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Rechercher</string>
     <string name="t_6f85075619d1">Rechercher dans Plaintext</string>
     <string name="t_dc88ce5cbfdd">Rechercher dans tous les identifiants</string>
+    <string name="t_c90bed7a90eb">Rechercher dans les identifiants</string>
     <string name="t_692aab502737">Places</string>
     <string name="t_2969a1865c85">Clé secrète (Secret Key)</string>
     <string name="t_682637254328">Clé secrète {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Liens de partage</string>
     <string name="t_cb9031d10b19">Partager le coffre</string>
     <string name="t_c5d39978d81e">Partager {title}</string>
+    <string name="t_3a8ea503e4bf">Partagé avec {names}</string>
     <string name="t_a7bb9e6a7ff2">Partagé avec {name}</string>
     <string name="t_24897bc1ceb8">Partager…</string>
     <string name="t_d97d1ee339e4">Afficher</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Licence logicielle</string>
     <string name="t_bd0410c8d9c9">Licences logicielles</string>
     <string name="t_0ff9e8b1dd12">Une partie n’a peut-être pas atteint le serveur. Vérifiez vos éléments avant d’importer à nouveau ce fichier, et conservez le fichier d’ici là.</string>
+    <string name="t_18921538a4c5">Quelqu’un d’autre peut désormais ouvrir ce coffre : la clé d’accès n’a pas été enregistrée. Réessayez.</string>
     <string name="t_4244e822a06c">Une erreur s’est produite. Réessayez.</string>
     <string name="t_57821e0d59aa">Trier par dernière modification</string>
     <string name="t_22a35fbebff4">Code source</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Ce n’est pas un lien vers un élément de Plaintext.</string>
     <string name="t_6ffce346294d">L’élément de ce lien n’est pas dans vos coffres ici. Il a peut-être été supprimé ou déplacé, ou son coffre n’est pas partagé avec vous.</string>
     <string name="t_7fd1da3f8d4b">Cet identifiant n’a ni nom d’utilisateur ni mot de passe.</string>
+    <string name="t_0765de72de26">Cet identifiant a été supprimé, déplacé ou modifié : la clé d’accès n’a pas été enregistrée. Réessayez.</string>
     <string name="t_ea504387e019">Ce réglage de code à usage unique n’est pas valide.</string>
     <string name="t_08d0a4766346">Cette configuration de code à usage unique n’est pas valide.</string>
     <string name="t_476c1bd13d09">Cela ouvre dans le navigateur une page de votre serveur, qui interroge votre clé de sécurité. Revenez ensuite ici et continuez. N’approuvez qu’une connexion que vous venez de lancer vous-même. Comme cette page pourrait vous être envoyée par quelqu’un d’autre, ce téléphone demandera à nouveau la clé de sécurité lors de sa prochaine connexion.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Cet appareil</string>
     <string name="t_c5afc2e76ee0">Cet appareil oublie le compte et ses copies. Il vous faudra votre kit d’urgence pour vous reconnecter.</string>
     <string name="t_979e4a69b32d">Cet appareil détient la seule copie de ces modifications : une fois abandonnées, elles ne pourront pas être récupérées.</string>
+    <string name="t_1ce356ce882c">Cet appareil vient de recevoir votre identifiant pour ce site : la clé d’accès n’a pas été enregistrée. Réessayez pour l’y ajouter.</string>
     <string name="t_87e710e89752">Cet appareil ne connaît votre position qu’à {distance} près, donc certains de ces éléments sont peut-être plus loin.</string>
     <string name="t_44423857843f">Cet appareil a perdu sa copie de la clé secrète. Reconnectez-vous avec votre kit d’urgence.</string>
     <string name="t_c315216a451b">Cet appareil a été déconnecté. Saisissez votre mot de passe pour vous reconnecter.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Quand cet appareil se verrouille</string>
     <string name="t_45dda0cb4d44">Où sont vos coffres ?</string>
     <string name="t_991367efc145">Destination</string>
+    <string name="t_bf9c35e88b49">Où l’enregistrer</string>
     <string name="t_478155808b4c">Lequel voulez-vous garder ?</string>
     <string name="t_47b45c329e6b">Qui l’a lu, a enregistré ou supprimé des éléments, et a changé qui y a accès</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Vous pouvez importer à nouveau ce fichier.</string>
     <string name="t_06c1371aa49c">Vous ne pouvez plus que lire {name}, donc ces modifications sur cet appareil ne peuvent pas être envoyées.</string>
     <string name="t_6c6cd4313bc8">Vous ne pouvez plus que lire {name}, donc ces modifications sur cet appareil ne peuvent pas être envoyées :</string>
+    <string name="t_2320bb9287a3">Vous pouvez désormais seulement consulter ce coffre : la clé d’accès n’a pas été enregistrée. Réessayez.</string>
     <string name="t_429958b9e617">Vous pouvez seulement consulter ce coffre.</string>
     <string name="t_ea9d37a148b3">Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur votre coffre par défaut.</string>
     <string name="t_ff42d8627b0a">Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur {vault}.</string>

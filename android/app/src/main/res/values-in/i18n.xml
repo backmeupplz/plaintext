@@ -282,6 +282,7 @@
     <string name="t_ee0137b66e2b">Semua brankas</string>
     <string name="t_87dfa7a708a1">Semua orang di brankas ini dapat menggunakannya.</string>
     <string name="t_4ab362c19c4f">Semua orang di {vault} akan kehilangan templat ini. Item yang dibuat darinya tetap seperti semula.</string>
+    <string name="t_1e185af7ec88">Semua orang di {vault} juga akan dapat menggunakan kunci sandi ini: {names}.</string>
     <string name="t_57010e2e5885">Semua orang di server ini</string>
     <string name="t_59dba69289bd">Semuanya, seperti orang yang bisa melihat</string>
     <string name="t_6d1704748e0c">Dibentangkan</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">Tidak pernah mengubah atau menghapus item</string>
     <string name="t_d200d92a331a">Agen baru</string>
     <string name="t_4a91d6da8265">Item baru</string>
+    <string name="t_79c15ebad75d">Info masuk baru</string>
     <string name="t_00df5eeb7566">Isi info masuk baru hanya di subdomainnya</string>
     <string name="t_d43bded873fb">Pemilik baru</string>
     <string name="t_d850ee188c7c">Kata sandi baru</string>
@@ -783,9 +785,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Sama dengan perangkat ini</string>
     <string name="t_efc007a393f6">Simpan</string>
+    <string name="t_1c7481031f64">Simpan kunci sandi untuk {site}?</string>
+    <string name="t_55c25c59070c">Simpan kunci sandi untuk {user} di {site}?</string>
     <string name="t_cb2425a779bc">Simpan sebagai PDF</string>
     <string name="t_e438319cba9a">Simpan sebagai templat</string>
     <string name="t_97ff73fee01c">Simpan file…</string>
+    <string name="t_88033daedfdf">Simpan kunci sandi</string>
     <string name="t_dce547332da6">Simpan kunci privat…</string>
     <string name="t_1930c007dc79">Simpan Kit Darurat sebagai PDF</string>
     <string name="t_15ccf9594eb3">Simpan kunci privat sebagai file?</string>
@@ -813,6 +818,7 @@
     <string name="t_bce06414177f">Cari</string>
     <string name="t_6f85075619d1">Cari di Plaintext</string>
     <string name="t_dc88ce5cbfdd">Cari semua info masuk</string>
+    <string name="t_c90bed7a90eb">Cari info masuk</string>
     <string name="t_692aab502737">Kursi</string>
     <string name="t_2969a1865c85">Kunci rahasia (Secret Key)</string>
     <string name="t_682637254328">Kunci rahasia {key}</string>
@@ -858,6 +864,7 @@
     <string name="t_efb6d4014a72">Tautan berbagi</string>
     <string name="t_cb9031d10b19">Bagikan brankas</string>
     <string name="t_c5d39978d81e">Bagikan {title}</string>
+    <string name="t_3a8ea503e4bf">Dibagikan dengan {names}</string>
     <string name="t_a7bb9e6a7ff2">Dibagikan dengan {name}</string>
     <string name="t_24897bc1ceb8">Bagikan…</string>
     <string name="t_d97d1ee339e4">Tampilkan</string>
@@ -899,6 +906,7 @@
     <string name="t_f9e9b17dbcf7">Lisensi Perangkat Lunak</string>
     <string name="t_bd0410c8d9c9">Lisensi Perangkat Lunak</string>
     <string name="t_0ff9e8b1dd12">Sebagian mungkin belum sampai ke server. Periksa item Anda sebelum mengimpor file itu lagi, dan simpan file tersebut sampai saat itu.</string>
+    <string name="t_18921538a4c5">Sekarang ada orang lain lagi yang dapat membuka brankas itu, jadi kunci sandi tidak disimpan. Coba lagi.</string>
     <string name="t_4244e822a06c">Terjadi kesalahan. Coba lagi.</string>
     <string name="t_57821e0d59aa">Urutkan menurut yang terakhir diubah</string>
     <string name="t_22a35fbebff4">Kode sumber</string>
@@ -970,6 +978,7 @@
     <string name="t_9fd694eaf05b">Itu bukan tautan ke item di Plaintext.</string>
     <string name="t_6ffce346294d">Item dari tautan itu tidak ada di brankas Anda di sini. Mungkin item itu sudah dihapus atau dipindahkan, atau brankasnya tidak dibagikan kepada Anda.</string>
     <string name="t_7fd1da3f8d4b">Info masuk itu tidak memiliki nama pengguna atau kata sandi.</string>
+    <string name="t_0765de72de26">Info masuk itu telah dihapus, dipindahkan, atau diubah, jadi kunci sandi tidak disimpan. Coba lagi.</string>
     <string name="t_ea504387e019">Pengaturan kode sekali pakai itu tidak valid.</string>
     <string name="t_08d0a4766346">Pengaturan kode sekali pakai itu tidak valid.</string>
     <string name="t_476c1bd13d09">Ini membuka halaman di server Anda di browser, yang akan meminta kunci keamanan Anda. Lalu kembali ke sini dan lanjutkan. Setujui hanya proses masuk yang baru saja Anda mulai sendiri. Karena halaman itu bisa saja dikirimkan kepada Anda oleh orang lain, ponsel ini akan meminta kunci keamanan lagi pada proses masuk berikutnya.</string>
@@ -1044,6 +1053,7 @@
     <string name="t_fa5a6dd9d249">Perangkat ini</string>
     <string name="t_c5afc2e76ee0">Perangkat ini melupakan akun dan salinannya. Anda memerlukan Kit Darurat untuk masuk lagi.</string>
     <string name="t_979e4a69b32d">Hanya perangkat ini yang memiliki salinan perubahan ini, jadi perubahan tidak dapat dipulihkan setelah dibuang.</string>
+    <string name="t_1ce356ce882c">Perangkat ini baru saja menerima info masuk Anda untuk situs ini, jadi kunci sandi tidak disimpan. Coba lagi untuk menambahkannya di sana.</string>
     <string name="t_87e710e89752">Perangkat ini hanya mengetahui posisi Anda dengan ketelitian {distance}, jadi sebagian item ini mungkin lebih jauh.</string>
     <string name="t_44423857843f">Perangkat ini kehilangan salinan kunci rahasia. Masuk lagi dengan Kit Darurat Anda.</string>
     <string name="t_c315216a451b">Perangkat ini telah dikeluarkan. Masukkan kata sandi Anda untuk masuk lagi.</string>
@@ -1198,6 +1208,7 @@
     <string name="t_be07fc13c43e">Saat perangkat ini terkunci</string>
     <string name="t_45dda0cb4d44">Di mana brankas Anda?</string>
     <string name="t_991367efc145">Tujuan impor</string>
+    <string name="t_bf9c35e88b49">Tempat menyimpannya</string>
     <string name="t_478155808b4c">Mana yang ingin Anda simpan?</string>
     <string name="t_47b45c329e6b">Siapa yang membacanya, menyimpan atau menghapus item, dan mengubah siapa yang punya akses</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1214,6 +1225,7 @@
     <string name="t_1173bad8af74">Anda dapat mengimpor file ini lagi.</string>
     <string name="t_06c1371aa49c">Kini Anda hanya dapat membaca {name}, jadi perubahan ini di perangkat ini tidak dapat dikirim.</string>
     <string name="t_6c6cd4313bc8">Kini Anda hanya dapat membaca {name}, jadi perubahan berikut di perangkat ini tidak dapat dikirim:</string>
+    <string name="t_2320bb9287a3">Sekarang Anda hanya dapat melihat brankas itu, jadi kunci sandi tidak disimpan. Coba lagi.</string>
     <string name="t_429958b9e617">Anda hanya dapat melihat brankas ini.</string>
     <string name="t_ea9d37a148b3">Anda hanya dapat melihat {name}, jadi Ke dimulai dari brankas default Anda.</string>
     <string name="t_ff42d8627b0a">Anda hanya dapat melihat {name}, jadi Ke dimulai dari {vault}.</string>

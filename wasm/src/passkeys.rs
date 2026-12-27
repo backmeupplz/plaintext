@@ -10,7 +10,7 @@ use plaintext_client::plaintext_core::crypto::{client_data, sha256};
 use plaintext_client::plaintext_core::item::{Item, Passkey};
 use plaintext_client::plaintext_core::passkey::{self, bytes, prf_results, prf_salts, registration_parts, relying_party};
 use plaintext_client::plaintext_core::{self as core};
-use plaintext_client::{AsyncTransport, Error, Session, now_ms};
+use plaintext_client::{AsyncTransport, Error, NewPasskey, PasskeyPlace, Session, now_ms, order_passkey_places};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
@@ -115,20 +115,35 @@ fn outputs(p: &Passkey, salts: &[Vec<u8>]) -> Vec<Vec<u8>> {
     salts.iter().map(|s| Some(p.prf(s.as_slice().try_into().ok()?)?.to_vec())).collect::<Option<_>>().unwrap_or_default()
 }
 
-/// Whether this account has an item a new passkey would go into (`Session::passkey_home_here`), to pick the account.
-pub fn home<T: AsyncTransport>(s: &Session<T>, r: &Value, page: &str) -> Result<Option<bool>, Error> {
-    let q = request(r, page)?;
-    Ok(s.passkey_home_here(&q.rp_id, &q.user_handle, &q.user_name))
+impl Request {
+    fn new_passkey(&self) -> NewPasskey<'_> {
+        NewPasskey { rp_id: &self.rp_id, rp_name: &self.rp_name, user_handle: &self.user_handle, user_name: &self.user_name }
+    }
 }
 
-/// Make a passkey and save it where `Session::passkey_home_async` says, else in a new login in the default vault. It
-/// reached the server when this gives an answer. After an error it may still wait in `s` to be sent, and the site never
-/// heard of it: the caller drops `s` and opens the account again from the copies it kept.
-pub async fn make<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str) -> Result<Value, Error> {
+/// Where a new passkey can go in this account (`Session::passkey_places`), as JSON rows for `passkey_order`.
+pub fn places<T: AsyncTransport>(s: &Session<T>, r: &Value, page: &str, query: &str) -> Result<Vec<PasskeyPlace>, Error> {
+    Ok(s.passkey_places(&request(r, page)?.new_passkey(), query))
+}
+
+/// The login `place` says (one of `places`, as it was listed), or none for a new one, as the server has it now
+/// (`Session::passkey_target_async`). A refusal changes nothing in `s` but what it pulled.
+pub async fn target<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, place: &PasskeyPlace) -> Result<Option<(Hex, Item)>, Error> {
+    let q = request(r, page)?;
+    let id = |s: &str| s.parse::<Hex>().map_err(|_| refused("That passkey request is malformed."));
+    let iid = if place.item.is_empty() { None } else { Some(id(&place.item)?) };
+    Ok(iid.zip(s.passkey_target_async(&q.new_passkey(), &id(&place.vault)?, iid.as_ref(), &place.others, place.picked).await?))
+}
+
+/// Make a passkey and save it in the vault `vault`, in what `target` gave. It reached the server when this gives an
+/// answer. After an error it may still wait in `s` to be sent, and the site never heard of it: the caller drops `s` and
+/// opens the account again from the copies it kept.
+pub async fn make<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, vault: &str, target: Option<(Hex, Item)>) -> Result<Value, Error> {
     let q = request(r, page)?;
     if !q.create {
         return Err(refused("That passkey request is malformed."));
     }
+    let vid = vault.parse::<Hex>().map_err(|_| refused("That passkey request is malformed."))?;
     let mut p = passkey::new(&q.rp_id, &q.user_handle, &q.user_name, now_ms());
     if !q.rp_name.is_empty() {
         p.extra.insert("rp_name".into(), q.rp_name.clone().into());
@@ -136,15 +151,14 @@ pub async fn make<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str) 
     let bad = |_| refused("Plaintext couldn't make a passkey.");
     let attestation = passkey::attestation(&p).map_err(bad)?;
     let (ad, spki) = registration_parts(&attestation).ok_or(passkey::BadKey).map_err(bad)?;
-    match s.passkey_home_async(&q.rp_id, &q.user_handle, &q.user_name).await? {
-        Some((vid, iid, mut it)) => {
+    match target {
+        Some((iid, mut it)) => {
             // Without a new version, as the apps' `passkey_register`.
             it.passkeys.push(p.clone());
             s.put_item_async(&vid, iid, it).await?;
         }
         None => {
-            let vid = s.default_vault()?;
-            let title = if q.rp_name.is_empty() { q.rp_id.clone() } else { q.rp_name };
+            let title = q.new_passkey().title().to_string();
             let it = Item { kind: "login".into(), title, username: q.user_name, urls: vec![format!("https://{}", q.rp_id)], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
             s.put_new_async(&vid, core::new_item_id(), it).await?;
         }
@@ -168,6 +182,14 @@ pub fn passkey_asked(request: String, page: String) -> Result<String, JsValue> {
     asked(&parse(&request)?, &page).map(|v| v.to_string()).map_err(js_err)
 }
 
+/// Every account's places (`Account::passkey_places`, each with its `account`) in the order to list them, one picked
+/// (`order_passkey_places`), JSON both ways.
+#[wasm_bindgen(js_name = passkeyOrder)]
+pub fn passkey_order(places: String) -> Result<String, JsValue> {
+    let places = serde_json::from_str(&places).map_err(|_| js_err(refused("That passkey request is malformed.")))?;
+    Ok(json!(order_passkey_places(places)).to_string())
+}
+
 #[wasm_bindgen]
 impl Account {
     /// See `rows`, as JSON.
@@ -177,11 +199,11 @@ impl Account {
         self.with(|s| rows(s, &r, &page).map(|v| Value::from(v).to_string()))?.map_err(js_err)
     }
 
-    /// See `home`.
-    #[wasm_bindgen(js_name = passkeyHome)]
-    pub fn passkey_home(&self, request: String, page: String) -> Result<Option<bool>, JsValue> {
+    /// See `places`, as JSON.
+    #[wasm_bindgen(js_name = passkeyPlaces)]
+    pub fn passkey_places(&self, request: String, page: String, query: String) -> Result<String, JsValue> {
         let r = parse(&request)?;
-        self.with(|s| home(s, &r, &page))?.map_err(js_err)
+        self.with(|s| places(s, &r, &page, &query).map(|v| json!(v).to_string()))?.map_err(js_err)
     }
 
     /// See `sign`, as JSON.
@@ -194,12 +216,23 @@ impl Account {
         out.map(|v| v.to_string()).map_err(js_err)
     }
 
-    /// See `make`, as JSON.
+    /// See `make`, as JSON, in `place` (JSON, one of `passkeyOrder`'s). An error named `place` says that place won't do
+    /// any more: nothing was made, and the account stays as it is.
     #[wasm_bindgen(js_name = passkeyMake)]
-    pub async fn passkey_make(&self, request: String, page: String) -> Result<String, JsValue> {
+    pub async fn passkey_make(&self, request: String, page: String, place: String) -> Result<String, JsValue> {
         let r = parse(&request)?;
+        let place: PasskeyPlace = serde_json::from_str(&place).map_err(|_| js_err(refused("That passkey request is malformed.")))?;
         let mut s = self.take()?;
-        let out = make(&mut s, &r, &page).await;
+        let out = match target(&mut s, &r, &page, &place).await {
+            Ok(t) => make(&mut s, &r, &page, &place.vault, t).await,
+            Err(Error::Refused(why)) => {
+                self.put_back(s);
+                let e = js_sys::Error::new(&why);
+                e.set_name("place");
+                return Err(e.into());
+            }
+            Err(e) => Err(e),
+        };
         self.put_back(s);
         out.map(|v| v.to_string()).map_err(js_err)
     }

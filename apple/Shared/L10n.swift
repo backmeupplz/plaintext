@@ -39,6 +39,11 @@ let languages: [(code: String, name: String)] = [
 /// A vault's name as shown: the two the app makes, stored as "Personal" and "Account", in the app's language.
 func vaultName(_ name: String) -> String { name == "Personal" || name == "Account" ? t(name) : name.isEmpty ? t("Unnamed vault") : name }
 
+func accountLabel(_ a: AccountInfo?) -> String {
+    guard let a else { return "" }
+    return "\(a.username)@\(a.server.components(separatedBy: "://").last ?? a.server)"
+}
+
 /// A label inside a sentence ("Copy password"): lowercase, but not German (nouns are capitalized) or an
 /// all-capitals word (PIN, URL), which lowercasing in Turkish would also misspell.
 func lower(_ s: String) -> String {

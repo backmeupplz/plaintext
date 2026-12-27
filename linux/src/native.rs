@@ -15,7 +15,7 @@ use crate::model::{Model, Screen, account_label};
 use crate::store::Paired;
 use adw::prelude::*;
 use gtk::{gio, glib};
-use plaintext_ffi::{ItemData, ItemSummary, PlaintextError, Recipe, Role};
+use plaintext_ffi::{ItemData, ItemSummary, PasskeyPlace, PlaintextError, Recipe, Role};
 use plaintext_host::{HOST, MAX_ASK, MAX_REPLY};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -839,6 +839,79 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
     signed.await.map_err(not_allowed)
 }
 
+/// Where a new passkey goes (DESIGN "Where it's saved"): the site's logins and *New login*, one of them picked, and a
+/// search for any other login; the second part is the one picked. `list` asks the core for the places matching a search.
+fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> + 'static) -> (gtk::Widget, Rc<RefCell<Option<PasskeyPlace>>>) {
+    use crate::ui;
+    let pick: Rc<RefCell<Option<PasskeyPlace>>> = Rc::default();
+    let col = ui::vbox(8);
+    let rows = ui::boxed_list();
+    let heading = ui::label(t("Where to save it"), &["heading"]);
+    rows.update_relation(&[gtk::accessible::Relation::LabelledBy(&[heading.upcast_ref()])]);
+    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(260).child(&rows).build();
+    let search = ui::search_entry(t("Search logins"));
+    let shared = ui::note("warning-note");
+    col.append(&heading);
+    col.append(&search);
+    col.append(&scroll);
+    col.append(&shared);
+    // In no list: with one row alone, its button would otherwise be a check box, which a click turns off.
+    let group = gtk::CheckButton::new();
+    let fill = {
+        let (model, rows, shared, pick) = (model.clone(), rows.downgrade(), shared.downgrade(), pick.clone());
+        move |query: String| {
+            let (Some(rows), Some(shared)) = (rows.upgrade(), shared.upgrade()) else { return };
+            let mut places = list(query);
+            let mut mine = pick.take().or_else(|| places.iter().find(|p| p.picked).cloned());
+            let same = |a: &PasskeyPlace, b: &PasskeyPlace| a.account == b.account && a.vault == b.vault && a.item == b.item;
+            if let Some(m) = &mut mine {
+                match places.iter().find(|p| same(p, m)) {
+                    Some(p) => *m = p.clone(),
+                    // Picked, then searched past: it stays in sight, since Allow saves there.
+                    None => places.insert(0, m.clone()),
+                }
+            }
+            let tell = move |p: Option<&PasskeyPlace>| {
+                let text = p.filter(|p| !p.others.is_empty()).map(|p| tf("Everyone in {vault} will be able to use this passkey too: {names}.", &[("vault", &crate::sharing::vault_name(&p.vault_name)), ("names", &p.others.join(", "))]));
+                ui::set_note(&shared, text.as_deref());
+            };
+            rows.remove_all();
+            let several = model.accounts.borrow().len() > 1;
+            for p in places {
+                let row = adw::ActionRow::new();
+                row.set_use_markup(false);
+                row.set_title(if p.item.is_empty() { t("New login") } else if p.title.is_empty() { t("Untitled") } else { &p.title });
+                let account = model.account(&p.account).filter(|_| several).map(|a| account_label(&a.server, &a.username)).unwrap_or_default();
+                let mut under = [p.username.as_str(), crate::sharing::vault_name(&p.vault_name), &account].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+                if !p.others.is_empty() {
+                    under = format!("{under}\n{}", tf("Shared with {names}", &[("names", &p.others.join(", "))]));
+                }
+                row.set_subtitle(&under);
+                row.set_subtitle_lines(2);
+                let check = gtk::CheckButton::new();
+                check.set_valign(gtk::Align::Center);
+                check.set_group(Some(&group));
+                check.set_active(mine.as_ref().is_some_and(|m| same(m, &p)));
+                let (pick, tell) = (pick.clone(), tell.clone());
+                check.connect_toggled(move |c| {
+                    if c.is_active() {
+                        tell(Some(&p));
+                        pick.replace(Some(p.clone()));
+                    }
+                });
+                row.add_prefix(&check);
+                row.set_activatable_widget(Some(&check));
+                rows.append(&row);
+            }
+            tell(mine.as_ref());
+            pick.replace(mine);
+        }
+    };
+    fill(String::new());
+    search.connect_search_changed(move |s| fill(s.text().into()));
+    (col.upcast(), pick)
+}
+
 async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
     if !app_unlocked(model) {
         return Err(fail("locked", "Plaintext is locked."));
@@ -888,13 +961,31 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
         None => tf("Save a passkey for {site}?", &[("site", &rp)]),
     };
     let detail = tf("{name} asks to make a passkey. Plaintext keeps it with your logins.", &[("name", &lookup(&p.name))]);
+    let list = {
+        let (core, rp, rp_name, user_name, user_handle) = (model.core.clone(), rp.clone(), rp_name.clone(), user_name.clone(), user_handle.clone());
+        move |query| core.passkey_places(rp.clone(), rp_name.clone(), user_name.clone(), user_handle.clone(), query)
+    };
     let made = async {
-        let r = allowed(model, window, &message, &detail, None, epoch, || asking.cancelled()).await;
+        let (extra, pick) = passkey_places(model, list);
+        let r = allowed(model, window, &message, &detail, Some(&extra), epoch, || asking.cancelled()).await;
         asking.asked()?;
         r?;
         still(model, p)?;
+        let place = pick.take().ok_or_else(|| fail("refused", "Plaintext couldn't make a passkey."))?;
         let salts = plaintext_ffi::webauthn::prf_salts(&msg["prf"], &[]);
-        let reg = model.call(move |c| c.passkey_register(None, rp, rp_name, user_name, user_handle, salts)).await?;
+        let reg = model.call(move |c| c.passkey_register(place, rp, rp_name, user_name, user_handle, salts)).await;
+        let reg = reg.inspect_err(|e| {
+            // The page only hears no. Not over the lock screen, which says enough.
+            if let (true, Some(w)) = (app_unlocked(model), window.upgrade()) {
+                let text = match e {
+                    PlaintextError::Network { .. } => t("Couldn't reach your server, so the passkey wasn't saved. Try again when you're online.").to_string(),
+                    e => crate::model::error_text(e),
+                };
+                let d = adw::AlertDialog::new(Some(t("The passkey wasn't saved")), Some(&text));
+                d.add_response("ok", t("OK"));
+                d.present(Some(&w));
+            }
+        })?;
         saved(model);
         plaintext_ffi::webauthn::registration_parts(&reg.attestation_object).map(|parts| (reg, parts)).ok_or_else(|| fail("refused", "Plaintext couldn't make a passkey."))
     };

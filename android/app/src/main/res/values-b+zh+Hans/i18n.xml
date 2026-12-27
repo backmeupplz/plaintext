@@ -282,6 +282,7 @@
     <string name="t_ee0137b66e2b">所有保险库</string>
     <string name="t_87dfa7a708a1">此保险库中的所有人都可以使用。</string>
     <string name="t_4ab362c19c4f">“{vault}”中的所有人都将失去此模板。用它创建的项目保持不变。</string>
+    <string name="t_1e185af7ec88">“{vault}”中的所有人也将可以使用此通行密钥：{names}。</string>
     <string name="t_57010e2e5885">此服务器上的所有用户</string>
     <string name="t_59dba69289bd">全部内容，与可查看的成员相同</string>
     <string name="t_6d1704748e0c">已展开</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">从不更改或删除项目</string>
     <string name="t_d200d92a331a">新建智能体</string>
     <string name="t_4a91d6da8265">新建项目</string>
+    <string name="t_79c15ebad75d">新建登录信息</string>
     <string name="t_00df5eeb7566">新的登录信息仅在其子域名上填充</string>
     <string name="t_d43bded873fb">新所有者</string>
     <string name="t_d850ee188c7c">新密码</string>
@@ -783,9 +785,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">与此设备相同</string>
     <string name="t_efc007a393f6">保存</string>
+    <string name="t_1c7481031f64">为 {site} 保存通行密钥？</string>
+    <string name="t_55c25c59070c">为 {user} 在 {site} 上保存通行密钥？</string>
     <string name="t_cb2425a779bc">保存为 PDF</string>
     <string name="t_e438319cba9a">另存为模板</string>
     <string name="t_97ff73fee01c">保存文件…</string>
+    <string name="t_88033daedfdf">保存通行密钥</string>
     <string name="t_dce547332da6">保存私钥…</string>
     <string name="t_1930c007dc79">将紧急工具包存为 PDF</string>
     <string name="t_15ccf9594eb3">将私钥保存为文件？</string>
@@ -813,6 +818,7 @@
     <string name="t_bce06414177f">搜索</string>
     <string name="t_6f85075619d1">搜索 Plaintext</string>
     <string name="t_dc88ce5cbfdd">搜索所有登录信息</string>
+    <string name="t_c90bed7a90eb">搜索登录信息</string>
     <string name="t_692aab502737">席位</string>
     <string name="t_2969a1865c85">秘密密钥（Secret Key）</string>
     <string name="t_682637254328">秘密密钥 {key}</string>
@@ -858,6 +864,7 @@
     <string name="t_efb6d4014a72">共享链接</string>
     <string name="t_cb9031d10b19">共享保险库</string>
     <string name="t_c5d39978d81e">共享“{title}”</string>
+    <string name="t_3a8ea503e4bf">已与 {names} 共享</string>
     <string name="t_a7bb9e6a7ff2">已与 {name} 共享</string>
     <string name="t_24897bc1ceb8">共享…</string>
     <string name="t_d97d1ee339e4">显示</string>
@@ -899,6 +906,7 @@
     <string name="t_f9e9b17dbcf7">软件许可证</string>
     <string name="t_bd0410c8d9c9">软件许可证</string>
     <string name="t_0ff9e8b1dd12">其中一部分可能还没有到达服务器。再次导入该文件前，请先检查你的项目，在此之前请保留该文件。</string>
+    <string name="t_18921538a4c5">现在又有其他人可以打开该保险库，因此通行密钥未保存。请重试。</string>
     <string name="t_4244e822a06c">出了点问题。请重试。</string>
     <string name="t_57821e0d59aa">按最近更改排序</string>
     <string name="t_22a35fbebff4">源代码</string>
@@ -970,6 +978,7 @@
     <string name="t_9fd694eaf05b">这不是指向 Plaintext 中某个项目的链接。</string>
     <string name="t_6ffce346294d">该链接的项目不在你这里的保险库中。它可能已被删除或移动，或者其保险库没有与你共享。</string>
     <string name="t_7fd1da3f8d4b">该登录信息没有用户名或密码。</string>
+    <string name="t_0765de72de26">该登录信息已被删除、移动或更改，因此通行密钥未保存。请重试。</string>
     <string name="t_ea504387e019">该一次性验证码设置无效。</string>
     <string name="t_08d0a4766346">该一次性验证码设置无效。</string>
     <string name="t_476c1bd13d09">这会在浏览器中打开你服务器上的一个页面，由该页面向你的安全密钥请求确认。然后回到这里继续。只批准你自己刚刚发起的登录。由于该页面可能是别人发给你的，此手机下次登录时会再次要求使用安全密钥。</string>
@@ -1044,6 +1053,7 @@
     <string name="t_fa5a6dd9d249">此设备</string>
     <string name="t_c5afc2e76ee0">此设备将忘记该账户及其副本。重新登录时需要你的紧急工具包。</string>
     <string name="t_979e4a69b32d">这些更改只存在于此设备上，一旦丢弃就无法恢复。</string>
+    <string name="t_1ce356ce882c">此设备刚刚收到你在该网站的登录信息，因此通行密钥未保存。请重试以将其添加到那里。</string>
     <string name="t_87e710e89752">此设备只能以 {distance} 的误差确定你的位置，因此其中一些可能离得更远。</string>
     <string name="t_44423857843f">此设备丢失了秘密密钥的副本。请用你的紧急工具包重新登录。</string>
     <string name="t_c315216a451b">此设备已退出登录。请输入密码以重新登录。</string>
@@ -1198,6 +1208,7 @@
     <string name="t_be07fc13c43e">此设备锁定时</string>
     <string name="t_45dda0cb4d44">你的保险库在哪里？</string>
     <string name="t_991367efc145">导入位置</string>
+    <string name="t_bf9c35e88b49">保存位置</string>
     <string name="t_478155808b4c">你想保留哪一个？</string>
     <string name="t_47b45c329e6b">谁读取了它、保存或删除了项目，以及更改了访问权限</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1214,6 +1225,7 @@
     <string name="t_1173bad8af74">你可以再次导入此文件。</string>
     <string name="t_06c1371aa49c">你现在只能读取 {name}，因此此设备上的这些更改无法发送。</string>
     <string name="t_6c6cd4313bc8">你现在只能读取 {name}，因此此设备上的以下更改无法发送：</string>
+    <string name="t_2320bb9287a3">你现在只能查看该保险库，因此通行密钥未保存。请重试。</string>
     <string name="t_429958b9e617">你只能查看此保险库。</string>
     <string name="t_ea9d37a148b3">你只能查看 {name}，因此“导入到”默认为你的默认保险库。</string>
     <string name="t_ff42d8627b0a">你只能查看 {name}，因此“导入到”默认为 {vault}。</string>

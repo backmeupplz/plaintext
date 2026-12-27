@@ -282,6 +282,7 @@
     <string name="t_ee0137b66e2b">Mọi kho</string>
     <string name="t_87dfa7a708a1">Mọi người trong kho này đều dùng được.</string>
     <string name="t_4ab362c19c4f">Mọi người trong {vault} sẽ mất mẫu này. Các mục tạo từ mẫu vẫn giữ nguyên.</string>
+    <string name="t_1e185af7ec88">Mọi người trong {vault} cũng sẽ dùng được khóa truy cập này: {names}.</string>
     <string name="t_57010e2e5885">Mọi người trên máy chủ này</string>
     <string name="t_59dba69289bd">Mọi thứ, như người có quyền xem</string>
     <string name="t_6d1704748e0c">Đã mở rộng</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">Không bao giờ thay đổi hay xóa mục</string>
     <string name="t_d200d92a331a">Tác nhân mới</string>
     <string name="t_4a91d6da8265">Mục mới</string>
+    <string name="t_79c15ebad75d">Thông tin đăng nhập mới</string>
     <string name="t_00df5eeb7566">Chỉ điền thông tin đăng nhập mới trên tên miền phụ của chúng</string>
     <string name="t_d43bded873fb">Chủ sở hữu mới</string>
     <string name="t_d850ee188c7c">Mật khẩu mới</string>
@@ -783,9 +785,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Giống thiết bị này</string>
     <string name="t_efc007a393f6">Lưu</string>
+    <string name="t_1c7481031f64">Lưu khóa truy cập cho {site}?</string>
+    <string name="t_55c25c59070c">Lưu khóa truy cập cho {user} trên {site}?</string>
     <string name="t_cb2425a779bc">Lưu thành PDF</string>
     <string name="t_e438319cba9a">Lưu làm mẫu</string>
     <string name="t_97ff73fee01c">Lưu tệp…</string>
+    <string name="t_88033daedfdf">Lưu khóa truy cập</string>
     <string name="t_dce547332da6">Lưu khóa riêng tư…</string>
     <string name="t_1930c007dc79">Lưu bộ khẩn cấp thành PDF</string>
     <string name="t_15ccf9594eb3">Lưu khóa riêng tư thành tệp?</string>
@@ -813,6 +818,7 @@
     <string name="t_bce06414177f">Tìm kiếm</string>
     <string name="t_6f85075619d1">Tìm trong Plaintext</string>
     <string name="t_dc88ce5cbfdd">Tìm trong mọi thông tin đăng nhập</string>
+    <string name="t_c90bed7a90eb">Tìm thông tin đăng nhập</string>
     <string name="t_692aab502737">Chỗ</string>
     <string name="t_2969a1865c85">Khóa bí mật</string>
     <string name="t_682637254328">Khóa bí mật {key}</string>
@@ -858,6 +864,7 @@
     <string name="t_efb6d4014a72">Liên kết chia sẻ</string>
     <string name="t_cb9031d10b19">Chia sẻ kho</string>
     <string name="t_c5d39978d81e">Chia sẻ {title}</string>
+    <string name="t_3a8ea503e4bf">Đã chia sẻ với {names}</string>
     <string name="t_a7bb9e6a7ff2">Đã chia sẻ với {name}</string>
     <string name="t_24897bc1ceb8">Chia sẻ…</string>
     <string name="t_d97d1ee339e4">Hiển thị</string>
@@ -899,6 +906,7 @@
     <string name="t_f9e9b17dbcf7">Giấy phép phần mềm</string>
     <string name="t_bd0410c8d9c9">Giấy phép phần mềm</string>
     <string name="t_0ff9e8b1dd12">Một phần có thể chưa đến máy chủ. Hãy kiểm tra các mục trước khi nhập lại tệp đó, và giữ tệp cho đến lúc ấy.</string>
+    <string name="t_18921538a4c5">Giờ có thêm người mở được kho đó, nên khóa truy cập chưa được lưu. Hãy thử lại.</string>
     <string name="t_4244e822a06c">Đã xảy ra lỗi. Hãy thử lại.</string>
     <string name="t_57821e0d59aa">Sắp xếp theo thay đổi gần đây</string>
     <string name="t_22a35fbebff4">Mã nguồn</string>
@@ -970,6 +978,7 @@
     <string name="t_9fd694eaf05b">Đó không phải là liên kết đến một mục trong Plaintext.</string>
     <string name="t_6ffce346294d">Mục của liên kết đó không có trong các kho của bạn ở đây. Mục có thể đã bị xóa hoặc chuyển đi, hoặc kho của mục không được chia sẻ với bạn.</string>
     <string name="t_7fd1da3f8d4b">Thông tin đăng nhập đó không có tên người dùng hoặc mật khẩu.</string>
+    <string name="t_0765de72de26">Thông tin đăng nhập đó đã bị xóa, di chuyển hoặc thay đổi, nên khóa truy cập chưa được lưu. Hãy thử lại.</string>
     <string name="t_ea504387e019">Thiết lập mã dùng một lần đó không hợp lệ.</string>
     <string name="t_08d0a4766346">Thiết lập mã dùng một lần đó không hợp lệ.</string>
     <string name="t_476c1bd13d09">Thao tác này mở một trang trên máy chủ của bạn trong trình duyệt, và trang đó sẽ hỏi khóa bảo mật của bạn. Sau đó quay lại đây và tiếp tục. Chỉ phê duyệt lần đăng nhập mà chính bạn vừa bắt đầu. Vì trang đó có thể do người khác gửi cho bạn, điện thoại này sẽ hỏi lại khóa bảo mật ở lần đăng nhập tiếp theo.</string>
@@ -1044,6 +1053,7 @@
     <string name="t_fa5a6dd9d249">Thiết bị này</string>
     <string name="t_c5afc2e76ee0">Thiết bị này sẽ quên tài khoản và các bản sao của nó. Bạn sẽ cần bộ khẩn cấp để đăng nhập lại.</string>
     <string name="t_979e4a69b32d">Thiết bị này giữ bản sao duy nhất của các thay đổi, nên một khi đã bỏ thì không thể khôi phục.</string>
+    <string name="t_1ce356ce882c">Thiết bị này vừa nhận được thông tin đăng nhập của bạn cho trang web này, nên khóa truy cập chưa được lưu. Hãy thử lại để thêm khóa truy cập vào đó.</string>
     <string name="t_87e710e89752">Thiết bị này chỉ biết vị trí của bạn với sai số {distance}, nên một số mục này có thể ở xa hơn.</string>
     <string name="t_44423857843f">Thiết bị này đã mất bản sao khóa bí mật. Hãy đăng nhập lại bằng bộ khẩn cấp.</string>
     <string name="t_c315216a451b">Thiết bị này đã bị đăng xuất. Hãy nhập mật khẩu để đăng nhập lại.</string>
@@ -1198,6 +1208,7 @@
     <string name="t_be07fc13c43e">Khi thiết bị này khóa</string>
     <string name="t_45dda0cb4d44">Kho của bạn ở đâu?</string>
     <string name="t_991367efc145">Nơi lưu</string>
+    <string name="t_bf9c35e88b49">Nơi lưu</string>
     <string name="t_478155808b4c">Bạn muốn giữ mục nào?</string>
     <string name="t_47b45c329e6b">Ai đã đọc kho, lưu hoặc xóa mục, và thay đổi quyền truy cập</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1214,6 +1225,7 @@
     <string name="t_1173bad8af74">Bạn có thể nhập lại tệp này.</string>
     <string name="t_06c1371aa49c">Giờ bạn chỉ có thể đọc {name}, nên không thể gửi các thay đổi này trên thiết bị này.</string>
     <string name="t_6c6cd4313bc8">Giờ bạn chỉ có thể đọc {name}, nên không thể gửi các thay đổi này trên thiết bị này:</string>
+    <string name="t_2320bb9287a3">Giờ bạn chỉ có thể xem kho đó, nên khóa truy cập chưa được lưu. Hãy thử lại.</string>
     <string name="t_429958b9e617">Bạn chỉ có thể xem kho này.</string>
     <string name="t_ea9d37a148b3">Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ kho mặc định của bạn.</string>
     <string name="t_ff42d8627b0a">Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ {vault}.</string>

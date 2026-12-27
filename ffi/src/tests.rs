@@ -150,6 +150,13 @@ fn app() -> (PlaintextApp, PathBuf) {
     (PlaintextApp::new(dir.to_string_lossy().into(), "test".into()), dir)
 }
 
+/// A new passkey saved as a prompt does when nobody picks another place; with an `account`, in a new login there.
+fn register(app: &PlaintextApp, account: Option<String>, rp_id: String, rp_name: String, user_name: String, user_handle: Vec<u8>, prf_salts: Vec<Vec<u8>>) -> Res<PasskeyRegistration> {
+    let places = app.passkey_places(rp_id.clone(), rp_name.clone(), user_name.clone(), user_handle.clone(), String::new());
+    let place = places.into_iter().find(|p| account.as_ref().map_or(p.picked, |a| p.account == *a && p.item.is_empty())).ok_or(PlaintextError::Locked)?;
+    app.passkey_register(place, rp_id, rp_name, user_name, user_handle, prf_salts)
+}
+
 #[test]
 fn formats_round_trip() {
     let sk = SecretKey::generate().encode();
@@ -1317,7 +1324,7 @@ fn new_item_saved_again() {
     assert_eq!(app.item(a.clone(), personal.clone(), id.clone()).unwrap().history.len(), 1);
     // A passkey for a login that was sent is refused too: the login stays as it
     // was, so trying again adds one passkey, not two.
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(app.passkeys_for("example.com".into()).is_empty());
     assert!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().history.is_empty());
     // Only the login goes back: what that put's pull verified stays (another
@@ -1327,15 +1334,15 @@ fn new_item_saved_again() {
     phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
     let note = phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap();
     let head = |app: &PlaintextApp| app.peek(&a, |s| Ok(s.vaults.get(&personal.parse::<Hex>().unwrap()).map(|v| (v.counter, v.changes())))).unwrap().unwrap();
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert_eq!(head(&app), (head(&phone).0, 1), "at the phone's head, with only the huge item waiting");
     assert!(app.passkeys_for("example.com".into()).is_empty());
     let mut edited = phone.item(a.clone(), personal.clone(), login.clone()).unwrap();
     edited.password = "phone pw".into();
     phone.put_item(a.clone(), personal.clone(), Some(login.clone()), edited).unwrap();
-    let theirs = phone.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh-phone".to_vec(), vec![]).unwrap();
+    let theirs = register(&phone, None, "example.com".into(), String::new(), "alice".into(), b"uh-phone".to_vec(), vec![]).unwrap();
     let n = app.items(None, None, "".into(), false).len();
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     let keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
     assert_eq!((keys, head(&app)), (vec![theirs.credential_id.clone()], (head(&phone).0, 1)));
     assert_eq!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().password, "phone pw");
@@ -1345,8 +1352,8 @@ fn new_item_saved_again() {
     let phone = std::rc::Rc::new(phone);
     let (ph, mine) = (phone.clone(), std::rc::Rc::new(std::cell::RefCell::new(Vec::new())));
     let m = mine.clone();
-    BEFORE_PUT.set(Some(Box::new(move |_| m.borrow_mut().push(ph.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh-late".to_vec(), vec![]).unwrap().credential_id))));
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    BEFORE_PUT.set(Some(Box::new(move |_| m.borrow_mut().push(register(&ph, None, "example.com".into(), String::new(), "alice".into(), b"uh-late".to_vec(), vec![]).unwrap().credential_id))));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none(), "the other device saved after the register's pull");
     let mut keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
     let mut want = vec![theirs.credential_id, mine.borrow()[0].clone()];
@@ -1361,7 +1368,7 @@ fn new_item_saved_again() {
         it.password = "later pw".into();
         ph.put_item(pa, pv, Some(pl), it).unwrap();
     })));
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none());
     assert_eq!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().password, "later pw");
     assert_eq!((app.passkeys_for("example.com".into()).len(), head(&app)), (2, (head(&phone).0, 1)));
@@ -1369,7 +1376,7 @@ fn new_item_saved_again() {
     // And a delete there: the login stays deleted.
     let (ph, pa, pv, pl) = (phone.clone(), a.clone(), personal.clone(), login.clone());
     BEFORE_PUT.set(Some(Box::new(move |_| ph.delete_item(pa, pv, pl).unwrap())));
-    assert!(matches!(app.passkey_register(None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none());
     assert!(app.item(a.clone(), personal.clone(), login).is_err());
     assert_eq!(head(&app), (head(&phone).0, 1), "only the huge item waiting");
@@ -1382,6 +1389,7 @@ fn new_item_saved_again() {
         phone.put_item(a.clone(), personal.clone(), None, it).unwrap()
     };
     let other = site("Other", "https://example.org");
+    let _ = app.sync(a.clone()); // the prompt lists what this device has (the huge item still doesn't go)
     let (ph, pa, pv, po, cut) = (phone.clone(), a.clone(), personal.clone(), other.clone(), failing(&url, "PUT "));
     BEFORE_PUT.set(Some(Box::new(move |s| {
         let mut it = ph.item(pa.clone(), pv.clone(), po.clone()).unwrap();
@@ -1389,7 +1397,7 @@ fn new_item_saved_again() {
         ph.put_item(pa, pv, Some(po), it).unwrap();
         s.t.base = cut;
     })));
-    let r = app.passkey_register(None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]).err();
+    let r = register(&app, None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]).err();
     assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
     assert!(BEFORE_PUT.take().is_none());
     app.acct(&a).unwrap().session.lock().unwrap().t.base = url.clone();
@@ -1401,12 +1409,13 @@ fn new_item_saved_again() {
     // head past that pull. A delete there still holds.
     let pid = personal.parse::<Hex>().unwrap();
     let (third, spare) = (site("Third", "https://example.net"), phone.put_item(a.clone(), personal.clone(), None, item_template("note".into())).unwrap());
+    let _ = app.sync(a.clone());
     let (ph, pa, pv, pt, sp) = (phone.clone(), a.clone(), personal.clone(), third.clone(), spare.parse::<Hex>().unwrap());
     BEFORE_PUT.set(Some(Box::new(move |s| {
         ph.delete_item(pa, pv, pt).unwrap();
         s.vaults.get_mut(&pid).unwrap().delete(sp);
     })));
-    assert!(matches!(app.passkey_register(None, "example.net".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.net".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none());
     assert!(app.item(a.clone(), personal.clone(), third).is_err() && app.item(a.clone(), personal.clone(), spare).is_err());
     assert_eq!(head(&app), (head(&phone).0 + 1, 1), "past the phone's head, only the huge item waiting");
@@ -1419,7 +1428,7 @@ fn new_item_saved_again() {
         ph.put_item(pa, pv, Some(po), it).unwrap();
         s.vaults.get_mut(&pid).unwrap().delete(nt);
     })));
-    assert!(matches!(app.passkey_register(None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
+    assert!(matches!(register(&app, None, "example.org".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     assert!(BEFORE_PUT.take().is_none());
     assert!(app.passkeys_for("example.org".into()).is_empty());
     assert_eq!(app.item(a.clone(), personal.clone(), other).unwrap().password, "landed pw");
@@ -1545,12 +1554,12 @@ fn extensions_share_the_apps_folder() {
 
     // A passkey for the saved login goes into it; one for a new site makes a login.
     let salts = vec![vec![1; 32], vec![2; 32]];
-    let reg = ext.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), salts.clone()).unwrap();
+    let reg = register(&ext, None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), salts.clone()).unwrap();
     assert!(reg.prf.len() == 2 && reg.prf[0].len() == 32 && reg.prf[0] != reg.prf[1]);
     assert_eq!((reg.credential_id.len(), &reg.attestation_object[..2]), (16, &[0xa3, 0x63][..]));
-    ext.passkey_register(Some(a.clone()), "webauthn.io".into(), String::new(), "bob".into(), b"uh-2".to_vec(), vec![]).unwrap();
+    register(&ext, Some(a.clone()), "webauthn.io".into(), String::new(), "bob".into(), b"uh-2".to_vec(), vec![]).unwrap();
     // Registering again for the same user adds one next to it: the site may never take the new one.
-    let again = ext.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), vec![]).unwrap();
+    let again = register(&ext, None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), vec![]).unwrap();
     let pk = ext.passkeys_for("example.com".into());
     assert_eq!(pk.iter().map(|k| (k.item_id.as_str(), k.credential_id.clone(), k.user_name.as_str())).collect::<Vec<_>>(), [(id.as_str(), reg.credential_id.clone(), "alice"), (id.as_str(), again.credential_id.clone(), "alice")]);
     assert_eq!(snapshot(&dir), before, "the extension wrote nothing to the app's folder");
@@ -1590,9 +1599,9 @@ fn extensions_share_the_apps_folder() {
     let down = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
     down.open_local("http://127.0.0.1:9".into(), unlock.clone()).unwrap();
     assert!(matches!(down.sync(a.clone()), Err(PlaintextError::Network { .. })));
-    assert!(matches!(down.passkey_register(None, "down.example".into(), String::new(), "x".into(), b"x".to_vec(), vec![]), Err(PlaintextError::Network { .. })));
+    assert!(matches!(register(&down, None, "down.example".into(), String::new(), "x".into(), b"x".to_vec(), vec![]), Err(PlaintextError::Network { .. })));
     // Nor into a login it has: the login stays as it was, so trying again adds one passkey, not two.
-    assert!(matches!(down.passkey_register(None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), vec![]), Err(PlaintextError::Network { .. })));
+    assert!(matches!(register(&down, None, "example.com".into(), "Example".into(), "alice".into(), b"uh-1".to_vec(), vec![]), Err(PlaintextError::Network { .. })));
     assert_eq!(down.passkeys_for("example.com".into()).len(), 2);
     // A login AutoFill or Safari saves fails too, instead of being lost with the extension's copies.
     assert!(matches!(down.save_login(a.clone(), "https://down.example/login".into(), "x".into(), "pw".into()), Err(PlaintextError::Network { .. })));
@@ -1884,15 +1893,15 @@ fn passkey_edges() {
     (login.title, login.username, login.urls) = ("Site".into(), "dave".into(), vec!["https://site.example".into()]);
     let personal = alice.vaults().into_iter().find(|v| v.account_id == a && v.is_default).unwrap().id;
     alice.put_item(a.clone(), personal, None, login.clone()).unwrap();
-    alice.passkey_register(Some(c.clone()), "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec(), vec![]).unwrap();
-    alice.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec(), vec![]).unwrap();
+    register(&alice, Some(c.clone()), "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec(), vec![]).unwrap();
+    register(&alice, None, "site.example".into(), String::new(), "dave".into(), b"uh-d".to_vec(), vec![]).unwrap();
     let keys = alice.passkeys_for("site.example".into());
     assert_eq!((keys.len(), keys.iter().all(|k| k.account_id == c)), (2, true));
     // A login in the second account with this username takes it too.
     (login.username, login.urls) = ("erin".into(), vec!["https://erin.example".into()]);
     let carols = alice.vaults().into_iter().find(|v| v.account_id == c && v.is_default).unwrap().id;
     alice.put_item(c.clone(), carols.clone(), None, login).unwrap();
-    alice.passkey_register(None, "erin.example".into(), String::new(), "erin".into(), b"uh-e".to_vec(), vec![]).unwrap();
+    register(&alice, None, "erin.example".into(), String::new(), "erin".into(), b"uh-e".to_vec(), vec![]).unwrap();
     assert_eq!(alice.passkeys_for("erin.example".into())[0].account_id, c);
     // Google's sign-up asks for the name alone, its passkeys say the whole address: the login takes it, and Watchtower
     // stops suggesting one.
@@ -1901,15 +1910,15 @@ fn passkey_edges() {
     let suggested = || alice.watchtower().items.iter().any(|f| f.title == "Google" && f.findings.contains(&Finding::PasskeyAvailable));
     alice.put_item(c.clone(), carols, None, login).unwrap();
     assert!(suggested());
-    alice.passkey_register(None, "google.com".into(), "Google".into(), "Erin@gmail.com".into(), b"uh-g".to_vec(), vec![]).unwrap();
+    register(&alice, None, "google.com".into(), "Google".into(), "Erin@gmail.com".into(), b"uh-g".to_vec(), vec![]).unwrap();
     let k = &alice.passkeys_for("google.com".into())[0];
     assert_eq!((k.account_id.as_str(), alice.item(c.clone(), k.vault_id.clone(), k.item_id.clone()).unwrap().username.as_str()), (c.as_str(), "erin"));
     assert!(!suggested());
     // Not one that fills only on another subdomain than the passkey's.
-    alice.passkey_register(None, "mail.google.com".into(), "Mail".into(), "erin".into(), b"uh-m".to_vec(), vec![]).unwrap();
+    register(&alice, None, "mail.google.com".into(), "Mail".into(), "erin".into(), b"uh-m".to_vec(), vec![]).unwrap();
     assert_ne!(alice.passkeys_for("mail.google.com".into())[0].item_id, k.item_id);
     // Nothing for this user anywhere: a new login in the first account.
-    alice.passkey_register(None, "new.example".into(), String::new(), "x".into(), b"uh-x".to_vec(), vec![]).unwrap();
+    register(&alice, None, "new.example".into(), String::new(), "x".into(), b"uh-x".to_vec(), vec![]).unwrap();
     assert_eq!(alice.passkeys_for("new.example".into())[0].account_id, a);
 }
 
@@ -1930,7 +1939,7 @@ fn passkey_into_an_unsent_login() {
     assert!(desk.accounts()[0].pending);
     let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
     ext.open_local(url.clone(), unlock.clone()).unwrap();
-    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).unwrap();
+    register(&ext, None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).unwrap();
     assert_eq!(ext.passkeys_for("site.example".into()).len(), 1);
     desk.lock(false);
     desk.resume(url.clone(), unlock.clone()).unwrap();
@@ -1950,7 +1959,7 @@ fn passkey_into_an_unsent_login() {
     desk.put_item(a.clone(), vault.clone(), Some(id.clone()), edited).unwrap();
     let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
     ext.open_local(url.clone(), unlock.clone()).unwrap();
-    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh-2".to_vec(), vec![]).unwrap();
+    register(&ext, None, "site.example".into(), String::new(), "me".into(), b"uh-2".to_vec(), vec![]).unwrap();
     desk.lock(false);
     desk.resume(url, unlock).unwrap();
     desk.sync(a.clone()).unwrap();
@@ -1980,7 +1989,7 @@ fn passkey_register_edits_the_latest_copy() {
     phone.put_item(a.clone(), personal.clone(), Some(id.clone()), rotated).unwrap();
     let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
     ext.open_local(url, unlock).unwrap();
-    ext.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).unwrap();
+    register(&ext, None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).unwrap();
     phone.sync(a.clone()).unwrap();
     let all = phone.items(None, None, "".into(), false);
     let got = phone.item(a.clone(), personal.clone(), id.clone()).unwrap();
@@ -2027,7 +2036,7 @@ fn passkey_register_unanswered_push() {
         phone.put_item(pa, pv, Some(pn), it).unwrap();
         s.t.base = cut;
     })));
-    let r = app.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).err();
+    let r = register(&app, None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).err();
     assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
     assert!(BEFORE_PUT.take().is_none());
     base(&url);
@@ -2058,7 +2067,7 @@ fn passkey_register_after_a_conflict() {
         phone.put_item(pa, pv, Some(pl), it).unwrap();
     });
     app.acct(&a).unwrap().session.lock().unwrap().t.base = cut;
-    let r = app.passkey_register(None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).err();
+    let r = register(&app, None, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).err();
     assert!(matches!(r, Some(PlaintextError::Server { code: 503, .. })), "{r:?}");
     let pid: Hex = personal.parse().unwrap();
     let queued = app.peek(&a, |s| Ok(s.vaults[&pid].changes())).unwrap();
@@ -2086,7 +2095,7 @@ fn passkey_register_past_a_revoked_vault() {
     alice.revoke(a, fam.clone(), "bob".into()).unwrap();
     let ext = PlaintextApp::new(dir.to_str().unwrap().into(), "test".into());
     ext.open_local(url, r.unlock.unwrap()).unwrap();
-    ext.passkey_register(None, "site.example".into(), String::new(), "bob".into(), b"uh".to_vec(), vec![]).unwrap();
+    register(&ext, None, "site.example".into(), String::new(), "bob".into(), b"uh".to_vec(), vec![]).unwrap();
     let got = ext.passkeys_for("site.example".into());
     assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in his own vault");
 }
@@ -2108,9 +2117,253 @@ fn passkey_register_skips_shared_vaults() {
     (login.title, login.username, login.urls) = ("Bank".into(), "alice".into(), vec!["https://bank.example".into()]);
     bob.put_item(b, fam.clone(), None, login).unwrap();
     alice.sync(a.clone()).unwrap();
-    alice.passkey_register(None, "bank.example".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]).unwrap();
+    register(&alice, None, "bank.example".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]).unwrap();
     let got = alice.passkeys_for("bank.example".into());
     assert!(got.len() == 1 && got[0].vault_id != fam, "saved into a new login in her own vault");
+}
+
+/// The person picks the login a new passkey goes into (#1921): one in a shared vault is listed with who else is there,
+/// never picked for them, and takes the passkey next to everything it has once they pick it.
+#[test]
+fn passkey_places_and_the_one_picked() {
+    let url = server();
+    let (alice, _) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let (bob, _) = app();
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    alice.sync(a.clone()).unwrap();
+    let personal = alice.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
+    alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    let login = |title: &str, user: &str, url: &str| {
+        let mut it = item_template("login".into());
+        (it.title, it.username, it.password, it.urls) = (title.into(), user.into(), "pw".into(), if url.is_empty() { vec![] } else { vec![url.into()] });
+        it
+    };
+    let shared = alice.put_item(a.clone(), fam.clone(), None, login("Google", "alice", "https://accounts.google.com")).unwrap();
+    alice.put_item(a.clone(), personal.clone(), None, login("Work Google", "alice@work.example", "https://google.com")).unwrap();
+    let bare = alice.put_item(a.clone(), personal.clone(), None, login("Old mail", "alice@gmail.com", "")).unwrap();
+    let mut note = item_template("note".into());
+    note.title = "Old mail notes".into();
+    alice.put_item(a.clone(), personal.clone(), None, note).unwrap();
+    // A second account, of another server: a login of its own, and its own place for a new one.
+    let c = alice.signup(server_with(plaintext_server::Config { open_signup: true, ..Default::default() }), "carol".into(), "carol pw".into(), None).unwrap().account.id;
+    let carols = alice.vaults().into_iter().find(|v| v.account_id == c && v.is_default).unwrap().id;
+    alice.put_item(c.clone(), carols, None, login("Carol", "carol", "https://google.com")).unwrap();
+
+    let places = |app: &PlaintextApp, query: &str| app.passkey_places("google.com".into(), "Google".into(), "alice@gmail.com".into(), b"uh".to_vec(), query.into());
+    let register = |app: &PlaintextApp, p: &PasskeyPlace| app.passkey_register(p.clone(), "google.com".into(), "Google".into(), "alice@gmail.com".into(), b"uh".to_vec(), vec![]);
+    let said = |l: &[PasskeyPlace]| l.iter().map(|p| format!("{} {}/{} {:?}{}{}", if p.account == a { "a" } else { "c" }, p.vault_name, p.title, p.others, if p.item.is_empty() { " new" } else { "" }, if p.picked { " picked" } else { "" })).collect::<Vec<_>>();
+    let all = places(&alice, "");
+    // Their login is in a shared vault, so it's listed first after the new login that's picked, and says who's there.
+    assert_eq!(said(&all), ["a Personal/Google [] new picked", "a Family/Google [\"bob\"]", "c Personal/Carol []", "a Personal/Work Google []", "c Personal/Google [] new"]);
+    // A search finds a login saved without a website, and no notes.
+    let found = places(&alice, " old MAIL ");
+    assert_eq!(said(&found), ["a Personal/Google [] new picked", "a Personal/Old mail []", "c Personal/Google [] new"]);
+    assert_eq!(found[1].item, bare);
+
+    // A login saved on a port, filling only there: the passkey is for the host.
+    let mut nas = login("NAS", "alice", "http://nas.example:5001");
+    nas.exact_host = true;
+    let nas = alice.put_item(a.clone(), personal.clone(), None, nas).unwrap();
+    let there = alice.passkey_places("nas.example".into(), "NAS".into(), "alice".into(), b"uh".to_vec(), String::new());
+    assert_eq!((&there[0].item, there[0].picked), (&nas, true));
+
+    // Picked, the shared login takes it beside what it has, twice.
+    let n = alice.items(None, None, "".into(), false).len();
+    let id = |k: PasskeyRegistration| k.credential_id;
+    let (first, second) = (id(register(&alice, &all[1]).unwrap()), id(register(&alice, &all[1]).unwrap()));
+    bob.sync(b.clone()).unwrap();
+    let it = bob.item(b.clone(), fam.clone(), shared.clone()).unwrap();
+    assert_eq!((it.title.as_str(), it.username.as_str(), it.password.as_str(), it.urls.len()), ("Google", "alice", "pw", 1));
+    assert_eq!(bob.passkeys_for("google.com".into()).into_iter().map(|k| k.credential_id).collect::<Vec<_>>(), [first, second]);
+    assert_eq!(alice.items(None, None, "".into(), false).len(), n, "no new login");
+    // It still isn't picked by itself the next time.
+    assert!(places(&alice, "")[0].item.is_empty() && !places(&alice, "")[1].picked);
+    // The other account's new login, picked.
+    register(&alice, all.last().unwrap()).unwrap();
+    assert_eq!(alice.items(Some(c), None, "".into(), false).len(), 2);
+}
+
+/// *New login* picked for them from copies that are behind: the login another device added since is found before
+/// anything is saved, and picked the next time (#1921). Into a default vault they share, it names who's there too.
+#[test]
+fn passkey_new_login_when_theirs_just_synced() {
+    let url = server();
+    let (alice, dir) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let personal = alice.vaults().into_iter().find(|v| v.is_default).unwrap().id;
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let places = |site: &str| alice.passkey_places(site.into(), String::new(), "me".into(), b"uh".to_vec(), String::new());
+    let save = |p: &PasskeyPlace, site: &str| alice.passkey_register(p.clone(), site.into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).map(|r| r.credential_id).map_err(|e| e.to_string());
+    let login = |vault: &str, site: &str| {
+        let mut it = item_template("login".into());
+        (it.title, it.username, it.urls) = ("Site".into(), "me".into(), vec![format!("https://{site}")]);
+        phone.put_item(a.clone(), vault.into(), None, it).unwrap()
+    };
+    for (vault, site) in [(&personal, "one.example"), (&work, "two.example")] {
+        let new = places(site).remove(0);
+        assert!(new.picked && new.item.is_empty());
+        let id = login(vault, site);
+        assert_eq!(save(&new, site).unwrap_err(), "This device just got your login for this site, so the passkey wasn't saved. Try again to add it there.");
+        assert!(alice.passkeys_for(site.into()).is_empty());
+        let now = places(site);
+        assert_eq!((&now[0].item, now[0].picked), (&id, true));
+        // *New login* all the same, since that's what they pick now, found by a search or not.
+        let searched = alice.passkey_places(site.into(), String::new(), "me".into(), b"uh".to_vec(), "nothing like it".into());
+        assert_eq!(searched.iter().map(|p| (p.item.as_str(), p.picked)).collect::<Vec<_>>(), [("", false)]);
+        save(now.iter().find(|p| p.item.is_empty()).unwrap(), site).unwrap();
+        assert_ne!(alice.passkeys_for(site.into())[0].item_id, id);
+    }
+
+    // This device can't keep its copy (its folder is a file now): the server has the passkey, so the site hears of it.
+    let before = places("three.example").remove(0);
+    let at = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).find(|p| p.is_dir()).unwrap();
+    let aside = dir.join("aside");
+    std::fs::rename(&at, &aside).unwrap();
+    std::fs::write(&at, b"").unwrap();
+    assert!(alice.sync(a.clone()).is_err(), "nothing can be kept");
+    let made = save(&before, "three.example").unwrap();
+    phone.sync(a.clone()).unwrap();
+    assert_eq!(phone.passkeys_for("three.example".into())[0].credential_id, made);
+    std::fs::remove_file(&at).unwrap();
+    std::fs::rename(&aside, &at).unwrap();
+
+    // The default vault shared since, then named, then with somebody more.
+    let (_bob, _dan) = ["bob", "dan"].map(|name| {
+        let (app, _) = app();
+        app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+        app
+    }).into();
+    phone.sync(a.clone()).unwrap();
+    let joined = "Someone else can open that vault now, so the passkey wasn't saved. Try again.";
+    let new = places("four.example").remove(0);
+    phone.share_vault(a.clone(), personal.clone(), "bob".into(), Role::Writer, None).unwrap();
+    assert_eq!(save(&new, "four.example").unwrap_err(), joined);
+    let new = places("four.example").remove(0);
+    assert_eq!((new.item.as_str(), &new.others), ("", &vec!["bob".to_string()]));
+    phone.share_vault(a.clone(), personal, "dan".into(), Role::Reader, None).unwrap();
+    assert_eq!(save(&new, "four.example").unwrap_err(), joined);
+    assert!(alice.passkeys_for("four.example".into()).is_empty());
+    save(&places("four.example").remove(0), "four.example").unwrap();
+}
+
+/// What the prompt said no longer holds: nothing is saved, there or anywhere else (#1921).
+#[test]
+fn passkey_place_changed_since_the_prompt() {
+    let url = server();
+    let (alice, _) = app();
+    let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
+    let a = r.account.id.clone();
+    let join = |name: &str| {
+        let (app, _) = app();
+        let id = app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+        alice.sync(a.clone()).unwrap();
+        (app, id)
+    };
+    let ((bob, b), _dan) = (join("bob"), join("dan"));
+    // Another device of alice's, where everything happens behind this one's back.
+    let (phone, _) = app();
+    phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
+    let place = |app: &PlaintextApp, item: &str| app.passkey_places("site.example".into(), String::new(), "me".into(), b"uh".to_vec(), String::new()).into_iter().find(|p| p.item == item).unwrap();
+    let register = |app: &PlaintextApp, p: PasskeyPlace| app.passkey_register(p, "site.example".into(), String::new(), "me".into(), b"uh".to_vec(), vec![]).map(|_| ()).unwrap_err().to_string();
+    let login = |app: &PlaintextApp, account: &str, vault: &str| {
+        let mut it = item_template("login".into());
+        (it.title, it.username, it.urls) = ("Site".into(), "me".into(), vec!["https://site.example".into()]);
+        app.put_item(account.into(), vault.into(), None, it).unwrap()
+    };
+    let nothing = |app: &PlaintextApp| {
+        assert!(app.passkeys_for("site.example".into()).is_empty());
+        assert!(app.accounts().iter().all(|a| !a.pending));
+    };
+    let gone = "That login was deleted, moved or changed, so the passkey wasn't saved. Try again.";
+
+    let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
+    for how in ["trash", "archive", "move", "delete"] {
+        let id = login(&alice, &a, &work);
+        let p = place(&alice, &id);
+        assert!(p.picked);
+        phone.sync(a.clone()).unwrap();
+        match how {
+            "trash" => phone.trash_item(a.clone(), work.clone(), id.clone()).unwrap(),
+            "archive" => phone.set_flags(a.clone(), work.clone(), id.clone(), false, true).unwrap(),
+            "move" => drop(phone.move_item(a.clone(), work.clone(), id.clone(), a.clone(), phone.vaults().into_iter().find(|v| v.is_default).unwrap().id).unwrap()),
+            _ => phone.delete_item(a.clone(), work.clone(), id.clone()).unwrap(),
+        }
+        let n = |app: &PlaintextApp| app.items(None, None, "".into(), false).len();
+        let had = n(&phone);
+        assert_eq!(register(&alice, p), gone, "{how}");
+        alice.sync(a.clone()).unwrap();
+        phone.sync(a.clone()).unwrap();
+        nothing(&alice);
+        assert_eq!((n(&alice), n(&phone)), (had, had), "{how}: no new login");
+        if how == "move" {
+            // Out of the way of the rest.
+            let left = phone.items(None, None, "Site".into(), false).remove(0);
+            phone.delete_item(left.account_id, left.vault_id, left.id).unwrap();
+            alice.sync(a.clone()).unwrap();
+        }
+    }
+
+    // A vault that was hers alone has someone in it now, whom the prompt didn't name.
+    let id = login(&alice, &a, &work);
+    let p = place(&alice, &id);
+    phone.sync(a.clone()).unwrap();
+    phone.share_vault(a.clone(), work.clone(), "bob".into(), Role::Writer, None).unwrap();
+    let joined = "Someone else can open that vault now, so the passkey wasn't saved. Try again.";
+    assert_eq!(register(&alice, p), joined);
+    nothing(&alice);
+    // That was the passkey's: an edit there goes as ever.
+    let it = alice.item(a.clone(), work.clone(), id.clone()).unwrap();
+    alice.put_item(a.clone(), work.clone(), Some(id.clone()), it).unwrap();
+    // Named, it's fine, until the next one joins.
+    let p = place(&alice, &id);
+    assert_eq!((p.others.clone(), p.picked), (vec!["bob".to_string()], false));
+    phone.share_vault(a.clone(), work.clone(), "dan".into(), Role::Reader, None).unwrap();
+    assert_eq!(register(&alice, p), joined);
+    nothing(&alice);
+
+    // Someone who joins while it's being saved, between its first pull and the put, or with a change that turns the push
+    // down: not named either.
+    let phone = std::sync::Arc::new(phone);
+    for (i, late) in [false, true].into_iter().enumerate() {
+        let own = alice.create_vault(a.clone(), format!("Own {i}")).unwrap();
+        let id = login(&alice, &a, &own);
+        phone.sync(a.clone()).unwrap();
+        let (ph, pa, pv, u) = (phone.clone(), a.clone(), own.clone(), url.clone());
+        BEFORE_PUT.set(Some(Box::new(move |s| {
+            let share = move || {
+                ph.share_vault(pa.clone(), pv.clone(), "dan".into(), Role::Writer, None).unwrap();
+                ph.put_item(pa, pv, None, item_template("note".into())).unwrap();
+            };
+            if late { s.t.base = conflicting(&u, share) } else { share() }
+        })));
+        assert_eq!(register(&alice, place(&alice, &id)), joined, "late: {late}");
+        alice.acct(&a).unwrap().session.lock().unwrap().t.base = url.clone();
+        assert!(BEFORE_PUT.take().is_none());
+        nothing(&alice);
+        phone.sync(a.clone()).unwrap();
+        nothing(&phone);
+        // Named now, and other changes there go as ever.
+        let mut it = alice.item(a.clone(), own.clone(), id.clone()).unwrap();
+        it.password = "after".into();
+        alice.put_item(a.clone(), own.clone(), Some(id.clone()), it).unwrap();
+    }
+
+    // Bob may only view it since his prompt, then not open it at all.
+    bob.sync(b.clone()).unwrap();
+    let p = place(&bob, &id);
+    phone.share_vault(a.clone(), work.clone(), "bob".into(), Role::Reader, None).unwrap();
+    assert_eq!(register(&bob, p.clone()), "You can only view that vault now, so the passkey wasn't saved. Try again.");
+    nothing(&bob);
+    phone.revoke(a.clone(), work.clone(), "bob".into()).unwrap();
+    assert_eq!(register(&bob, p), gone);
+    nothing(&bob);
+    assert_eq!(bob.items(Some(b), None, "Site".into(), false).iter().filter(|i| i.vault_id != work).count(), 0, "no new login");
 }
 
 /// What the apps' save prompts go by (#1599): a vault a stranger shared isn't one to update a login in, while the
@@ -2235,8 +2488,8 @@ fn passkey_removed() {
     let (a, unlock) = (r.account.id.clone(), r.unlock.clone().unwrap());
     let (phone, _) = app();
     phone.login(url.clone(), r.secret_key, "alice pw".into()).unwrap();
-    let first = desk.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec(), vec![]).unwrap().credential_id;
-    let second = desk.passkey_register(None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec(), vec![]).unwrap().credential_id;
+    let first = register(&desk, None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec(), vec![]).unwrap().credential_id;
+    let second = register(&desk, None, "site.example".into(), String::new(), "dave".into(), b"uh".to_vec(), vec![]).unwrap().credential_id;
     let k = desk.passkeys_for("site.example".into()).remove(0);
     let (v, i) = (k.vault_id, k.item_id);
     let listed = desk.item_passkeys(a.clone(), v.clone(), i.clone()).unwrap();

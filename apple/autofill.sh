@@ -2,7 +2,8 @@
 # AutoFill and passkeys on a simulator: starts a local server with alice and a
 # login for a local sign-in page, then runs AutoFillTests, which signs alice in,
 # turns on AutoFill and fills the page in Safari. With PASSKEY=1 it registers
-# a passkey on a local WebAuthn page instead and signs in with it, both with PRF, whose outputs it then works out from the
+# a passkey on a local WebAuthn page instead (looking at where it can go: her login, one in a shared vault, a new one) and
+# signs in with it, both with PRF, whose outputs it then works out from the
 # passkey's secret. With CX=1 it
 # exports a login from Apple's Passwords app to Plaintext (Credential Exchange, iOS 26+).
 # With FILEKEY=1 it makes a passkey in Apple's Passwords app on the real filekey.app, exports it to Plaintext and checks
@@ -169,6 +170,13 @@ else
     pt add Wiki --username alice --url https://wiki.example --generate >/dev/null
     pt add "Wiki (old)" --username alice --url https://wiki.example --generate >/dev/null
   fi
+  if [ "${PASSKEY:-}" = 1 ]; then
+    # The same login in a vault an agent is in: listed, never picked for her.
+    pt vault create Team >/dev/null
+    pt agent create deploy-bot --vault Team >/dev/null
+    pt add "Team site" --username alice@example.com --generate --url http://localhost:7985 --vault Team >/dev/null
+    pt add "Old shop" --username alice.old --generate >/dev/null # without a website: only a search finds it
+  fi
   if [ "${NOTES:-}" = 1 ]; then
     notes=$(printf '# In the hall\nReset it with a **pin**, _slowly_, then type `admin#1*`.\n- [manual](https://router.example/m)\n- lights:\n  green, then blue\n\nOld code: a*b*c_d_e\n<b>not html</b>')
     pt add "Guest network" --kind wifi --field "Network name=Café; \"5G\"" --field 'Wireless password=p;a:s,s\w"' --field Security=WPA2 --notes "$notes" >/dev/null
@@ -287,7 +295,7 @@ mkdir -p "$out"
 xcrun xcresulttool export attachments --path "$tmp/result.xcresult" --output-path "$out" >/dev/null || true
 [ -z "${status:-}" ] || { cp -R "$tmp/result.xcresult" "$out/"; tail -20 "$tmp/server.log"; exit "$status"; }
 if [ "${PASSKEY:-}" = 1 ]; then
-  pt get localhost --json | python3 -c 'import base64, hashlib, hmac, json, re, sys
+  pt get "Local site" --json | python3 -c 'import base64, hashlib, hmac, json, re, sys
 text = sys.stdin.read()
 item = json.loads(text[text.index("{"):text.rindex("}") + 1])
 secret = base64.urlsafe_b64decode(item["passkeys"][-1]["fido2_extensions"]["hmacCredentials"]["credWithUV"] + "=")

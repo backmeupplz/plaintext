@@ -238,7 +238,7 @@ fn and_above(host: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The hosts of an item's websites (`www.` aside), each once: not apps' addresses nor other schemes'.
-fn web_hosts(it: &Item) -> BTreeSet<String> {
+pub fn web_hosts(it: &Item) -> BTreeSet<String> {
     it.urls.iter().filter(|u| site::parts(u).is_some_and(|(s, _, _)| matches!(s.as_str(), "http" | "https"))).filter_map(|u| site::host(u)).collect()
 }
 

@@ -287,6 +287,7 @@
     <string name="t_ee0137b66e2b">Tutte le casseforti</string>
     <string name="t_87dfa7a708a1">Tutte le persone in questa cassaforte possono usarlo.</string>
     <string name="t_4ab362c19c4f">Lo perdono tutte le persone in {vault}. Gli elementi creati da questo modello restano come sono.</string>
+    <string name="t_1e185af7ec88">Anche chiunque altro abbia accesso a {vault} potrà usare questa passkey: {names}.</string>
     <string name="t_57010e2e5885">Tutti su questo server</string>
     <string name="t_59dba69289bd">Tutto, come chi può visualizzare</string>
     <string name="t_6d1704748e0c">Espanso</string>
@@ -565,6 +566,7 @@
     <string name="t_0be966cac2e9">Non modifica né elimina mai un elemento</string>
     <string name="t_d200d92a331a">Nuovo agente</string>
     <string name="t_4a91d6da8265">Nuovo elemento</string>
+    <string name="t_79c15ebad75d">Nuovo login</string>
     <string name="t_00df5eeb7566">Compila i nuovi login solo sul loro sottodominio</string>
     <string name="t_d43bded873fb">Nuovo proprietario</string>
     <string name="t_d850ee188c7c">Nuova password</string>
@@ -800,9 +802,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Come questo dispositivo</string>
     <string name="t_efc007a393f6">Salva</string>
+    <string name="t_1c7481031f64">Salvare una passkey per {site}?</string>
+    <string name="t_55c25c59070c">Salvare una passkey per {user} su {site}?</string>
     <string name="t_cb2425a779bc">Salva come PDF</string>
     <string name="t_e438319cba9a">Salva come modello</string>
     <string name="t_97ff73fee01c">Salva file…</string>
+    <string name="t_88033daedfdf">Salva passkey</string>
     <string name="t_dce547332da6">Salva chiave privata…</string>
     <string name="t_1930c007dc79">Salva il kit di emergenza come PDF</string>
     <string name="t_15ccf9594eb3">Salvare la chiave privata come file?</string>
@@ -830,6 +835,7 @@
     <string name="t_bce06414177f">Cerca</string>
     <string name="t_6f85075619d1">Cerca in Plaintext</string>
     <string name="t_dc88ce5cbfdd">Cerca in tutti i login</string>
+    <string name="t_c90bed7a90eb">Cerca login</string>
     <string name="t_692aab502737">Posti</string>
     <string name="t_2969a1865c85">Chiave segreta (Secret Key)</string>
     <string name="t_682637254328">Chiave segreta {key}</string>
@@ -876,6 +882,7 @@
     <string name="t_efb6d4014a72">Link di condivisione</string>
     <string name="t_cb9031d10b19">Condividi cassaforte</string>
     <string name="t_c5d39978d81e">Condividi {title}</string>
+    <string name="t_3a8ea503e4bf">Condivisa con {names}</string>
     <string name="t_a7bb9e6a7ff2">Condivisa con {name}</string>
     <string name="t_24897bc1ceb8">Condividi…</string>
     <string name="t_d97d1ee339e4">Mostra</string>
@@ -918,6 +925,7 @@
     <string name="t_f9e9b17dbcf7">Licenza software</string>
     <string name="t_bd0410c8d9c9">Licenze software</string>
     <string name="t_0ff9e8b1dd12">Una parte potrebbe non aver raggiunto il server. Controlla i tuoi elementi prima di importare di nuovo quel file, e conserva il file fino ad allora.</string>
+    <string name="t_18921538a4c5">Ora anche qualcun altro può aprire quella cassaforte, quindi la passkey non è stata salvata. Riprova.</string>
     <string name="t_4244e822a06c">Qualcosa è andato storto. Riprova.</string>
     <string name="t_57821e0d59aa">Ordina per modifica più recente</string>
     <string name="t_22a35fbebff4">Codice sorgente</string>
@@ -994,6 +1002,7 @@
     <string name="t_9fd694eaf05b">Questo non è un link a un elemento di Plaintext.</string>
     <string name="t_6ffce346294d">L’elemento di quel link non è nelle tue casseforti qui. Potrebbe essere stato eliminato o spostato, oppure la sua cassaforte non è condivisa con te.</string>
     <string name="t_7fd1da3f8d4b">Quel login non ha né nome utente né password.</string>
+    <string name="t_0765de72de26">Quel login è stato eliminato, spostato o modificato, quindi la passkey non è stata salvata. Riprova.</string>
     <string name="t_ea504387e019">Quell’impostazione del codice monouso non è valida.</string>
     <string name="t_08d0a4766346">Quella configurazione del codice monouso non è valida.</string>
     <string name="t_476c1bd13d09">Si apre una pagina del tuo server nel browser, che interroga la tua chiave di sicurezza. Poi torna qui e continua. Approva solo un accesso che hai appena avviato tu. Poiché quella pagina potrebbe esserti stata inviata da qualcun altro, al prossimo accesso questo telefono chiederà di nuovo la chiave di sicurezza.</string>
@@ -1068,6 +1077,7 @@
     <string name="t_fa5a6dd9d249">Questo dispositivo</string>
     <string name="t_c5afc2e76ee0">Questo dispositivo dimentica l’account e le sue copie. Per accedere di nuovo ti servirà il tuo kit di emergenza.</string>
     <string name="t_979e4a69b32d">Questo dispositivo ha l’unica copia di queste modifiche, quindi una volta scartate non possono essere recuperate.</string>
+    <string name="t_1ce356ce882c">Questo dispositivo ha appena ricevuto il tuo login per questo sito, quindi la passkey non è stata salvata. Riprova per aggiungerla lì.</string>
     <string name="t_87e710e89752">Questo dispositivo conosce la tua posizione solo con un margine di {distance}, quindi alcuni di questi elementi potrebbero essere più lontani.</string>
     <string name="t_44423857843f">Questo dispositivo ha perso la sua copia della chiave segreta. Accedi di nuovo con il tuo kit di emergenza.</string>
     <string name="t_c315216a451b">Questo dispositivo è stato disconnesso. Inserisci la tua password per accedere di nuovo.</string>
@@ -1227,6 +1237,7 @@
     <string name="t_be07fc13c43e">Quando si blocca questo dispositivo</string>
     <string name="t_45dda0cb4d44">Dove sono le tue casseforti?</string>
     <string name="t_991367efc145">Dove finisce</string>
+    <string name="t_bf9c35e88b49">Dove salvarla</string>
     <string name="t_478155808b4c">Quale vuoi tenere?</string>
     <string name="t_47b45c329e6b">Chi l’ha letta, ha salvato o eliminato elementi e ha cambiato chi ha accesso</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1243,6 +1254,7 @@
     <string name="t_1173bad8af74">Puoi importare di nuovo questo file.</string>
     <string name="t_06c1371aa49c">Ora puoi solo leggere {name}, quindi queste modifiche su questo dispositivo non possono essere inviate.</string>
     <string name="t_6c6cd4313bc8">Ora puoi solo leggere {name}, quindi queste modifiche su questo dispositivo non possono essere inviate:</string>
+    <string name="t_2320bb9287a3">Ora puoi solo visualizzare quella cassaforte, quindi la passkey non è stata salvata. Riprova.</string>
     <string name="t_429958b9e617">Puoi solo visualizzare questa cassaforte.</string>
     <string name="t_ea9d37a148b3">Puoi solo visualizzare {name}, quindi “In” parte dalla tua cassaforte predefinita.</string>
     <string name="t_ff42d8627b0a">Puoi solo visualizzare {name}, quindi “In” parte da {vault}.</string>

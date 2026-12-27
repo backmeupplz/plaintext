@@ -297,6 +297,7 @@
     <string name="t_ee0137b66e2b">Wszystkie sejfy</string>
     <string name="t_87dfa7a708a1">Mogą go używać wszystkie osoby w tym sejfie.</string>
     <string name="t_4ab362c19c4f">Stracą go wszystkie osoby w sejfie {vault}. Utworzone z niego elementy pozostaną bez zmian.</string>
+    <string name="t_1e185af7ec88">Każdy, kto ma dostęp do sejfu {vault}, też będzie mógł używać tego klucza dostępu: {names}.</string>
     <string name="t_57010e2e5885">Wszyscy na tym serwerze</string>
     <string name="t_59dba69289bd">Wszystko, jak ktoś z prawem przeglądania</string>
     <string name="t_6d1704748e0c">Rozwinięte</string>
@@ -591,6 +592,7 @@
     <string name="t_0be966cac2e9">Nigdy nie zmienia ani nie usuwa elementów</string>
     <string name="t_d200d92a331a">Nowy agent</string>
     <string name="t_4a91d6da8265">Nowy element</string>
+    <string name="t_79c15ebad75d">Nowe dane logowania</string>
     <string name="t_00df5eeb7566">Wypełniaj nowe dane logowania tylko w ich subdomenie</string>
     <string name="t_d43bded873fb">Nowy właściciel</string>
     <string name="t_d850ee188c7c">Nowe hasło</string>
@@ -834,9 +836,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Jak na tym urządzeniu</string>
     <string name="t_efc007a393f6">Zapisz</string>
+    <string name="t_1c7481031f64">Zapisać klucz dostępu dla {site}?</string>
+    <string name="t_55c25c59070c">Zapisać klucz dostępu dla {user} w {site}?</string>
     <string name="t_cb2425a779bc">Zapisz jako PDF</string>
     <string name="t_e438319cba9a">Zapisz jako szablon</string>
     <string name="t_97ff73fee01c">Zapisz plik…</string>
+    <string name="t_88033daedfdf">Zapisz klucz dostępu</string>
     <string name="t_dce547332da6">Zapisz klucz prywatny…</string>
     <string name="t_1930c007dc79">Zapisz zestaw awaryjny jako PDF</string>
     <string name="t_15ccf9594eb3">Zapisać klucz prywatny jako plik?</string>
@@ -864,6 +869,7 @@
     <string name="t_bce06414177f">Szukaj</string>
     <string name="t_6f85075619d1">Szukaj w Plaintext</string>
     <string name="t_dc88ce5cbfdd">Szukaj we wszystkich danych logowania</string>
+    <string name="t_c90bed7a90eb">Szukaj danych logowania</string>
     <string name="t_692aab502737">Miejsca</string>
     <string name="t_2969a1865c85">Tajny klucz (Secret Key)</string>
     <string name="t_682637254328">Tajny klucz {key}</string>
@@ -912,6 +918,7 @@
     <string name="t_efb6d4014a72">Linki do udostępniania</string>
     <string name="t_cb9031d10b19">Udostępnij sejf</string>
     <string name="t_c5d39978d81e">Udostępnij „{title}”</string>
+    <string name="t_3a8ea503e4bf">Udostępniono: {names}</string>
     <string name="t_a7bb9e6a7ff2">Udostępniono: {name}</string>
     <string name="t_24897bc1ceb8">Udostępnij…</string>
     <string name="t_d97d1ee339e4">Pokaż</string>
@@ -956,6 +963,7 @@
     <string name="t_f9e9b17dbcf7">Licencja oprogramowania</string>
     <string name="t_bd0410c8d9c9">Licencje oprogramowania</string>
     <string name="t_0ff9e8b1dd12">Część danych mogła nie dotrzeć na serwer. Sprawdź elementy, zanim ponownie zaimportujesz ten plik, i do tego czasu go zachowaj.</string>
+    <string name="t_18921538a4c5">Ten sejf może teraz otworzyć ktoś jeszcze, więc klucz dostępu nie został zapisany. Spróbuj ponownie.</string>
     <string name="t_4244e822a06c">Coś poszło nie tak. Spróbuj ponownie.</string>
     <string name="t_57821e0d59aa">Sortuj według ostatnich zmian</string>
     <string name="t_22a35fbebff4">Kod źródłowy</string>
@@ -1042,6 +1050,7 @@
     <string name="t_9fd694eaf05b">To nie jest link do elementu w Plaintext.</string>
     <string name="t_6ffce346294d">Elementu z tego linku nie ma w Twoich sejfach tutaj. Mógł zostać usunięty lub przeniesiony albo jego sejf nie jest Ci udostępniony.</string>
     <string name="t_7fd1da3f8d4b">Te dane logowania nie mają nazwy użytkownika ani hasła.</string>
+    <string name="t_0765de72de26">Te dane logowania zostały usunięte, przeniesione lub zmienione, więc klucz dostępu nie został zapisany. Spróbuj ponownie.</string>
     <string name="t_ea504387e019">To ustawienie kodu jednorazowego jest nieprawidłowe.</string>
     <string name="t_08d0a4766346">Ta konfiguracja kodu jednorazowego jest nieprawidłowa.</string>
     <string name="t_476c1bd13d09">Otworzy to w przeglądarce stronę na Twoim serwerze, która zapyta klucz bezpieczeństwa. Potem wróć tutaj i kontynuuj. Zatwierdzaj tylko logowanie rozpoczęte przed chwilą przez Ciebie. Ponieważ ktoś inny mógłby wysłać Ci tę stronę, ten telefon przy następnym logowaniu znów poprosi o klucz bezpieczeństwa.</string>
@@ -1116,6 +1125,7 @@
     <string name="t_fa5a6dd9d249">To urządzenie</string>
     <string name="t_c5afc2e76ee0">To urządzenie zapomni konto i jego kopie. Aby zalogować się ponownie, potrzebny będzie zestaw awaryjny.</string>
     <string name="t_979e4a69b32d">Jedyna kopia tych zmian jest na tym urządzeniu, więc po odrzuceniu nie da się ich odzyskać.</string>
+    <string name="t_1ce356ce882c">To urządzenie właśnie otrzymało Twoje dane logowania do tej witryny, więc klucz dostępu nie został zapisany. Spróbuj ponownie, aby go do nich dodać.</string>
     <string name="t_87e710e89752">To urządzenie zna twoje położenie tylko z dokładnością do {distance}, więc niektóre z tych elementów mogą być dalej.</string>
     <string name="t_44423857843f">To urządzenie utraciło swoją kopię tajnego klucza. Zaloguj się ponownie zestawem awaryjnym.</string>
     <string name="t_c315216a451b">To urządzenie zostało wylogowane. Wpisz hasło, aby zalogować się ponownie.</string>
@@ -1285,6 +1295,7 @@
     <string name="t_be07fc13c43e">Gdy to urządzenie się zablokuje</string>
     <string name="t_45dda0cb4d44">Gdzie są Twoje sejfy?</string>
     <string name="t_991367efc145">Dokąd trafi</string>
+    <string name="t_bf9c35e88b49">Gdzie go zapisać</string>
     <string name="t_478155808b4c">Który chcesz zachować?</string>
     <string name="t_47b45c329e6b">Kto go czytał, zapisywał lub usuwał elementy i zmieniał dostęp</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1301,6 +1312,7 @@
     <string name="t_1173bad8af74">Możesz zaimportować ten plik ponownie.</string>
     <string name="t_06c1371aa49c">Możesz teraz tylko odczytywać sejf {name}, więc tych zmian z tego urządzenia nie można wysłać.</string>
     <string name="t_6c6cd4313bc8">Możesz teraz tylko odczytywać sejf {name}, więc tych zmian z tego urządzenia nie można wysłać:</string>
+    <string name="t_2320bb9287a3">Możesz teraz tylko przeglądać ten sejf, więc klucz dostępu nie został zapisany. Spróbuj ponownie.</string>
     <string name="t_429958b9e617">Możesz tylko przeglądać ten sejf.</string>
     <string name="t_ea9d37a148b3">Sejf {name} możesz tylko przeglądać, więc w polu Sejf docelowy wybrano na start domyślny sejf.</string>
     <string name="t_ff42d8627b0a">Sejf {name} możesz tylko przeglądać, więc w polu Sejf docelowy wybrano na start sejf {vault}.</string>

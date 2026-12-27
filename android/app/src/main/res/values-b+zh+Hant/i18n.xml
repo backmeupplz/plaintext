@@ -282,6 +282,7 @@
     <string name="t_ee0137b66e2b">所有保險庫</string>
     <string name="t_87dfa7a708a1">這個保險庫中的所有人都可以使用。</string>
     <string name="t_4ab362c19c4f">「{vault}」中的所有人都會失去這個範本。用它建立的項目會保持原樣。</string>
+    <string name="t_1e185af7ec88">「{vault}」中的所有人也將可以使用這個密碼金鑰：{names}。</string>
     <string name="t_57010e2e5885">這台伺服器上的所有人</string>
     <string name="t_59dba69289bd">所有內容，就像可檢視的人一樣</string>
     <string name="t_6d1704748e0c">已展開</string>
@@ -552,6 +553,7 @@
     <string name="t_0be966cac2e9">絕不變更或刪除項目</string>
     <string name="t_d200d92a331a">新增代理程式</string>
     <string name="t_4a91d6da8265">新增項目</string>
+    <string name="t_79c15ebad75d">新增登入資料</string>
     <string name="t_00df5eeb7566">新的登入資料只在其子網域上填入</string>
     <string name="t_d43bded873fb">新的擁有者</string>
     <string name="t_d850ee188c7c">新密碼</string>
@@ -783,9 +785,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">與這台裝置相同</string>
     <string name="t_efc007a393f6">儲存</string>
+    <string name="t_1c7481031f64">要為 {site} 儲存密碼金鑰嗎？</string>
+    <string name="t_55c25c59070c">要為 {user} 在 {site} 上儲存密碼金鑰嗎？</string>
     <string name="t_cb2425a779bc">儲存為 PDF</string>
     <string name="t_e438319cba9a">另存為範本</string>
     <string name="t_97ff73fee01c">儲存檔案…</string>
+    <string name="t_88033daedfdf">儲存密碼金鑰</string>
     <string name="t_dce547332da6">儲存私密金鑰…</string>
     <string name="t_1930c007dc79">將緊急工具包儲存為 PDF</string>
     <string name="t_15ccf9594eb3">將私密金鑰儲存為檔案？</string>
@@ -813,6 +818,7 @@
     <string name="t_bce06414177f">搜尋</string>
     <string name="t_6f85075619d1">搜尋 Plaintext</string>
     <string name="t_dc88ce5cbfdd">搜尋所有登入資料</string>
+    <string name="t_c90bed7a90eb">搜尋登入資料</string>
     <string name="t_692aab502737">席位</string>
     <string name="t_2969a1865c85">秘密金鑰（Secret Key）</string>
     <string name="t_682637254328">秘密金鑰 {key}</string>
@@ -858,6 +864,7 @@
     <string name="t_efb6d4014a72">分享連結</string>
     <string name="t_cb9031d10b19">分享保險庫</string>
     <string name="t_c5d39978d81e">分享「{title}」</string>
+    <string name="t_3a8ea503e4bf">已與 {names} 分享</string>
     <string name="t_a7bb9e6a7ff2">已與 {name} 分享</string>
     <string name="t_24897bc1ceb8">分享…</string>
     <string name="t_d97d1ee339e4">顯示</string>
@@ -899,6 +906,7 @@
     <string name="t_f9e9b17dbcf7">軟體授權</string>
     <string name="t_bd0410c8d9c9">軟體授權</string>
     <string name="t_0ff9e8b1dd12">其中有些可能還沒傳到伺服器。再次匯入這個檔案之前，請先檢查你的項目，在那之前請保留檔案。</string>
+    <string name="t_18921538a4c5">現在又有其他人可以開啟那個保險庫，所以密碼金鑰沒有儲存。請再試一次。</string>
     <string name="t_4244e822a06c">發生了一些問題。請再試一次。</string>
     <string name="t_57821e0d59aa">依最近變更排序</string>
     <string name="t_22a35fbebff4">原始碼</string>
@@ -970,6 +978,7 @@
     <string name="t_9fd694eaf05b">這不是指向 Plaintext 中某個項目的連結。</string>
     <string name="t_6ffce346294d">該連結的項目不在你這裡的保險庫中。它可能已被刪除或移動，或者其保險庫沒有與你分享。</string>
     <string name="t_7fd1da3f8d4b">這筆登入資料沒有使用者名稱或密碼。</string>
+    <string name="t_0765de72de26">那筆登入資料已刪除、移動或變更，所以密碼金鑰沒有儲存。請再試一次。</string>
     <string name="t_ea504387e019">這個一次性驗證碼設定無效。</string>
     <string name="t_08d0a4766346">這個一次性驗證碼設定無效。</string>
     <string name="t_476c1bd13d09">這會在瀏覽器中開啟你伺服器上的一個頁面，由該頁面向你的安全金鑰要求確認。然後回到這裡繼續。只核准你自己剛剛發起的登入。由於該頁面可能是別人傳給你的，這支手機下次登入時會再次要求使用安全金鑰。</string>
@@ -1044,6 +1053,7 @@
     <string name="t_fa5a6dd9d249">這台裝置</string>
     <string name="t_c5afc2e76ee0">這台裝置會忘記這個帳號及其副本。重新登入時需要你的緊急工具包。</string>
     <string name="t_979e4a69b32d">這些變更只存在於這台裝置上，一旦捨棄就無法救回。</string>
+    <string name="t_1ce356ce882c">這台裝置剛收到你在這個網站的登入資料，所以密碼金鑰沒有儲存。請再試一次，將它加到那裡。</string>
     <string name="t_87e710e89752">這台裝置只能以 {distance} 的誤差判斷你的位置，因此其中一些可能離得更遠。</string>
     <string name="t_44423857843f">這台裝置遺失了秘密金鑰的副本。請用你的緊急工具包重新登入。</string>
     <string name="t_c315216a451b">這台裝置已登出。請輸入你的密碼以重新登入。</string>
@@ -1198,6 +1208,7 @@
     <string name="t_be07fc13c43e">這台裝置鎖定時</string>
     <string name="t_45dda0cb4d44">你的保險庫在哪裡？</string>
     <string name="t_991367efc145">匯入位置</string>
+    <string name="t_bf9c35e88b49">儲存位置</string>
     <string name="t_478155808b4c">你想保留哪一個？</string>
     <string name="t_47b45c329e6b">誰讀取了它、儲存或刪除了項目，以及變更了存取權限</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1214,6 +1225,7 @@
     <string name="t_1173bad8af74">你可以再次匯入這個檔案。</string>
     <string name="t_06c1371aa49c">你現在只能讀取 {name}，所以這台裝置上的這些變更無法送出。</string>
     <string name="t_6c6cd4313bc8">你現在只能讀取 {name}，所以這台裝置上的以下變更無法送出：</string>
+    <string name="t_2320bb9287a3">你現在只能檢視那個保險庫，所以密碼金鑰沒有儲存。請再試一次。</string>
     <string name="t_429958b9e617">你只能檢視這個保險庫。</string>
     <string name="t_ea9d37a148b3">你只能檢視 {name}，所以「匯入到」會先選擇你的預設保險庫。</string>
     <string name="t_ff42d8627b0a">你只能檢視 {name}，所以「匯入到」會先選擇 {vault}。</string>

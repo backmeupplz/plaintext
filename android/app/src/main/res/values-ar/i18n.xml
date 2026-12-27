@@ -307,6 +307,7 @@
     <string name="t_ee0137b66e2b">كل الخزنات</string>
     <string name="t_87dfa7a708a1">يمكن لكل من في هذه الخزنة استخدامه.</string>
     <string name="t_4ab362c19c4f">سيفقده كل من في {vault}. العناصر المنشأة منه تبقى كما هي.</string>
+    <string name="t_1e185af7ec88">سيتمكن كل من في {vault} أيضًا من استخدام مفتاح المرور هذا: {names}.</string>
     <string name="t_57010e2e5885">كل من على هذا الخادم</string>
     <string name="t_59dba69289bd">كل شيء، مثل من يمكنه العرض</string>
     <string name="t_6d1704748e0c">موسَّع</string>
@@ -617,6 +618,7 @@
     <string name="t_0be966cac2e9">لا يغيّر أي عنصر ولا يحذفه أبدًا</string>
     <string name="t_d200d92a331a">وكيل جديد</string>
     <string name="t_4a91d6da8265">عنصر جديد</string>
+    <string name="t_79c15ebad75d">بيانات تسجيل دخول جديدة</string>
     <string name="t_00df5eeb7566">ملء بيانات تسجيل الدخول الجديدة على نطاقها الفرعي فقط</string>
     <string name="t_d43bded873fb">المالك الجديد</string>
     <string name="t_d850ee188c7c">كلمة المرور الجديدة</string>
@@ -868,9 +870,12 @@
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">مثل هذا الجهاز</string>
     <string name="t_efc007a393f6">حفظ</string>
+    <string name="t_1c7481031f64">هل تريد حفظ مفتاح مرور لـ {site}؟</string>
+    <string name="t_55c25c59070c">هل تريد حفظ مفتاح مرور لـ {user} على {site}؟</string>
     <string name="t_cb2425a779bc">حفظ بصيغة PDF</string>
     <string name="t_e438319cba9a">حفظ كقالب</string>
     <string name="t_97ff73fee01c">حفظ الملف…</string>
+    <string name="t_88033daedfdf">حفظ مفتاح المرور</string>
     <string name="t_dce547332da6">حفظ المفتاح الخاص…</string>
     <string name="t_1930c007dc79">حفظ مجموعة الطوارئ بصيغة PDF</string>
     <string name="t_15ccf9594eb3">حفظ المفتاح الخاص كملف؟</string>
@@ -898,6 +903,7 @@
     <string name="t_bce06414177f">بحث</string>
     <string name="t_6f85075619d1">البحث في Plaintext</string>
     <string name="t_dc88ce5cbfdd">البحث في كل بيانات تسجيل الدخول</string>
+    <string name="t_c90bed7a90eb">البحث في بيانات تسجيل الدخول</string>
     <string name="t_692aab502737">المقاعد</string>
     <string name="t_2969a1865c85">المفتاح السري (Secret Key)</string>
     <string name="t_682637254328">المفتاح السري {key}</string>
@@ -948,6 +954,7 @@
     <string name="t_efb6d4014a72">روابط المشاركة</string>
     <string name="t_cb9031d10b19">مشاركة الخزنة</string>
     <string name="t_c5d39978d81e">مشاركة {title}</string>
+    <string name="t_3a8ea503e4bf">مشتركة مع {names}</string>
     <string name="t_a7bb9e6a7ff2">تمت المشاركة مع {name}</string>
     <string name="t_24897bc1ceb8">مشاركة…</string>
     <string name="t_d97d1ee339e4">عرض</string>
@@ -994,6 +1001,7 @@
     <string name="t_f9e9b17dbcf7">ترخيص برمجيات</string>
     <string name="t_bd0410c8d9c9">تراخيص البرمجيات</string>
     <string name="t_0ff9e8b1dd12">ربما لم يصل بعضها إلى الخادم. تحقّق من عناصرك قبل استيراد ذلك الملف مجددًا، واحتفظ بالملف حتى ذلك الحين.</string>
+    <string name="t_18921538a4c5">أصبح بإمكان شخص آخر فتح تلك الخزنة، فلم يُحفظ مفتاح المرور. حاول مرة أخرى.</string>
     <string name="t_4244e822a06c">حدث خطأ ما. حاول مرة أخرى.</string>
     <string name="t_57821e0d59aa">الترتيب حسب آخر تغيير</string>
     <string name="t_22a35fbebff4">الشيفرة المصدرية</string>
@@ -1090,6 +1098,7 @@
     <string name="t_9fd694eaf05b">هذا ليس رابطًا إلى عنصر في Plaintext.</string>
     <string name="t_6ffce346294d">عنصر هذا الرابط ليس في خزناتك هنا. ربما حُذف أو نُقل، أو أن خزنته غير مشتركة معك.</string>
     <string name="t_7fd1da3f8d4b">لا تحتوي بيانات تسجيل الدخول تلك على اسم مستخدم أو كلمة مرور.</string>
+    <string name="t_0765de72de26">حُذفت بيانات تسجيل الدخول تلك أو نُقلت أو تغيّرت، فلم يُحفظ مفتاح المرور. حاول مرة أخرى.</string>
     <string name="t_ea504387e019">إعداد الرمز لمرة واحدة هذا غير صالح.</string>
     <string name="t_08d0a4766346">إعداد الرمز لمرة واحدة هذا غير صالح.</string>
     <string name="t_476c1bd13d09">يفتح ذلك صفحة على خادمك في المتصفح، تطلب من مفتاح الأمان. ثم عُد إلى هنا وتابع. لا توافق إلا على تسجيل دخول بدأته أنت للتو. ولأن شخصًا آخر قد يرسل إليك تلك الصفحة، سيطلب هذا الهاتف مفتاح الأمان مجددًا عند تسجيل الدخول التالي.</string>
@@ -1164,6 +1173,7 @@
     <string name="t_fa5a6dd9d249">هذا الجهاز</string>
     <string name="t_c5afc2e76ee0">سينسى هذا الجهاز الحساب ونُسخه. ستحتاج إلى مجموعة الطوارئ لتسجيل الدخول مجددًا.</string>
     <string name="t_979e4a69b32d">يحمل هذا الجهاز النسخة الوحيدة من هذه التغييرات، لذا لا يمكن استعادتها بعد تجاهلها.</string>
+    <string name="t_1ce356ce882c">وصلت بيانات تسجيل دخولك إلى هذا الموقع إلى هذا الجهاز للتو، فلم يُحفظ مفتاح المرور. حاول مرة أخرى لإضافته إليها.</string>
     <string name="t_87e710e89752">لا يعرف هذا الجهاز مكانك إلا بهامش خطأ قدره {distance}، لذا قد يكون بعض هذه العناصر أبعد.</string>
     <string name="t_44423857843f">فقد هذا الجهاز نسخته من المفتاح السري. سجّل الدخول مجددًا بمجموعة الطوارئ.</string>
     <string name="t_c315216a451b">سُجّل خروج هذا الجهاز. أدخل كلمة مرورك لتسجيل الدخول مجددًا.</string>
@@ -1343,6 +1353,7 @@
     <string name="t_be07fc13c43e">عندما يُقفل هذا الجهاز</string>
     <string name="t_45dda0cb4d44">أين خزناتك؟</string>
     <string name="t_991367efc145">إلى أين يذهب</string>
+    <string name="t_bf9c35e88b49">مكان الحفظ</string>
     <string name="t_478155808b4c">أيّها تريد الاحتفاظ به؟</string>
     <string name="t_47b45c329e6b">من قرأها، ومن حفظ عناصر أو حذفها، ومن غيّر صلاحيات الوصول</string>
     <string name="t_780ff71c8f1f">Wi-Fi</string>
@@ -1359,6 +1370,7 @@
     <string name="t_1173bad8af74">يمكنك استيراد هذا الملف مجددًا.</string>
     <string name="t_06c1371aa49c">يمكنك الآن قراءة {name} فقط، لذا لا يمكن إرسال هذه التغييرات الموجودة على هذا الجهاز.</string>
     <string name="t_6c6cd4313bc8">يمكنك الآن قراءة {name} فقط، لذا لا يمكن إرسال هذه التغييرات الموجودة على هذا الجهاز:</string>
+    <string name="t_2320bb9287a3">لم يعد بإمكانك سوى عرض تلك الخزنة، فلم يُحفظ مفتاح المرور. حاول مرة أخرى.</string>
     <string name="t_429958b9e617">يمكنك عرض هذه الخزنة فقط.</string>
     <string name="t_ea9d37a148b3">يمكنك عرض {name} فقط، لذا يبدأ «إلى» على خزنتك الافتراضية.</string>
     <string name="t_ff42d8627b0a">يمكنك عرض {name} فقط، لذا يبدأ «إلى» على {vault}.</string>

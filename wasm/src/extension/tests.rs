@@ -1924,7 +1924,7 @@ fn nearby_items() {
 /// Passkeys the extension answers by itself (wasm/src/passkeys.rs): made, signed in with and refused as in the apps.
 #[test]
 fn passkeys_without_the_app() {
-    use crate::passkeys::{asked, home, make, rows, sign};
+    use crate::passkeys::{asked, make, places, rows, sign, target};
     use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64URL;
     let url = server();
     let (sk, cli) = Session::signup(Http::new(&url), "alice", "pw", None, "cli").unwrap();
@@ -1941,6 +1941,13 @@ fn passkeys_without_the_app() {
     let create = |rp: &str, user: &str| json!({ "rp": { "id": rp, "name": "Site" }, "user": { "id": "dQ", "name": user, "displayName": "" }, "challenge": "Y2g", "algs": [-7, -257], "attachment": null, "exclude": [], "prf": { "eval": { "first": "aGk" } } });
     let get = |rp: &str, allow: Value| json!({ "rpId": rp, "challenge": "Y2g", "allow": allow, "prf": { "eval": { "first": "aGk" } } });
     let refused = |r: Result<Value, Error>| assert_eq!(code(&r.unwrap_err()), "refused");
+    // The place picked at first, and a passkey saved there, as the background does.
+    let picked = |s: &Session<Later>, r: &Value, page: &str| plaintext_client::order_passkey_places(places(s, r, page, "").unwrap()).into_iter().find(|p| p.picked).unwrap();
+    let save = |s: &mut Session<Later>, r: &Value, page: &str| {
+        let p = picked(s, r, page);
+        let t = run(target(s, r, page, &p))?;
+        run(make(s, r, page, &p.vault, t))
+    };
 
     // Another site, a public suffix, plain http, a security key, no ES256 and a list that doesn't read: the browser's.
     assert_eq!(asked(&create("github.com", "alice"), page).unwrap(), json!({ "site": "github.com", "user": "alice" }));
@@ -1958,14 +1965,15 @@ fn passkeys_without_the_app() {
 
     // Made: into the site's login with this username, on the server before the site hears of it.
     assert_eq!(rows(&s, &get("github.com", json!([])), page).unwrap(), Vec::<Value>::new());
-    assert_eq!(home(&s, &create("github.com", "alice"), page).unwrap(), Some(false));
-    let made = run(make(&mut s, &create("github.com", "alice"), page)).unwrap();
-    assert_eq!(home(&s, &create("github.com", "alice"), page).unwrap(), Some(true));
+    let fit = |s: &Session<Later>| picked(s, &create("github.com", "alice"), page).fit;
+    assert_eq!(fit(&s), 1);
+    let made = save(&mut s, &create("github.com", "alice"), page).unwrap();
+    assert_eq!(fit(&s), 0);
     cli.sync().unwrap();
     let it = cli.vaults[&vault].get(&gh).unwrap().clone();
     assert_eq!((it.passkeys.len(), it.passkeys[0].rp_id.as_str(), it.password.as_str()), (1, "github.com", "p"));
     // No login of theirs there: a new one.
-    run(make(&mut s, &create("example.com", "bob"), "https://login.example.com/")).unwrap();
+    save(&mut s, &create("example.com", "bob"), "https://login.example.com/").unwrap();
     cli.sync().unwrap();
     assert!(cli.vaults[&vault].items().any(|(_, i)| i.title == "Site" && i.username == "bob" && i.passkeys.len() == 1));
 
@@ -1996,10 +2004,15 @@ fn passkeys_without_the_app() {
     cli.sync().unwrap();
     assert_eq!(cli.vaults[&vault].get(&gh).unwrap().passkeys[0].counter, 8);
 
+    // The login picked is gone by the time it's saved: refused, and nothing is made.
+    let p = picked(&s, &create("github.com", "alice"), page);
+    cli.set_trashed(&vault, gh, true).unwrap();
+    assert!(matches!(run(target(&mut s, &create("github.com", "alice"), page, &p)), Err(Error::Refused(_))));
+
     // A save the server never took gives the site nothing, and the copies kept before it don't hold it.
     let (state, kept) = (session_state(&s), local_state(&s));
     PROXY.set(Some((false, 502)));
-    let r = run(make(&mut s, &create("down.example", "alice"), "https://down.example/"));
+    let r = save(&mut s, &create("down.example", "alice"), "https://down.example/");
     PROXY.set(None);
     assert!(r.is_err());
     let s = restore(Later(Http::new(&url)), &state, &kept).unwrap();

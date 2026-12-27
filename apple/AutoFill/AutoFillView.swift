@@ -23,8 +23,8 @@ struct AutoFillView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { model.cancel() }
-                            // Not while a login is being saved: it may already be on the server.
-                            .disabled(model.finished || (model.busy && { if case .save = model.request { true } else { false } }()))
+                            // Not while a login or a passkey is being saved: it may already be on the server.
+                            .disabled(model.finished || (model.busy && { switch model.request { case .save, .register: true; default: false } }()))
                     }
                     if model.unlocked, case .list = model.request {
                         ToolbarItem(placement: .primaryAction) {
@@ -74,7 +74,7 @@ struct AutoFillView: View {
         } else {
             switch model.request {
             case .list, .codes: list
-            case .register(let rp, let user, _, _, _): register(rp: rp, user: user)
+            case .register(let rp, let user, _, _, _): RegisterView(model: model, rp: rp, user: user).searchable(text: $model.query, prompt: t("Search logins"))
             case .text: profiles
             case let .save(page, _, password, _):
                 if let o = model.saveOffer { save(o, host: host(page), password: password) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -139,23 +139,6 @@ struct AutoFillView: View {
             }
             .accessibilityLabel(t("Fill {title}", ["title": s.title + (s.subtitle.isEmpty ? "" : ", \(s.subtitle)")]))
         }
-    }
-
-    private func register(rp: String, user: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "person.badge.key").font(.system(size: 44)).foregroundStyle(Palette.accent)
-            Text(t("Save a passkey for {site}?", ["site": rp])).font(.title3.bold()).multilineTextAlignment(.center)
-            if !user.isEmpty { Text(user).foregroundStyle(Palette.muted) }
-            Text("It goes into your login for this site, or a new one in your default vault, and syncs to your other devices.")
-                .font(.callout).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
-            Button { Task { await model.register() } } label: {
-                if model.busy { ProgressView().tint(Palette.accentFg) } else { Text("Save passkey") }
-            }
-            .buttonStyle(PrimaryButtonStyle(busy: model.busy))
-            .disabled(model.busy)
-        }
-        .padding(24)
-        .frame(maxWidth: 420, maxHeight: .infinity)
     }
 
     /// Cards, then identities; one opens its fields, and the one tapped goes into the field.
@@ -225,6 +208,85 @@ struct AutoFillView: View {
     /// `https://accounts.example.com/login` → `accounts.example.com`.
     private func host(_ site: String) -> String {
         URL(string: site.contains("://") ? site : "https://\(site)")?.host ?? site
+    }
+}
+
+/// A new passkey: where it goes is picked already, so saving is one tap; any other login is a tap or a search away.
+private struct RegisterView: View {
+    @ObservedObject var model: AutoFillModel
+    let rp: String
+    let user: String
+    @Environment(\.isSearching) private var searching
+    @Environment(\.dismissSearch) private var dismissSearch
+
+    /// With the keyboard up, an iPhone has room only for what the search found; a pick or Cancel brings the rest back.
+    private var typing: Bool {
+        #if os(iOS)
+        searching
+        #else
+        false
+        #endif
+    }
+
+    var body: some View {
+        let (list, place) = model.placesNow
+        let several = Dictionary(model.core.accounts().map { ($0.id, accountLabel($0)) }, uniquingKeysWith: { a, _ in a })
+        return List {
+            if !typing {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "person.badge.key").font(.system(size: 36)).foregroundStyle(Palette.accent)
+                        Text(t("Save a passkey for {site}?", ["site": rp])).font(.title3.bold()).multilineTextAlignment(.center)
+                        if !user.isEmpty { Text(user).foregroundStyle(Palette.muted) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            Section(t("Where to save it")) {
+                ForEach(list, id: \.key) { p in
+                    Button {
+                        model.picked = p
+                        if typing { dismissSearch() }
+                    } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.item.isEmpty ? t("New login") : p.title.isEmpty ? t("Untitled") : p.title).foregroundStyle(Palette.fg)
+                                Text([p.username, vaultName(p.vaultName), several.count > 1 ? several[p.account] ?? "" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.subheadline).foregroundStyle(Palette.muted)
+                                if !p.others.isEmpty { Text(t("Shared with {names}", ["names": p.others.joined(separator: ", ")])).font(.footnote).foregroundStyle(Palette.warn) }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: p.key == place?.key ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(p.key == place?.key ? Palette.accent : Palette.muted)
+                        }
+                        .contentShape(Rectangle())
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(p.key == place?.key ? .isSelected : [])
+                }
+            }
+        }
+        .disabled(model.busy)
+        .safeAreaInset(edge: .bottom) {
+            if !typing {
+                VStack(spacing: 12) {
+                    if let place, !place.others.isEmpty {
+                        Text(t("Everyone in {vault} will be able to use this passkey too: {names}.", ["vault": vaultName(place.vaultName), "names": place.others.joined(separator: ", ")]))
+                            .font(.callout).foregroundStyle(Palette.warn).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Button { if let place { Task { await model.register(place) } } } label: {
+                        if model.busy { ProgressView().tint(Palette.accentFg) } else { Text("Save passkey") }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(busy: model.busy))
+                    .disabled(model.busy || place == nil)
+                }
+                .frame(maxWidth: 420)
+                .padding(16)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+            }
+        }
     }
 }
 

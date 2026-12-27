@@ -1318,7 +1318,29 @@ final class AutoFillTests: XCTestCase {
         shot("register-sheet")
         dump()
         let registered = safari.webViews.staticTexts["Registered a passkey"]
-        through(registered, labels: ["Add Passkey", "Try again", "Save passkey"])
+        // Where it goes: alice's own login is picked; the same one in a vault an agent is in is listed, and says so when picked.
+        for _ in 0..<20 where find("label ==[c] 'Where to save it'", timeout: 1) == nil {
+            for l in ["Add Passkey", "Try again"] { find("label == %@ AND elementType == %d", l, XCUIElement.ElementType.button.rawValue, timeout: 0.5)?.tap() }
+        }
+        let own = try XCTUnwrap(find("label BEGINSWITH 'Local site'"))
+        XCTAssertTrue(own.isSelected)
+        shot("where")
+        let shared = try XCTUnwrap(find("label BEGINSWITH 'Team site'"))
+        XCTAssertFalse(shared.isSelected)
+        shared.tap()
+        XCTAssertNotNil(find("label == 'Everyone in Team will be able to use this passkey too: deploy-bot.'"))
+        shot("where-shared")
+        dump()
+        // One without a website, by a search.
+        try XCTUnwrap(find("elementType == %d", XCUIElement.ElementType.searchField.rawValue)).tap()
+        try XCTUnwrap(find("elementType == %d", XCUIElement.ElementType.searchField.rawValue)).typeText("old")
+        let old = try XCTUnwrap(find("label BEGINSWITH 'Old shop'"))
+        shot("where-search")
+        old.tap()
+        XCTAssertTrue(try XCTUnwrap(find("label BEGINSWITH 'Old shop'")).isSelected)
+        shot("where-found")
+        try XCTUnwrap(find("label BEGINSWITH 'Local site'")).tap()
+        through(registered, labels: ["Save passkey"])
         XCTAssertTrue(registered.exists)
         shot("registered")
         safari.webViews.buttons["Sign in"].tap()
