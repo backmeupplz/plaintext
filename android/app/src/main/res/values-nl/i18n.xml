@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Plaintext downloadt ook de lijst met gelekte sites van Have I Been Pwned en vergelijkt die hier met je items, zodat niemand te weten komt welke sites je gebruikt.</string>
     <string name="t_55d2681b6857">Het verzoek kwam van {ip}.</string>
     <string name="t_519e165fd817">Hij kan de kluis niet wijzigen</string>
+    <string name="t_c71fbe910dc0">Het is intussen op een ander apparaat gewijzigd.</string>
     <string name="t_dd3293eeaaee">De tag verdwijnt van elk item dat hem heeft. Elk item houdt zijn eerdere versie in zijn geschiedenis.</string>
     <string name="t_5dbd6e5b5023">Hij telt mee voor je opslag: als geen van de anderen er ruimte voor heeft, wordt hij voor iedereen verwijderd.</string>
     <string name="t_e47962269e8e">Het krijgt alles wat de andere wel hebben en dit item niet. De andere gaan naar Recent verwijderd.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">De kluizen {names} zijn aangemaakt.</string>
     <string name="t_a6fa2a9d7b6e">Het team betaalt dan voor je plan. Een eigen abonnement loopt door tot je het opzegt waar je het hebt afgesloten.</string>
     <string name="t_1ca7b4aa201c">Hij ziet alleen namen, dus geef de assistent alleen de MCP-server van Plaintext (opdracht plaintext, argument mcp, met de eerste twee variabelen), zoals hierboven.\n\nGeef hem geen shell- of bestandstoegang: met een shell zou hij de sleutel kunnen gebruiken om de inhoud te lezen.</string>
+    <string name="t_0f6c67e69f4f">Het item blijft in {vault}, dus deze personen en agents zien alles wat erin staat: {names}</string>
     <string name="t_83b83cbe891b">Het stopt na het item waar het mee bezig is. Wat tot dan is geïmporteerd, blijft in je kluizen, dus als je dit bestand opnieuw importeert, worden die items dubbel toegevoegd.</string>
     <string name="t_c4ddf42058bc">Niemand die hem heeft, kan hem ooit nog openen.</string>
     <string name="t_ba954c3b8032">Hij werkt één keer, 7 dagen lang, voor iemand die nieuw is bij Plaintext: wie zich ermee aanmeldt, wordt uitgenodigd voor je team, en jullie hebben elkaar dan meteen geverifieerd.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">{n} items samenvoegen tot één?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Samengevoegd in {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Samengevoegd in {title}, maar {n} item bleef staan waar het stond: {failures}</item>
+        <item quantity="other">Samengevoegd in {title}, maar {n} items bleven staan waar ze stonden: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Samenvoegen…</string>
     <string name="t_49db55016f27">Minimaliseren na kopiëren</string>
     <string name="t_176f9c52f29f">Maand en jaar</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Alleen de eigenaars van een kluis kunnen hem aan een agent geven.</string>
     <string name="t_181bc4a615a9">Alleen een agent maakt subagents (personen maken agents).</string>
     <string name="t_1793414f8d9c">Doe dit alleen voor een code op een scherm vlak voor je. Iemand die je een code laat zien, bijvoorbeeld tijdens een gesprek, probeert in je account te komen. Dat apparaat krijgt je gebruikersnaam en geheime sleutel, en heeft dan nog je wachtwoord nodig.</string>
+    <string name="t_4f3df744a5ef">Alleen items van hetzelfde type kunnen worden samengevoegd.</string>
     <string name="t_f09bdfd40d53">Alleen items met deze tags (optioneel)</string>
     <string name="t_5ac940e3ed9f">Maar één keer te bekijken</string>
     <string name="t_77ded87dd54a">Alleen mensen maken, wijzigen en verwijderen sjablonen.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Je kunt {name} alleen bekijken, dus Naar begint bij je standaardkluis.</string>
     <string name="t_ff42d8627b0a">Je kunt {name} alleen bekijken, dus Naar begint bij {vault}.</string>
     <string name="t_2707ff878dd0">Je kunt {vaults} alleen bekijken, dus de items daarin houden de tag.</string>
+    <string name="t_a80d24f44869">Je kunt {vault} alleen bekijken, dus de items erin kunnen niet worden samengevoegd.</string>
     <string name="t_8bc8a7f88b26">Je kunt weer naar deze kluis schrijven, dus deze wijzigingen gaan mee met de volgende synchronisatie.</string>
     <string name="t_984843f4f19d">Jij telt als één.</string>
     <string name="t_bf5c5caac787">Jij telt ook mee. Op Plaintext Cloud kost elke plaats $ 0,99 per maand of $ 3,49 per jaar.</string>

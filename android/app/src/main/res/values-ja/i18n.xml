@@ -399,6 +399,7 @@
     <string name="t_33e03f3ecba9">Have I Been Pwnedの情報漏洩サイトの一覧もダウンロードし、ここでアイテムと照合します。そのため、どのサイトを使っているかは誰にも知られません。</string>
     <string name="t_55d2681b6857">{ip}からのリクエストです。</string>
     <string name="t_519e165fd817">保管庫を変更できません</string>
+    <string name="t_c71fbe910dc0">その間に別のデバイスで変更されました。</string>
     <string name="t_dd3293eeaaee">このタグが付いているすべてのアイテムから外れます。各アイテムの以前のバージョンは履歴に残ります。</string>
     <string name="t_5dbd6e5b5023">この保管庫はあなたの容量を使っています。ほかのメンバーに空き容量がなければ、全員から削除されます。</string>
     <string name="t_e47962269e8e">ほかのアイテムにあってこのアイテムにないものは、すべて引き継がれます。ほかのアイテムは「最近削除した項目」に移動します。</string>
@@ -411,6 +412,7 @@
     <string name="t_45e6d03206c4">保管庫{names}を作成しました。</string>
     <string name="t_a6fa2a9d7b6e">参加後はチームがプランを支払います。ご自身のサブスクリプションは、購入した場所で解約するまで続きます。</string>
     <string name="t_1ca7b4aa201c">名前しか見られない設定なので、アシスタントには上記のとおりPlaintextのMCPサーバー（コマンドはplaintext、引数はmcpで、最初の2つの変数を設定）だけを渡してください。\n\nシェルやファイルへのアクセスは渡さないでください。シェルがあると、キーを使って内容を読めてしまいます。</string>
+    <string name="t_0f6c67e69f4f">このアイテムは{vault}に残るため、次の人とエージェントがその内容をすべて見られるようになります：{names}</string>
     <string name="t_83b83cbe891b">処理中のアイテムが終わったところで止まります。それまでに読み込んだものは保管庫に残るため、このファイルをもう一度読み込むと、それらのアイテムが二重に追加されます。</string>
     <string name="t_c4ddf42058bc">リンクを知っている人は誰も、二度と開けなくなります。</string>
     <string name="t_ba954c3b8032">Plaintextを初めて使う人向けに、7日間・1回だけ使えます。このリンクで登録すると、その人はチームに招待され、2人は互いに確認済みになります。</string>
@@ -514,6 +516,9 @@
         <item quantity="other">{n}件のアイテムを1つに統合しますか？</item>
     </plurals>
     <string name="t_eecd403b9dfa">{title}に統合しました</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="other">{title}に統合しましたが、{n}件のアイテムは元の場所に残りました：{failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">統合…</string>
     <string name="t_49db55016f27">コピー後に最小化</string>
     <string name="t_176f9c52f29f">年月</string>
@@ -616,6 +621,7 @@
     <string name="t_25603dd4125b">保管庫をエージェントに許可できるのは、その保管庫のオーナーだけです。</string>
     <string name="t_181bc4a615a9">子エージェントを作成できるのはエージェントだけです（人が作成するのはエージェントです）。</string>
     <string name="t_1793414f8d9c">目の前の画面に表示されたコードにだけ使ってください。通話中などにコードを見せてくる人は、あなたのアカウントに侵入しようとしています。そのデバイスにはユーザー名とシークレットキーが渡り、サインインにはさらにパスワードが必要です。</string>
+    <string name="t_4f3df744a5ef">統合できるのは同じ種類のアイテムだけです。</string>
     <string name="t_f09bdfd40d53">このタグの付いたアイテムのみ（任意）</string>
     <string name="t_5ac940e3ed9f">1回だけ表示可能</string>
     <string name="t_77ded87dd54a">テンプレートを作成、変更、削除できるのは人だけです。</string>
@@ -1212,6 +1218,7 @@
     <string name="t_ea9d37a148b3">{name}は閲覧のみ可能なため、「読み込み先」は最初デフォルトの保管庫になっています。</string>
     <string name="t_ff42d8627b0a">{name}は閲覧のみ可能なため、「読み込み先」は最初{vault}になっています。</string>
     <string name="t_2707ff878dd0">{vaults}は閲覧のみ可能なため、そこにあるアイテムのタグはそのままです。</string>
+    <string name="t_a80d24f44869">{vault}は閲覧のみ可能なため、その中のアイテムは統合できません。</string>
     <string name="t_8bc8a7f88b26">この保管庫に再び書き込めるようになったため、これらの変更は次回の同期で送信されます。</string>
     <string name="t_984843f4f19d">自分も1席に数えられます。</string>
     <string name="t_bf5c5caac787">あなたも1席に数えられます。Plaintext Cloudでは1席あたり月額$0.99または年額$3.49です。</string>

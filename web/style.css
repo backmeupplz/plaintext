@@ -184,6 +184,7 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .empty.many .tile { width: 48px; height: 48px; }
 .empty.many h2 { margin: 0; }
 .empty.many .actions { justify-content: center; margin-top: 0; }
+.merge-off { margin: 0; }
 .many-bar { display: none; }
 .sheet progress { width: 100%; accent-color: var(--accent); }
 .failures { margin: 8px 0 0; padding-inline-start: 18px; max-height: 40vh; overflow-y: auto; }
@@ -468,6 +469,7 @@ dialog.sheet .segmented { margin-bottom: 14px; }
   .many-bar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
   .many-bar > span { flex: 1; font-weight: 600; }
   .many-bar .actions { margin: 0; }
+  .many-bar .merge-off { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) { .side { transition: transform 200ms, visibility 200ms; } }
 .empty .actions { justify-content: center; margin-top: 0; }

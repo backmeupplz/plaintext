@@ -92,7 +92,7 @@ struct WatchtowerView: View {
             }
             .listRowBackground(Color.clear)
         }
-        .sheet(item: $merging) { MergeSheet(group: $0.group) }
+        .sheet(item: $merging) { MergeSheet(of: $0) }
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         .navigationTitle("Watchtower")
@@ -147,8 +147,10 @@ struct WatchtowerView: View {
                 if let first = g.items.first, model.canEdit(first.ref) {
                     let title = first.title.isEmpty ? t("Untitled") : first.title
                     HStack(spacing: 16) {
-                        Button("Merge…") { merging = Merging(group: g) }
-                            .accessibilityLabel(t("Merge the copies of {title}", ["title": title]))
+                        if g.items.allSatisfy({ $0.kind == first.kind }) {
+                            Button("Merge…") { merging = model.merging(g.items.map(\.ref)) }
+                                .accessibilityLabel(t("Merge the copies of {title}", ["title": title]))
+                        }
                         Button("Dismiss") { model.dismiss(.duplicate, first.ref, ids: g.items.map(\.id), title: first.title, true) }
                             .help(t("Dismiss this for {title}", ["title": title]))
                         Spacer(minLength: 0)
@@ -285,17 +287,20 @@ func findingName(_ f: Finding) -> String {
     }
 }
 
-/// A group of copies to merge, for `sheet(item:)`.
+/// Items to merge (`AppModel.merging`), for `sheet(item:)`.
 struct Merging: Identifiable {
-    let group: DuplicateGroup
-    var id: String { group.items.map(\.id).joined() }
+    let rows: [MergeRow]
+    let passwordsDiffer: Bool
+    let id = UUID()
 }
 
-/// Merge… (UI.md "Watchtower" → Duplicates): which of the copies to keep, asked first.
+/// Merge… (UI.md "Merging") for a group of copies or the selection: which one to keep, asked first, with who would see
+/// something new in its vault. `opens`: the merged item is the one selected afterwards.
 struct MergeSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    let group: DuplicateGroup
+    let of: Merging
+    var opens = false
     @State private var keep = 0
     @State private var busy = false
     @State private var error: String?
@@ -306,13 +311,13 @@ struct MergeSheet: View {
                 // Here, not on the banner, which this sheet covers.
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
                 Section {
-                    ForEach(Array(group.items.enumerated()), id: \.element.id) { n, i in
+                    ForEach(Array(of.rows.enumerated()), id: \.element.item.ref) { n, r in
                         Button { keep = n } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: keep == n ? "largecircle.fill.circle" : "circle").foregroundStyle(keep == n ? Palette.accent : Palette.muted)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(itemTitle: i.title).foregroundStyle(Palette.fg)
-                                    Text(verbatim: [i.subtitle, t("Changed {date}", ["date": day(i.updated / 1000)])].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Palette.muted)
+                                    Text(itemTitle: r.item.title).foregroundStyle(Palette.fg)
+                                    Text(verbatim: about(r.item)).font(.caption).foregroundStyle(Palette.muted)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -323,13 +328,17 @@ struct MergeSheet: View {
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(t("Merge {n} items into one?", n: group.items.count)).font(.title3.weight(.semibold)).foregroundStyle(Palette.fg)
+                        Text(t("Merge {n} items into one?", n: of.rows.count)).font(.title3.weight(.semibold)).foregroundStyle(Palette.fg)
                         Text("Which one do you want to keep?")
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
+                    let r = of.rows[keep]
+                    if !r.readers.isEmpty {
+                        Text(t("It stays in {vault}, so these people and agents will see everything in it: {names}", ["vault": vaultName(r.item.vaultName), "names": r.readers.joined(separator: ", ")])).foregroundStyle(Palette.fg)
+                    }
                     Text("It gets everything the others have that it doesn’t. The others go to Recently Deleted.")
-                    if group.passwordsDiffer { Text("Their passwords are different. The one you keep stays in use, and the others go to its password history.") }
+                    if of.passwordsDiffer { Text("Their passwords are different. The one you keep stays in use, and the others go to its password history.") }
                 }
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
@@ -337,7 +346,7 @@ struct MergeSheet: View {
             }
             .disabled(busy)
             .overlay { if busy { Pending() } }
-            .navigationTitle(t("Duplicates"))
+            .navigationTitle(t("Merge"))
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
@@ -350,13 +359,20 @@ struct MergeSheet: View {
         #endif
     }
 
+    /// Under an item's title: what it is, where it is and when it changed.
+    private func about(_ i: ItemSummary) -> String {
+        let account = model.accounts.count > 1 ? accountLabel(model.account(i.accountId)) : ""
+        return [i.subtitle, vaultName(i.vaultName), account, t("Changed {date}", ["date": day(i.updated / 1000)])].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     private func merge() {
         busy = true
         error = nil
         Task {
             defer { busy = false }
             do {
-                try await model.merge(group, keep: group.items[keep])
+                let kept = of.rows[keep].item
+                try await model.merge(of.rows.map(\.item).filter { $0.ref != kept.ref }, into: kept, opens: opens)
                 dismiss()
             } catch { self.error = errorText(error) }
         }

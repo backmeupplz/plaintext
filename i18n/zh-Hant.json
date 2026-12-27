@@ -754,6 +754,7 @@
  "It asked from {ip}.": "請求來自 {ip}。",
  "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "它可以檢視你選擇的保險庫。你可以在該保險庫的「成員」中變更或收回這項權限。",
  "It can't change the vault": "它無法變更保險庫",
+ "It changed on another device meanwhile.": "它在這段期間已在另一部裝置上變更。",
  "It comes off every item that has it. Each item keeps its earlier version in its history.": "所有帶有這個標籤的項目都會移除它。每個項目的上一個版本會保留在其記錄中。",
  "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "它佔用的是你的儲存空間：如果其他人都沒有足夠空間，它會對所有人刪除。",
  "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "它佔用的是你的儲存空間：如果其他人都沒有足夠空間，它會對所有人刪除。",
@@ -773,6 +774,7 @@
  "It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.": "它會在你正在使用的應用程式上方搜尋你的項目。按 Enter 會將登入資料的使用者名稱和密碼輸入到該應用程式，按 Ctrl+Enter 輸入它的一次性驗證碼，按 Ctrl+C 則複製密碼。",
  "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "它只能看到名稱，所以只給助理 Plaintext MCP 伺服器（指令 plaintext，引數 mcp，加上前兩個變數），如上所示。\n\n不要給它 shell 或檔案存取權：有了 shell，它就能用金鑰讀取內容。",
  "It starts with A1 and is on your Emergency Kit.": "它以 A1 開頭，印在你的緊急工具包上。",
+ "It stays in {vault}, so these people and agents will see everything in it: {names}": "該項目會留在 {vault} 中，因此以下人員和代理程式會看到其中的所有內容：{names}",
  "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "它會在處理完目前的項目後停止。到那時已匯入的內容會留在你的保險庫中，所以再次匯入這個檔案會讓那些項目重複新增。",
  "It stops opening for everyone who has it, for good.": "任何擁有這個連結的人都將永久無法再開啟它。",
  "It was decrypted, but this page couldn't display it. Ask the sender to share it another way.": "它已解密，但這個頁面無法顯示。請傳送者用其他方式分享。",
@@ -946,6 +948,9 @@
   "other": "要將 {n} 個項目合併為一個嗎？"
  },
  "Merged into {title}": "已合併到「{title}」",
+ "Merged into {title}, but {n} items stayed where they were: {failures}": {
+  "other": "已合併到「{title}」，但有 {n} 個項目留在原處：{failures}"
+ },
  "Merge…": "合併…",
  "Minimize after copying": "複製後最小化",
  "Month and year": "年月",
@@ -1137,6 +1142,7 @@
  "Only a vault’s owners see its activity, and you don’t own a vault here.": "只有保險庫的擁有者能看到它的活動，而你在這裡沒有擁有任何保險庫。",
  "Only an agent makes child agents (people make agents).": "只有代理程式能建立子代理程式（代理程式由人建立）。",
  "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "只對你眼前螢幕上的代碼這樣做。如果有人向你出示代碼（例如在通話中），就是想要進入你的帳號。那台裝置會取得你的使用者名稱和秘密金鑰，但仍需要你的密碼。",
+ "Only items of the same type can be merged.": "只能合併同一類型的項目。",
  "Only items tagged (optional)": "僅限有這些標籤的項目（選填）",
  "Only items tagged {tags}": "僅限標籤為 {tags} 的項目",
  "Only one view": "只能檢視一次",
@@ -2474,6 +2480,7 @@
  "You can only view {name}, so Into starts on your default vault.": "你只能檢視 {name}，所以「匯入到」會先選擇你的預設保險庫。",
  "You can only view {name}, so Into starts on {vault}.": "你只能檢視 {name}，所以「匯入到」會先選擇 {vault}。",
  "You can only view {vaults}, so the items there keep the tag.": "你只能檢視 {vaults}，因此其中的項目會保留這個標籤。",
+ "You can only view {vault}, so its items can’t be merged.": "你只能檢視 {vault}，因此無法合併其中的項目。",
  "You can write to this vault again, so these changes go out with the next sync.": "你又可以寫入這個保險庫了，所以這些變更會在下次同步時送出。",
  "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "你在這個瀏覽器中變更了這個帳號的密碼。請用新密碼解鎖。如果兩組密碼都不行，表示密碼已在另一台裝置上變更：請用緊急工具包（「設定」→「新增帳號」，或這裡的「用緊急工具包登入」）和最新的密碼重新登入。",
  "You count as one.": "你自己也算一位。",

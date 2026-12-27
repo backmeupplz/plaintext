@@ -414,6 +414,7 @@
 "It also downloads Have I Been Pwned’s list of breached sites and compares it with your items here, so nobody learns which sites you use.": "Scarica anche l’elenco dei siti violati di Have I Been Pwned e lo confronta qui con i tuoi elementi, così nessuno viene a sapere quali siti usi.",
 "It asked from {ip}.": "La richiesta proviene da {ip}.",
 "It can't change the vault": "Non può cambiare la cassaforte",
+"It changed on another device meanwhile.": "Nel frattempo è cambiato su un altro dispositivo.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Verrà rimosso da tutti gli elementi che lo hanno. Ogni elemento conserva la versione precedente nella sua cronologia.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Occupa il tuo spazio di archiviazione: se nessuno degli altri ha spazio per ospitarla, verrà eliminata per tutti.",
 "It gets everything the others have that it doesn’t. The others go to Recently Deleted.": "Riceve tutto ciò che gli altri hanno e che a lui manca. Gli altri vanno in Eliminati di recente.",
@@ -426,6 +427,7 @@
 "It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.": "Da allora pagherà il tuo piano. Un tuo abbonamento personale continua finché non lo annulli dove l’hai acquistato.",
 "It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.": "Cerca tra i tuoi elementi sopra l’app in cui ti trovi. Invio digita il nome utente e la password di un login in quell’app, Ctrl+Invio il suo codice monouso, e Ctrl+C copia la password.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Vede solo i nomi, quindi dai all’assistente solo il server MCP di Plaintext (comando plaintext, argomento mcp, con le prime due variabili), come sopra.\n\nNon dargli accesso alla shell né ai file: con una shell potrebbe usare la chiave per leggere i contenuti.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "L’elemento resta in {vault}, quindi queste persone e questi agenti vedranno tutto ciò che contiene: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Si ferma dopo l’elemento in corso. Ciò che ha importato fino ad allora resta nelle tue casseforti, quindi importare di nuovo questo file aggiungerebbe quegli elementi due volte.",
 "It stops opening for everyone who has it, for good.": "Non si aprirà più per nessuno di quelli che lo hanno, per sempre.",
 "It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.": "Funziona una sola volta, per 7 giorni, per chi è nuovo su Plaintext: registrandosi con questo link entra nel tuo team, e voi due risultate verificati a vicenda.",
@@ -540,6 +542,10 @@
 "other": "Unire {n} elementi in uno solo?"
 },
 "Merged into {title}": "Unito a {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Unito a {title}, ma {n} elemento è rimasto dov’era: {failures}",
+"other": "Unito a {title}, ma {n} elementi sono rimasti dov’erano: {failures}"
+},
 "Merge…": "Unisci…",
 "Minimize after copying": "Riduci a icona dopo la copia",
 "Month and year": "Mese e anno",
@@ -657,6 +663,7 @@
 "Only a vault's owners can give it to an agent.": "Solo i proprietari di una cassaforte possono darla a un agente.",
 "Only an agent makes child agents (people make agents).": "Solo un agente crea agenti figli (le persone creano agenti).",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Fallo solo per un codice su uno schermo davanti a te. Chi ti mostra un codice, per esempio durante una chiamata, sta cercando di entrare nel tuo account. Quel dispositivo riceve il tuo nome utente e la tua chiave segreta, e ha comunque bisogno della tua password.",
+"Only items of the same type can be merged.": "Si possono unire solo elementi dello stesso tipo.",
 "Only items tagged (optional)": "Solo elementi con tag (facoltativo)",
 "Only items tagged {tags}": "Solo elementi con tag {tags}",
 "Only one view": "Una sola visualizzazione",
@@ -1267,6 +1274,7 @@
 "You can only view {name}, so Into starts on your default vault.": "Puoi solo visualizzare {name}, quindi “In” parte dalla tua cassaforte predefinita.",
 "You can only view {name}, so Into starts on {vault}.": "Puoi solo visualizzare {name}, quindi “In” parte da {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Puoi solo visualizzare {vaults}, quindi lì gli elementi mantengono il tag.",
+"You can only view {vault}, so its items can’t be merged.": "Puoi solo visualizzare {vault}, quindi i suoi elementi non si possono unire.",
 "You can write to this vault again, so these changes go out with the next sync.": "Puoi di nuovo scrivere in questa cassaforte, quindi queste modifiche verranno inviate con la prossima sincronizzazione.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Anche tu conti come uno. Su Plaintext Cloud ognuno costa 0,99 $ al mese o 3,49 $ all’anno.",
 "You won't be able to sign in to that site with it on any of your devices. This can't be undone.": "Non potrai più accedere a quel sito con questa passkey su nessuno dei tuoi dispositivi. Non si può annullare.",

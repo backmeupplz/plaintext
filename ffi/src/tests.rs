@@ -3318,7 +3318,8 @@ fn duplicates_merge_and_dismiss() {
     app.set_dismissed(a.clone(), personal.clone(), both, Finding::Duplicate, false).unwrap();
     assert_eq!(app.watchtower().duplicates.len(), 1);
 
-    app.merge_items(a.clone(), personal.clone(), new.clone(), vec![old.clone()]).unwrap();
+    let key = |id: &str| ItemKey { account: a.clone(), vault: personal.clone(), id: id.into() };
+    assert!(app.merge_batch(key(&new), vec![key(&old)]).unwrap()[0].error.is_none());
     let kept = app.item(a.clone(), personal.clone(), new.clone()).unwrap();
     assert!(kept.password.ends_with("-2") && kept.notes.contains("a note") && kept.password_history.iter().any(|p| p.password.ends_with("-1")));
     assert!(app.watchtower().duplicates.is_empty());
@@ -4066,4 +4067,68 @@ fn nearby_shows_what_is_there() {
     assert_eq!(location_parts("Gym (52.5219, 13.4132)".into()), LocationParts { address: "Gym".into(), lat: Some(52.5219), lon: Some(13.4132) });
     assert_eq!(location_link("Gym".into(), "osm".into()).unwrap(), "https://www.openstreetmap.org/search?query=Gym");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// *Merge…* for items picked by hand (DESIGN "Merging"), from two vaults and two accounts: what to say before (who
+/// would see the merged item, the passwords), and each one's result.
+#[test]
+fn merge_picked_items() {
+    let url = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (app, dir) = app();
+    let x = app.signup(url.clone(), "alice".into(), "pw".into(), None).unwrap();
+    let y = app.signup(url.clone(), "work-alice".into(), "pw".into(), None).unwrap();
+    let (other, dir2) = self::app();
+    let z = other.signup(url.clone(), "bob".into(), "pw".into(), None).unwrap().account.id;
+    let (a, b) = (x.account.id.clone(), y.account.id.clone());
+    let default = |id: &str| app.vaults().into_iter().find(|v| v.account_id == id && v.is_default).unwrap().id;
+    let (home, work) = (default(&a), default(&b));
+    let fam = app.create_vault(a.clone(), "Family".into()).unwrap();
+    app.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
+    app.share_vault(a.clone(), fam.clone(), "work-alice".into(), Role::Reader, None).unwrap();
+    let add = |acct: &str, vault: &str, title: &str, password: &str| {
+        let mut it = item_template("login".into());
+        (it.title, it.password) = (title.into(), password.into());
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        ItemKey { account: acct.into(), vault: vault.into(), id: app.put_item(acct.into(), vault.into(), None, it).unwrap() }
+    };
+    let (shared, mine, theirs) = (add(&a, &fam, "Google", "pw-1"), add(&a, &home, "Google passkey", ""), add(&b, &work, "Google work", "pw-2"));
+    app.attach_file(b.clone(), work.clone(), theirs.id.clone(), "codes.txt".into(), b"codes".to_vec()).unwrap();
+
+    // Newest first; bob would see what goes into the family's vault, and this device's own accounts aren't named.
+    let gone = ItemKey { id: "00".repeat(16), ..mine.clone() };
+    let p = app.merge_preview(vec![shared.clone(), gone, mine.clone(), theirs.clone()]);
+    assert_eq!(p.rows.iter().map(|r| (r.item.title.as_str(), r.readers.clone())).collect::<Vec<_>>(), [("Google work", vec![]), ("Google passkey", vec![]), ("Google", vec!["bob".to_string()])]);
+    assert!(p.passwords_differ);
+    let within = app.merge_preview(vec![shared.clone(), add(&a, &fam, "Google 2", "pw-1")]);
+    assert!(!within.passwords_differ && within.rows.iter().all(|r| r.readers.is_empty()), "nobody new sees anything within one vault");
+
+    app.sync(b.clone()).unwrap();
+    // A vault two of the accounts share: its item is there once.
+    assert_eq!(app.merge_preview(vec![shared.clone(), ItemKey { account: b.clone(), ..shared.clone() }]).rows.len(), 1);
+    // A vault this account may only view: refused, and nothing changed.
+    let seen = ItemKey { account: b.clone(), ..shared.clone() };
+    assert!(matches!(app.merge_batch(seen, vec![theirs.clone()]), Err(PlaintextError::ReadOnly)));
+    let r = app.merge_batch(shared.clone(), vec![mine.clone(), theirs.clone()]).unwrap();
+    assert!(r.iter().all(|r| r.error.is_none() && !r.locked), "{r:?}");
+    let kept = app.item(a.clone(), fam.clone(), shared.id.clone()).unwrap();
+    assert!(kept.password == "pw-1" && kept.password_history.iter().any(|p| p.password == "pw-2"));
+    assert_eq!(app.download_file(a.clone(), fam.clone(), shared.id.clone(), kept.files[0].id.clone()).unwrap(), b"codes");
+    let mut trash: Vec<String> = app.trashed_items("".into()).into_iter().map(|i| i.title).collect();
+    trash.sort();
+    assert_eq!(trash, ["Google passkey", "Google work"]);
+    assert!(!app.accounts().iter().any(|i| i.pending));
+    other.sync(z.clone()).unwrap();
+    assert_eq!(other.item(z, fam.clone(), shared.id.clone()).unwrap().files.len(), 1);
+
+    // Offline, across vaults: refused with nothing changed. Within one vault it waits here.
+    let (one, two, far) = (add(&a, &home, "One", "1"), add(&a, &home, "Two", "2"), add(&a, &fam, "Three", "3"));
+    app.acct(&a).unwrap().session.lock().unwrap().t.base = OFFLINE.into();
+    let e = app.merge_batch(one.clone(), vec![far.clone()]).unwrap_err().to_string();
+    assert!(e.contains("try again") && !e.contains("sync"), "nothing waits to be sent: {e}");
+    assert!(!app.accounts().iter().any(|i| i.pending));
+    assert!(app.merge_batch(one, vec![two.clone()]).unwrap()[0].error.is_none());
+    assert!(app.accounts().iter().any(|i| i.pending) && app.item(a.clone(), home, two.id).unwrap().trashed > 0);
+    for d in [dir, dir2] {
+        let _ = std::fs::remove_dir_all(d);
+    }
 }

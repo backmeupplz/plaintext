@@ -229,6 +229,34 @@ static class Dialogs
         return chosen;
     }
 
+    /// <summary>Merge… (UI.md "Merging") for a group of copies or the list's selection: which one to keep, asked first, with who would see something new in its vault.</summary>
+    public static async Task Merge(Model model, XamlRoot root, IReadOnlyList<ItemRef> refs, Action<ItemRef>? after = null)
+    {
+        if (model.MergePreview(refs) is not { } p) return;
+        string About(ItemSummary i) => string.Join(" · ", new[]
+        {
+            i.Subtitle, Text.VaultName(i.VaultName), model.Accounts.Length > 1 && model.Account(i.AccountId) is { } a ? AccountName(a) : "",
+            Lf("Changed {date}", ("date", Text.Day(i.Updated / 1000))),
+        }.Where(x => x.Length > 0));
+        var choice = new RadioButtons { Header = L("Which one do you want to keep?") };
+        foreach (var r in p.Rows) choice.Items.Add(new RadioButton { Content = Col(0, T(Text.Untitled(r.Item.Title)), Muted(About(r.Item), 12)) }.Also(b => AutomationProperties.SetName(b, $"{Text.Untitled(r.Item.Title)}, {About(r.Item)}")));
+        var readers = T("").Also(t => AutomationProperties.SetLiveSetting(t, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite));
+        MergeRow Kept() => p.Rows[Math.Max(0, choice.SelectedIndex)];
+        choice.SelectionChanged += (_, _) =>
+        {
+            var k = Kept();
+            readers.Visibility = k.Readers.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            readers.Text = Lf("It stays in {vault}, so these people and agents will see everything in it: {names}", ("vault", Text.VaultName(k.Item.VaultName)), ("names", string.Join(", ", k.Readers)));
+        };
+        choice.SelectedIndex = 0;
+        var d = Make(root, Lf("Merge {n} items into one?", ("n", p.Rows.Length)), new ScrollViewer
+        {
+            Content = Col(12, choice, readers, Muted(L("It gets everything the others have that it doesn’t. The others go to Recently Deleted.")),
+                p.PasswordsDiffer ? Muted(L("Their passwords are different. The one you keep stays in use, and the others go to its password history.")) : null),
+        }, L("Merge"));
+        if (await d.ShowAsync() == ContentDialogResult.Primary) model.Merge(p.Rows.Select(r => r.Item).Where(i => i != Kept().Item).ToArray(), Kept().Item, after);
+    }
+
     /// <summary>
     /// Several items moved to <paramref name="to"/> at once (<see cref="Model.MoveMany"/>), with progress by step. Close
     /// leaves it running, and a toast says how it went; open, it ends with what moved and the ones that couldn't.

@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,6 +128,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemSummary
+import uniffi.plaintext_ffi.MergePreview
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.TemplateData
 import uniffi.plaintext_ffi.itemFromTemplate
@@ -211,6 +213,7 @@ fun ItemsScreen() {
     var picking by remember { mutableStateOf(false) }
     // Where Move to vault… is choosing a vault for the selection.
     var targeting by remember { mutableStateOf(false) }
+    var merging by remember { mutableStateOf<MergePreview?>(null) }
     // Selecting many (UI.md "Selecting many"): Back goes back to one item first.
     BackHandler(enabled = model.selecting) { model.endSelection() }
     Scaffold(
@@ -240,10 +243,16 @@ fun ItemsScreen() {
             if (model.selecting) {
                 val refs = model.picked.toList()
                 // Only with something you can change picked, and not while a batch of them is on its way.
-                val can = refs.any { model.vault(it.account, it.vault)?.role.let { r -> r != null && r != Role.READER } } && "items-delete" !in model.running && Model.MOVING !in model.running
-                Row(Modifier.fillMaxWidth().background(P.surface).padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { targeting = true }, enabled = can && moveTargets(model, refs).isNotEmpty()) { Text(t("Move to vault…")) }
-                    TextButton(onClick = { model.deleteMany(refs) }, enabled = can) { Text(t("Delete"), color = if (can) P.danger else P.muted) }
+                val can = refs.any { model.canEdit(it.account, it.vault) } && listOf("items-delete", Model.MOVING, Model.MERGING).none { it in model.running }
+                val off = model.mergeOff(model.picked)
+                Column(Modifier.fillMaxWidth().background(P.surface).padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Three long words (German) wrap onto a second line instead of squeezing.
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { targeting = true }, enabled = can && moveTargets(model, refs).isNotEmpty()) { Text(t("Move to vault…")) }
+                        TextButton(onClick = { merging = model.mergePreview(refs) }, enabled = can && refs.distinctBy { it.item }.size > 1 && off == null) { Text(t("Merge…")) }
+                        TextButton(onClick = { model.deleteMany(refs) }, enabled = can) { Text(t("Delete"), color = if (can) P.danger else P.muted) }
+                    }
+                    if (off != null) Text(off, color = P.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp))
                 }
             }
         },
@@ -298,6 +307,7 @@ fun ItemsScreen() {
     }
     if (model.filter == Filter.Nearby) NearbyLook()
     if (picking) KindPicker(onDismiss = { picking = false }) { data -> picking = false; model.newItem(data) }
+    merging?.let { MergeDialog(it) { merging = null } }
     if (targeting) {
         val refs = model.picked.toList()
         MoveDialog(moveTargets(model, refs), onDismiss = { targeting = false }) { v -> targeting = false; model.moveMany(refs, v) }

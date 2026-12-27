@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Plaintext laddar också ner Have I Been Pwneds lista över webbplatser med dataläckor och jämför den med dina objekt här, så att ingen får veta vilka webbplatser du använder.</string>
     <string name="t_55d2681b6857">Förfrågan kom från {ip}.</string>
     <string name="t_519e165fd817">Den kan inte ändra valvet</string>
+    <string name="t_c71fbe910dc0">Det ändrades på en annan enhet under tiden.</string>
     <string name="t_dd3293eeaaee">Den tas bort från alla objekt som har den. Varje objekt behåller sin tidigare version i sin historik.</string>
     <string name="t_5dbd6e5b5023">Det räknas mot ditt lagringsutrymme: om ingen av de andra har plats för det raderas det för alla.</string>
     <string name="t_e47962269e8e">Det får allt som de andra har och som det självt saknar. De andra hamnar i Nyligen raderade.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Valven {names} skapades.</string>
     <string name="t_a6fa2a9d7b6e">Teamet betalar då för ditt abonnemang. En egen prenumeration fortsätter tills du säger upp den där du köpte den.</string>
     <string name="t_1ca7b4aa201c">Den ser bara namn, så ge assistenten bara Plaintexts MCP-server (kommandot plaintext, argumentet mcp, med de två första variablerna), som ovan.\n\nGe den ingen skal- eller filåtkomst: med ett skal kan den använda nyckeln för att läsa innehåll.</string>
+    <string name="t_0f6c67e69f4f">Objektet stannar i {vault}, så de här personerna och agenterna kommer att se allt i det: {names}</string>
     <string name="t_83b83cbe891b">Den stoppar efter objektet den håller på med. Det som har importerats till dess stannar i dina valv, så om du importerar filen igen läggs de objekten till två gånger.</string>
     <string name="t_c4ddf42058bc">Ingen som har länken kan någonsin öppna den igen.</string>
     <string name="t_ba954c3b8032">Den fungerar en gång, i 7 dagar, för någon som är ny på Plaintext: den som registrerar sig med den bjuds in till ditt team, och ni blir verifierade för varandra.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">Slå ihop {n} objekt till ett?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Sammanslaget i {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Sammanslaget i {title}, men {n} objekt blev kvar där det var: {failures}</item>
+        <item quantity="other">Sammanslaget i {title}, men {n} objekt blev kvar där de var: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Slå ihop…</string>
     <string name="t_49db55016f27">Minimera efter kopiering</string>
     <string name="t_176f9c52f29f">Månad och år</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Bara ett valvs ägare kan ge det till en agent.</string>
     <string name="t_181bc4a615a9">Bara en agent skapar underagenter (personer skapar agenter).</string>
     <string name="t_1793414f8d9c">Gör bara detta för en kod på en skärm framför dig. Den som visar dig en kod, till exempel under ett samtal, försöker ta sig in på ditt konto. Enheten får ditt användarnamn och din hemliga nyckel och behöver fortfarande ditt lösenord.</string>
+    <string name="t_4f3df744a5ef">Bara objekt av samma typ kan slås ihop.</string>
     <string name="t_f09bdfd40d53">Bara objekt taggade (valfritt)</string>
     <string name="t_5ac940e3ed9f">Kan bara visas en gång</string>
     <string name="t_77ded87dd54a">Bara människor skapar, ändrar och raderar mallar.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Du kan bara visa {name}, så Till är inställt på ditt standardvalv.</string>
     <string name="t_ff42d8627b0a">Du kan bara visa {name}, så Till är inställt på {vault}.</string>
     <string name="t_2707ff878dd0">Du kan bara visa {vaults}, så objekten där behåller taggen.</string>
+    <string name="t_a80d24f44869">Du kan bara visa {vault}, så dess objekt kan inte slås ihop.</string>
     <string name="t_8bc8a7f88b26">Du kan skriva till valvet igen, så de här ändringarna skickas vid nästa synkronisering.</string>
     <string name="t_984843f4f19d">Du räknas som en.</string>
     <string name="t_bf5c5caac787">Du räknas som en. På Plaintext Cloud kostar var och en 0,99 $ i månaden eller 3,49 $ om året.</string>

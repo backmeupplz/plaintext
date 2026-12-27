@@ -429,6 +429,7 @@ export default {
 "It asked from {ip}.": "Yêu cầu đến từ {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Tác nhân có thể xem kho bạn chọn. Thay đổi hoặc thu hồi quyền này trong mục Thành viên của kho.",
 "It can't change the vault": "Tác nhân không thể thay đổi kho",
+"It changed on another device meanwhile.": "Trong lúc đó mục này đã thay đổi trên thiết bị khác.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Thẻ sẽ bị gỡ khỏi mọi mục có thẻ này. Mỗi mục giữ phiên bản trước trong lịch sử của mục.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Kho đang tính vào dung lượng của bạn: nếu không ai trong số những người khác còn chỗ cho kho, kho sẽ bị xóa với tất cả mọi người.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Kho đang tính vào dung lượng của bạn: nếu không ai trong số những người khác còn chỗ cho kho, kho sẽ bị xóa với tất cả mọi người.",
@@ -442,6 +443,7 @@ export default {
 "It made the vaults {names}.": "Đã tạo các kho {names}.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Tác nhân chỉ xem tên, nên chỉ cấp cho trợ lý máy chủ MCP của Plaintext (lệnh plaintext, đối số mcp, cùng hai biến đầu tiên), như ở trên.\n\nĐừng cấp quyền truy cập shell hay tệp: có shell, trợ lý có thể dùng khóa của tác nhân để đọc nội dung.",
 "It starts with A1 and is on your Emergency Kit.": "Khóa bắt đầu bằng A1 và có trên bộ khẩn cấp của bạn.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Mục này vẫn ở trong {vault}, nên những người và tác nhân sau sẽ xem được mọi thứ trong đó: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Việc nhập sẽ dừng sau mục đang xử lý. Những gì đã nhập đến lúc đó vẫn ở trong kho của bạn, nên nhập lại tệp này sẽ thêm các mục đó hai lần.",
 "It stops opening for everyone who has it, for good.": "Không ai có liên kết này mở được nó nữa, vĩnh viễn.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Plaintext chỉ chạy trong một thẻ mỗi lúc, nên hai thẻ không bao giờ ghi đè thay đổi của nhau. Dùng ở đây sẽ khóa thẻ kia.",
@@ -554,6 +556,9 @@ export default {
 "other": "Gộp {n} mục thành một?"
 },
 "Merged into {title}": "Đã gộp vào {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "Đã gộp vào {title}, nhưng {n} mục vẫn ở chỗ cũ: {failures}"
+},
 "Merge…": "Gộp…",
 "Month and year": "Tháng và năm",
 "More vaults for {name}": "Thêm kho cho {name}",
@@ -667,6 +672,7 @@ export default {
 "One-time code": "Mã dùng một lần",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Chỉ chủ sở hữu kho mới thấy hoạt động của kho, và bạn không sở hữu kho nào ở đây.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Chỉ làm việc này với mã trên màn hình ngay trước mặt bạn. Ai đó đưa mã cho bạn, chẳng hạn qua cuộc gọi, là đang cố vào tài khoản của bạn. Thiết bị đó sẽ nhận tên người dùng và khóa bí mật của bạn, và vẫn cần mật khẩu của bạn.",
+"Only items of the same type can be merged.": "Chỉ có thể gộp các mục cùng loại.",
 "Only items tagged (optional)": "Chỉ các mục có thẻ (không bắt buộc)",
 "Only one view": "Chỉ xem được một lần",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Chỉ tác nhân của chính bạn mới xin quyền truy cập ở đây, và đây không phải một trong số đó. Nếu bạn biết họ, hãy trả lời bên ngoài Plaintext.",
@@ -1355,6 +1361,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ kho mặc định của bạn.",
 "You can only view {name}, so Into starts on {vault}.": "Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Bạn chỉ có thể xem {vaults}, nên các mục trong đó vẫn giữ thẻ.",
+"You can only view {vault}, so its items can’t be merged.": "Bạn chỉ có thể xem {vault}, nên không thể gộp các mục trong kho này.",
 "You can write to this vault again, so these changes go out with the next sync.": "Bạn lại có thể ghi vào kho này, nên các thay đổi này sẽ được gửi đi ở lần đồng bộ tới.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Bạn đã đổi mật khẩu của tài khoản này trên trình duyệt này. Hãy mở khóa bằng mật khẩu mới. Nếu cả hai mật khẩu đều không được, mật khẩu đã được đổi trên thiết bị khác: hãy đăng nhập lại bằng bộ khẩn cấp (Cài đặt → Thêm tài khoản, hoặc Đăng nhập bằng bộ khẩn cấp ở đây) và mật khẩu mới nhất.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Bạn được tính là một chỗ. Trên Plaintext Cloud, mỗi chỗ giá $0.99 một tháng hoặc $3.49 một năm.",

@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Außerdem lädt Plaintext die Liste der Websites mit Datenlecks von Have I Been Pwned herunter und vergleicht sie hier mit deinen Einträgen. So erfährt niemand, welche Websites du nutzt.</string>
     <string name="t_55d2681b6857">Die Anfrage kam von {ip}.</string>
     <string name="t_519e165fd817">Er kann den Tresor nicht ändern</string>
+    <string name="t_c71fbe910dc0">Er wurde inzwischen auf einem anderen Gerät geändert.</string>
     <string name="t_dd3293eeaaee">Es wird von jedem Eintrag entfernt, der es hat. Jeder Eintrag behält seine frühere Version in seinem Verlauf.</string>
     <string name="t_5dbd6e5b5023">Er zählt zu deinem Speicherplatz: Wenn keiner der anderen Platz dafür hat, wird er für alle gelöscht.</string>
     <string name="t_e47962269e8e">Er bekommt alles, was die anderen haben und er nicht. Die anderen kommen zu „Zuletzt gelöscht“.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Dabei wurden die Tresore {names} erstellt.</string>
     <string name="t_a6fa2a9d7b6e">Es bezahlt dann deinen Tarif. Ein eigenes Abo läuft weiter, bis du es dort kündigst, wo du es abgeschlossen hast.</string>
     <string name="t_1ca7b4aa201c">Er sieht nur Namen, gib dem Assistenten also nur den MCP-Server von Plaintext (Befehl plaintext, Argument mcp, mit den ersten beiden Variablen), wie oben.\n\nGib ihm keinen Shell- oder Dateizugriff: Mit einer Shell könnte er den Schlüssel nutzen, um Inhalte zu lesen.</string>
+    <string name="t_0f6c67e69f4f">Der Eintrag bleibt in {vault}, deshalb sehen diese Personen und Agenten alles darin: {names}</string>
     <string name="t_83b83cbe891b">Er stoppt nach dem aktuellen Eintrag. Was bis dahin importiert wurde, bleibt in deinen Tresoren, deshalb würde ein erneuter Import dieser Datei diese Einträge doppelt hinzufügen.</string>
     <string name="t_c4ddf42058bc">Er lässt sich dann von niemandem mehr öffnen, der ihn hat, und zwar endgültig.</string>
     <string name="t_ba954c3b8032">Er funktioniert einmal, 7 Tage lang, für jemanden, der neu bei Plaintext ist: Wer sich damit registriert, wird in dein Team eingeladen, und ihr seid gegenseitig verifiziert.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">{n} Einträge zu einem zusammenführen?</item>
     </plurals>
     <string name="t_eecd403b9dfa">In {title} zusammengeführt</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">In {title} zusammengeführt, aber {n} Eintrag blieb, wo er war: {failures}</item>
+        <item quantity="other">In {title} zusammengeführt, aber {n} Einträge blieben, wo sie waren: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Zusammenführen…</string>
     <string name="t_49db55016f27">Nach dem Kopieren minimieren</string>
     <string name="t_176f9c52f29f">Monat und Jahr</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Nur die Eigentümer eines Tresors können ihn einem Agenten geben.</string>
     <string name="t_181bc4a615a9">Nur ein Agent erstellt Unteragenten (Personen erstellen Agenten).</string>
     <string name="t_1793414f8d9c">Tu das nur für einen Code auf einem Bildschirm direkt vor dir. Wer dir einen Code zeigt, etwa in einem Anruf, versucht, in dein Konto zu gelangen. Das Gerät erhält deinen Benutzernamen und Geheimschlüssel und braucht dann noch dein Passwort.</string>
+    <string name="t_4f3df744a5ef">Nur Einträge desselben Typs lassen sich zusammenführen.</string>
     <string name="t_f09bdfd40d53">Nur Einträge mit Tag (optional)</string>
     <string name="t_5ac940e3ed9f">Nur einmal ansehbar</string>
     <string name="t_77ded87dd54a">Nur Menschen erstellen, ändern und löschen Vorlagen.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf deinem Standardtresor.</string>
     <string name="t_ff42d8627b0a">Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf {vault}.</string>
     <string name="t_2707ff878dd0">Du kannst {vaults} nur ansehen, deshalb behalten die Einträge dort das Tag.</string>
+    <string name="t_a80d24f44869">Du kannst {vault} nur ansehen, deshalb lassen sich die Einträge darin nicht zusammenführen.</string>
     <string name="t_8bc8a7f88b26">Du kannst wieder in diesen Tresor schreiben, deshalb werden diese Änderungen bei der nächsten Synchronisierung gesendet.</string>
     <string name="t_984843f4f19d">Du zählst als eine Person.</string>
     <string name="t_bf5c5caac787">Du zählst mit. Auf Plaintext Cloud kostet jeder Platz 0,99 $ pro Monat oder 3,49 $ pro Jahr.</string>

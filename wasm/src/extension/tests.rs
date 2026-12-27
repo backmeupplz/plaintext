@@ -1052,6 +1052,17 @@ fn the_web_app_moves_and_deletes_many() {
     let back = [(wid, moved[1].parse().unwrap())];
     assert!(matches!(&run(move_items(&mut s, None, &back, &work, |_| ()))[0], Err((false, Error::Refused(_)))));
 
+    // Merged across vaults: the one kept has the other's attachment, and the other is in Recently Deleted.
+    let c = run(put_item(&mut s, &home, None, true, r#"{"kind":"login","title":"D","notes":"d"}"#)).unwrap();
+    let at = |v: Hex, i: &str| (0, v, i.parse::<Hex>().unwrap());
+    let p = merge_preview(&[&s], &[at(wid, &moved[0]), at(hid, &c)]);
+    assert_eq!((p["items"][0]["title"].as_str(), p["items"][0]["at"].as_u64(), &p["items"][0]["readers"]), (Some("D"), Some(1), &json!([])));
+    assert!(run(merge_items(&mut [&mut s], at(hid, &c), &[at(wid, &moved[0])])).unwrap()[0].is_ok());
+    let d: Item = serde_json::from_value(item(&s, &home, &c).unwrap()).unwrap();
+    assert_eq!(run(s.download_file_async(&hid, &d.files[0])).unwrap(), b"aaa");
+    assert!(item(&s, &work, &moved[0]).unwrap()["trashed"].as_u64().unwrap() > 0);
+    run(trash_items(&mut s, &[(wid, moved[0].parse().unwrap())], false));
+
     // To another account: its errors say so, and the items land there.
     let d = run(signup(t, "frank", "pw2", None, "Web")).unwrap();
     let mut frank = d.session.unwrap();
@@ -1746,11 +1757,14 @@ fn watchtower_across_accounts_change_and_breaches() {
     assert_eq!((g["key"].as_str(), g["items"].as_array().unwrap().len(), &g["passwords_differ"], &g["writable"]), (Some("hal"), 2, &json!(true), &json!(true)));
     let row = w["list"].as_array().unwrap().iter().find(|w| w["id"] == a.as_str()).unwrap();
     assert_eq!((&row["findings"], &row["breach"], &row["copies"]), (&json!(["breached_site", "duplicate"]), &json!({"name": "Twin", "date": 3_787_034_400_000u64}), &json!(1)));
-    run(merge_items(&mut hal, &mine, &a, std::slice::from_ref(&b))).unwrap();
+    let at = |v: &str, i: &str| (0, v.parse::<Hex>().unwrap(), i.parse::<Hex>().unwrap());
+    let p = merge_preview(&[&hal], &[at(&mine, &a), at(&mine, &b), at(&f, &shared.to_string())]);
+    assert_eq!((p["items"].as_array().unwrap().iter().map(|i| i["at"].as_u64().unwrap()).collect::<BTreeSet<_>>().len(), &p["passwords_differ"]), (3, &json!(true)));
+    assert!(run(merge_items(&mut [&mut hal], at(&mine, &a), &[at(&mine, &b)])).unwrap()[0].is_ok());
     assert!(watchtower(rows!(), &none)["duplicates"].as_array().unwrap().is_empty());
     let it: Item = serde_json::from_value(item(&hal, &mine, &a).unwrap()).unwrap();
     assert!(it.password.contains("first") && it.password_history[0].password.contains("second"));
-    assert_eq!(code(&run(merge_items(&mut hal, &f, &shared.to_string(), &[a])).unwrap_err()), "refused");
+    assert_eq!(code(&run(merge_items(&mut [&mut hal], at(&f, &shared.to_string()), &[at(&mine, &a)])).unwrap_err()), "refused");
     // A deleted item's password can't be changed from Watchtower.
     run(set_trashed(&mut hal, &mine, &own, true)).unwrap();
     assert_eq!(code(&run(keep_password(&mut hal, &mine, &own, "x")).unwrap_err()), "refused");

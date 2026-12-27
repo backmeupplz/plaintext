@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "İstek {ip} adresinden geldi.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Ajan, seçtiğiniz kasayı görüntüleyebilir. Bunu kasanın Üyeler bölümünden değiştirebilir veya geri alabilirsiniz.",
 "It can't change the vault": "Kasayı değiştiremez",
+"It changed on another device meanwhile.": "Bu sırada başka bir cihazda değişti.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Etiket, onu taşıyan tüm öğelerden kaldırılır. Her öğe önceki sürümünü geçmişinde saklar.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Kasa sizin depolama alanınızdan sayılıyor: diğerlerinin hiçbirinde ona yer yoksa herkes için silinir.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Kasa sizin depolama alanınızdan sayılıyor: diğerlerinin hiçbirinde ona yer yoksa herkes için silinir.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "{names} kasaları oluşturuldu.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Yalnızca adları görür, bu yüzden asistana yalnızca Plaintext MCP sunucusunu verin (komut plaintext, argüman mcp, ilk iki değişkenle), yukarıdaki gibi.\n\nOna kabuk veya dosya erişimi vermeyin: bir kabukla anahtarı kullanarak içerikleri okuyabilir.",
 "It starts with A1 and is on your Emergency Kit.": "A1 ile başlar ve acil durum kitinizde yazar.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Öğe {vault} kasasında kalır, bu yüzden şu kişiler ve ajanlar içindeki her şeyi görecek: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "İşlediği öğeden sonra durur. O zamana kadar içe aktarılanlar kasalarınızda kalır, bu yüzden bu dosyayı yeniden içe aktarmak o öğeleri iki kez ekler.",
 "It stops opening for everyone who has it, for good.": "Bağlantıya sahip olan hiç kimse onu bir daha açamaz.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Aynı anda tek bir sekmede çalışır, böylece iki sekme birbirinin değişikliklerinin üzerine asla yazmaz. Burada kullanmak diğer sekmeyi kilitler.",
@@ -567,6 +569,10 @@ export default {
 "other": "{n} öğe tek öğede birleştirilsin mi?"
 },
 "Merged into {title}": "{title} içinde birleştirildi",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "{title} içinde birleştirildi, ancak {n} öğe olduğu yerde kaldı: {failures}",
+"other": "{title} içinde birleştirildi, ancak {n} öğe olduğu yerde kaldı: {failures}"
+},
 "Merge…": "Birleştir…",
 "Month and year": "Ay ve yıl",
 "More vaults for {name}": "{name} için daha fazla kasa",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Tek kullanımlık kod",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Bir kasanın etkinliğini yalnızca sahipleri görür ve burada sahibi olduğunuz bir kasa yok.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Bunu yalnızca önünüzdeki bir ekranda duran bir kod için yapın. Size bir kod gösteren biri, örneğin bir görüşmede, hesabınıza girmeye çalışıyordur. O cihaz kullanıcı adınızı ve gizli anahtarınızı alır, yine de parolanıza ihtiyaç duyar.",
+"Only items of the same type can be merged.": "Yalnızca aynı türdeki öğeler birleştirilebilir.",
 "Only items tagged (optional)": "Yalnızca şu etiketlere sahip öğeler (isteğe bağlı)",
 "Only one view": "Yalnızca bir görüntüleme",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Burada yalnızca kendi ajanlarınız erişim ister ve bu onlardan biri değil. Göndereni tanıyorsanız Plaintext dışında yanıt verin.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef varsayılan kasanızla başlar.",
 "You can only view {name}, so Into starts on {vault}.": "{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef {vault} ile başlar.",
 "You can only view {vaults}, so the items there keep the tag.": "{vaults} için yalnızca görüntüleme izniniz var, bu yüzden oradaki öğelerde etiket kalır.",
+"You can only view {vault}, so its items can’t be merged.": "{vault} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden öğeleri birleştirilemez.",
 "You can write to this vault again, so these changes go out with the next sync.": "Bu kasaya yeniden yazabilirsiniz, bu yüzden bu değişiklikler bir sonraki eşzamanlamayla gönderilir.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Bu hesabın parolasını bu tarayıcıda değiştirdiniz. Yeni parolayla kilidi açın. İki parola da çalışmıyorsa parola başka bir cihazda değiştirilmiştir: acil durum kitiniz (Ayarlar → Hesap ekle ya da buradaki Acil durum kitinizle oturum açın) ve en yeni parolayla yeniden oturum açın.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Siz de bir kişi sayılırsınız. Plaintext Cloud’da her biri aylık 0,99 $ veya yıllık 3,49 $ tutar.",

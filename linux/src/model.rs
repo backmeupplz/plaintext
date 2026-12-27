@@ -8,7 +8,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemKey, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -1950,13 +1950,43 @@ impl Model {
         });
     }
 
-    /// Make one item of a group of copies: `keep` gets everything the others have that it doesn't, and they go to
-    /// Recently Deleted.
-    pub fn merge(self: &Rc<Self>, g: &DuplicateGroup, keep: &ItemSummary) {
-        let others: Vec<String> = g.items.iter().map(|i| i.id.clone()).filter(|i| *i != keep.id).collect();
-        let (account, vault, id) = (g.account_id.clone(), g.vault_id.clone(), keep.id.clone());
+    /// Why `refs` (the list's selection) can't be merged into one item, if they can't.
+    pub fn merge_off(&self, refs: &[ItemRef]) -> Option<String> {
+        if let Some(r) = refs.iter().find(|r| !self.can_write(&r.account, &r.vault)) {
+            let vault = self.vaults.borrow().iter().find(|v| v.id == r.vault).map(|v| crate::sharing::vault_name(&v.name).to_string()).unwrap_or_default();
+            return Some(tf("You can only view {vault}, so its items can’t be merged.", &[("vault", &vault)]));
+        }
+        let picked: HashSet<String> = refs.iter().map(ItemRef::key).collect();
+        let items = self.items.borrow();
+        let kinds: HashSet<&str> = items.iter().filter(|i| picked.contains(&ItemRef::of(i).key())).map(|i| i.kind.as_str()).collect();
+        (kinds.len() > 1).then(|| t("Only items of the same type can be merged.").to_string())
+    }
+
+    /// Make one item of several (a group of copies, or the list's selection): `keep` gets everything the others have
+    /// that it doesn't, and they go to Recently Deleted.
+    pub fn merge(self: &Rc<Self>, keep: &ItemSummary, others: Vec<ItemSummary>) {
+        let key = |i: &ItemSummary| ItemKey { account: i.account_id.clone(), vault: i.vault_id.clone(), id: i.id.clone() };
+        let (k, os, kept) = (key(keep), others.iter().map(key).collect::<Vec<_>>(), ItemRef::of(keep));
         let title = if keep.title.is_empty() { t("Untitled").to_string() } else { keep.title.clone() };
-        self.act(move |c| c.merge_items(account, vault, id, others), move |m, _| m.toast(&tf("Merged into {title}", &[("title", &title)])));
+        self.act_key("items-merge", "merge", move |c| c.merge_batch(k, os), move |m, results| {
+            // The merged item is the one selected, unless something else was picked meanwhile.
+            let ours = |r: &ItemRef| *r == kept || others.iter().any(|o| ItemRef::of(o) == *r);
+            if m.picked.borrow().len() > 1 && m.picked.borrow().iter().all(ours) {
+                m.picked.borrow_mut().clear();
+                *m.selected.borrow_mut() = Some(kept.clone());
+                m.changed();
+            }
+            let stayed: Vec<String> = others
+                .iter()
+                .zip(results)
+                .filter_map(|(o, r)| Some(tf("{title}: {error}", &[("title", &if o.title.is_empty() { t("Untitled") } else { &o.title }), ("error", &crate::l10n::lookup(&r.error?))])))
+                .collect();
+            if stayed.is_empty() {
+                m.toast(&tf("Merged into {title}", &[("title", &title)]));
+            } else {
+                m.say(&tf("Merged into {title}, but {n} items stayed where they were: {failures}", &[("title", &title), ("n", &stayed.len()), ("failures", &stayed.join("; "))]));
+            }
+        });
     }
 
     /// Deleting moves the item to Recently Deleted, with Undo on the toast instead of asking first.

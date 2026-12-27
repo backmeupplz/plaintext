@@ -414,6 +414,7 @@
 "It also downloads Have I Been Pwned’s list of breached sites and compares it with your items here, so nobody learns which sites you use.": "Plaintext laddar också ner Have I Been Pwneds lista över webbplatser med dataläckor och jämför den med dina objekt här, så att ingen får veta vilka webbplatser du använder.",
 "It asked from {ip}.": "Förfrågan kom från {ip}.",
 "It can't change the vault": "Den kan inte ändra valvet",
+"It changed on another device meanwhile.": "Det ändrades på en annan enhet under tiden.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Den tas bort från alla objekt som har den. Varje objekt behåller sin tidigare version i sin historik.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Det räknas mot ditt lagringsutrymme: om ingen av de andra har plats för det raderas det för alla.",
 "It gets everything the others have that it doesn’t. The others go to Recently Deleted.": "Det får allt som de andra har och som det självt saknar. De andra hamnar i Nyligen raderade.",
@@ -426,6 +427,7 @@
 "It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.": "Teamet betalar då för ditt abonnemang. En egen prenumeration fortsätter tills du säger upp den där du köpte den.",
 "It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.": "Den söker bland dina objekt ovanpå appen du är i. Enter skriver en inloggnings användarnamn och lösenord i den appen, Ctrl+Enter dess engångskod, och Ctrl+C kopierar lösenordet.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Den ser bara namn, så ge assistenten bara Plaintexts MCP-server (kommandot plaintext, argumentet mcp, med de två första variablerna), som ovan.\n\nGe den ingen skal- eller filåtkomst: med ett skal kan den använda nyckeln för att läsa innehåll.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Objektet stannar i {vault}, så de här personerna och agenterna kommer att se allt i det: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Den stoppar efter objektet den håller på med. Det som har importerats till dess stannar i dina valv, så om du importerar filen igen läggs de objekten till två gånger.",
 "It stops opening for everyone who has it, for good.": "Ingen som har länken kan någonsin öppna den igen.",
 "It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.": "Den fungerar en gång, i 7 dagar, för någon som är ny på Plaintext: den som registrerar sig med den bjuds in till ditt team, och ni blir verifierade för varandra.",
@@ -540,6 +542,10 @@
 "other": "Slå ihop {n} objekt till ett?"
 },
 "Merged into {title}": "Sammanslaget i {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Sammanslaget i {title}, men {n} objekt blev kvar där det var: {failures}",
+"other": "Sammanslaget i {title}, men {n} objekt blev kvar där de var: {failures}"
+},
 "Merge…": "Slå ihop…",
 "Minimize after copying": "Minimera efter kopiering",
 "Month and year": "Månad och år",
@@ -657,6 +663,7 @@
 "Only a vault's owners can give it to an agent.": "Bara ett valvs ägare kan ge det till en agent.",
 "Only an agent makes child agents (people make agents).": "Bara en agent skapar underagenter (personer skapar agenter).",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Gör bara detta för en kod på en skärm framför dig. Den som visar dig en kod, till exempel under ett samtal, försöker ta sig in på ditt konto. Enheten får ditt användarnamn och din hemliga nyckel och behöver fortfarande ditt lösenord.",
+"Only items of the same type can be merged.": "Bara objekt av samma typ kan slås ihop.",
 "Only items tagged (optional)": "Bara objekt taggade (valfritt)",
 "Only items tagged {tags}": "Bara objekt taggade {tags}",
 "Only one view": "Kan bara visas en gång",
@@ -1267,6 +1274,7 @@
 "You can only view {name}, so Into starts on your default vault.": "Du kan bara visa {name}, så Till är inställt på ditt standardvalv.",
 "You can only view {name}, so Into starts on {vault}.": "Du kan bara visa {name}, så Till är inställt på {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Du kan bara visa {vaults}, så objekten där behåller taggen.",
+"You can only view {vault}, so its items can’t be merged.": "Du kan bara visa {vault}, så dess objekt kan inte slås ihop.",
 "You can write to this vault again, so these changes go out with the next sync.": "Du kan skriva till valvet igen, så de här ändringarna skickas vid nästa synkronisering.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Du räknas som en. På Plaintext Cloud kostar var och en 0,99 $ i månaden eller 3,49 $ om året.",
 "You won't be able to sign in to that site with it on any of your devices. This can't be undone.": "Du kommer inte att kunna logga in på den webbplatsen med den på någon av dina enheter. Det går inte att ångra.",

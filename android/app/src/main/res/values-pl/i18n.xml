@@ -417,6 +417,7 @@
     <string name="t_33e03f3ecba9">Plaintext pobiera też z Have I Been Pwned listę stron, z których wyciekły dane, i porównuje ją tutaj z Twoimi elementami, więc nikt nie dowiaduje się, z jakich stron korzystasz.</string>
     <string name="t_55d2681b6857">Prośba przyszła z adresu {ip}.</string>
     <string name="t_519e165fd817">Nie może zmieniać sejfu</string>
+    <string name="t_c71fbe910dc0">W międzyczasie zmienił się na innym urządzeniu.</string>
     <string name="t_dd3293eeaaee">Zniknie ze wszystkich elementów, które go mają. Każdy element zachowa poprzednią wersję w swojej historii.</string>
     <string name="t_5dbd6e5b5023">Wlicza się do Twojego miejsca: jeśli nikt z pozostałych nie ma na niego miejsca, zostanie usunięty dla wszystkich.</string>
     <string name="t_e47962269e8e">Otrzyma wszystko, co mają pozostałe, a czego sam nie ma. Pozostałe trafią do Ostatnio usuniętych.</string>
@@ -429,6 +430,7 @@
     <string name="t_45e6d03206c4">Utworzono sejfy {names}.</string>
     <string name="t_a6fa2a9d7b6e">Zespół będzie wtedy płacić za Twój plan. Twoja własna subskrypcja trwa, dopóki nie anulujesz jej tam, gdzie została kupiona.</string>
     <string name="t_1ca7b4aa201c">Widzi tylko nazwy, więc daj asystentowi wyłącznie serwer MCP Plaintext (polecenie plaintext, argument mcp, z dwiema pierwszymi zmiennymi), jak powyżej.\n\nNie dawaj mu dostępu do powłoki ani plików: z powłoką mógłby użyć klucza do odczytania zawartości.</string>
+    <string name="t_0f6c67e69f4f">Element pozostaje w sejfie {vault}, więc te osoby i agenci zobaczą wszystko, co zawiera: {names}</string>
     <string name="t_83b83cbe891b">Import zatrzyma się po bieżącym elemencie. To, co zaimportowano do tego czasu, zostanie w sejfach, więc ponowny import tego pliku dodałby te elementy dwa razy.</string>
     <string name="t_c4ddf42058bc">Nikt, kto go ma, już go nie otworzy. Tego nie da się cofnąć.</string>
     <string name="t_ba954c3b8032">Działa raz, przez 7 dni, dla kogoś nowego w Plaintext: rejestracja przez ten link zaprasza tę osobę do Twojego zespołu i weryfikuje was nawzajem.</string>
@@ -541,6 +543,12 @@
         <item quantity="other">Scalić {n} elementu w jeden?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Scalono z „{title}”</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="few">Scalono z „{title}”, ale {n} elementy pozostały na swoim miejscu: {failures}</item>
+        <item quantity="many">Scalono z „{title}”, ale {n} elementów pozostało na swoim miejscu: {failures}</item>
+        <item quantity="one">Scalono z „{title}”, ale {n} element pozostał na swoim miejscu: {failures}</item>
+        <item quantity="other">Scalono z „{title}”, ale {n} elementu pozostało na swoim miejscu: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Scal…</string>
     <string name="t_49db55016f27">Minimalizuj po skopiowaniu</string>
     <string name="t_176f9c52f29f">Miesiąc i rok</string>
@@ -652,6 +660,7 @@
     <string name="t_25603dd4125b">Tylko właściciele sejfu mogą przyznać do niego dostęp agentowi.</string>
     <string name="t_181bc4a615a9">Tylko agent tworzy agentów podrzędnych (ludzie tworzą agentów).</string>
     <string name="t_1793414f8d9c">Rób to tylko dla kodu na ekranie, który masz przed sobą. Ktoś, kto pokazuje Ci kod, na przykład podczas rozmowy, próbuje dostać się do Twojego konta. To urządzenie otrzyma Twoją nazwę użytkownika i tajny klucz, a nadal będzie potrzebować Twojego hasła.</string>
+    <string name="t_4f3df744a5ef">Scalić można tylko elementy tego samego typu.</string>
     <string name="t_f09bdfd40d53">Tylko elementy z tagami (opcjonalnie)</string>
     <string name="t_5ac940e3ed9f">Tylko jedno wyświetlenie</string>
     <string name="t_77ded87dd54a">Tylko ludzie tworzą, zmieniają i usuwają szablony.</string>
@@ -1296,6 +1305,7 @@
     <string name="t_ea9d37a148b3">Sejf {name} możesz tylko przeglądać, więc w polu Sejf docelowy wybrano na start domyślny sejf.</string>
     <string name="t_ff42d8627b0a">Sejf {name} możesz tylko przeglądać, więc w polu Sejf docelowy wybrano na start sejf {vault}.</string>
     <string name="t_2707ff878dd0">Możesz tylko przeglądać {vaults}, więc tamtejsze elementy zachowują tag.</string>
+    <string name="t_a80d24f44869">Sejf {vault} możesz tylko przeglądać, więc jego elementów nie można scalić.</string>
     <string name="t_8bc8a7f88b26">Znów możesz zapisywać w tym sejfie, więc te zmiany zostaną wysłane przy następnej synchronizacji.</string>
     <string name="t_984843f4f19d">Liczysz się jako jedna osoba.</string>
     <string name="t_bf5c5caac787">Ty też się liczysz. W Plaintext Cloud każde miejsce kosztuje 0,99 USD miesięcznie lub 3,49 USD rocznie.</string>

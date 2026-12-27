@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "Het verzoek kwam van {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Hij kan de gekozen kluis bekijken. Je kunt dat wijzigen of intrekken bij de Leden van de kluis.",
 "It can't change the vault": "Hij kan de kluis niet wijzigen",
+"It changed on another device meanwhile.": "Het is intussen op een ander apparaat gewijzigd.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "De tag verdwijnt van elk item dat hem heeft. Elk item houdt zijn eerdere versie in zijn geschiedenis.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Hij telt mee voor je opslag: als geen van de anderen er ruimte voor heeft, wordt hij voor iedereen verwijderd.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Hij telt mee voor je opslag: als geen van de anderen er ruimte voor heeft, wordt hij voor iedereen verwijderd.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "De kluizen {names} zijn aangemaakt.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Hij ziet alleen namen, dus geef de assistent alleen de MCP-server van Plaintext (opdracht plaintext, argument mcp, met de eerste twee variabelen), zoals hierboven.\n\nGeef hem geen shell- of bestandstoegang: met een shell zou hij de sleutel kunnen gebruiken om de inhoud te lezen.",
 "It starts with A1 and is on your Emergency Kit.": "Hij begint met A1 en staat op je noodkit.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Het item blijft in {vault}, dus deze personen en agents zien alles wat erin staat: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Het stopt na het item waar het mee bezig is. Wat tot dan is geïmporteerd, blijft in je kluizen, dus als je dit bestand opnieuw importeert, worden die items dubbel toegevoegd.",
 "It stops opening for everyone who has it, for good.": "Niemand die hem heeft, kan hem ooit nog openen.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Het werkt in één tabblad tegelijk, zodat twee tabbladen nooit elkaars wijzigingen overschrijven. Gebruik je het hier, dan wordt het andere tabblad vergrendeld.",
@@ -567,6 +569,10 @@ export default {
 "other": "{n} items samenvoegen tot één?"
 },
 "Merged into {title}": "Samengevoegd in {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Samengevoegd in {title}, maar {n} item bleef staan waar het stond: {failures}",
+"other": "Samengevoegd in {title}, maar {n} items bleven staan waar ze stonden: {failures}"
+},
 "Merge…": "Samenvoegen…",
 "Month and year": "Maand en jaar",
 "More vaults for {name}": "Meer kluizen voor {name}",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Eenmalige code",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Alleen de eigenaren van een kluis zien de activiteit ervan, en je bent hier van geen enkele kluis eigenaar.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Doe dit alleen voor een code op een scherm vlak voor je. Iemand die je een code laat zien, bijvoorbeeld tijdens een gesprek, probeert in je account te komen. Dat apparaat krijgt je gebruikersnaam en geheime sleutel, en heeft dan nog je wachtwoord nodig.",
+"Only items of the same type can be merged.": "Alleen items van hetzelfde type kunnen worden samengevoegd.",
 "Only items tagged (optional)": "Alleen items met deze tags (optioneel)",
 "Only one view": "Maar één keer te bekijken",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Hier vragen alleen je eigen agents om toegang, en dit is er geen van. Als je weet wie het is, antwoord dan buiten Plaintext.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Je kunt {name} alleen bekijken, dus Naar begint bij je standaardkluis.",
 "You can only view {name}, so Into starts on {vault}.": "Je kunt {name} alleen bekijken, dus Naar begint bij {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Je kunt {vaults} alleen bekijken, dus de items daarin houden de tag.",
+"You can only view {vault}, so its items can’t be merged.": "Je kunt {vault} alleen bekijken, dus de items erin kunnen niet worden samengevoegd.",
 "You can write to this vault again, so these changes go out with the next sync.": "Je kunt weer naar deze kluis schrijven, dus deze wijzigingen gaan mee met de volgende synchronisatie.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Je hebt het wachtwoord van dit account in deze browser gewijzigd. Ontgrendel met het nieuwe. Werkt geen van beide wachtwoorden, dan is het op een ander apparaat gewijzigd: log opnieuw in met je noodkit (Instellingen → Account toevoegen, of hier Inloggen met je noodkit) en het nieuwste wachtwoord.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Jij telt ook mee. Op Plaintext Cloud kost elke plaats $ 0,99 per maand of $ 3,49 per jaar.",

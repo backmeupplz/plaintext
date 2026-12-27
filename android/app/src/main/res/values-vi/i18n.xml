@@ -399,6 +399,7 @@
     <string name="t_33e03f3ecba9">Plaintext cũng tải danh sách trang web bị rò rỉ của Have I Been Pwned về rồi so sánh với các mục của bạn ngay tại đây, nên không ai biết bạn dùng những trang web nào.</string>
     <string name="t_55d2681b6857">Yêu cầu đến từ {ip}.</string>
     <string name="t_519e165fd817">Tác nhân không thể thay đổi kho</string>
+    <string name="t_c71fbe910dc0">Trong lúc đó mục này đã thay đổi trên thiết bị khác.</string>
     <string name="t_dd3293eeaaee">Thẻ sẽ bị gỡ khỏi mọi mục có thẻ này. Mỗi mục giữ phiên bản trước trong lịch sử của mục.</string>
     <string name="t_5dbd6e5b5023">Kho đang tính vào dung lượng của bạn: nếu không ai trong số những người khác còn chỗ cho kho, kho sẽ bị xóa với tất cả mọi người.</string>
     <string name="t_e47962269e8e">Mục này nhận mọi thứ mà các mục kia có nhưng nó chưa có. Các mục kia chuyển vào Đã xóa gần đây.</string>
@@ -411,6 +412,7 @@
     <string name="t_45e6d03206c4">Đã tạo các kho {names}.</string>
     <string name="t_a6fa2a9d7b6e">Khi đó nhóm sẽ chi trả gói của bạn. Gói đăng ký riêng của bạn vẫn tiếp tục cho đến khi bạn hủy nó ở nơi đã mua.</string>
     <string name="t_1ca7b4aa201c">Tác nhân chỉ xem tên, nên chỉ cấp cho trợ lý máy chủ MCP của Plaintext (lệnh plaintext, đối số mcp, cùng hai biến đầu tiên), như ở trên.\n\nĐừng cấp quyền truy cập shell hay tệp: có shell, trợ lý có thể dùng khóa của tác nhân để đọc nội dung.</string>
+    <string name="t_0f6c67e69f4f">Mục này vẫn ở trong {vault}, nên những người và tác nhân sau sẽ xem được mọi thứ trong đó: {names}</string>
     <string name="t_83b83cbe891b">Việc nhập sẽ dừng sau mục đang xử lý. Những gì đã nhập đến lúc đó vẫn ở trong kho của bạn, nên nhập lại tệp này sẽ thêm các mục đó hai lần.</string>
     <string name="t_c4ddf42058bc">Không ai có liên kết này mở được nó nữa, vĩnh viễn.</string>
     <string name="t_ba954c3b8032">Liên kết dùng được một lần, trong 7 ngày, cho người mới dùng Plaintext: đăng ký bằng liên kết này sẽ mời họ vào nhóm của bạn, và xác minh hai người với nhau.</string>
@@ -514,6 +516,9 @@
         <item quantity="other">Gộp {n} mục thành một?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Đã gộp vào {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="other">Đã gộp vào {title}, nhưng {n} mục vẫn ở chỗ cũ: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Gộp…</string>
     <string name="t_49db55016f27">Thu nhỏ sau khi sao chép</string>
     <string name="t_176f9c52f29f">Tháng và năm</string>
@@ -616,6 +621,7 @@
     <string name="t_25603dd4125b">Chỉ chủ sở hữu kho mới có thể cấp kho đó cho tác nhân.</string>
     <string name="t_181bc4a615a9">Chỉ tác nhân mới tạo tác nhân con (con người tạo tác nhân).</string>
     <string name="t_1793414f8d9c">Chỉ làm việc này với mã trên màn hình ngay trước mặt bạn. Ai đó đưa mã cho bạn, chẳng hạn qua cuộc gọi, là đang cố vào tài khoản của bạn. Thiết bị đó sẽ nhận tên người dùng và khóa bí mật của bạn, và vẫn cần mật khẩu của bạn.</string>
+    <string name="t_4f3df744a5ef">Chỉ có thể gộp các mục cùng loại.</string>
     <string name="t_f09bdfd40d53">Chỉ các mục có thẻ (không bắt buộc)</string>
     <string name="t_5ac940e3ed9f">Chỉ xem được một lần</string>
     <string name="t_77ded87dd54a">Chỉ con người mới tạo, thay đổi và xóa mẫu.</string>
@@ -1212,6 +1218,7 @@
     <string name="t_ea9d37a148b3">Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ kho mặc định của bạn.</string>
     <string name="t_ff42d8627b0a">Bạn chỉ có thể xem {name}, nên Vào sẽ bắt đầu từ {vault}.</string>
     <string name="t_2707ff878dd0">Bạn chỉ có thể xem {vaults}, nên các mục trong đó vẫn giữ thẻ.</string>
+    <string name="t_a80d24f44869">Bạn chỉ có thể xem {vault}, nên không thể gộp các mục trong kho này.</string>
     <string name="t_8bc8a7f88b26">Bạn lại có thể ghi vào kho này, nên các thay đổi này sẽ được gửi đi ở lần đồng bộ tới.</string>
     <string name="t_984843f4f19d">Bạn được tính là một người.</string>
     <string name="t_bf5c5caac787">Bạn được tính là một chỗ. Trên Plaintext Cloud, mỗi chỗ giá $0.99 một tháng hoặc $3.49 một năm.</string>

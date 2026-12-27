@@ -407,6 +407,7 @@
 "It also downloads Have I Been Pwned’s list of breached sites and compares it with your items here, so nobody learns which sites you use.": "Have I Been Pwnedの情報漏洩サイトの一覧もダウンロードし、ここでアイテムと照合します。そのため、どのサイトを使っているかは誰にも知られません。",
 "It asked from {ip}.": "{ip}からのリクエストです。",
 "It can't change the vault": "保管庫を変更できません",
+"It changed on another device meanwhile.": "その間に別のデバイスで変更されました。",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "このタグが付いているすべてのアイテムから外れます。各アイテムの以前のバージョンは履歴に残ります。",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "この保管庫はあなたの容量を使っています。ほかのメンバーに空き容量がなければ、全員から削除されます。",
 "It gets everything the others have that it doesn’t. The others go to Recently Deleted.": "ほかのアイテムにあってこのアイテムにないものは、すべて引き継がれます。ほかのアイテムは「最近削除した項目」に移動します。",
@@ -419,6 +420,7 @@
 "It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.": "参加後はチームがプランを支払います。ご自身のサブスクリプションは、購入した場所で解約するまで続きます。",
 "It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.": "使用中のアプリの上でアイテムを検索できます。Enterでログインのユーザー名とパスワードをそのアプリに入力し、Ctrl+Enterでワンタイムコードを入力し、Ctrl+Cでパスワードをコピーします。",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "名前しか見られない設定なので、アシスタントには上記のとおりPlaintextのMCPサーバー（コマンドはplaintext、引数はmcpで、最初の2つの変数を設定）だけを渡してください。\n\nシェルやファイルへのアクセスは渡さないでください。シェルがあると、キーを使って内容を読めてしまいます。",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "このアイテムは{vault}に残るため、次の人とエージェントがその内容をすべて見られるようになります：{names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "処理中のアイテムが終わったところで止まります。それまでに読み込んだものは保管庫に残るため、このファイルをもう一度読み込むと、それらのアイテムが二重に追加されます。",
 "It stops opening for everyone who has it, for good.": "リンクを知っている人は誰も、二度と開けなくなります。",
 "It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.": "Plaintextを初めて使う人向けに、7日間・1回だけ使えます。このリンクで登録すると、その人はチームに招待され、2人は互いに確認済みになります。",
@@ -530,6 +532,9 @@
 "other": "{n}件のアイテムを1つに統合しますか？"
 },
 "Merged into {title}": "{title}に統合しました",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "{title}に統合しましたが、{n}件のアイテムは元の場所に残りました：{failures}"
+},
 "Merge…": "統合…",
 "Minimize after copying": "コピー後に最小化",
 "Month and year": "年月",
@@ -643,6 +648,7 @@
 "Only a vault's owners can give it to an agent.": "保管庫をエージェントに許可できるのは、その保管庫のオーナーだけです。",
 "Only an agent makes child agents (people make agents).": "子エージェントを作成できるのはエージェントだけです（人が作成するのはエージェントです）。",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "目の前の画面に表示されたコードにだけ使ってください。通話中などにコードを見せてくる人は、あなたのアカウントに侵入しようとしています。そのデバイスにはユーザー名とシークレットキーが渡り、サインインにはさらにパスワードが必要です。",
+"Only items of the same type can be merged.": "統合できるのは同じ種類のアイテムだけです。",
 "Only items tagged (optional)": "このタグの付いたアイテムのみ（任意）",
 "Only items tagged {tags}": "タグ「{tags}」の付いたアイテムのみ",
 "Only one view": "1回だけ表示可能",
@@ -1240,6 +1246,7 @@
 "You can only view {name}, so Into starts on your default vault.": "{name}は閲覧のみ可能なため、「読み込み先」は最初デフォルトの保管庫になっています。",
 "You can only view {name}, so Into starts on {vault}.": "{name}は閲覧のみ可能なため、「読み込み先」は最初{vault}になっています。",
 "You can only view {vaults}, so the items there keep the tag.": "{vaults}は閲覧のみ可能なため、そこにあるアイテムのタグはそのままです。",
+"You can only view {vault}, so its items can’t be merged.": "{vault}は閲覧のみ可能なため、その中のアイテムは統合できません。",
 "You can write to this vault again, so these changes go out with the next sync.": "この保管庫に再び書き込めるようになったため、これらの変更は次回の同期で送信されます。",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "あなたも1席に数えられます。Plaintext Cloudでは1席あたり月額$0.99または年額$3.49です。",
 "You won't be able to sign in to that site with it on any of your devices. This can't be undone.": "どのデバイスでも、このパスキーではそのサイトにサインインできなくなります。この操作は取り消せません。",

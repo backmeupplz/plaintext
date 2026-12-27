@@ -254,8 +254,11 @@ final class AutoFillTests: XCTestCase {
         func show(_ row: String) {
             if phone {
                 wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vault: '")).firstMatch).tap()
-                wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch).tap()
+                let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+                if !row.waitForExistence(timeout: 3) { wait(app.buttons["Categories"]).tap() }
+                wait(row).tap()
             } else {
+                if row != "work", !app.staticTexts[row].exists { sidebar("Categories") }
                 sidebar(row)
             }
         }
@@ -270,13 +273,29 @@ final class AutoFillTests: XCTestCase {
         app.buttons["Undo"].tap()
         _ = wait(app.staticTexts["GitHub"])
         _ = wait(app.staticTexts["Figma"])
+        // Merge… is off for a login and a Wi-Fi network, says why, and takes two logins from two vaults.
+        wait(app.buttons["Select"]).tap()
+        for row in ["GitHub", "Home Wi-Fi"] { wait(app.staticTexts[row]).tap() }
+        _ = wait(app.staticTexts["Only items of the same type can be merged."])
+        let merge = app.buttons["Merge…"].firstMatch
+        XCTAssertFalse(merge.isEnabled)
+        shot("merge-off")
+        for row in ["Home Wi-Fi", "Old GitHub"] { wait(app.staticTexts[row]).tap() }
+        wait(merge).tap()
+        _ = wait(app.staticTexts["Merge 2 items into one?"])
+        wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GitHub' AND label CONTAINS 'Personal'")).firstMatch).tap()
+        shot("merge")
+        wait(app.navigationBars["Merge"].buttons["Merge"]).tap()
+        // (Its toast is gone too soon to wait for.)
+        XCTAssertTrue(app.staticTexts["Old GitHub"].waitForNonExistence(timeout: 30))
+        shot("merged")
         show("Wi-Fi Networks")
         _ = wait(app.staticTexts["Home Wi-Fi"])
-        XCTAssertTrue(app.staticTexts["GitHub"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Figma"].waitForNonExistence(timeout: 10))
         show("work")
         _ = wait(app.staticTexts["Figma"])
         shot("tag")
-        wait(app.buttons["More actions"]).tap()
+        wait(app.buttons["More actions"].firstMatch).tap()
         wait(app.buttons["Rename tag…"]).tap()
         let name = wait(app.alerts.textFields.firstMatch)
         XCTAssertEqual(name.value as? String, "work")

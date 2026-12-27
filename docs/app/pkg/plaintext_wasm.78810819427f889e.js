@@ -968,31 +968,6 @@ export class Account {
         }
     }
     /**
-     * See `merge_items`.
-     * @param {string} vault
-     * @param {string} keep
-     * @param {string[]} others
-     * @returns {Promise<void>}
-     */
-    mergeItems(vault, keep, others) {
-        let ptr0, len0, ptr1, len1, ptr2, len2;
-        try {
-            ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(keep, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len1 = WASM_VECTOR_LEN;
-            ptr2 = passArrayJsValueToWasm0(others, wasm.__wbindgen_malloc);
-            len2 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr2) { wasm.__externref_drop_slice(ptr2, len2); wasm.__wbindgen_free(ptr2, len2 * 4, 4); }
-            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        const ret = wasm.account_mergeItems(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
-        return ret;
-    }
-    /**
      * See `move_item`: `to` is the account whose vault `toVault` is (this one, or another).
      * @param {string} vault
      * @param {string} id
@@ -2534,6 +2509,74 @@ export class Generated {
     }
 }
 if (Symbol.dispose) Generated.prototype[Symbol.dispose] = Generated.prototype.free;
+
+/**
+ * Items of one or more accounts made into one (`merge_items`): `add` each account, then name an item by which one it's
+ * in (the first added is 0), its vault and its id, `[0, "…", "…"]`.
+ */
+export class Merge {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        MergeFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_merge_free(ptr, 0);
+    }
+    /**
+     * @param {Account} account
+     */
+    add(account) {
+        _assertClass(account, Account);
+        wasm.merge_add(this.__wbg_ptr, account.__wbg_ptr);
+    }
+    constructor() {
+        const ret = wasm.merge_new();
+        this.__wbg_ptr = ret;
+        MergeFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * See `merge_preview`: `items` is `[[n, vault, id], …]`.
+     * @param {string} items
+     * @returns {string}
+     */
+    preview(items) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(items, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.merge_preview(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * See `merge_items`: `items` is `[[n, vault, id], …]`, the one to keep first. Gives `[null | {message, name}]` for
+     * each of the others.
+     * @param {string} items
+     * @returns {Promise<string>}
+     */
+    run(items) {
+        const ptr0 = passStringToWasm0(items, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.merge_run(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+}
+if (Symbol.dispose) Merge.prototype[Symbol.dispose] = Merge.prototype.free;
 
 /**
  * A code this browser shows to be signed in from a signed-in phone: show
@@ -4467,6 +4510,9 @@ const BreachedSitesFinalization = (typeof FinalizationRegistry === 'undefined')
 const GeneratedFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_generated_free(ptr, 1));
+const MergeFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_merge_free(ptr, 1));
 const PairingFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_pairing_free(ptr, 1));

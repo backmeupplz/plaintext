@@ -1496,14 +1496,34 @@ internal sealed partial class Model
         if (dismissed) Flash(finding == Finding.NoTwoFactor ? Lf("Stopped suggesting two-factor for {title}", name) : Lf("Dismissed for {title}", name), () => Dismiss(finding, r, title, false, ids));
     });
 
-    /// <summary>Make one item of a group of copies: <paramref name="keep"/> gets everything the others have that it doesn't, and they go to Recently Deleted.</summary>
-    public void Merge(DuplicateGroup g, ItemSummary keep) => Act("merge/" + keep.Id, async () =>
+    public const string Merging = "items-merge";
+
+    /// <summary>What merging <paramref name="refs"/> (a group of copies, or the selection) would do, to ask which one to keep; null when there aren't two of them here any more.</summary>
+    public MergePreview? MergePreview(IEnumerable<ItemRef> refs) => Core.MergePreview(Keys(refs)) is { Rows.Length: > 1 } p ? p : null;
+
+    /// <summary>Why the selection can't be merged into one item, if it can't.</summary>
+    public string? MergeOff(IReadOnlyList<ItemRef> refs)
+    {
+        if (refs.FirstOrDefault(r => !CanWrite(r.Account, r.Vault)) is { } off)
+            return Lf("You can only view {vault}, so its items can’t be merged.", ("vault", Text.VaultName(Vault(off.Account, off.Vault)?.Name ?? "")));
+        var set = refs.ToHashSet();
+        var kinds = Items.Where(i => set.Contains(new ItemRef(i.AccountId, i.VaultId, i.Id))).Select(i => i.Kind).Distinct().Count();
+        return kinds > 1 ? L("Only items of the same type can be merged.") : null;
+    }
+
+    /// <summary>Make one item of several: <paramref name="keep"/> gets everything the others have that it doesn't, and they go to Recently Deleted. <paramref name="after"/> hears the one kept before the list is read again.</summary>
+    public void Merge(IReadOnlyList<ItemSummary> others, ItemSummary keep, Action<ItemRef>? after = null) => Act(Merging, async () =>
     {
         var e = epoch;
-        await Call(c => c.MergeItems(g.AccountId, g.VaultId, keep.Id, [.. g.Items.Select(i => i.Id).Where(i => i != keep.Id)]));
+        ItemKey Key(ItemSummary i) => new(i.AccountId, i.VaultId, i.Id);
+        var results = await Call(c => c.MergeBatch(Key(keep), [.. others.Select(Key)]));
         if (epoch != e) return;
+        after?.Invoke(new ItemRef(keep.AccountId, keep.VaultId, keep.Id));
         Reload();
-        Flash(Lf("Merged into {title}", ("title", Text.Untitled(keep.Title))));
+        var title = ("title", (object)Text.Untitled(keep.Title));
+        var stayed = others.Zip(results).Where(x => x.Second.Error != null).Select(x => Lf("{title}: {error}", ("title", Text.Untitled(x.First.Title)), ("error", Lookup(x.Second.Error!)))).ToArray();
+        if (stayed.Length == 0) Flash(Lf("Merged into {title}", title));
+        else Say(Lf("Merged into {title}, but {n} items stayed where they were: {failures}", title, ("n", stayed.Length), ("failures", string.Join("; ", stayed))));
     });
 
     // ----- Item links and related items (DESIGN "Related items and item links") -----

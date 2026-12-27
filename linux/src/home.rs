@@ -177,7 +177,11 @@ pub fn home(model: &Rc<Model>) -> Home {
     // Several selected while list and item are one page at a time: what the item pane offers, under the list.
     let many_bar = gtk::ActionBar::new();
     let many_count = label("", &["heading"]);
-    many_bar.set_center_widget(Some(&many_count));
+    many_count.set_halign(gtk::Align::Center);
+    let merge_why = label("", &["muted"]);
+    merge_why.set_wrap(true);
+    merge_why.set_halign(gtk::Align::Center);
+    merge_why.set_justify(gtk::Justification::Center);
     let mv = ui::button(t("Move to vault…"), &[]);
     let (m, w) = (model.clone(), list.downgrade());
     mv.connect_clicked(move |b| {
@@ -186,7 +190,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             move_dialog(b.upcast_ref(), &m, rs);
         }
     });
-    many_bar.pack_start(&mv);
+    let merge = ui::button(t("Merge…"), &[]);
+    let m = model.clone();
+    merge.connect_clicked(move |b| merge_dialog(b, &m, m.picked.borrow().clone()));
     let del = ui::button(t("Delete"), &["destructive-action"]);
     let m = model.clone();
     del.connect_clicked(move |_| {
@@ -195,7 +201,20 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.delete_many(rs);
         }
     });
-    many_bar.pack_end(&del);
+    // How many above what can be done to them, which fills a narrow window's width.
+    let many_buttons = hbox(6);
+    many_buttons.set_halign(gtk::Align::Center);
+    for b in [&mv, &merge, &del] {
+        if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+            l.set_ellipsize(pango::EllipsizeMode::End);
+        }
+        many_buttons.append(b);
+    }
+    let many_col = vbox(6);
+    many_col.append(&many_count);
+    many_col.append(&many_buttons);
+    many_col.append(&merge_why);
+    many_bar.set_center_widget(Some(&many_col));
     many_bar.set_revealed(false);
     list_tv.add_bottom_bar(&many_bar);
     let list_page = adw::NavigationPage::new(&list_tv, t("Items"));
@@ -489,7 +508,7 @@ pub fn home(model: &Rc<Model>) -> Home {
 
     let fill_detail = {
         let (m, detail_page, shown) = (model.clone(), detail_page.clone(), shown_detail.clone());
-        let (many_bar, many_count, inner_w, mv, del) = (many_bar.clone(), many_count.clone(), inner.downgrade(), mv.clone(), del.clone());
+        let (many_bar, many_count, merge_why, inner_w, mv, merge, del) = (many_bar.clone(), many_count.clone(), merge_why.clone(), inner.downgrade(), mv.clone(), merge.clone(), del.clone());
         move || {
             let sel = m.selected.borrow().clone();
             let picked = m.picked.borrow().clone();
@@ -500,6 +519,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             let any = picked.iter().any(|r| m.can_write(&r.account, &r.vault));
             mv.set_sensitive(any);
             del.set_sensitive(any);
+            let why = merge_ready(&merge, &m, if folded { &picked } else { &[] });
+            merge_why.set_visible(why.is_some());
+            merge_why.set_text(&why.unwrap_or_default());
             // An earlier version (open or just closed) belongs to the one item drawn: not after another is picked.
             let drawn = |r: &ItemRef| picked.len() < 2 && sel.as_ref() == Some(r);
             if m.open_version.borrow().as_ref().is_some_and(|(r, _)| !drawn(r)) {
@@ -1759,10 +1781,34 @@ fn many(model: &Rc<Model>, refs: &[ItemRef]) -> gtk::Widget {
     let any = refs.iter().any(|r| model.can_write(&r.account, &r.vault));
     mv.set_sensitive(any);
     del.set_sensitive(any);
+    let merge = ui::pill(t("Merge…"), false);
+    let (m, rs) = (model.clone(), refs.to_vec());
+    merge.connect_clicked(move |b| merge_dialog(b, &m, rs.clone()));
+    let off = merge_ready(&merge, model, refs);
     actions.append(&mv);
+    actions.append(&merge);
     actions.append(&del);
-    s.set_child(Some(&actions));
+    let col = vbox(12);
+    col.append(&actions);
+    if let Some(why) = off {
+        let l = label(&why, &["muted"]);
+        l.set_wrap(true);
+        l.set_halign(gtk::Align::Center);
+        l.set_justify(gtk::Justification::Center);
+        col.append(&l);
+    }
+    s.set_child(Some(&col));
     in_pane(&s)
+}
+
+/// Turns *Merge…* off for items that can't be merged, or while a merge runs; why, if it's about the items.
+fn merge_ready(b: &gtk::Button, model: &Model, refs: &[ItemRef]) -> Option<String> {
+    let off = model.merge_off(refs);
+    b.set_tooltip_text(off.as_deref());
+    // A vault two of your accounts share lists its items twice: one of those has nothing to merge with.
+    let several = refs.iter().map(|r| &r.item).collect::<std::collections::HashSet<_>>().len() > 1;
+    b.set_sensitive(several && off.is_none() && !model.is_running("items-merge"));
+    off
 }
 
 /// A row of the item list, as `fill_list` plans it.
@@ -2950,37 +2996,59 @@ fn copies_row(model: &Rc<Model>, g: &DuplicateGroup) -> gtk::ListBoxRow {
     let title = if first.title.is_empty() { t("Untitled") } else { &first.title };
     let merge = ui::button(t("Merge…"), &["flat"]);
     merge.set_tooltip_text(Some(&tf("Merge the copies of {title}", &[("title", &title)])));
-    let (m, g2) = (model.clone(), g.clone());
-    merge.connect_clicked(move |b| merge_dialog(b, &m, &g2));
+    let (m, refs) = (model.clone(), g.items.iter().map(ItemRef::of).collect::<Vec<_>>());
+    merge.connect_clicked(move |b| merge_dialog(b, &m, refs.clone()));
     let off = ui::button(t("Dismiss"), &["flat"]);
     off.set_tooltip_text(Some(&tf("Dismiss this for {title}", &[("title", &title)])));
     let (m, r, it, ids) = (model.clone(), ItemRef::of(first), first.title.clone(), g.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>());
     off.connect_clicked(move |_| m.dismiss_finding(Finding::Duplicate, &r, ids.clone(), &it, true));
     h.append(&off);
-    h.append(&merge);
+    if g.items.iter().all(|i| i.kind == first.kind) {
+        h.append(&merge);
+    }
     row.set_child(Some(&h));
     row
 }
 
-/// Merge… (UI.md "Watchtower" → Duplicates): which of the copies to keep, asked first.
-fn merge_dialog(parent: &gtk::Button, model: &Rc<Model>, g: &DuplicateGroup) {
+/// Merge… (UI.md "Merging") for a group of copies or the list's selection: which one to keep, asked first, with who
+/// would see something new in its vault.
+fn merge_dialog(parent: &gtk::Button, model: &Rc<Model>, refs: Vec<ItemRef>) {
+    let p = model.core.merge_preview(refs.into_iter().map(|r| plaintext_ffi::ItemKey { account: r.account, vault: r.vault, id: r.item }).collect());
+    if p.rows.len() < 2 {
+        return;
+    }
     let mut body = t("It gets everything the others have that it doesn’t. The others go to Recently Deleted.").to_string();
-    if g.passwords_differ {
+    if p.passwords_differ {
         body += "\n\n";
         body += t("Their passwords are different. The one you keep stays in use, and the others go to its password history.");
     }
-    let d = adw::AlertDialog::new(Some(&tf("Merge {n} items into one?", &[("n", &g.items.len())])), Some(&body));
+    let d = adw::AlertDialog::new(Some(&tf("Merge {n} items into one?", &[("n", &p.rows.len())])), Some(&body));
     let list = boxed_list();
     list.set_tooltip_text(Some(t("Which one do you want to keep?")));
+    let several = model.accounts.borrow().len() > 1;
+    let readers = label("", &[]);
+    readers.set_wrap(true);
+    readers.set_xalign(0.0);
     let mut checks: Vec<gtk::CheckButton> = vec![];
-    for i in &g.items {
+    for r in &p.rows {
+        let i = &r.item;
         let row = adw::ActionRow::new();
         row.set_use_markup(false);
         row.set_title(if i.title.is_empty() { t("Untitled") } else { &i.title });
-        row.set_subtitle(&copy_text(i));
+        let account = model.account(&i.account_id).filter(|_| several).map(|a| account_label(&a.server, &a.username));
+        let parts = [i.subtitle.clone(), vault_name(&i.vault_name).to_string(), account.unwrap_or_default(), tf("Changed {date}", &[("date", &day_text(i.updated / 1000))])];
+        row.set_subtitle(&parts.iter().filter(|p| !p.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" · "));
         let c = gtk::CheckButton::new();
         c.set_valign(gtk::Align::Center);
         c.set_group(checks.first());
+        let said = if r.readers.is_empty() { String::new() } else { tf("It stays in {vault}, so these people and agents will see everything in it: {names}", &[("vault", &vault_name(&i.vault_name)), ("names", &r.readers.join(", "))]) };
+        let l = readers.clone();
+        c.connect_toggled(move |c| {
+            if c.is_active() {
+                l.set_visible(!said.is_empty());
+                l.set_text(&said);
+            }
+        });
         c.set_active(checks.is_empty());
         row.add_prefix(&c);
         row.set_activatable_widget(Some(&c));
@@ -2991,17 +3059,20 @@ fn merge_dialog(parent: &gtk::Button, model: &Rc<Model>, g: &DuplicateGroup) {
     col.append(&label(t("Which one do you want to keep?"), &["heading"]));
     col.append(&list);
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(320).child(&col).build();
-    d.set_extra_child(Some(&scroll));
+    let extra = vbox(12);
+    extra.append(&scroll);
+    extra.append(&readers);
+    d.set_extra_child(Some(&extra));
     d.add_response("cancel", t("Cancel"));
     d.add_response("merge", t("Merge"));
     d.set_response_appearance("merge", adw::ResponseAppearance::Suggested);
     d.set_default_response(Some("cancel"));
     d.set_close_response("cancel");
-    let (m, g) = (model.clone(), g.clone());
+    let m = model.clone();
     d.connect_response(None, move |_, r| {
         if r == "merge" {
             let keep = checks.iter().position(|c| c.is_active()).unwrap_or(0);
-            m.merge(&g, &g.items[keep]);
+            m.merge(&p.rows[keep].item, p.rows.iter().enumerate().filter(|(n, _)| *n != keep).map(|(_, r)| r.item.clone()).collect());
         }
     });
     d.present(Some(parent));

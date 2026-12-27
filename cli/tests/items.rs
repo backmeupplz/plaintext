@@ -220,6 +220,22 @@ fn item_commands_end_to_end() {
     let out = ok(&url, &key, &["merge", &keep.to_string(), &copy.to_string(), "--yes"]);
     assert!(out.contains("Merged 1 item into Amex."), "{out}");
     assert!(!ok(&url, &key, &["watchtower"]).contains("looks like a copy"));
+    // Of one type, and an agent's only of one vault.
+    let (bad, out) = cli(&url, &key, &["merge", &keep.to_string(), "PayPal", "--yes"]);
+    assert!(!bad && out.contains("same type"), "{out}");
+    let far = plaintext_client::plaintext_core::new_item_id();
+    alice.put_item(&home, far, visa("2021-01")).unwrap();
+    let (bad, out) = cli(&url, &key, &["merge", &keep.to_string(), &far.to_string(), "--yes"]);
+    assert!(!bad && out.contains("only items of one vault"), "{out}");
+    // Two of that name elsewhere, none beside it: it says there are two.
+    let twin = plaintext_client::plaintext_core::new_item_id();
+    for id in [far, twin] {
+        alice.put_item(&home, id, Item { title: "Two of these".into(), ..visa("2021-01") }).unwrap();
+    }
+    let (bad, out) = cli(&url, &key, &["merge", &keep.to_string(), "Two of these", "--yes"]);
+    assert!(!bad && out.contains("2 match"), "{out}");
+    alice.delete_item(&home, twin).unwrap();
+    alice.delete_item(&home, far).unwrap();
     alice.sync().unwrap();
     let mut it = alice.vaults[&work].get(&keep).unwrap().clone();
     it.exclude(&plaintext_client::plaintext_core::tools::Finding::Expiring, true, now);

@@ -446,6 +446,7 @@
 "It also downloads Have I Been Pwned’s list of breached sites and compares it with your items here, so nobody learns which sites you use.": "Have I Been Pwned의 유출된 사이트 목록도 다운로드해서 여기에서 내 항목과 비교해요. 그래서 어떤 사이트를 사용하는지 아무도 알 수 없어요.",
 "It asked from {ip}.": "{ip}에서 요청했어요.",
 "It can't change the vault": "보관함을 변경할 수 없어요",
+"It changed on another device meanwhile.": "그사이 다른 기기에서 변경됐어요.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "이 태그가 있는 모든 항목에서 태그가 빠져요. 각 항목의 이전 버전은 항목 기록에 남아요.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "이 보관함은 내 저장 공간을 사용하고 있어요. 다른 멤버 중 아무도 공간이 없으면 모두에게서 삭제돼요.",
 "It gets everything the others have that it doesn’t. The others go to Recently Deleted.": "다른 항목에는 있고 이 항목에는 없는 내용을 모두 가져와요. 다른 항목은 “최근 삭제된 항목”으로 이동해요.",
@@ -457,6 +458,7 @@
 "It made the vaults {names}.": "보관함 {names}을(를) 만들었어요.",
 "It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.": "그러면 팀이 내 요금제를 결제해요. 내 구독은 구입한 곳에서 취소할 때까지 계속돼요.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "이름만 볼 수 있으니, 어시스턴트에는 위와 같이 Plaintext MCP 서버만 연결하세요(명령어 plaintext, 인수 mcp, 앞의 두 변수 함께).\n\n셸이나 파일 접근 권한은 주지 마세요. 셸이 있으면 키로 내용을 읽을 수 있어요.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "이 항목은 {vault}에 남기 때문에 다음 사람과 에이전트가 이 항목의 모든 내용을 보게 돼요: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "지금 처리 중인 항목까지 가져온 뒤 멈춰요. 그때까지 가져온 항목은 보관함에 남으므로, 이 파일을 다시 가져오면 그 항목이 두 번 추가돼요.",
 "It stops opening for everyone who has it, for good.": "이 링크가 있는 누구도 다시는 열 수 없어요.",
 "It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.": "Plaintext를 처음 쓰는 사람을 위한 링크로, 7일 동안 한 번만 사용할 수 있어요. 이 링크로 가입하면 내 팀에 초대되고, 두 사람이 서로 확인된 상태가 돼요.",
@@ -576,6 +578,9 @@
 "other": "항목 {n}개를 하나로 병합할까요?"
 },
 "Merged into {title}": "{title}에 병합했어요",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "{title}에 병합했지만 항목 {n}개는 원래 자리에 남았어요: {failures}"
+},
 "Merge…": "병합…",
 "Minimize after copying": "복사한 뒤 최소화",
 "Month and year": "연월",
@@ -693,6 +698,7 @@
 "Only a vault's owners can give it to an agent.": "보관함 소유자만 보관함을 에이전트에게 줄 수 있어요.",
 "Only an agent makes child agents (people make agents).": "하위 에이전트는 에이전트만 만들 수 있어요(에이전트는 사람이 만들어요).",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "눈앞의 화면에 표시된 코드일 때만 진행하세요. 통화 중 등에 코드를 보여 주는 사람은 내 계정에 침입하려는 거예요. 그 기기는 사용자 이름과 비밀 키를 받게 되며, 여전히 비밀번호가 필요해요.",
+"Only items of the same type can be merged.": "같은 유형의 항목만 병합할 수 있어요.",
 "Only items tagged (optional)": "이 태그가 있는 항목만(선택 사항)",
 "Only items tagged {tags}": "{tags} 태그가 있는 항목만",
 "Only one view": "한 번만 보기",
@@ -1341,6 +1347,7 @@
 "You can only view {name}, so Into starts on your default vault.": "{name}은(는) 보기만 할 수 있어서 대상이 기본 보관함으로 설정돼 있어요.",
 "You can only view {name}, so Into starts on {vault}.": "{name}은(는) 보기만 할 수 있어서 대상이 {vault}(으)로 설정돼 있어요.",
 "You can only view {vaults}, so the items there keep the tag.": "{vaults}은(는) 보기만 할 수 있어서 그 안의 항목에는 태그가 그대로 남아요.",
+"You can only view {vault}, so its items can’t be merged.": "{vault}은(는) 보기만 할 수 있어서 이 보관함의 항목은 병합할 수 없어요.",
 "You can write to this vault again, so these changes go out with the next sync.": "이 보관함에 다시 쓸 수 있게 되어서, 이 변경 사항은 다음 동기화 때 전송돼요.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "나도 한 명으로 계산돼요. Plaintext Cloud에서는 1인당 월 $0.99 또는 연 $3.49예요.",
 "You won't be able to sign in to that site with it on any of your devices. This can't be undone.": "어떤 기기에서도 이 패스키로 그 사이트에 로그인할 수 없게 돼요. 되돌릴 수 없어요.",

@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">O Plaintext também transfere a lista de sites com fugas de dados do Have I Been Pwned e compara-a aqui com os seus itens, pelo que ninguém fica a saber que sites utiliza.</string>
     <string name="t_55d2681b6857">O pedido veio de {ip}.</string>
     <string name="t_519e165fd817">Não pode alterar o cofre</string>
+    <string name="t_c71fbe910dc0">Entretanto, mudou noutro dispositivo.</string>
     <string name="t_dd3293eeaaee">É removida de todos os itens que a têm. Cada item guarda a versão anterior no respetivo histórico.</string>
     <string name="t_5dbd6e5b5023">Conta para o seu armazenamento: se nenhum dos outros tiver espaço para ele, é apagado para todos.</string>
     <string name="t_e47962269e8e">Recebe tudo o que os outros têm e que lhe falta. Os outros vão para Apagados recentemente.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Criou os cofres {names}.</string>
     <string name="t_a6fa2a9d7b6e">A partir daí, a equipa paga o seu plano. Uma subscrição própria continua até a cancelar onde a comprou.</string>
     <string name="t_1ca7b4aa201c">Só vê nomes, por isso dê ao assistente apenas o servidor MCP do Plaintext (comando plaintext, argumento mcp, com as duas primeiras variáveis), como acima.\n\nNão lhe dê acesso à shell nem a ficheiros: com uma shell, poderia usar a chave para ler o conteúdo.</string>
+    <string name="t_0f6c67e69f4f">O item fica em {vault}, por isso estas pessoas e agentes verão tudo o que contém: {names}</string>
     <string name="t_83b83cbe891b">Para depois do item em que está. O que já tiver importado até lá fica nos seus cofres, por isso importar este ficheiro novamente adicionaria esses itens em duplicado.</string>
     <string name="t_c4ddf42058bc">Deixa de abrir para todos os que a têm, de vez.</string>
     <string name="t_ba954c3b8032">Funciona uma vez, durante 7 dias, para alguém novo no Plaintext: criar conta com ela convida essa pessoa para a sua equipa e verifica-vos um perante o outro.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">Combinar {n} itens num só?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Combinado em {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Combinado em {title}, mas {n} item ficou onde estava: {failures}</item>
+        <item quantity="other">Combinado em {title}, mas {n} itens ficaram onde estavam: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Combinar…</string>
     <string name="t_49db55016f27">Minimizar depois de copiar</string>
     <string name="t_176f9c52f29f">Mês e ano</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Só os proprietários de um cofre o podem dar a um agente.</string>
     <string name="t_181bc4a615a9">Só um agente cria agentes filhos (as pessoas criam agentes).</string>
     <string name="t_1793414f8d9c">Faça isto só com um código num ecrã à sua frente. Alguém que lhe mostre um código, numa chamada, por exemplo, está a tentar entrar na sua conta. Esse dispositivo recebe o seu nome de utilizador e a sua chave secreta, e continua a precisar da sua palavra-passe.</string>
+    <string name="t_4f3df744a5ef">Só é possível combinar itens do mesmo tipo.</string>
     <string name="t_f09bdfd40d53">Só itens com as etiquetas (opcional)</string>
     <string name="t_5ac940e3ed9f">Só uma visualização</string>
     <string name="t_77ded87dd54a">Só as pessoas criam, alteram e apagam modelos.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Só pode ver {name}, por isso «Para» começa no seu cofre predefinido.</string>
     <string name="t_ff42d8627b0a">Só pode ver {name}, por isso «Para» começa em {vault}.</string>
     <string name="t_2707ff878dd0">Só pode ver {vaults}, por isso os itens aí mantêm a etiqueta.</string>
+    <string name="t_a80d24f44869">Só pode ver {vault}, por isso os respetivos itens não podem ser combinados.</string>
     <string name="t_8bc8a7f88b26">Pode voltar a escrever neste cofre, por isso estas alterações seguem na próxima sincronização.</string>
     <string name="t_984843f4f19d">Conta como uma das pessoas.</string>
     <string name="t_bf5c5caac787">Conta como um. No Plaintext Cloud, cada um custa 0,99 $ por mês ou 3,49 $ por ano.</string>

@@ -92,6 +92,8 @@ VIEWER = ["viewer"]
 RUST = ["wasm/src/extension.rs", "client/src/lib.rs", "core/src/lib.rs"]
 # The History lines every app says in its language (client/src/changes.rs): its /* i18n */ literals.
 CHANGES = "client/src/changes.rs"
+# Why one of the items of a merge stayed where it was (`CHANGED`).
+MERGE = "client/src/organize.rs"
 # Refusals only a bug or another program would see, which stay English.
 INTERNAL = {"bad JSON from the extension", "bad recipe", "not a team action", "request failed", "another call is still running"}
 
@@ -207,6 +209,7 @@ def rust_keys():
         out += [("core/src/item.rs", s) for s in (m[1], m[2]) if s]
     out += template_icons()
     out += [(TEMPLATE, s) for s in template_refusals()]
+    out += [(MERGE, m) for m in re.findall(r'CHANGED: &str = "([^"]*)"', (root / MERGE).read_text(encoding="utf-8"))]
     for f in RUST:
         src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
         for m in re.finditer(r'(?<![\w#])"((?:[^"\\]|\\.)*)"', src):
@@ -339,7 +342,7 @@ def apple_rust_keys():
     for m in re.finditer(r'f\.write_str\("((?:[^"\\]|\\.)*)"\)', shown[:shown.index("\n}\n")]):
         out.append(("ffi/src/lib.rs", m[1].replace('\\"', '"')))
     # Refusals and the core's own errors, which reach the app as PlaintextError::Invalid (capitalized, with a period).
-    for f, rx in (("ffi/src/lib.rs", r'Invalid \{ message: "((?:[^"\\]|\\.)*)"'), ("client/src/lib.rs", r'Refused\("((?:[^"\\]|\\.)*)"'),
+    for f, rx in (("ffi/src/lib.rs", r'Invalid \{ message: "((?:[^"\\]|\\.)*)"'), ("client/src/lib.rs", r'Refused\("((?:[^"\\]|\\.)*)"'), (MERGE, r'CHANGED: &str = "([^"]*)"'),
                   ("core/src/lib.rs", CORE_INVALID), ("client/src/import.rs", r'(?<![\w.])err\("((?:[^"\\]|\\.)*)"\)')):
         src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
         out += [(f, sentence(("couldn't import: " if f.endswith("import.rs") else "") + m[1].replace('\\"', '"'))) for m in re.finditer(rx, src) if "{" not in m[1]]

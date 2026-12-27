@@ -852,6 +852,24 @@ pub struct DuplicateGroup {
     pub passwords_differ: bool,
 }
 
+/// Items to merge into one (`merge_preview`), for *Which one do you want to keep?*
+#[derive(uniffi::Record, Clone)]
+pub struct MergePreview {
+    /// The one changed last first.
+    pub rows: Vec<MergeRow>,
+    /// Two of them have different passwords, so whoever merges them should know which one stays.
+    pub passwords_differ: bool,
+}
+
+/// One of the items to merge.
+#[derive(uniffi::Record, Clone)]
+pub struct MergeRow {
+    pub item: ItemSummary,
+    /// Who sees something new if this is the one kept: the people and agents, by username, who can open its vault and
+    /// not that of one of the others. To say before merging.
+    pub readers: Vec<String>,
+}
+
 /// What Watchtower found (`PlaintextApp::watchtower`).
 #[derive(uniffi::Record, Clone, Default)]
 pub struct Watch {
@@ -1908,6 +1926,8 @@ struct Acct {
     saves: bool,
     session: Mutex<S>,
     info: RwLock<AccountInfo>,
+    /// Who sees its items, for `merge_preview`.
+    access: RwLock<plaintext_client::organize::Access>,
     /// Its fetched website icons (site_icons.rs), apart from `session` so a sync never holds them up.
     icons: Mutex<site_icons::Icons>,
     /// What opens its history of generated values, apart from `session` so a sync never holds that up.
@@ -3237,14 +3257,6 @@ impl PlaintextApp {
         let ids = ids.iter().map(|i| hex_id(i)).collect::<Res<Vec<_>>>()?;
         let sites = self.sites.lock().expect("lock").list.clone();
         self.local_first(&account, &vid, |s| Ok(s.set_dismissed(&vid, &ids, finding.into(), dismissed, &sites)?))
-    }
-
-    /// Make one item of duplicates in one vault: `keep`, with everything the `others` have that it doesn't, and the
-    /// others in Recently Deleted (`organize::merged`; the version before it is in keep's history).
-    pub fn merge_items(&self, account: String, vault: String, keep: String, others: Vec<String>) -> Res<()> {
-        let (vid, keep) = (hex_id(&vault)?, hex_id(&keep)?);
-        let others = others.iter().map(|i| hex_id(i)).collect::<Res<Vec<_>>>()?;
-        self.local_first(&account, &vid, |s| Ok(s.merge_items(&vid, keep, &others, true).map(drop)?))
     }
 
     /// Parse and save imported data into one account. Source vaults land in its
@@ -4680,7 +4692,7 @@ impl PlaintextApp {
             let _held = self.lockout();
             let _ = plaintext_client::generated::list(&self.dir_for(&keys), &keys);
         }
-        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), session: Mutex::new(s), waiting: Default::default(), icons, keys });
+        let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), access: Default::default(), session: Mutex::new(s), waiting: Default::default(), icons, keys });
         {
             let mut accounts = self.accounts.write().expect("lock");
             accounts.retain(|x| x.id != id);
@@ -4724,6 +4736,7 @@ impl PlaintextApp {
                 play: s.play.clone(), apple: s.apple.clone(), buyer: hex::encode(s.account.id), app_account_token: app_account_token(&s.account.id),
             });
         }
+        *a.access.write().expect("lock") = plaintext_client::organize::Access::of(s);
         // Made before taking the lists' locks, not as they're filled: copying every item (with its history) under
         // `rows`' write lock held up the app's reads of the list (`items`, on its window's thread) for as long.
         let rows: Vec<Row> = s
@@ -4985,6 +4998,55 @@ impl PlaintextApp {
     pub fn trash_batch(&self, items: Vec<ItemKey>, trashed: bool) -> Vec<BatchResult> {
         let items = items.into_iter().map(|k| (k.account, k.vault, k.id)).collect();
         self.trash_items(items, trashed).into_iter().map(|r| BatchResult::of(r.map(|()| None))).collect()
+    }
+
+    /// What merging `items` would do, to ask which one to keep. Items that aren't here (any more) are left out.
+    pub fn merge_preview(&self, items: Vec<ItemKey>) -> MergePreview {
+        // Locks in the file's order: accounts, rows.
+        let accounts = self.accounts.read().expect("lock").clone();
+        let access: Vec<_> = accounts.iter().map(|a| a.access.read().expect("lock").clone()).collect();
+        let rows = self.rows.read().expect("lock");
+        let wanted: BTreeSet<(&str, &str, &str)> = items.iter().map(|k| (k.account.as_str(), k.vault.as_str(), k.id.as_str())).collect();
+        let vaults: BTreeSet<Hex> = items.iter().filter_map(|k| hex_id(&k.vault).ok()).collect();
+        // An item two accounts see (a vault they share) counts once.
+        let mut seen = BTreeSet::new();
+        let mut found: Vec<(usize, &Row)> = rows
+            .iter()
+            .filter(|r| vaults.contains(&r.vault) && wanted.contains(&(r.account.as_str(), r.vault.to_string().as_str(), r.id.to_string().as_str())) && seen.insert((r.vault, r.id)))
+            .filter_map(|r| Some((accounts.iter().position(|a| a.id == r.account)?, r)))
+            .collect();
+        found.sort_by_key(|(_, r)| std::cmp::Reverse(r.item.updated));
+        let readers = plaintext_client::organize::merge_readers(&access.iter().collect::<Vec<_>>(), &found.iter().map(|(a, r)| (*a, r.vault, r.id, &r.item)).collect::<Vec<_>>());
+        let passwords: BTreeSet<&str> = found.iter().map(|(_, r)| r.item.password.as_str()).filter(|p| !p.is_empty()).collect();
+        MergePreview { passwords_differ: passwords.len() > 1, rows: found.iter().zip(readers).map(|((_, r), readers)| MergeRow { item: summary(r), readers }).collect() }
+    }
+
+    /// Make one item of several of the same type, from any vaults and accounts: `keep`, with everything the `others` have
+    /// that it doesn't, and they go to Recently Deleted (DESIGN "Merging"; the version before is in keep's history). In
+    /// one vault, offline, it waits on this device for the next sync. Otherwise an error means the others all stayed
+    /// where they were, and without one each of them has its own result: one with an error stayed where it was, once
+    /// `keep` had all of it.
+    pub fn merge_batch(&self, keep: ItemKey, others: Vec<ItemKey>) -> Res<Vec<BatchResult>> {
+        let id = |k: &ItemKey| -> Res<(Hex, Hex)> { Ok((hex_id(&k.vault)?, hex_id(&k.id)?)) };
+        let ((vid, iid), rest) = (id(&keep)?, others.iter().map(id).collect::<Res<Vec<_>>>()?);
+        if rest.iter().all(|(v, _)| *v == vid) {
+            let rest: Vec<_> = rest.iter().map(|(v, i)| (0, *v, *i)).collect();
+            self.local_first(&keep.account, &vid, |s| Ok(plaintext_client::organize::merge_across(&mut [s], (0, vid, iid), &rest).map(drop)?))?;
+            return Ok(others.iter().map(|_| BatchResult::of(Ok(None))).collect());
+        }
+        // The accounts' sessions held together, taken in the order of their ids: nothing else ever waits for one while
+        // it holds another, so two merges can't wait for each other.
+        let ids: Vec<&String> = std::iter::once(&keep).chain(&others).map(|k| &k.account).collect::<BTreeSet<_>>().into_iter().collect();
+        let accts = ids.iter().map(|a| self.acct(a)).collect::<Res<Vec<_>>>()?;
+        let mut held: Vec<_> = accts.iter().map(|a| a.lock()).collect();
+        let at = |a: &String| ids.binary_search(&a).expect("listed");
+        let rest: Vec<_> = others.iter().zip(&rest).map(|(k, (v, i))| (at(&k.account), *v, *i)).collect();
+        let r = plaintext_client::organize::merge_across(&mut held.iter_mut().map(|s| &mut **s).collect::<Vec<_>>(), (at(&keep.account), vid, iid), &rest);
+        let saved = accts.iter().zip(&held).map(|(a, s)| self.persist(a, s)).collect::<Vec<_>>();
+        drop(held);
+        let r = r.map_err(online_only)?;
+        saved.into_iter().collect::<Res<()>>()?;
+        Ok(r.into_iter().map(|r| BatchResult::of(r.map(|()| None).map_err(online_only))).collect())
     }
 }
 

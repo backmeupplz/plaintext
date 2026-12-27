@@ -18,6 +18,7 @@ use plaintext_client::plaintext_core::generated::History;
 use plaintext_client::plaintext_core::item::Item;
 use plaintext_client::plaintext_core::{self as core, Account as Keys, Vault};
 use plaintext_client::{AsyncTransport, Error, Pending, Problem, Session, SignIn, import, now, now_ms, ssh};
+use plaintext_client::organize::At;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
@@ -762,13 +763,34 @@ pub async fn set_dismissed<T: AsyncTransport>(s: &mut Session<T>, vault: &str, i
     kept(s.set_dismissed_async(&vid, &ids, f, dismissed, sites).await)
 }
 
-/// Make one item of duplicates in one vault (`organize::merged`): `keep`, with everything the others have that it
-/// doesn't, and the others in Recently Deleted.
-pub async fn merge_items<T: AsyncTransport>(s: &mut Session<T>, vault: &str, keep: &str, others: &[String]) -> Result<(), Error> {
-    let vid = writable_vault(s, vault)?;
-    let (_, keep, _) = find(s, vault, keep)?;
-    let others = others.iter().map(|id| find(s, vault, id).map(|(_, iid, _)| iid)).collect::<Result<Vec<_>, _>>()?;
-    kept(s.merge_items_async(&vid, keep, &others, true).await.map(drop))
+/// Make one item of several (`organize::merge_across`, as the apps' `merge_batch`), each named by which of `s` it's in,
+/// its vault and its id. In one vault it waits here offline, like any change. Otherwise an error means the
+/// others stayed where they were, and each of the `others` gets its own result: one that failed stayed where it was, once `keep` had all of it.
+pub async fn merge_items<T: AsyncTransport>(s: &mut [&mut Session<T>], keep: At, others: &[At]) -> Result<Vec<Result<(), Error>>, Error> {
+    for (n, v, _) in others.iter().chain([&keep]) {
+        writable_vault(s[*n], &v.to_string())?;
+    }
+    let r = plaintext_client::organize::merge_across_async(s, keep, others).await;
+    if others.iter().all(|o| o.1 == keep.1) {
+        kept(r.map(drop))?;
+        return Ok(vec![Ok(()); others.len()]);
+    }
+    r
+}
+
+/// What merging `items` would do, to ask which one to keep: `{items, passwords_differ}`, the one changed last first,
+/// each `{at, id, title, subtitle, updated, readers}` with its place in `items` and who would see something new if it's
+/// the one kept (`organize::merge_readers`). Items that aren't here (any more) are left out.
+pub fn merge_preview<T: AsyncTransport>(s: &[&Session<T>], items: &[At]) -> Value {
+    // An item two accounts see counts once.
+    let mut seen = BTreeSet::new();
+    let mut found: Vec<(usize, &At, &Item)> = items.iter().enumerate().filter_map(|(at, i)| Some((at, i, s[i.0].vaults.get(&i.1)?.get(&i.2)?))).filter(|(_, i, _)| seen.insert((i.1, i.2))).collect();
+    found.sort_by_key(|(_, _, it)| std::cmp::Reverse(it.updated));
+    let passwords: BTreeSet<&str> = found.iter().map(|(_, _, it)| it.password.as_str()).filter(|p| !p.is_empty()).collect();
+    let access: Vec<_> = s.iter().map(|s| plaintext_client::organize::Access::of(s)).collect();
+    let readers = plaintext_client::organize::merge_readers(&access.iter().collect::<Vec<_>>(), &found.iter().map(|(_, i, it)| (i.0, i.1, i.2, *it)).collect::<Vec<_>>());
+    let row = |((at, i, it), readers): (&(usize, &At, &Item), Vec<String>)| json!({ "at": at, "id": i.2.to_string(), "title": it.title, "subtitle": it.subtitle(), "updated": it.updated, "readers": readers });
+    json!({ "items": found.iter().zip(readers).map(row).collect::<Vec<_>>(), "passwords_differ": passwords.len() > 1 })
 }
 
 /// An item two accounts see (a vault they share) counts as the first one's, so
@@ -2231,15 +2253,6 @@ impl Account {
         r.map_err(js_err)
     }
 
-    /// See `merge_items`.
-    #[wasm_bindgen(js_name = mergeItems)]
-    pub async fn merge_items(&self, vault: String, keep: String, others: Vec<String>) -> Result<(), JsValue> {
-        let mut s = self.take()?;
-        let r = merge_items(&mut s, &vault, &keep, &others).await;
-        *self.0.borrow_mut() = Some(s);
-        r.map_err(js_err)
-    }
-
     /// See `restore_version`.
     #[wasm_bindgen(js_name = restoreVersion)]
     pub async fn restore_version(&self, vault: String, id: String, index: u32) -> Result<(), JsValue> {
@@ -2721,6 +2734,57 @@ fn breach_err(e: Error) -> JsValue {
     let err = js_sys::Error::new(&e.to_string());
     err.set_name(if matches!(e, Error::Server(..)) { "server" } else { code(&e) });
     err.into()
+}
+
+/// Items of one or more accounts made into one (`merge_items`): `add` each account, then name an item by which one it's
+/// in (the first added is 0), its vault and its id, `[0, "…", "…"]`.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct Merge(Vec<Cell>);
+
+#[wasm_bindgen]
+impl Merge {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Merge {
+        Merge::default()
+    }
+
+    pub fn add(&mut self, account: &Account) {
+        self.0.push(account.0.clone());
+    }
+
+    /// See `merge_preview`: `items` is `[[n, vault, id], …]`.
+    pub fn preview(&self, items: &str) -> Result<String, JsValue> {
+        let items = self.places(items)?;
+        let held: Vec<_> = self.0.iter().map(|c| c.borrow()).collect();
+        let s = held.iter().map(|c| c.as_ref().ok_or_else(busy)).collect::<Result<Vec<_>, _>>()?;
+        Ok(merge_preview(&s, &items).to_string())
+    }
+
+    /// See `merge_items`: `items` is `[[n, vault, id], …]`, the one to keep first. Gives `[null | {message, name}]` for
+    /// each of the others.
+    pub async fn run(&self, items: String) -> Result<String, JsValue> {
+        let items = self.places(&items)?;
+        let mut held = vec![];
+        for c in &self.0 {
+            match c.borrow_mut().take() {
+                Some(s) => held.push(s),
+                None => break,
+            }
+        }
+        let r = if held.len() == self.0.len() && !items.is_empty() { Some(merge_items(&mut held.iter_mut().collect::<Vec<_>>(), items[0], &items[1..]).await) } else { None };
+        for (c, s) in self.0.iter().zip(held) {
+            *c.borrow_mut() = Some(s);
+        }
+        let r = r.ok_or_else(busy)?.map_err(js_err)?;
+        Ok(outcomes(r.into_iter().map(|r| r.map(|()| Value::Null).map_err(|e| (false, e)))))
+    }
+
+    fn places(&self, json: &str) -> Result<Vec<At>, JsValue> {
+        let bad = || js_err(Error::Refused("bad JSON from the extension".into()));
+        let list: Vec<(usize, String, String)> = serde_json::from_str(json).map_err(|_| bad())?;
+        list.iter().map(|(n, v, i)| Ok((Some(*n).filter(|n| *n < self.0.len()).ok_or_else(bad)?, v.parse().map_err(|_| bad())?, i.parse().map_err(|_| bad())?))).collect()
+    }
 }
 
 /// Have I Been Pwned's list of breached sites (`plaintext_client::breached_sites`), for `Watchtower::report`: the whole

@@ -4257,7 +4257,7 @@ impl<T: AsyncTransport> Session<T> {
 
     /// A child vault's copies, as its parent recorded them when it made it (`VaultMeta`'s `copies`): each original
     /// with the id of its copy, which may be gone for now (DESIGN "Agents").
-    fn copies(v: &Vault) -> Vec<(plaintext_core::item::CopyOf, Hex)> {
+    pub(crate) fn copies(v: &Vault) -> Vec<(plaintext_core::item::CopyOf, Hex)> {
         #[derive(serde::Deserialize)]
         struct Rec {
             vault: Hex,

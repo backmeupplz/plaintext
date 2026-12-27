@@ -429,6 +429,7 @@ export default {
 "It asked from {ip}.": "คำขอมาจาก {ip}",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "เอเจนต์จะดูตู้นิรภัยที่คุณเลือกได้ เปลี่ยนหรือเพิกถอนสิทธิ์ได้ที่สมาชิกของตู้นิรภัย",
 "It can't change the vault": "เปลี่ยนตู้นิรภัยไม่ได้",
+"It changed on another device meanwhile.": "รายการนี้ถูกเปลี่ยนบนอุปกรณ์อื่นในระหว่างนั้น",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "แท็กจะถูกนำออกจากทุกรายการที่มีแท็กนี้ แต่ละรายการจะเก็บเวอร์ชันก่อนหน้าไว้ในประวัติ",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "ตู้นี้นับรวมในพื้นที่จัดเก็บของคุณ หากคนอื่นไม่มีพื้นที่พอ ตู้จะถูกลบสำหรับทุกคน",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "ตู้นี้นับรวมในพื้นที่จัดเก็บของคุณ หากคนอื่นไม่มีพื้นที่พอ ตู้จะถูกลบสำหรับทุกคน",
@@ -442,6 +443,7 @@ export default {
 "It made the vaults {names}.": "สร้างตู้นิรภัย {names} แล้ว",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "เอเจนต์นี้เห็นเฉพาะชื่อ จึงให้ผู้ช่วยใช้ได้เฉพาะเซิร์ฟเวอร์ MCP ของ Plaintext (คำสั่ง plaintext อาร์กิวเมนต์ mcp พร้อมตัวแปรสองตัวแรก) ตามด้านบน\n\nอย่าให้ผู้ช่วยเข้าถึงเชลล์หรือไฟล์ เพราะหากมีเชลล์ ผู้ช่วยอาจใช้คีย์อ่านเนื้อหาได้",
 "It starts with A1 and is on your Emergency Kit.": "ขึ้นต้นด้วย A1 และอยู่ในชุดฉุกเฉินของคุณ",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "รายการนี้จะอยู่ใน {vault} ต่อไป คนและเอเจนต์เหล่านี้จึงจะเห็นทุกอย่างในรายการ: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "การนำเข้าจะหยุดหลังรายการที่กำลังทำอยู่ สิ่งที่นำเข้าแล้วจะยังอยู่ในตู้นิรภัยของคุณ การนำเข้าไฟล์นี้อีกครั้งจึงจะเพิ่มรายการเหล่านั้นซ้ำ",
 "It stops opening for everyone who has it, for good.": "ลิงก์จะเปิดไม่ได้อีกเลยสำหรับทุกคนที่มีลิงก์นี้",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Plaintext ทำงานได้ทีละแท็บ เพื่อไม่ให้สองแท็บเขียนทับการเปลี่ยนแปลงของกันและกัน การใช้งานที่นี่จะล็อกแท็บอื่น",
@@ -554,6 +556,9 @@ export default {
 "other": "รวม {n} รายการเป็นรายการเดียวไหม"
 },
 "Merged into {title}": "รวมเข้ากับ {title} แล้ว",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "รวมเข้ากับ {title} แล้ว แต่ {n} รายการยังอยู่ที่เดิม: {failures}"
+},
 "Merge…": "รวม…",
 "Month and year": "เดือนและปี",
 "More vaults for {name}": "ตู้นิรภัยเพิ่มเติมสำหรับ {name}",
@@ -667,6 +672,7 @@ export default {
 "One-time code": "รหัสใช้ครั้งเดียว",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "มีเพียงเจ้าของตู้นิรภัยที่เห็นกิจกรรมของตู้ และคุณไม่ได้เป็นเจ้าของตู้นิรภัยใดที่นี่",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "ทำเช่นนี้เฉพาะกับรหัสบนหน้าจอที่อยู่ตรงหน้าคุณเท่านั้น หากมีคนแสดงรหัสให้คุณ เช่น ระหว่างการโทร ผู้นั้นกำลังพยายามเข้าบัญชีของคุณ อุปกรณ์นั้นจะได้รับชื่อผู้ใช้และคีย์ลับของคุณ และยังต้องใช้รหัสผ่านของคุณ",
+"Only items of the same type can be merged.": "รวมได้เฉพาะรายการประเภทเดียวกัน",
 "Only items tagged (optional)": "เฉพาะรายการที่มีแท็ก (ไม่บังคับ)",
 "Only one view": "ดูได้ครั้งเดียว",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "มีเพียงเอเจนต์ของคุณเองที่ขอสิทธิ์เข้าถึงที่นี่ และนี่ไม่ใช่เอเจนต์ของคุณ หากคุณรู้จักผู้นั้น ให้ตอบกลับนอก Plaintext",
@@ -1355,6 +1361,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "คุณดู {name} ได้อย่างเดียว “ไปยัง” จึงเริ่มที่ตู้นิรภัยเริ่มต้นของคุณ",
 "You can only view {name}, so Into starts on {vault}.": "คุณดู {name} ได้อย่างเดียว “ไปยัง” จึงเริ่มที่ {vault}",
 "You can only view {vaults}, so the items there keep the tag.": "คุณดู {vaults} ได้อย่างเดียว รายการในนั้นจึงยังมีแท็กนี้อยู่",
+"You can only view {vault}, so its items can’t be merged.": "คุณดู {vault} ได้อย่างเดียว จึงรวมรายการในตู้นิรภัยนี้ไม่ได้",
 "You can write to this vault again, so these changes go out with the next sync.": "คุณเขียนลงตู้นิรภัยนี้ได้อีกครั้งแล้ว การเปลี่ยนแปลงเหล่านี้จึงจะส่งออกไปในการซิงค์ครั้งถัดไป",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "คุณเปลี่ยนรหัสผ่านของบัญชีนี้ในเบราว์เซอร์นี้ ปลดล็อกด้วยรหัสผ่านใหม่ หากใช้ไม่ได้ทั้งสองรหัส แสดงว่ารหัสผ่านถูกเปลี่ยนบนอุปกรณ์อื่น ลงชื่อเข้าใช้อีกครั้งด้วยชุดฉุกเฉิน (“การตั้งค่า” → “เพิ่มบัญชี” หรือ “ลงชื่อเข้าใช้ด้วยชุดฉุกเฉิน” ที่นี่) และรหัสผ่านล่าสุด",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "คุณนับเป็นหนึ่งที่นั่ง บน Plaintext Cloud แต่ละที่นั่งราคา $0.99 ต่อเดือน หรือ $3.49 ต่อปี",

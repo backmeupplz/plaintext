@@ -56513,6 +56513,137 @@
         }
       }
     },
+    "It changed on another device meanwhile.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيّر على جهاز آخر في هذه الأثناء."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er wurde inzwischen auf einem anderen Gerät geändert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió en otro dispositivo mientras tanto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a changé entre-temps sur un autre appareil."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस बीच यह किसी दूसरे डिवाइस पर बदल गया।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item ini berubah di perangkat lain sementara itu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nel frattempo è cambiato su un altro dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その間に別のデバイスで変更されました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그사이 다른 기기에서 변경됐어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het is intussen op een ander apparaat gewijzigd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W międzyczasie zmienił się na innym urządzeniu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele mudou em outro dispositivo nesse meio-tempo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entretanto, mudou noutro dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тем временем запись изменилась на другом устройстве."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det ändrades på en annan enhet under tiden."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการนี้ถูกเปลี่ยนบนอุปกรณ์อื่นในระหว่างนั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sırada başka bir cihazda değişti."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тим часом запис змінився на іншому пристрої."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong lúc đó mục này đã thay đổi trên thiết bị khác."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它在此期间已在另一台设备上更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它在這段期間已在另一部裝置上變更。"
+          }
+        }
+      }
+    },
     "It comes off every item that has it. Each item keeps its earlier version in its history.": {
       "extractionState": "manual",
       "localizations": {
@@ -58081,6 +58212,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "它只能看到名稱，所以只給助理 Plaintext MCP 伺服器（指令 plaintext，引數 mcp，加上前兩個變數），如上所示。\n\n不要給它 shell 或檔案存取權：有了 shell，它就能用金鑰讀取內容。"
+          }
+        }
+      }
+    },
+    "It stays in {vault}, so these people and agents will see everything in it: {names}": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبقى العنصر في {vault}، لذا سيرى هؤلاء الأشخاص والوكلاء كل ما فيه: {names}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Eintrag bleibt in {vault}, deshalb sehen diese Personen und Agenten alles darin: {names}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El elemento se queda en {vault}, así que estas personas y agentes verán todo lo que contiene: {names}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’élément reste dans {vault}, donc ces personnes et agents verront tout ce qu’il contient : {names}"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह आइटम {vault} में ही रहता है, इसलिए ये लोग और एजेंट इसमें मौजूद सब कुछ देख पाएंगे: {names}"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item ini tetap di {vault}, jadi orang dan agen berikut akan melihat semua isinya: {names}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’elemento resta in {vault}, quindi queste persone e questi agenti vedranno tutto ciò che contiene: {names}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアイテムは{vault}に残るため、次の人とエージェントがその内容をすべて見られるようになります：{names}"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 항목은 {vault}에 남기 때문에 다음 사람과 에이전트가 이 항목의 모든 내용을 보게 돼요: {names}"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het item blijft in {vault}, dus deze personen en agents zien alles wat erin staat: {names}"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Element pozostaje w sejfie {vault}, więc te osoby i agenci zobaczą wszystko, co zawiera: {names}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O item continua em {vault}, então estas pessoas e agentes verão tudo o que há nele: {names}"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O item fica em {vault}, por isso estas pessoas e agentes verão tudo o que contém: {names}"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись останется в сейфе {vault}, поэтому эти люди и агенты увидят все, что в ней есть: {names}"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objektet stannar i {vault}, så de här personerna och agenterna kommer att se allt i det: {names}"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการนี้จะอยู่ใน {vault} ต่อไป คนและเอเจนต์เหล่านี้จึงจะเห็นทุกอย่างในรายการ: {names}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öğe {vault} kasasında kalır, bu yüzden şu kişiler ve ajanlar içindeki her şeyi görecek: {names}"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запис залишиться в сейфі {vault}, тож ці люди й агенти побачать усе, що в ньому є: {names}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mục này vẫn ở trong {vault}, nên những người và tác nhân sau sẽ xem được mọi thứ trong đó: {names}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该项目会留在 {vault} 中，因此以下人员和智能体将看到其中的所有内容：{names}"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該項目會留在 {vault} 中，因此以下人員和代理程式會看到其中的所有內容：{names}"
           }
         }
       }
@@ -71783,6 +72045,425 @@
           "stringUnit": {
             "state": "translated",
             "value": "已合併到「{title}」"
+          }
+        }
+      }
+    },
+    "Merged into {title}, but {n} items stayed where they were: {failures}": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقيت %lld عناصر في مكانها: {failures}"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقي %lld عنصرًا في مكانه: {failures}"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقي عنصر واحد في مكانه: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقي %lld عنصر في مكانه: {failures}"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقي عنصران في مكانهما: {failures}"
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "تم الدمج في {title}، لكن بقي %lld عنصر في مكانه: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "In {title} zusammengeführt, aber %lld Eintrag blieb, wo er war: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "In {title} zusammengeführt, aber %lld Einträge blieben, wo sie waren: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Merged into {title}, but %lld item stayed where it was: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Merged into {title}, but %lld items stayed where they were: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Combinado en {title}, pero %lld elemento se quedó donde estaba: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Combinado en {title}, pero %lld elementos se quedaron donde estaban: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fusionné dans {title}, mais %lld élément est resté où il était : {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Fusionné dans {title}, mais %lld éléments sont restés où ils étaient : {failures}"
+                }
+              }
+            }
+          }
+        },
+        "hi": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title} में मर्ज किया गया, लेकिन %lld आइटम अपनी जगह पर ही रहा: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title} में मर्ज किया गया, लेकिन %lld आइटम अपनी जगह पर ही रहे: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Digabungkan ke {title}, tetapi %lld item tetap di tempatnya: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Unito a {title}, ma %lld elemento è rimasto dov’era: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Unito a {title}, ma %lld elementi sono rimasti dov’erano: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title}に統合しましたが、%lld件のアイテムは元の場所に残りました：{failures}"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title}에 병합했지만 항목 %lld개는 원래 자리에 남았어요: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Samengevoegd in {title}, maar %lld item bleef staan waar het stond: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Samengevoegd in {title}, maar %lld items bleven staan waar ze stonden: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Scalono z „{title}”, ale %lld elementy pozostały na swoim miejscu: {failures}"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Scalono z „{title}”, ale %lld elementów pozostało na swoim miejscu: {failures}"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Scalono z „{title}”, ale %lld element pozostał na swoim miejscu: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Scalono z „{title}”, ale %lld elementu pozostało na swoim miejscu: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Mesclado em {title}, mas %lld item ficou onde estava: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Mesclado em {title}, mas %lld itens ficaram onde estavam: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Combinado em {title}, mas %lld item ficou onde estava: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Combinado em {title}, mas %lld itens ficaram onde estavam: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Объединено в «{title}», но %lld записи остались на своих местах: {failures}"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Объединено в «{title}», но %lld записей остались на своих местах: {failures}"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Объединено в «{title}», но %lld запись осталась на своем месте: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Объединено в «{title}», но %lld записи остались на своих местах: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "sv": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sammanslaget i {title}, men %lld objekt blev kvar där det var: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sammanslaget i {title}, men %lld objekt blev kvar där de var: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "th": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "รวมเข้ากับ {title} แล้ว แต่ %lld รายการยังอยู่ที่เดิม: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title} içinde birleştirildi, ancak %lld öğe olduğu yerde kaldı: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "{title} içinde birleştirildi, ancak %lld öğe olduğu yerde kaldı: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Об’єднано в «{title}», але %lld записи залишилися на своїх місцях: {failures}"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Об’єднано в «{title}», але %lld записів залишилися на своїх місцях: {failures}"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Об’єднано в «{title}», але %lld запис залишився на своєму місці: {failures}"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Об’єднано в «{title}», але %lld запису залишилися на своїх місцях: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "vi": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Đã gộp vào {title}, nhưng %lld mục vẫn ở chỗ cũ: {failures}"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已合并到“{title}”，但有 %lld 个项目留在原处：{failures}"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已合併到「{title}」，但有 %lld 個項目留在原處：{failures}"
+                }
+              }
+            }
           }
         }
       }
@@ -86664,6 +87345,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "只對你眼前螢幕上的代碼這樣做。如果有人向你出示代碼（例如在通話中），就是想要進入你的帳號。那台裝置會取得你的使用者名稱和秘密金鑰，但仍需要你的密碼。"
+          }
+        }
+      }
+    },
+    "Only items of the same type can be merged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن دمج إلا العناصر من النوع نفسه."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Einträge desselben Typs lassen sich zusammenführen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se pueden combinar elementos del mismo tipo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seuls des éléments du même type peuvent être fusionnés."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिर्फ़ एक ही प्रकार के आइटम मर्ज किए जा सकते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya item dengan jenis yang sama yang dapat digabungkan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si possono unire solo elementi dello stesso tipo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統合できるのは同じ種類のアイテムだけです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "같은 유형의 항목만 병합할 수 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen items van hetzelfde type kunnen worden samengevoegd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scalić można tylko elementy tego samego typu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é possível mesclar itens do mesmo tipo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é possível combinar itens do mesmo tipo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединить можно только записи одного типа."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara objekt av samma typ kan slås ihop."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รวมได้เฉพาะรายการประเภทเดียวกัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca aynı türdeki öğeler birleştirilebilir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Об’єднати можна лише записи одного типу."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ có thể gộp các mục cùng loại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能合并同一类型的项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能合併同一類型的項目。"
           }
         }
       }
@@ -175662,6 +176474,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "你只能檢視 {vaults}，因此其中的項目會保留這個標籤。"
+          }
+        }
+      }
+    },
+    "You can only view {vault}, so its items can’t be merged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنك عرض {vault} فقط، لذا لا يمكن دمج عناصرها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst {vault} nur ansehen, deshalb lassen sich die Einträge darin nicht zusammenführen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo puedes ver {vault}, así que sus elementos no se pueden combinar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez seulement consulter {vault}, donc ses éléments ne peuvent pas être fusionnés."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप {vault} सिर्फ़ देख सकते हैं, इसलिए इसके आइटम मर्ज नहीं किए जा सकते।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda hanya dapat melihat {vault}, jadi item di dalamnya tidak dapat digabungkan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi solo visualizzare {vault}, quindi i suoi elementi non si possono unire."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault}は閲覧のみ可能なため、その中のアイテムは統合できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault}은(는) 보기만 할 수 있어서 이 보관함의 항목은 병합할 수 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt {vault} alleen bekijken, dus de items erin kunnen niet worden samengevoegd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sejf {vault} możesz tylko przeglądać, więc jego elementów nie można scalić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você só pode ver {vault}, então os itens dele não podem ser mesclados."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só pode ver {vault}, por isso os respetivos itens não podem ser combinados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейф {vault} доступен вам только для просмотра, поэтому его записи нельзя объединить."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan bara visa {vault}, så dess objekt kan inte slås ihop."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณดู {vault} ได้อย่างเดียว จึงรวมรายการในตู้นิรภัยนี้ไม่ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{vault} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden öğeleri birleştirilemez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейф {vault} доступний вам лише для перегляду, тому його записи не можна об’єднати."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn chỉ có thể xem {vault}, nên không thể gộp các mục trong kho này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你只能查看 {vault}，因此无法合并其中的项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你只能檢視 {vault}，因此無法合併其中的項目。"
           }
         }
       }

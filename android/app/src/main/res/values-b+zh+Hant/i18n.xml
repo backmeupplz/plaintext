@@ -399,6 +399,7 @@
     <string name="t_33e03f3ecba9">它也會下載 Have I Been Pwned 的資料外洩網站清單，並在這裡與你的項目比對，因此沒有人會知道你使用哪些網站。</string>
     <string name="t_55d2681b6857">請求來自 {ip}。</string>
     <string name="t_519e165fd817">它無法變更保險庫</string>
+    <string name="t_c71fbe910dc0">它在這段期間已在另一部裝置上變更。</string>
     <string name="t_dd3293eeaaee">所有帶有這個標籤的項目都會移除它。每個項目的上一個版本會保留在其記錄中。</string>
     <string name="t_5dbd6e5b5023">它佔用的是你的儲存空間：如果其他人都沒有足夠空間，它會對所有人刪除。</string>
     <string name="t_e47962269e8e">它會取得其他項目有而它沒有的所有內容。其他項目會移到「最近刪除」。</string>
@@ -411,6 +412,7 @@
     <string name="t_45e6d03206c4">它建立了保險庫 {names}。</string>
     <string name="t_a6fa2a9d7b6e">之後會由該團隊支付你的方案費用。你自己的訂閱會持續，直到你在購買的地方取消為止。</string>
     <string name="t_1ca7b4aa201c">它只能看到名稱，所以只給助理 Plaintext MCP 伺服器（指令 plaintext，引數 mcp，加上前兩個變數），如上所示。\n\n不要給它 shell 或檔案存取權：有了 shell，它就能用金鑰讀取內容。</string>
+    <string name="t_0f6c67e69f4f">該項目會留在 {vault} 中，因此以下人員和代理程式會看到其中的所有內容：{names}</string>
     <string name="t_83b83cbe891b">它會在處理完目前的項目後停止。到那時已匯入的內容會留在你的保險庫中，所以再次匯入這個檔案會讓那些項目重複新增。</string>
     <string name="t_c4ddf42058bc">任何擁有這個連結的人都將永久無法再開啟它。</string>
     <string name="t_ba954c3b8032">它只能使用一次，有效期 7 天，供第一次使用 Plaintext 的人使用：用它註冊會邀請對方加入你的團隊，並讓你們互相驗證。</string>
@@ -514,6 +516,9 @@
         <item quantity="other">要將 {n} 個項目合併為一個嗎？</item>
     </plurals>
     <string name="t_eecd403b9dfa">已合併到「{title}」</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="other">已合併到「{title}」，但有 {n} 個項目留在原處：{failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">合併…</string>
     <string name="t_49db55016f27">複製後最小化</string>
     <string name="t_176f9c52f29f">年月</string>
@@ -616,6 +621,7 @@
     <string name="t_25603dd4125b">只有保險庫的擁有者才能把它交給代理程式。</string>
     <string name="t_181bc4a615a9">只有代理程式能建立子代理程式（代理程式由人建立）。</string>
     <string name="t_1793414f8d9c">只對你眼前螢幕上的代碼這樣做。如果有人向你出示代碼（例如在通話中），就是想要進入你的帳號。那台裝置會取得你的使用者名稱和秘密金鑰，但仍需要你的密碼。</string>
+    <string name="t_4f3df744a5ef">只能合併同一類型的項目。</string>
     <string name="t_f09bdfd40d53">僅限有這些標籤的項目（選填）</string>
     <string name="t_5ac940e3ed9f">只能檢視一次</string>
     <string name="t_77ded87dd54a">只有人可以建立、變更和刪除範本。</string>
@@ -1212,6 +1218,7 @@
     <string name="t_ea9d37a148b3">你只能檢視 {name}，所以「匯入到」會先選擇你的預設保險庫。</string>
     <string name="t_ff42d8627b0a">你只能檢視 {name}，所以「匯入到」會先選擇 {vault}。</string>
     <string name="t_2707ff878dd0">你只能檢視 {vaults}，因此其中的項目會保留這個標籤。</string>
+    <string name="t_a80d24f44869">你只能檢視 {vault}，因此無法合併其中的項目。</string>
     <string name="t_8bc8a7f88b26">你又可以寫入這個保險庫了，所以這些變更會在下次同步時送出。</string>
     <string name="t_984843f4f19d">你自己也算一位。</string>
     <string name="t_bf5c5caac787">你自己也算一個。在 Plaintext Cloud 上，每個席位每月 $0.99 或每年 $3.49。</string>

@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use plaintext_core::api::{Changes, Contents, Hex};
+use plaintext_core::api::{Changes, Contents, Hex, Member, Role};
 use plaintext_core::Vault;
 use plaintext_core::findings::SiteBreaches;
 use plaintext_core::item::{Field, FileRef, Item, MERGED_INTO, OldPassword, SECRET_KINDS, Section};
@@ -178,6 +178,8 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
         next.sections[at].fields.push(f);
     };
     for (id, o) in &newest {
+        // A site one of them fills only on its own subdomain never gets the password on others.
+        next.exact_host |= o.exact_host && !o.urls.is_empty();
         for u in o.urls.iter().filter(|u| !next.urls.contains(u)).collect::<Vec<_>>() {
             next.urls.push(u.clone());
             plan.push(format!("url {u} from {id}"));
@@ -250,9 +252,11 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
                 add(&mut next, "", Field { label, kind: "otp".into(), value: o.totp.clone(), extra: Default::default() });
             }
         }
-        // The same passkey imported twice: the copy that came with its PRF secret passes it on.
+        // The same passkey in both: the copy that came with its PRF secret passes it on, and the higher sign count stays,
+        // since a site refuses one it has seen.
         for p in &mut next.passkeys {
-            for q in &o.passkeys {
+            for q in o.passkeys.iter().filter(|q| q.credential_id == p.credential_id).collect::<Vec<_>>() {
+                p.counter = p.counter.max(q.counter);
                 p.adopt_prf(q);
             }
         }
@@ -300,11 +304,13 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
             next.conceal_notes |= o.conceal_notes;
             seen.push(n.to_string());
         }
-        if !block.is_empty() {
+        let block = format!("Merged from {from}\n{}", block.trim_end());
+        // Not twice, when a merge whose answer got lost is made again.
+        if block.trim_end().contains('\n') && !format!("{}\n\n", next.notes).contains(&format!("{block}\n\n")) {
             if !next.notes.is_empty() {
                 next.notes.push_str("\n\n");
             }
-            next.notes.push_str(&format!("Merged from {from}\n{}", block.trim_end()));
+            next.notes.push_str(&block);
         }
     }
     let mut it = keep.clone();
@@ -326,6 +332,174 @@ pub fn merged(keep: &Item, others: &[(Hex, &Item)], now_ms: u64) -> (Item, Vec<S
     it.password_history.sort_by_key(|p| std::cmp::Reverse(p.changed));
     it.created = std::iter::once(keep.created).chain(others.iter().map(|(_, o)| o.created)).filter(|c| *c > 0).min().unwrap_or(keep.created);
     (it, plan)
+}
+
+/// Said of a merge of a login and a card, say.
+pub const ONE_TYPE: &str = "Only items of the same type can be merged.";
+/// Why one of the others stayed where it was.
+pub const CHANGED: &str = "It changed on another device meanwhile.";
+pub const ONE_VAULT: &str = "an agent merges only items of one vault";
+
+/// An item to merge, or to merge into (`merge_across_async`): which of the sessions it's in, its vault and its id.
+pub type At = (usize, Hex, Hex);
+
+/// An item an earlier merge archived (`MERGED_INTO`) is in its item already: merging it, or into it, would append its
+/// notes again.
+fn unmerged<'a>(mut items: impl Iterator<Item = (Hex, &'a Item)>) -> Result<()> {
+    match items.find(|(_, it)| it.archived && it.extra.contains_key(MERGED_INTO)) {
+        Some((id, it)) => Err(Error::Refused(format!("{id} ({}) was merged already; unarchive it to merge it again", it.title))),
+        None => Ok(()),
+    }
+}
+
+/// Merge `others` into `keep` (`merged`), from any vaults and accounts (`sessions`), all of one kind; the others go to
+/// Recently Deleted in their own vaults (DESIGN "Merging"). In one vault it's `merge_items_async`, one change that also
+/// waits offline. Otherwise the merged item, with the others' attachments encrypted again for its vault, has to reach
+/// the server first: until it does, an error leaves all the others where they were. Then gives for each of the others
+/// whether it went to Recently Deleted, or why it stayed where it was: what it holds is in the merged item either way.
+pub async fn merge_across_async<T: AsyncTransport>(sessions: &mut [&mut Session<T>], keep: At, others: &[At]) -> Result<Vec<Result<()>>> {
+    let (ks, kv, kid) = keep;
+    // A vault two of the accounts share is one vault.
+    let others: Vec<At> = others.iter().map(|&(s, v, id)| (if v == kv { ks } else { s }, v, id)).collect();
+    let all: Vec<At> = std::iter::once(keep).chain(others.iter().copied()).collect();
+    if others.is_empty() || all.iter().map(|(_, v, id)| (v, id)).collect::<BTreeSet<_>>().len() != all.len() {
+        return Err(Error::Refused("name the item to keep and at least one other, each once".into()));
+    }
+    let kind = &sessions[ks].live(&kv, &kid)?.kind;
+    for (s, v, id) in &others {
+        if sessions[*s].live(v, id)?.kind != *kind {
+            return Err(Error::Refused(ONE_TYPE.into()));
+        }
+    }
+    if others.iter().all(|(s, v, _)| (*s, *v) == (ks, kv)) {
+        sessions[ks].may_write(&kv)?;
+        let ids: Vec<Hex> = others.iter().map(|o| o.2).collect();
+        let trash = sessions[ks].policy(&kv).changes == Changes::Delete;
+        sessions[ks].merge_items_async(&kv, kid, &ids, trash).await?;
+        return Ok(vec![Ok(()); others.len()]);
+    }
+    if sessions.iter().any(|s| s.keyring.owner.is_some()) {
+        return Err(Error::Refused(ONE_VAULT.into()));
+    }
+    // The latest of each, from vaults it may still change: offline it ends here.
+    for (s, v) in all.iter().map(|(s, v, _)| (*s, *v)).collect::<BTreeSet<_>>() {
+        sessions[s].pull_async(&v).await?;
+        sessions[s].may_write(&v)?;
+    }
+    let k = sessions[ks].live(&kv, &kid)?.clone();
+    let mut taken: Vec<(Hex, Item)> = vec![];
+    for (s, v, id) in &others {
+        taken.push((*id, sessions[*s].live(v, id)?.clone()));
+    }
+    // Again, now that the pulls may have changed one.
+    if taken.iter().any(|(_, it)| it.kind != k.kind) {
+        return Err(Error::Refused(ONE_TYPE.into()));
+    }
+    unmerged(taken.iter().map(|(id, it)| (*id, it)).chain([(kid, &k)]))?;
+    let hashes: Vec<String> = taken.iter().map(|(_, it)| item_hash(it)).collect();
+    // Attachments one at a time, each once: one `keep` has already (in both, or from a merge whose answer got lost) or
+    // another of them brought isn't uploaded again.
+    let mut sent: Vec<([u8; 32], FileRef)> = vec![];
+    for ((s, v, _), (_, it)) in others.iter().zip(&mut taken).filter(|((s, v, _), _)| (*s, *v) != (ks, kv)) {
+        for f in std::mem::take(&mut it.files) {
+            let data = zeroize::Zeroizing::new(sessions[*s].download_file_async(v, &f).await?);
+            let hash = plaintext_core::crypto::sha256(&data);
+            for mine in k.files.iter().filter(|m| m.name == f.name && m.size == f.size && !sent.iter().any(|(_, x)| x.id == m.id)).collect::<Vec<_>>() {
+                // One that can't be fetched is only not compared.
+                if let Ok(d) = sessions[ks].download_file_async(&kv, mine).await {
+                    sent.push((plaintext_core::crypto::sha256(&zeroize::Zeroizing::new(d)), mine.clone()));
+                }
+            }
+            let there = match sent.iter().find(|(h, x)| *h == hash && x.name == f.name) {
+                Some((_, x)) => x.clone(),
+                None => {
+                    let x = sessions[ks].upload_file_async(&kv, &f.name, &data).await?;
+                    sent.push((hash, x.clone()));
+                    x
+                }
+            };
+            // An item with the same attachment twice brings it once.
+            if !it.files.iter().any(|x| x.id == there.id) {
+                it.files.push(there);
+            }
+        }
+    }
+    let s = &mut *sessions[ks];
+    let (mut item, _) = merged(&k, &taken.iter().map(|(id, it)| (*id, it)).collect::<Vec<_>>(), s.clocks_ms().1);
+    // Nobody in the kept one's vault can see what the others were linked to in theirs.
+    let here: Vec<Hex> = others.iter().filter(|(x, v, _)| (*x, *v) == (ks, kv)).map(|o| o.2).collect();
+    item.related = s.joined_links(&kv, kid, &here);
+    s.put_landed_async(&kv, kid, item).await?;
+    let mut out: Vec<Option<Result<()>>> = vec![None; others.len()];
+    for (s, v) in others.iter().map(|(s, v, _)| (*s, *v)).collect::<BTreeSet<_>>() {
+        let at: Vec<usize> = (0..others.len()).filter(|&n| (others[n].0, others[n].1) == (s, v)).collect();
+        let originals: Vec<(Hex, String)> = at.iter().map(|&n| (others[n].2, hashes[n].clone())).collect();
+        for (n, r) in at.into_iter().zip(sessions[s].trash_merged_async(&v, &originals).await) {
+            out[n] = Some(r);
+        }
+    }
+    Ok(out.into_iter().map(|r| r.expect("each is in a vault")).collect())
+}
+
+/// Who can see an account's items, kept apart from its session so an app can ask without waiting for it (`merge_readers`).
+#[derive(Clone, Default)]
+pub struct Access {
+    host: String,
+    me: String,
+    vaults: BTreeMap<Hex, Vec<Member>>,
+    /// A child agent's copies (DESIGN "Agents"): each original's vault and id, the child, and whether the copy is there now.
+    copies: Vec<((Hex, Hex), Member, bool)>,
+}
+
+impl Access {
+    pub fn of<T: AsyncTransport>(s: &Session<T>) -> Access {
+        let members = |v: &Vault| v.roster.iter().flat_map(|r| &r.members).cloned().collect::<Vec<_>>();
+        let copies = s.child_vaults.values().flat_map(|v| {
+            let children = members(v).into_iter().filter(|m| m.role != Role::Owner).collect::<Vec<_>>();
+            Session::<T>::copies(v).into_iter().flat_map(move |(of, copy)| children.clone().into_iter().map(move |m| ((of.vault, of.item), m, v.get(&copy).is_some())))
+        });
+        Access { host: s.t.login_host(), me: s.username().to_string(), vaults: s.vaults.iter().map(|(id, v)| (*id, members(v))).collect(), copies: copies.collect() }
+    }
+
+    /// Who sees an item of this account with these tags, and how much of it: the people and agents of its vault, an agent
+    /// only within its policy, and the child agents given it by any of the `accounts` on its server. `merged`: once it's
+    /// merged, when a child gets its copy again.
+    fn sees<'a>(&'a self, accounts: &[&'a Access], vault: Hex, id: Hex, tags: &[String], merged: bool) -> BTreeMap<&'a str, Contents> {
+        let now = crate::now();
+        let members = self.vaults.get(&vault).into_iter().flatten().filter(|m| m.policy.as_ref().is_none_or(|p| p.covers(tags)));
+        let copies = accounts.iter().filter(|a| a.host == self.host).flat_map(|a| &a.copies).filter(|(of, _, there)| *of == (vault, id) && (merged || *there)).map(|(_, m, _)| m);
+        members.chain(copies).filter(|m| m.expires.is_none_or(|e| e > now)).map(|m| (m.username.as_str(), m.policy.as_ref().map_or(Contents::See, |p| p.contents))).collect()
+    }
+}
+
+/// For each of `items` (whose account it's in, its vault, its id and itself), who sees something new if the rest are
+/// merged into it: the people and agents, by username, who will see it and don't see all of them as much now. Not the
+/// accounts themselves. To say before merging.
+pub fn merge_readers(accounts: &[&Access], items: &[(usize, Hex, Hex, &Item)]) -> Vec<Vec<String>> {
+    let tags: Vec<String> = items.iter().flat_map(|i| &i.3.tags).collect::<BTreeSet<_>>().into_iter().cloned().collect();
+    // Everyone who sees all of them now, with the least they see of one. People of two servers told apart.
+    let mut all: Option<BTreeMap<(&str, &str), Contents>> = None;
+    for (a, v, id, it) in items {
+        let now = accounts[*a].sees(accounts, *v, *id, &it.tags, false);
+        let host = accounts[*a].host.as_str();
+        all = Some(match all {
+            None => now.into_iter().map(|(u, l)| ((host, u), l)).collect(),
+            Some(all) => all.into_iter().filter(|((h, _), _)| *h == host).filter_map(|(k, l)| Some((k, l.min(*now.get(k.1)?)))).collect(),
+        });
+    }
+    let all = all.unwrap_or_default();
+    let new = |(a, v, id, _): &(usize, Hex, Hex, &Item)| {
+        let host = accounts[*a].host.as_str();
+        let me = |u: &str| accounts.iter().any(|x| x.host == host && x.me == u);
+        let will = accounts[*a].sees(accounts, *v, *id, &tags, true);
+        will.into_iter().filter(|(u, l)| !me(u) && all.get(&(host, *u)).is_none_or(|had| had < l)).map(|(u, _)| u.to_string()).collect()
+    };
+    items.iter().map(new).collect()
+}
+
+/// See `merge_across_async`.
+pub fn merge_across<T: AsyncTransport>(sessions: &mut [&mut Session<T>], keep: At, others: &[At]) -> Result<Vec<Result<()>>> {
+    crate::block_on(merge_across_async(sessions, keep, others))
 }
 
 /// How many copies of an item `watchtower_async` names on its row, so a vault full of one item isn't an answer without end.
@@ -396,20 +570,74 @@ impl<T: AsyncTransport> Session<T> {
         }
         let o = others.iter().map(|id| Ok((*id, self.live(vault, id)?))).collect::<Result<Vec<_>>>()?;
         let k = self.live(vault, &keep)?;
-        // A copy an earlier merge archived is in its item already: merging it, or into it, would append its notes again.
-        if let Some((id, it)) = o.iter().map(|(id, it)| (id, *it)).chain([(&keep, k)]).find(|(_, it)| it.archived && it.extra.contains_key(MERGED_INTO)) {
-            return Err(Error::Refused(format!("{id} ({}) was merged already; unarchive it to merge it again", it.title)));
+        if o.iter().any(|(_, i)| i.kind != k.kind) {
+            return Err(Error::Refused(ONE_TYPE.into()));
         }
+        unmerged(o.iter().copied().chain([(keep, k)]))?;
         let (mut it, mut plan) = merged(k, &o, self.clocks_ms().1);
-        // Everything linked to one of them, from either end, is now linked to the one that stays. The items at the
-        // other end aren't edited: their link to a merged one counts again if it's restored.
-        let gone: BTreeSet<Hex> = others.iter().copied().chain([keep]).collect();
-        let (mut links, v) = (BTreeSet::new(), &self.vaults[vault]);
-        links.extend(o.iter().flat_map(|(_, i)| &i.related).chain(&k.related).copied());
-        links.extend(v.items().filter(|(_, i)| i.related.iter().any(|r| gone.contains(r))).map(|(id, _)| *id));
-        it.related = links.difference(&gone).copied().filter(|id| v.get(id).is_some()).collect();
+        it.related = self.joined_links(vault, keep, others);
         plan.extend(o.iter().filter(|(id, _)| !self.related(vault, id).is_empty()).map(|(id, _)| format!("related items from {id}")));
         Ok((it, plan))
+    }
+
+    /// What `keep` is linked to once `others` of its vault are merged into it: everything linked to one of them, from
+    /// either end. The items at the other end aren't edited: their link to a merged one counts again if it's restored.
+    fn joined_links(&self, vault: &Hex, keep: Hex, others: &[Hex]) -> Vec<Hex> {
+        let gone: BTreeSet<Hex> = others.iter().copied().chain([keep]).collect();
+        let (mut links, v) = (BTreeSet::new(), &self.vaults[vault]);
+        links.extend(gone.iter().filter_map(|id| v.get(id)).flat_map(|i| &i.related).copied());
+        links.extend(v.items().filter(|(_, i)| i.related.iter().any(|r| gone.contains(r))).map(|(id, _)| *id));
+        links.difference(&gone).copied().filter(|id| v.get(id).is_some()).collect()
+    }
+
+    /// Save an edit of an item only if it reaches the server now: one that doesn't is taken back, rather than wait here
+    /// for a later sync.
+    async fn put_landed_async(&mut self, vault: &Hex, id: Hex, item: Item) -> Result<()> {
+        let before = self.vaults.get(vault).and_then(|v| Vault::restore(&self.account, *vault, &v.snapshot(&self.account)).ok());
+        let Err(e) = self.put_item_async(vault, id, item.clone()).await else { return Ok(()) };
+        let Some(v) = self.vaults.get_mut(vault) else { return Err(e) };
+        if v.changed().any(|(i, _)| *i == id) {
+            // False when the pull merged a newer copy into it: then it stays, and goes out with the next sync.
+            let _ = before.is_some_and(|b| v.take_back(id, &b));
+            return Err(e);
+        }
+        // Landed in an early part of a push that then failed (other changes split it), unless it was refused.
+        if v.get(&id) == Some(&item) { Ok(()) } else { Err(e) }
+    }
+
+    /// The last step of a merge across vaults, once the merged item is on the server: one vault's originals (`(item,
+    /// hash)`) to Recently Deleted in one pull and one push. One that changed since it was read stays, and one whose
+    /// push doesn't land comes back out, each with why.
+    async fn trash_merged_async(&mut self, vault: &Hex, items: &[(Hex, String)]) -> Vec<Result<()>> {
+        if let Err(e) = self.pull_async(vault).await.and_then(|()| self.may_write(vault)) {
+            return vec![Err(e); items.len()];
+        }
+        let now = self.clocks_ms().1;
+        let v = self.vaults.get_mut(vault).expect("pulled");
+        let before = Vault::restore(&self.account, *vault, &v.snapshot(&self.account)).ok();
+        for (id, hash) in items {
+            if let Some(it) = v.get(id).filter(|it| !it.is_trashed() && item_hash(it) == *hash) {
+                let mut it = it.clone();
+                it.trash(now);
+                v.put(*id, it);
+            }
+        }
+        let r = self.push_async(vault).await;
+        let v = self.vaults.get_mut(vault).expect("pulled");
+        let mut out = vec![];
+        for (id, _) in items {
+            if let (Err(_), Some(b)) = (&r, &before)
+                && v.changed().any(|(i, _)| i == id)
+            {
+                v.take_back(*id, b);
+            }
+            out.push(match (v.get(id).is_none_or(Item::is_trashed), &r) {
+                (true, _) => Ok(()),
+                (false, Err(e)) => Err(e.clone()),
+                (false, Ok(())) => Err(Error::Refused(CHANGED.into())),
+            });
+        }
+        out
     }
 
     /// The live items that belong with item `id` of `vault` (`related`), among those this account may see.

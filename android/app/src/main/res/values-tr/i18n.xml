@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Plaintext ayrıca Have I Been Pwned’ın veri sızıntısı yaşayan siteler listesini indirir ve burada öğelerinizle karşılaştırır, böylece hangi siteleri kullandığınızı kimse öğrenmez.</string>
     <string name="t_55d2681b6857">İstek {ip} adresinden geldi.</string>
     <string name="t_519e165fd817">Kasayı değiştiremez</string>
+    <string name="t_c71fbe910dc0">Bu sırada başka bir cihazda değişti.</string>
     <string name="t_dd3293eeaaee">Etiket, onu taşıyan tüm öğelerden kaldırılır. Her öğe önceki sürümünü geçmişinde saklar.</string>
     <string name="t_5dbd6e5b5023">Kasa sizin depolama alanınızdan sayılıyor: diğerlerinin hiçbirinde ona yer yoksa herkes için silinir.</string>
     <string name="t_e47962269e8e">Diğerlerinde olup kendisinde olmayan her şeyi alır. Diğerleri Son Silinenler’e gider.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">{names} kasaları oluşturuldu.</string>
     <string name="t_a6fa2a9d7b6e">Bundan sonra planınızın ücretini ekip öder. Kendi aboneliğiniz, satın aldığınız yerde iptal edene kadar devam eder.</string>
     <string name="t_1ca7b4aa201c">Yalnızca adları görür, bu yüzden asistana yalnızca Plaintext MCP sunucusunu verin (komut plaintext, argüman mcp, ilk iki değişkenle), yukarıdaki gibi.\n\nOna kabuk veya dosya erişimi vermeyin: bir kabukla anahtarı kullanarak içerikleri okuyabilir.</string>
+    <string name="t_0f6c67e69f4f">Öğe {vault} kasasında kalır, bu yüzden şu kişiler ve ajanlar içindeki her şeyi görecek: {names}</string>
     <string name="t_83b83cbe891b">İşlediği öğeden sonra durur. O zamana kadar içe aktarılanlar kasalarınızda kalır, bu yüzden bu dosyayı yeniden içe aktarmak o öğeleri iki kez ekler.</string>
     <string name="t_c4ddf42058bc">Bağlantıya sahip olan hiç kimse onu bir daha açamaz.</string>
     <string name="t_ba954c3b8032">Plaintext’e yeni gelen biri için 7 gün boyunca bir kez çalışır: bununla kaydolan kişi ekibinize davet edilir ve ikiniz birbirinize karşı doğrulanırsınız.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">{n} öğe tek öğede birleştirilsin mi?</item>
     </plurals>
     <string name="t_eecd403b9dfa">{title} içinde birleştirildi</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">{title} içinde birleştirildi, ancak {n} öğe olduğu yerde kaldı: {failures}</item>
+        <item quantity="other">{title} içinde birleştirildi, ancak {n} öğe olduğu yerde kaldı: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Birleştir…</string>
     <string name="t_49db55016f27">Kopyaladıktan sonra simge durumuna küçült</string>
     <string name="t_176f9c52f29f">Ay ve yıl</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Bir kasayı ajana yalnızca kasanın sahipleri verebilir.</string>
     <string name="t_181bc4a615a9">Alt ajanları yalnızca bir ajan oluşturur (ajanları kişiler oluşturur).</string>
     <string name="t_1793414f8d9c">Bunu yalnızca önünüzdeki bir ekranda duran bir kod için yapın. Size bir kod gösteren biri, örneğin bir görüşmede, hesabınıza girmeye çalışıyordur. O cihaz kullanıcı adınızı ve gizli anahtarınızı alır, yine de parolanıza ihtiyaç duyar.</string>
+    <string name="t_4f3df744a5ef">Yalnızca aynı türdeki öğeler birleştirilebilir.</string>
     <string name="t_f09bdfd40d53">Yalnızca şu etiketlere sahip öğeler (isteğe bağlı)</string>
     <string name="t_5ac940e3ed9f">Yalnızca bir görüntüleme</string>
     <string name="t_77ded87dd54a">Şablonları yalnızca insanlar oluşturur, değiştirir ve siler.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef varsayılan kasanızla başlar.</string>
     <string name="t_ff42d8627b0a">{name} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden Hedef {vault} ile başlar.</string>
     <string name="t_2707ff878dd0">{vaults} için yalnızca görüntüleme izniniz var, bu yüzden oradaki öğelerde etiket kalır.</string>
+    <string name="t_a80d24f44869">{vault} kasasını yalnızca görüntüleyebilirsiniz, bu yüzden öğeleri birleştirilemez.</string>
     <string name="t_8bc8a7f88b26">Bu kasaya yeniden yazabilirsiniz, bu yüzden bu değişiklikler bir sonraki eşzamanlamayla gönderilir.</string>
     <string name="t_984843f4f19d">Siz de bir kişi sayılırsınız.</string>
     <string name="t_bf5c5caac787">Siz de bir kişi sayılırsınız. Plaintext Cloud’da her biri aylık 0,99 $ veya yıllık 3,49 $ tutar.</string>

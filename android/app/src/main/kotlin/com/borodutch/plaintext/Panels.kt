@@ -77,7 +77,7 @@ import uniffi.plaintext_ffi.AgentContents
 import uniffi.plaintext_ffi.AgentEvent
 import uniffi.plaintext_ffi.AgentInfo
 import uniffi.plaintext_ffi.AgentPolicy
-import uniffi.plaintext_ffi.DuplicateGroup
+import uniffi.plaintext_ffi.MergePreview
 import uniffi.plaintext_ffi.Finding
 import uniffi.plaintext_ffi.InboxContent
 import uniffi.plaintext_ffi.InboxEntry
@@ -923,9 +923,8 @@ fun WatchtowerScreen() {
             data.urls.firstOrNull()?.let { openUrl(context, it) }
         }
     }
-    fun canEdit(account: String, vault: String) = model.vault(account, vault)?.role.let { it != null && it != Role.READER }
     // The group of copies whose Merge… is open.
-    var merging by remember { mutableStateOf<DuplicateGroup?>(null) }
+    var merging by remember { mutableStateOf<MergePreview?>(null) }
     merging?.let { MergeDialog(it) { merging = null } }
     fun findingName(f: Finding) = when (f) {
         Finding.BREACHED_SITE -> t("Breached sites")
@@ -998,7 +997,7 @@ fun WatchtowerScreen() {
                         Text(name, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                         Text(sub, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
                     }
-                    if (acts.isNotEmpty() && canEdit(account, vault)) Column(horizontalAlignment = Alignment.End) {
+                    if (acts.isNotEmpty() && model.canEdit(account, vault)) Column(horizontalAlignment = Alignment.End) {
                         acts.forEach { act ->
                             if (act == WatchAct.Change) return@forEach TextButton(onClick = { fix(ref) }) { Text(t("Change")) }
                             if (f == null) return@forEach
@@ -1037,7 +1036,7 @@ fun WatchtowerScreen() {
             model.duplicates.forEach { g ->
                 g.items.forEach { i -> row("copy", i.accountId, i.vaultId, i.id, i.title, copyText(i), null, emptyList()) }
                 val first = g.items.first()
-                if (canEdit(g.accountId, g.vaultId)) item(key = "copies/${g.accountId}/${g.vaultId}/${first.id}") {
+                if (model.canEdit(g.accountId, g.vaultId)) item(key = "copies/${g.accountId}/${g.vaultId}/${first.id}") {
                     val name = first.title.ifEmpty { t("Untitled") }
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(
@@ -1045,9 +1044,9 @@ fun WatchtowerScreen() {
                             enabled = "dismiss/${first.ref.key}/${Finding.DUPLICATE}" !in model.running,
                             modifier = Modifier.semantics { onClick(label = t("Dismiss this for {title}", "title" to name), action = null) },
                         ) { Text(t("Dismiss")) }
-                        TextButton(
-                            onClick = { merging = g },
-                            enabled = "merge/${g.vaultId}/${first.id}" !in model.running,
+                        if (g.items.distinctBy { it.kind }.size == 1) TextButton(
+                            onClick = { merging = model.mergePreview(g.items.map { it.ref }) },
+                            enabled = Model.MERGING !in model.running,
                             modifier = Modifier.semantics { onClick(label = t("Merge the copies of {title}", "title" to name), action = null) },
                         ) { Text(t("Merge…")) }
                     }
@@ -1074,28 +1073,39 @@ private enum class WatchAct { Change, Dismiss, ShowAgain }
 /** One of a group of copies: what it is and when it changed. */
 private fun copyText(i: ItemSummary) = listOf(i.subtitle, t("Changed {date}", "date" to dayText(i.updated.toLong() / 1000))).filter { it.isNotEmpty() }.joinToString(" · ")
 
-/** Merge… (UI.md "Watchtower" → Duplicates): which of the copies to keep, asked first. */
+/** Merge… (UI.md "Merging") for a group of copies or the selection: which one to keep, asked first, with who would see
+ *  something new in its vault. */
 @Composable
-private fun MergeDialog(g: DuplicateGroup, close: () -> Unit) {
+fun MergeDialog(of: MergePreview, close: () -> Unit) {
     val model = LocalContext.current.model
-    var keep by remember(g) { mutableStateOf(0) }
+    val wide = LocalWide.current
+    var keep by remember(of) { mutableStateOf(0) }
+    fun about(i: ItemSummary): String {
+        val account = if (model.accounts.size > 1) model.account(i.accountId)?.let { accountLabel(it.server, it.username) } else null
+        return listOfNotNull(i.subtitle, vaultName(i.vaultName), account, t("Changed {date}", "date" to dayText(i.updated.toLong() / 1000))).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(t("Merge {n} items into one?", "n" to g.items.size)) },
+        title = { Text(t("Merge {n} items into one?", "n" to of.rows.size)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t("Which one do you want to keep?"), color = P.fg)
-                g.items.forEachIndexed { n, i ->
+                of.rows.forEachIndexed { n, r ->
                     Choice(keep == n, { keep = n }) {
-                        Text(i.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
-                        Text(copyText(i), color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
+                        Text(r.item.title.ifEmpty { t("Untitled") }, color = P.fg, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                        Text(about(r.item), color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
                     }
                 }
+                val r = of.rows[keep]
+                if (r.readers.isNotEmpty()) Text(t("It stays in {vault}, so these people and agents will see everything in it: {names}", "vault" to vaultName(r.item.vaultName), "names" to r.readers.joinToString(", ")), color = P.fg)
                 Text(t("It gets everything the others have that it doesn’t. The others go to Recently Deleted."), color = P.muted)
-                if (g.passwordsDiffer) Text(t("Their passwords are different. The one you keep stays in use, and the others go to its password history."), color = P.muted)
+                if (of.passwordsDiffer) Text(t("Their passwords are different. The one you keep stays in use, and the others go to its password history."), color = P.muted)
             }
         },
-        confirmButton = { TextButton(modifier = Modifier.unobscured(), onClick = { close(); model.merge(g, g.items[keep]) }) { Text(t("Merge")) } },
+        confirmButton = {
+            val items = of.rows.map { it.item }
+            TextButton(modifier = Modifier.unobscured(), onClick = { close(); model.merge(items - items[keep], items[keep], opens = wide) }) { Text(t("Merge")) }
+        },
         dismissButton = { TextButton(onClick = close) { Text(t("Cancel")) } },
     )
 }

@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "Die Anfrage kam von {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Er kann den gewählten Tresor ansehen. Ändern oder zurücknehmen kannst du das unter den Mitgliedern des Tresors.",
 "It can't change the vault": "Er kann den Tresor nicht ändern",
+"It changed on another device meanwhile.": "Er wurde inzwischen auf einem anderen Gerät geändert.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Es wird von jedem Eintrag entfernt, der es hat. Jeder Eintrag behält seine frühere Version in seinem Verlauf.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Er zählt zu deinem Speicherplatz: Wenn keiner der anderen Platz dafür hat, wird er für alle gelöscht.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Er zählt zu deinem Speicherplatz: Wenn keiner der anderen Platz dafür hat, wird er für alle gelöscht.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "Dabei wurden die Tresore {names} erstellt.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Er sieht nur Namen, gib dem Assistenten also nur den MCP-Server von Plaintext (Befehl plaintext, Argument mcp, mit den ersten beiden Variablen), wie oben.\n\nGib ihm keinen Shell- oder Dateizugriff: Mit einer Shell könnte er den Schlüssel nutzen, um Inhalte zu lesen.",
 "It starts with A1 and is on your Emergency Kit.": "Er beginnt mit A1 und steht auf deinem Notfall-Kit.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Der Eintrag bleibt in {vault}, deshalb sehen diese Personen und Agenten alles darin: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Er stoppt nach dem aktuellen Eintrag. Was bis dahin importiert wurde, bleibt in deinen Tresoren, deshalb würde ein erneuter Import dieser Datei diese Einträge doppelt hinzufügen.",
 "It stops opening for everyone who has it, for good.": "Er lässt sich dann von niemandem mehr öffnen, der ihn hat, und zwar endgültig.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Plaintext läuft immer nur in einem Tab, damit sich zwei Tabs nie gegenseitig Änderungen überschreiben. Wenn du es hier verwendest, wird der andere Tab gesperrt.",
@@ -567,6 +569,10 @@ export default {
 "other": "{n} Einträge zu einem zusammenführen?"
 },
 "Merged into {title}": "In {title} zusammengeführt",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "In {title} zusammengeführt, aber {n} Eintrag blieb, wo er war: {failures}",
+"other": "In {title} zusammengeführt, aber {n} Einträge blieben, wo sie waren: {failures}"
+},
 "Merge…": "Zusammenführen…",
 "Month and year": "Monat und Jahr",
 "More vaults for {name}": "Weitere Tresore für {name}",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Einmalcode",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Nur die Eigentümer eines Tresors sehen seine Aktivität, und dir gehört hier kein Tresor.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Tu das nur für einen Code auf einem Bildschirm direkt vor dir. Wer dir einen Code zeigt, etwa in einem Anruf, versucht, in dein Konto zu gelangen. Das Gerät erhält deinen Benutzernamen und Geheimschlüssel und braucht dann noch dein Passwort.",
+"Only items of the same type can be merged.": "Nur Einträge desselben Typs lassen sich zusammenführen.",
 "Only items tagged (optional)": "Nur Einträge mit Tag (optional)",
 "Only one view": "Nur einmal ansehbar",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Hier fragen nur deine eigenen Agenten nach Zugriff, und das ist keiner davon. Wenn du weißt, wer dahintersteckt, antworte außerhalb von Plaintext.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf deinem Standardtresor.",
 "You can only view {name}, so Into starts on {vault}.": "Du kannst {name} nur ansehen, deshalb steht „In“ zuerst auf {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Du kannst {vaults} nur ansehen, deshalb behalten die Einträge dort das Tag.",
+"You can only view {vault}, so its items can’t be merged.": "Du kannst {vault} nur ansehen, deshalb lassen sich die Einträge darin nicht zusammenführen.",
 "You can write to this vault again, so these changes go out with the next sync.": "Du kannst wieder in diesen Tresor schreiben, deshalb werden diese Änderungen bei der nächsten Synchronisierung gesendet.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Du hast das Passwort dieses Kontos in diesem Browser geändert. Entsperre mit dem neuen. Wenn keins der beiden Passwörter funktioniert, wurde es auf einem anderen Gerät geändert: Melde dich mit deinem Notfall-Kit und dem neuesten Passwort erneut an (Einstellungen → Konto hinzufügen oder hier Mit deinem Notfall-Kit anmelden).",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Du zählst mit. Auf Plaintext Cloud kostet jeder Platz 0,99 $ pro Monat oder 3,49 $ pro Jahr.",

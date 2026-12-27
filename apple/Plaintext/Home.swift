@@ -628,6 +628,7 @@ struct ItemList: View {
     @FocusState private var searchFocused: Bool
     @State private var importing = false
     @State private var choosing = false
+    @State private var merging: Merging?
     /// A letter typed in the list moved the keyboard to the search: its caret goes after the text once it's there.
     @State private var caretPending = false
     @Environment(\.split) private var split
@@ -685,6 +686,7 @@ struct ItemList: View {
             if model.selecting && !split { selectionBar }
         }
         .modifier(MoveMany(isPresented: $choosing, refs: model.pickedRefs))
+        .sheet(item: $merging) { MergeSheet(of: $0) }
         // ⌘A selects only while a list is on screen.
         .onAppear { model.listsShown += 1 }
         .onDisappear { model.listsShown -= 1 }
@@ -739,16 +741,23 @@ struct ItemList: View {
         .sheet(isPresented: $importing) { ImportView(shown: model.vaultInView) }
     }
 
-    /// Under the list while selecting on a phone: *Move to vault…* and *Delete*, for every item picked.
+    /// Under the list while selecting on a phone: *Move to vault…*, *Merge…* and *Delete*, for every item picked.
     private var selectionBar: some View {
         let refs = model.pickedRefs
-        // Read-only vaults' items can be neither; one move at a time.
+        // Read-only vaults' items can be none of them; one move at a time.
         let off = !refs.contains { model.canEdit($0) }
-        return HStack {
-            Button(t("Move to vault…")) { choosing = true }.disabled(off || model.moving != nil)
-            Spacer()
-            Button(t("Delete"), role: .destructive) { model.deleteMany(refs) }.disabled(off || model.deleting)
+        let why = model.mergeOff(refs)
+        let move = Button(t("Move to vault…")) { choosing = true }.disabled(off || model.moving != nil)
+        let merge = Button(t("Merge…")) { merging = model.merging(refs) }.disabled(Set(refs.map(\.item)).count < 2 || why != nil)
+        let delete = Button(t("Delete"), role: .destructive) { model.deleteMany(refs) }.disabled(off || model.deleting)
+        return VStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack { move; Spacer(); merge; Spacer(); delete }
+                VStack(spacing: 14) { move; merge; delete }
+            }
+            if let why { Text(why).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center) }
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
@@ -1016,11 +1025,16 @@ private struct DragLabel: View {
 struct ManySelected: View {
     @EnvironmentObject var model: AppModel
     @State private var choosing = false
+    @State private var merging: Merging?
 
     var body: some View {
         let refs = model.pickedRefs
-        // Read-only vaults' items can be neither; one move at a time.
+        // Read-only vaults' items can be none of them; one move at a time.
         let off = !refs.contains { model.canEdit($0) }
+        let why = model.mergeOff(refs)
+        let move = Button(t("Move to vault…")) { choosing = true }.disabled(off || model.moving != nil)
+        let merge = Button(t("Merge…")) { merging = model.merging(refs) }.disabled(Set(refs.map(\.item)).count < 2 || why != nil)
+        let delete = Button(t("Delete"), role: .destructive) { model.deleteMany(refs) }.disabled(off || model.deleting)
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle").font(.system(size: 40, weight: .light)).foregroundStyle(Palette.accent)
             Text(t("{n} items selected", n: refs.count)).font(.title3.weight(.semibold)).foregroundStyle(Palette.fg)
@@ -1030,11 +1044,12 @@ struct ManySelected: View {
                 .foregroundStyle(Palette.muted)
                 .frame(maxWidth: 320)
             #endif
-            HStack(spacing: 12) {
-                Button(t("Move to vault…")) { choosing = true }.disabled(off || model.moving != nil)
-                Button(t("Delete"), role: .destructive) { model.deleteMany(refs) }.disabled(off || model.deleting)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { move; merge; delete }
+                VStack(spacing: 12) { move; merge; delete }
             }
             .buttonStyle(.bordered)
+            if let why { Text(why).font(.footnote).foregroundStyle(Palette.muted).multilineTextAlignment(.center) }
         }
         // Escape anywhere in the window goes back to one item.
         .background { Button("") { model.endSelection() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
@@ -1042,6 +1057,7 @@ struct ManySelected: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.bg)
         .modifier(MoveMany(isPresented: $choosing, refs: refs))
+        .sheet(item: $merging) { MergeSheet(of: $0, opens: true) }
     }
 }
 

@@ -1482,16 +1482,39 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Make one item of a group of copies: `keep` gets everything the others have that it doesn't, and they go to
-    /// Recently Deleted. Throws when it couldn't.
-    func merge(_ g: DuplicateGroup, keep: ItemSummary) async throws {
+    /// What merging `refs` (a group of copies, or the selection) would do, to ask which one to keep; nil when there
+    /// aren't two of them here any more.
+    func merging(_ refs: [ItemRef]) -> Merging? {
+        let p = core.mergePreview(items: refs.map(AppModel.key))
+        return p.rows.count > 1 ? Merging(rows: p.rows, passwordsDiffer: p.passwordsDiffer) : nil
+    }
+
+    /// Why the selection can't be merged into one item, if it can't.
+    func mergeOff(_ refs: [ItemRef]) -> String? {
+        if let r = refs.first(where: { !canEdit($0) }) {
+            return t("You can only view {vault}, so its items can’t be merged.", ["vault": vaultName(vault(r)?.name ?? "")])
+        }
+        let refs = Set(refs)
+        return Set(items.filter { refs.contains($0.ref) }.map(\.kind)).count > 1 ? t("Only items of the same type can be merged.") : nil
+    }
+
+    /// Make one item of several: `keep` gets everything the others have that it doesn't, and they go to Recently
+    /// Deleted. Throws when it couldn't, with the others where they were. With `opens` it's then the one selected.
+    func merge(_ others: [ItemSummary], into keep: ItemSummary, opens: Bool) async throws {
         let gen = lockGen
         saving += 1
         defer { saving -= 1 }
-        try await call { try $0.mergeItems(account: g.accountId, vault: g.vaultId, keep: keep.id, others: g.items.map(\.id).filter { $0 != keep.id }) }
+        let results = try await call { try $0.mergeBatch(keep: AppModel.key(keep.ref), others: others.map { AppModel.key($0.ref) }) }
         guard gen == lockGen else { return }
+        if picked.contains(keep.key) {
+            endSelection(keepOne: false)
+            if opens { selection = keep.key }
+        }
         reload()
-        flash(t("Merged into {title}", ["title": keep.title.isEmpty ? t("Untitled") : keep.title]))
+        let title = keep.title.isEmpty ? t("Untitled") : keep.title
+        let stayed = zip(others, results).compactMap { o, r in r.error.map { t("{title}: {error}", ["title": o.title.isEmpty ? t("Untitled") : o.title, "error": t($0)]) } }
+        if stayed.isEmpty { flash(t("Merged into {title}", ["title": title])) }
+        else { banner = t("Merged into {title}, but {n} items stayed where they were: {failures}", n: stayed.count, ["title": title, "failures": stayed.joined(separator: "; ")]) }
     }
 
     /// Bring an item back from Recently Deleted.

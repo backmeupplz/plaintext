@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "अनुरोध {ip} से आया।",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "यह आपके चुने हुए वॉल्ट को देख सकता है। इसे वॉल्ट के सदस्य में जाकर बदलें या वापस लें।",
 "It can't change the vault": "यह वॉल्ट नहीं बदल सकता",
+"It changed on another device meanwhile.": "इस बीच यह किसी दूसरे डिवाइस पर बदल गया।",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "यह उन सभी आइटम से हट जाएगा जिन पर यह लगा है। हर आइटम अपना पिछला वर्शन अपने इतिहास में रखता है।",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "यह आपके स्टोरेज में गिना जाता है: अगर बाकी लोगों में से किसी के पास इसके लिए जगह नहीं है, तो यह सबके लिए मिट जाएगा।",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "यह आपके स्टोरेज में गिना जाता है: अगर बाकी लोगों में से किसी के पास इसके लिए जगह नहीं है, तो यह सबके लिए मिट जाएगा।",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "इसने वॉल्ट {names} बनाए।",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "यह सिर्फ़ नाम देखता है, इसलिए असिस्टेंट को सिर्फ़ Plaintext MCP सर्वर दें (कमांड plaintext, आर्ग्युमेंट mcp, पहले दो वेरिएबल के साथ), जैसा ऊपर बताया गया है।\n\nइसे शेल या फ़ाइलों का एक्सेस न दें: शेल होने पर यह कुंजी से सामग्री पढ़ सकता है।",
 "It starts with A1 and is on your Emergency Kit.": "यह A1 से शुरू होती है और आपकी इमरजेंसी किट पर लिखी है।",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "यह आइटम {vault} में ही रहता है, इसलिए ये लोग और एजेंट इसमें मौजूद सब कुछ देख पाएंगे: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "यह मौजूदा आइटम के बाद रुकता है। तब तक जो इंपोर्ट हुआ, वह आपके वॉल्ट में रहता है, इसलिए यह फ़ाइल फिर से इंपोर्ट करने पर वे आइटम दो बार जुड़ जाएंगे।",
 "It stops opening for everyone who has it, for good.": "जिनके पास यह लिंक है, उनमें से किसी के लिए भी यह फिर कभी नहीं खुलेगा।",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "यह एक बार में एक ही टैब में चलता है, ताकि दो टैब कभी एक-दूसरे के बदलाव न मिटाएं। इसे यहां इस्तेमाल करने पर दूसरा टैब लॉक हो जाता है।",
@@ -567,6 +569,10 @@ export default {
 "other": "{n} आइटम को मर्ज करके एक बनाएं?"
 },
 "Merged into {title}": "{title} में मर्ज किया गया",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "{title} में मर्ज किया गया, लेकिन {n} आइटम अपनी जगह पर ही रहा: {failures}",
+"other": "{title} में मर्ज किया गया, लेकिन {n} आइटम अपनी जगह पर ही रहे: {failures}"
+},
 "Merge…": "मर्ज करें…",
 "Month and year": "महीना और साल",
 "More vaults for {name}": "{name} के लिए और वॉल्ट",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "वन-टाइम कोड",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "वॉल्ट की गतिविधि सिर्फ़ उसके मालिक देखते हैं, और यहां आप किसी वॉल्ट के मालिक नहीं हैं।",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "ऐसा सिर्फ़ उसी कोड के लिए करें जो आपके सामने की स्क्रीन पर है। जो कोई आपको कोड दिखाता है, जैसे कॉल पर, वह आपके खाते में घुसने की कोशिश कर रहा है। उस डिवाइस को आपका उपयोगकर्ता नाम और सीक्रेट कुंजी मिलती है, और फिर भी उसे आपका पासवर्ड चाहिए।",
+"Only items of the same type can be merged.": "सिर्फ़ एक ही प्रकार के आइटम मर्ज किए जा सकते हैं।",
 "Only items tagged (optional)": "सिर्फ़ इन टैग वाले आइटम (वैकल्पिक)",
 "Only one view": "सिर्फ़ एक बार देखा जा सके",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "यहां सिर्फ़ आपके अपने एजेंट एक्सेस मांगते हैं, और यह उनमें से नहीं है। अगर आप उन्हें जानते हैं, तो Plaintext के बाहर जवाब दें।",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "आप {name} सिर्फ़ देख सकते हैं, इसलिए “कहां” में पहले आपका डिफ़ॉल्ट वॉल्ट चुना गया है।",
 "You can only view {name}, so Into starts on {vault}.": "आप {name} सिर्फ़ देख सकते हैं, इसलिए “कहां” में पहले {vault} चुना गया है।",
 "You can only view {vaults}, so the items there keep the tag.": "आप {vaults} सिर्फ़ देख सकते हैं, इसलिए वहां के आइटम पर टैग बना रहता है।",
+"You can only view {vault}, so its items can’t be merged.": "आप {vault} सिर्फ़ देख सकते हैं, इसलिए इसके आइटम मर्ज नहीं किए जा सकते।",
 "You can write to this vault again, so these changes go out with the next sync.": "आप इस वॉल्ट में फिर से लिख सकते हैं, इसलिए ये बदलाव अगले सिंक के साथ भेजे जाएंगे।",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "आपने इस ब्राउज़र में इस खाते का पासवर्ड बदला है। नए पासवर्ड से अनलॉक करें। अगर कोई भी पासवर्ड काम न करे, तो इसे किसी दूसरे डिवाइस पर बदला गया है: अपनी इमरजेंसी किट (सेटिंग → खाता जोड़ें, या यहां अपनी इमरजेंसी किट से साइन इन करें) और सबसे नए पासवर्ड से फिर से साइन इन करें।",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "आप भी एक गिने जाते हैं। Plaintext Cloud पर हर सीट $0.99 प्रति माह या $3.49 प्रति वर्ष की है।",

@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "Förfrågan kom från {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Den kan visa valvet du väljer. Ändra det, eller dra tillbaka åtkomsten, under valvets Medlemmar.",
 "It can't change the vault": "Den kan inte ändra valvet",
+"It changed on another device meanwhile.": "Det ändrades på en annan enhet under tiden.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Den tas bort från alla objekt som har den. Varje objekt behåller sin tidigare version i sin historik.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Det räknas mot ditt lagringsutrymme: om ingen av de andra har plats för det raderas det för alla.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Det räknas mot ditt lagringsutrymme: om ingen av de andra har plats för det raderas det för alla.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "Valven {names} skapades.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Den ser bara namn, så ge assistenten bara Plaintexts MCP-server (kommandot plaintext, argumentet mcp, med de två första variablerna), som ovan.\n\nGe den ingen skal- eller filåtkomst: med ett skal kan den använda nyckeln för att läsa innehåll.",
 "It starts with A1 and is on your Emergency Kit.": "Den börjar med A1 och finns på ditt nödkit.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Objektet stannar i {vault}, så de här personerna och agenterna kommer att se allt i det: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Den stoppar efter objektet den håller på med. Det som har importerats till dess stannar i dina valv, så om du importerar filen igen läggs de objekten till två gånger.",
 "It stops opening for everyone who has it, for good.": "Ingen som har länken kan någonsin öppna den igen.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Det fungerar i en flik i taget, så att två flikar aldrig skriver över varandras ändringar. Om du använder det här låses den andra fliken.",
@@ -567,6 +569,10 @@ export default {
 "other": "Slå ihop {n} objekt till ett?"
 },
 "Merged into {title}": "Sammanslaget i {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Sammanslaget i {title}, men {n} objekt blev kvar där det var: {failures}",
+"other": "Sammanslaget i {title}, men {n} objekt blev kvar där de var: {failures}"
+},
 "Merge…": "Slå ihop…",
 "Month and year": "Månad och år",
 "More vaults for {name}": "Fler valv för {name}",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Engångskod",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Bara ett valvs ägare ser dess aktivitet, och du äger inget valv här.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Gör bara detta för en kod på en skärm framför dig. Den som visar dig en kod, till exempel under ett samtal, försöker ta sig in på ditt konto. Enheten får ditt användarnamn och din hemliga nyckel och behöver fortfarande ditt lösenord.",
+"Only items of the same type can be merged.": "Bara objekt av samma typ kan slås ihop.",
 "Only items tagged (optional)": "Bara objekt taggade (valfritt)",
 "Only one view": "Kan bara visas en gång",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Här ber bara dina egna agenter om åtkomst, och det här är inte en av dem. Om du känner avsändaren kan du svara utanför Plaintext.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Du kan bara visa {name}, så Till är inställt på ditt standardvalv.",
 "You can only view {name}, so Into starts on {vault}.": "Du kan bara visa {name}, så Till är inställt på {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Du kan bara visa {vaults}, så objekten där behåller taggen.",
+"You can only view {vault}, so its items can’t be merged.": "Du kan bara visa {vault}, så dess objekt kan inte slås ihop.",
 "You can write to this vault again, so these changes go out with the next sync.": "Du kan skriva till valvet igen, så de här ändringarna skickas vid nästa synkronisering.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Du har bytt lösenord för kontot i den här webbläsaren. Lås upp med det nya. Om inget av lösenorden fungerar har det bytts på en annan enhet: logga in igen med ditt nödkit (Inställningar → Lägg till konto, eller Logga in med ditt nödkit här) och det senaste lösenordet.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Du räknas som en. På Plaintext Cloud kostar var och en 0,99 $ i månaden eller 3,49 $ om året.",

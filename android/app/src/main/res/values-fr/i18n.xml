@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Plaintext télécharge aussi la liste des sites compromis de Have I Been Pwned et la compare ici avec vos éléments, si bien que personne n’apprend quels sites vous utilisez.</string>
     <string name="t_55d2681b6857">La demande vient de {ip}.</string>
     <string name="t_519e165fd817">Il ne peut pas modifier le coffre</string>
+    <string name="t_c71fbe910dc0">Il a changé entre-temps sur un autre appareil.</string>
     <string name="t_dd3293eeaaee">Elle sera retirée de tous les éléments qui la portent. Chaque élément conserve sa version précédente dans son historique.</string>
     <string name="t_5dbd6e5b5023">Il est décompté de votre stockage : si aucun des autres n’a la place de l’accueillir, il sera supprimé pour tout le monde.</string>
     <string name="t_e47962269e8e">Il reçoit tout ce que les autres ont et qu’il n’a pas. Les autres vont dans Suppressions récentes.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Il a créé les coffres {names}.</string>
     <string name="t_a6fa2a9d7b6e">Elle paiera alors votre forfait. Un abonnement personnel continue jusqu’à ce que vous le résiliiez là où vous l’avez souscrit.</string>
     <string name="t_1ca7b4aa201c">Il ne voit que les noms : ne donnez donc à l’assistant que le serveur MCP de Plaintext (commande plaintext, argument mcp, avec les deux premières variables), comme ci-dessus.\n\nNe lui donnez aucun accès au shell ni aux fichiers : avec un shell, il pourrait utiliser la clé pour lire le contenu.</string>
+    <string name="t_0f6c67e69f4f">L’élément reste dans {vault}, donc ces personnes et agents verront tout ce qu’il contient : {names}</string>
     <string name="t_83b83cbe891b">Il s’arrête après l’élément en cours. Ce qu’il a importé jusque-là reste dans vos coffres : importer à nouveau ce fichier ajouterait donc ces éléments en double.</string>
     <string name="t_c4ddf42058bc">Il ne s’ouvrira plus pour personne, définitivement.</string>
     <string name="t_ba954c3b8032">Il ne sert qu’une fois, pendant 7 jours, pour une personne qui découvre Plaintext : en s’inscrivant avec ce lien, elle est invitée dans votre équipe, et vous êtes vérifiés l’un pour l’autre.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">Fusionner {n} éléments en un seul ?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Fusionné dans {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Fusionné dans {title}, mais {n} élément est resté où il était : {failures}</item>
+        <item quantity="other">Fusionné dans {title}, mais {n} éléments sont restés où ils étaient : {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Fusionner…</string>
     <string name="t_49db55016f27">Réduire après la copie</string>
     <string name="t_176f9c52f29f">Mois et année</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Seuls les propriétaires d’un coffre peuvent le donner à un agent.</string>
     <string name="t_181bc4a615a9">Seul un agent crée des agents enfants (les personnes créent des agents).</string>
     <string name="t_1793414f8d9c">Ne le faites que pour un code affiché sur un écran devant vous. Quelqu’un qui vous montre un code, lors d’un appel par exemple, essaie d’accéder à votre compte. Cet appareil reçoit votre nom d’utilisateur et votre clé secrète, et a encore besoin de votre mot de passe.</string>
+    <string name="t_4f3df744a5ef">Seuls des éléments du même type peuvent être fusionnés.</string>
     <string name="t_f09bdfd40d53">Uniquement les éléments étiquetés (facultatif)</string>
     <string name="t_5ac940e3ed9f">Une seule consultation</string>
     <string name="t_77ded87dd54a">Seules les personnes créent, modifient et suppriment des modèles.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur votre coffre par défaut.</string>
     <string name="t_ff42d8627b0a">Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur {vault}.</string>
     <string name="t_2707ff878dd0">Vous pouvez seulement consulter {vaults} : les éléments qui s’y trouvent gardent donc l’étiquette.</string>
+    <string name="t_a80d24f44869">Vous pouvez seulement consulter {vault}, donc ses éléments ne peuvent pas être fusionnés.</string>
     <string name="t_8bc8a7f88b26">Vous pouvez de nouveau modifier ce coffre : ces modifications partiront à la prochaine synchronisation.</string>
     <string name="t_984843f4f19d">Vous comptez pour une personne.</string>
     <string name="t_bf5c5caac787">Vous comptez pour une place. Sur Plaintext Cloud, chacune coûte 0,99 $ par mois ou 3,49 $ par an.</string>

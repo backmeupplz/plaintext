@@ -52,6 +52,10 @@ export default {
 "one": "Merge {n} item into one?",
 "other": "Merge {n} items into one?"
 },
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Merged into {title}, but {n} item stayed where it was: {failures}",
+"other": "Merged into {title}, but {n} items stayed where they were: {failures}"
+},
 "Move {n} items to:": {
 "one": "Move {n} item to:",
 "other": "Move {n} items to:"

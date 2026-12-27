@@ -24,8 +24,8 @@
 # STORE=1 with HINGE on a Duo simulator also keeps its inner display: inner-1 (Watchtower) and inner-2 (an item).
 # With HISTORY=1 it opens an earlier version from an item's History and restores it, deletes the item's passkey, merges
 # two copies of a login and dismisses a two-factor finding in Watchtower and on the item, with Undo and Show again.
-# With SELECT=1 it selects two items and deletes them with one Undo, filters by a kind and a tag from the vault menu
-# (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
+# With SELECT=1 it selects two items and deletes them with one Undo, merges two from two vaults, filters by a kind and
+# a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
@@ -190,6 +190,8 @@ else
     pt add GitHub --username octo --url https://github.com --generate --tag work >/dev/null
     pt add Figma --username alice --url https://figma.com --generate --tag work >/dev/null
     pt add "Home Wi-Fi" --kind wifi --notes "hall" >/dev/null
+    pt vault create Old >/dev/null
+    pt add "Old GitHub" --username octo-old --generate --vault Old >/dev/null
   fi
 fi
 

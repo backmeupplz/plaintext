@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">Scarica anche l’elenco dei siti violati di Have I Been Pwned e lo confronta qui con i tuoi elementi, così nessuno viene a sapere quali siti usi.</string>
     <string name="t_55d2681b6857">La richiesta proviene da {ip}.</string>
     <string name="t_519e165fd817">Non può cambiare la cassaforte</string>
+    <string name="t_c71fbe910dc0">Nel frattempo è cambiato su un altro dispositivo.</string>
     <string name="t_dd3293eeaaee">Verrà rimosso da tutti gli elementi che lo hanno. Ogni elemento conserva la versione precedente nella sua cronologia.</string>
     <string name="t_5dbd6e5b5023">Occupa il tuo spazio di archiviazione: se nessuno degli altri ha spazio per ospitarla, verrà eliminata per tutti.</string>
     <string name="t_e47962269e8e">Riceve tutto ciò che gli altri hanno e che a lui manca. Gli altri vanno in Eliminati di recente.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Ha creato le casseforti {names}.</string>
     <string name="t_a6fa2a9d7b6e">Da allora pagherà il tuo piano. Un tuo abbonamento personale continua finché non lo annulli dove l’hai acquistato.</string>
     <string name="t_1ca7b4aa201c">Vede solo i nomi, quindi dai all’assistente solo il server MCP di Plaintext (comando plaintext, argomento mcp, con le prime due variabili), come sopra.\n\nNon dargli accesso alla shell né ai file: con una shell potrebbe usare la chiave per leggere i contenuti.</string>
+    <string name="t_0f6c67e69f4f">L’elemento resta in {vault}, quindi queste persone e questi agenti vedranno tutto ciò che contiene: {names}</string>
     <string name="t_83b83cbe891b">Si ferma dopo l’elemento in corso. Ciò che ha importato fino ad allora resta nelle tue casseforti, quindi importare di nuovo questo file aggiungerebbe quegli elementi due volte.</string>
     <string name="t_c4ddf42058bc">Non si aprirà più per nessuno di quelli che lo hanno, per sempre.</string>
     <string name="t_ba954c3b8032">Funziona una sola volta, per 7 giorni, per chi è nuovo su Plaintext: registrandosi con questo link entra nel tuo team, e voi due risultate verificati a vicenda.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">Unire {n} elementi in uno solo?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Unito a {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Unito a {title}, ma {n} elemento è rimasto dov’era: {failures}</item>
+        <item quantity="other">Unito a {title}, ma {n} elementi sono rimasti dov’erano: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Unisci…</string>
     <string name="t_49db55016f27">Riduci a icona dopo la copia</string>
     <string name="t_176f9c52f29f">Mese e anno</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Solo i proprietari di una cassaforte possono darla a un agente.</string>
     <string name="t_181bc4a615a9">Solo un agente crea agenti figli (le persone creano agenti).</string>
     <string name="t_1793414f8d9c">Fallo solo per un codice su uno schermo davanti a te. Chi ti mostra un codice, per esempio durante una chiamata, sta cercando di entrare nel tuo account. Quel dispositivo riceve il tuo nome utente e la tua chiave segreta, e ha comunque bisogno della tua password.</string>
+    <string name="t_4f3df744a5ef">Si possono unire solo elementi dello stesso tipo.</string>
     <string name="t_f09bdfd40d53">Solo elementi con tag (facoltativo)</string>
     <string name="t_5ac940e3ed9f">Una sola visualizzazione</string>
     <string name="t_77ded87dd54a">Solo le persone creano, modificano ed eliminano i modelli.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Puoi solo visualizzare {name}, quindi “In” parte dalla tua cassaforte predefinita.</string>
     <string name="t_ff42d8627b0a">Puoi solo visualizzare {name}, quindi “In” parte da {vault}.</string>
     <string name="t_2707ff878dd0">Puoi solo visualizzare {vaults}, quindi lì gli elementi mantengono il tag.</string>
+    <string name="t_a80d24f44869">Puoi solo visualizzare {vault}, quindi i suoi elementi non si possono unire.</string>
     <string name="t_8bc8a7f88b26">Puoi di nuovo scrivere in questa cassaforte, quindi queste modifiche verranno inviate con la prossima sincronizzazione.</string>
     <string name="t_984843f4f19d">Anche tu conti come una persona.</string>
     <string name="t_bf5c5caac787">Anche tu conti come uno. Su Plaintext Cloud ognuno costa 0,99 $ al mese o 3,49 $ all’anno.</string>

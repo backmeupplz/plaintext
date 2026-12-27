@@ -1761,22 +1761,37 @@ function toOne() {
   pick([one], one)
 }
 
-/** *Move to vault…* and *Delete* for the selection; neither for items you can only view. */
+/** Why the selection can't be merged into one item, if it can't. */
+function mergeOff(refs) {
+  const rows = refs.map(rowOf).filter(Boolean)
+  const seen = rows.find((r) => !r.writable)
+  if (seen) return t('You can only view {vault}, so its items can’t be merged.', { vault: vaultName({ name: seen.vault_name }) })
+  return new Set(rows.map((r) => r.kind)).size > 1 ? t('Only items of the same type can be merged.') : ''
+}
+
+/** *Move to vault…*, *Merge…* and *Delete* for the selection; none for items you can only view. */
 function manyActions() {
   const refs = ui.picked
   const off = !refs.some((p) => rowOf(p)?.writable)
-  return el(
-    'div',
-    { class: 'actions' },
-    el('button', { type: 'button', class: 'primary', disabled: off, onclick: () => moveMany(refs) }, icon('folder-input'), t('Move to vault…')),
-    el('button', { type: 'button', class: 'danger', disabled: off, onclick: () => trashMany(refs) }, icon('trash-2'), t('Delete')),
-  )
+  const why = mergeOff(refs)
+  // The merged item is the one selected, unless something else was picked meanwhile.
+  const merged = (keep) => refs.some((r) => ui.picked.some((p) => same(p, r))) && Object.assign(ui, { picked: [], selected: keep, anchor: keep })
+  return [
+    el(
+      'div',
+      { class: 'actions' },
+      el('button', { type: 'button', class: 'primary', disabled: off, onclick: () => moveMany(refs) }, icon('folder-input'), t('Move to vault…')),
+      el('button', { type: 'button', disabled: !!why || new Set(refs.map((r) => r.id)).size < 2, title: why || null, onclick: () => mergeSheet(refs, merged) }, icon('merge'), t('Merge…')),
+      el('button', { type: 'button', class: 'danger', disabled: off, onclick: () => trashMany(refs) }, icon('trash-2'), t('Delete')),
+    ),
+    why && el('p', { class: 'note merge-off' }, why),
+  ]
 }
 
 /** On a phone, where list and item are one page at a time: how many are selected, and what can be done to them. */
 function renderManyBar() {
   manyBar.hidden = !many()
-  if (many()) manyBar.replaceChildren(el('span', {}, t('{n} items selected', { n: ui.picked.length })), manyActions())
+  if (many()) manyBar.replaceChildren(el('span', {}, t('{n} items selected', { n: ui.picked.length })), ...manyActions().filter(Boolean))
 }
 
 const failure = (r) => explain(r instanceof Error ? r : { name: r?.name, message: r?.message })
@@ -4225,7 +4240,7 @@ async function renderWatch(quiet = false) {
       el('h3', {}, names.duplicate),
       duplicates.map((g) => {
         const first = { ...g.items[0], key: g.key, vault: g.vault, writable: g.writable, ids: g.items.map((i) => i.id) }
-        const merge = g.writable && el('button', { type: 'button', 'aria-label': t('Merge the copies of {title}', { title: first.title || t('Untitled') }), 'data-k': `merge ${g.vault} ${first.id}`, onclick: () => mergeCopies(g) }, t('Merge…'))
+        const merge = g.writable && g.items.every((i) => i.kind === first.kind) && el('button', { type: 'button', 'aria-label': t('Merge the copies of {title}', { title: first.title || t('Untitled') }), 'data-k': `merge ${g.vault} ${first.id}`, onclick: () => mergeSheet(g.items.map((i) => ({ key: g.key, vault: g.vault, id: i.id }))) }, t('Merge…'))
         return el(
           'div',
           { class: 'watch-copies' },
@@ -4346,33 +4361,76 @@ const expiryText = (w) => t(w.expired ? /* i18n */ 'Expired {date}' : /* i18n */
 /** A site's breach: "Adobe · Oct 4, 2013". */
 const breachText = (w) => `${w.breach.name} · ${day(w.breach.date / 1000)}`
 
-/** Merge… (UI.md "Watchtower" → Duplicates): which of a group of copies (`watchtower`'s `duplicates`) to keep, asked
- *  first; it gets everything the others have, and they go to Recently Deleted. */
-function mergeCopies(g) {
+let mergeAsked = false
+/** Merge… (UI.md "Merging"): which of `refs` (a group of copies, or the selection) to keep, asked first; it gets
+ *  everything the others have and stays in its vault, and they go to Recently Deleted. `after` hears the one kept. */
+async function mergeSheet(refs, after) {
+  // The preview waits for a running sync: a second click meanwhile opens no second sheet.
+  if (mergeAsked) return
+  mergeAsked = true
+  let g
+  try {
+    g = await ask('mergePreview', { items: refs })
+  } catch (e) {
+    return shell?.isConnected && say(explain(e))
+  } finally {
+    mergeAsked = false
+  }
+  if (!shell?.isConnected || g.items.length < 2) return refresh()
+  const several = ui.accounts.length > 1
   const go = el('button', { class: 'primary', type: 'submit' }, t('Merge'))
+  const where = (i) => {
+    const ref = refs[i.at]
+    const a = several && ui.accounts.find((x) => x.key === ref.key)
+    return [vaultName(vaultOf(ref.key, ref.vault) ?? { name: '' }), a && t('{name} on {server}', { name: a.username, server: hostOf(a.server) })].filter(Boolean).join(' · ')
+  }
   const pick = (i, n) =>
     el(
       'label',
       { class: 'choice' },
-      el('input', { type: 'radio', name: 'keep', value: i.id, checked: n === 0 }),
-      el('span', {}, el('strong', {}, i.title || t('Untitled')), el('span', { class: 'note' }, [i.subtitle, t('Changed {date}', { date: day(i.updated / 1000) })].filter(Boolean).join(' · '))),
+      el('input', { type: 'radio', name: 'keep', value: n, checked: n === 0, onchange: () => said() }),
+      el('span', {}, el('strong', {}, i.title || t('Untitled')), el('span', { class: 'note' }, [i.subtitle, where(i), t('Changed {date}', { date: day(i.updated / 1000) })].filter(Boolean).join(' · '))),
     )
   const list = el('fieldset', { class: 'choices' }, el('legend', {}, t('Which one do you want to keep?')), g.items.map(pick))
-  const kept = () => g.items.find((i) => i.id === list.querySelector('input:checked')?.value) ?? g.items[0]
+  const kept = () => g.items[list.querySelector('input:checked')?.value ?? 0]
+  // Who would see something new in the vault it stays in.
+  const readers = el('p', { class: 'note', role: 'status' })
+  const said = () => {
+    const i = kept()
+    const ref = refs[i.at]
+    readers.hidden = !i.readers.length
+    readers.textContent = i.readers.length ? t('It stays in {vault}, so these people and agents will see everything in it: {names}', { vault: vaultName(vaultOf(ref.key, ref.vault) ?? { name: '' }), names: i.readers.join(', ') }) : ''
+  }
+  said()
+  let stayed = []
   sheetForm(
     t('Merge {n} items into one?', { n: g.items.length }),
     [
       list,
       el('p', { class: 'note' }, t('It gets everything the others have that it doesn’t. The others go to Recently Deleted.')),
       g.passwords_differ && el('p', { class: 'note' }, t('Their passwords are different. The one you keep stays in use, and the others go to its password history.')),
+      readers,
     ],
     go,
     async () => {
-      const keep = kept().id
-      await ask('mergeItems', { key: g.key, vault: g.vault, keep, others: g.items.map((i) => i.id).filter((id) => id !== keep) })
+      const keep = kept()
+      const others = g.items.filter((i) => i !== keep)
+      const r = await ask('mergeItems', { keep: refs[keep.at], others: others.map((i) => refs[i.at]) })
+      stayed = others.flatMap((i, n) => (r[n] ? [t('{title}: {error}', { title: i.title || t('Untitled'), error: failure(r[n]) })] : []))
+      if (!shell?.isConnected) return
+      after?.(refs[keep.at])
       refresh()
     },
-    () => t('Merged into {title}', { title: kept().title || t('Untitled') }),
+    () => {
+      const title = kept().title || t('Untitled')
+      if (!stayed.length) return t('Merged into {title}', { title })
+      // Longer than a toast is up for: it stays until it's closed.
+      const d = sheet(
+        t('Merged into {title}', { title }),
+        el('p', { role: 'alert' }, t('Merged into {title}, but {n} items stayed where they were: {failures}', { title, n: stayed.length, failures: stayed.join('; ') })),
+        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: () => d.close() }, t('Done'))),
+      )
+    },
   )
 }
 
@@ -6119,7 +6177,10 @@ function sheetForm(title, body, go, work, done) {
         d.hold(true)
         try {
           await work()
-          say(typeof done === 'function' ? done() : done)
+          // Locked meanwhile, which took the sheet: nothing to say on the lock page.
+          if (!d.isConnected) return
+          const text = typeof done === 'function' ? done() : done
+          if (text) say(text)
           d.hold(false)
           d.close()
         } catch (x) {

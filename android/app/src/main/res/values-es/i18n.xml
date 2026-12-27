@@ -405,6 +405,7 @@
     <string name="t_33e03f3ecba9">También descarga la lista de sitios con filtraciones de Have I Been Pwned y la compara aquí con tus elementos, así que nadie se entera de qué sitios usas.</string>
     <string name="t_55d2681b6857">La solicitud vino de {ip}.</string>
     <string name="t_519e165fd817">No puede cambiar la bóveda</string>
+    <string name="t_c71fbe910dc0">Cambió en otro dispositivo mientras tanto.</string>
     <string name="t_dd3293eeaaee">Se quitará de todos los elementos que la tengan. Cada elemento conserva su versión anterior en su historial.</string>
     <string name="t_5dbd6e5b5023">Cuenta para tu almacenamiento: si ninguno de los demás tiene espacio para ella, se elimina para todos.</string>
     <string name="t_e47962269e8e">Recibe todo lo que los demás tienen y a él le falta. Los demás van a Eliminados recientemente.</string>
@@ -417,6 +418,7 @@
     <string name="t_45e6d03206c4">Creó las bóvedas {names}.</string>
     <string name="t_a6fa2a9d7b6e">A partir de entonces, el equipo paga tu plan. Una suscripción propia sigue activa hasta que la canceles donde la compraste.</string>
     <string name="t_1ca7b4aa201c">Solo ve nombres, así que dale al asistente únicamente el servidor MCP de Plaintext (comando plaintext, argumento mcp, con las dos primeras variables), como arriba.\n\nNo le des acceso a una shell ni a archivos: con una shell podría usar la clave para leer el contenido.</string>
+    <string name="t_0f6c67e69f4f">El elemento se queda en {vault}, así que estas personas y agentes verán todo lo que contiene: {names}</string>
     <string name="t_83b83cbe891b">Se detiene después del elemento en el que está. Lo que haya importado hasta entonces se queda en tus bóvedas, así que volver a importar este archivo añadiría esos elementos dos veces.</string>
     <string name="t_c4ddf42058bc">Deja de abrirse para cualquiera que lo tenga, definitivamente.</string>
     <string name="t_ba954c3b8032">Funciona una sola vez, durante 7 días, para alguien nuevo en Plaintext: al registrarse con él, queda invitado a tu equipo, y los dos quedan verificados entre sí.</string>
@@ -523,6 +525,10 @@
         <item quantity="other">¿Combinar {n} elementos en uno?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Combinado en {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="one">Combinado en {title}, pero {n} elemento se quedó donde estaba: {failures}</item>
+        <item quantity="other">Combinado en {title}, pero {n} elementos se quedaron donde estaban: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Combinar…</string>
     <string name="t_49db55016f27">Minimizar después de copiar</string>
     <string name="t_176f9c52f29f">Mes y año</string>
@@ -628,6 +634,7 @@
     <string name="t_25603dd4125b">Solo los propietarios de una bóveda pueden dársela a un agente.</string>
     <string name="t_181bc4a615a9">Solo un agente crea agentes hijos (las personas crean agentes).</string>
     <string name="t_1793414f8d9c">Hazlo solo con un código que esté en una pantalla delante de ti. Si alguien te muestra un código, por ejemplo en una llamada, está intentando entrar en tu cuenta. Ese dispositivo recibe tu nombre de usuario y tu clave secreta, y aun así necesita tu contraseña.</string>
+    <string name="t_4f3df744a5ef">Solo se pueden combinar elementos del mismo tipo.</string>
     <string name="t_f09bdfd40d53">Solo elementos con estas etiquetas (opcional)</string>
     <string name="t_5ac940e3ed9f">Solo una visualización</string>
     <string name="t_77ded87dd54a">Solo las personas crean, cambian y eliminan plantillas.</string>
@@ -1240,6 +1247,7 @@
     <string name="t_ea9d37a148b3">Solo puedes ver {name}, así que Destino empieza en tu bóveda predeterminada.</string>
     <string name="t_ff42d8627b0a">Solo puedes ver {name}, así que Destino empieza en {vault}.</string>
     <string name="t_2707ff878dd0">Solo puedes ver {vaults}, así que los elementos que hay allí conservan la etiqueta.</string>
+    <string name="t_a80d24f44869">Solo puedes ver {vault}, así que sus elementos no se pueden combinar.</string>
     <string name="t_8bc8a7f88b26">Puedes volver a escribir en esta bóveda, así que estos cambios se enviarán en la próxima sincronización.</string>
     <string name="t_984843f4f19d">Tú cuentas como uno.</string>
     <string name="t_bf5c5caac787">Tú cuentas como uno. En Plaintext Cloud, cada uno cuesta US$0.99 al mes o US$3.49 al año.</string>

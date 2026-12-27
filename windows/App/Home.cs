@@ -847,8 +847,17 @@ sealed class HomeScreen : IScreen
         Reselect();
     }
 
-    /// <summary>What can be done to the several items selected: Move to vault…, Delete. Read-only vaults' items can be neither.</summary>
-    (Button Move, Button Delete) ManyActions()
+    /// <summary>The merged item is the one left selected, with one of the others still in the list too, unless something else was picked meanwhile.</summary>
+    void Merged(ItemRef keep)
+    {
+        if (pane != Pane.Many || !picked.Contains(keep)) return;
+        picked = [keep];
+        selected = keep;
+        ToOne();
+    }
+
+    /// <summary>What can be done to the several items selected: Move to vault…, Merge…, Delete, with why Merge… is off under them. Read-only vaults' items can be none of them.</summary>
+    StackPanel ManyActions(HorizontalAlignment align)
     {
         var refs = picked.ToList();
         var any = refs.Any(r => model.CanWrite(r.Account, r.Vault));
@@ -856,20 +865,20 @@ sealed class HomeScreen : IScreen
         {
             if (await Dialogs.Move(model, view.XamlRoot, refs) is { } to) await Dialogs.MoveMany(model, view.XamlRoot, refs, to);
         }), any);
+        var off = model.MergeOff(refs);
+        var merge = Secondary(L("Merge…"), () => Dialogs.Run(model, () => Dialogs.Merge(model, view.XamlRoot, refs, Merged)), off == null && refs.DistinctBy(r => r.Item).Count() > 1 && !model.Running.Contains(Model.Merging));
         var delete = Secondary(L("Delete"), () => model.DeleteMany(refs), any);
         delete.Foreground = P.Danger;
-        return (move, delete);
+        return Col(8, Wrap(8, move, merge, delete).Also(w => w.HorizontalAlignment = align),
+            off == null ? null : Muted(off).Also(t => t.TextAlignment = align == HorizontalAlignment.Center ? TextAlignment.Center : TextAlignment.Start));
     }
 
     UIElement ManyView()
     {
-        var (move, delete) = ManyActions();
-        move.HorizontalAlignment = delete.HorizontalAlignment = HorizontalAlignment.Center;
-        move.MinWidth = delete.MinWidth = 140;
         var col = Col(16, Glyph("\uE8B3", 48, P.Line).Also(g => g.HorizontalAlignment = HorizontalAlignment.Center),
             T(Lf("{n} items selected", ("n", picked.Count)), 20, semibold: true).Also(t => t.TextAlignment = TextAlignment.Center),
             Muted(L("Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.")).Also(t => t.TextAlignment = TextAlignment.Center),
-            Row(10, move, delete).Also(r => r.HorizontalAlignment = HorizontalAlignment.Center));
+            ManyActions(HorizontalAlignment.Center));
         col.VerticalAlignment = VerticalAlignment.Center;
         col.MaxWidth = 420;
         col.Margin = new Thickness(24);
@@ -1329,12 +1338,7 @@ sealed class HomeScreen : IScreen
         };
         // Anything but several selected ends the several, in the list too.
         if (pane != Pane.Many && picked.Count > 0) { picked = []; Reselect(); }
-        if (pane == Pane.Many)
-        {
-            var (move, delete) = ManyActions();
-            move.HorizontalAlignment = delete.HorizontalAlignment = HorizontalAlignment.Left;
-            manyBar.Child = Col(8, T(Lf("{n} items selected", ("n", picked.Count)), 14, semibold: true), Row(8, move, delete));
-        }
+        if (pane == Pane.Many) manyBar.Child = Col(8, T(Lf("{n} items selected", ("n", picked.Count)), 14, semibold: true), ManyActions(HorizontalAlignment.Left));
         content = content.Detach(); // the settings page and the editor are kept across layouts
         // An earlier version has its own back arrow, to the item: no second one to the list.
         var back = VersionOpen ? null : BackButton();

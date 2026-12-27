@@ -399,6 +399,7 @@
     <string name="t_33e03f3ecba9">Plaintext juga mengunduh daftar situs yang bocor dari Have I Been Pwned dan membandingkannya dengan item Anda di sini, sehingga tidak ada yang tahu situs mana yang Anda pakai.</string>
     <string name="t_55d2681b6857">Permintaan berasal dari {ip}.</string>
     <string name="t_519e165fd817">Agen tidak dapat mengubah brankas</string>
+    <string name="t_c71fbe910dc0">Item ini berubah di perangkat lain sementara itu.</string>
     <string name="t_dd3293eeaaee">Tag ini dilepas dari setiap item yang memilikinya. Setiap item menyimpan versi sebelumnya di riwayatnya.</string>
     <string name="t_5dbd6e5b5023">Brankas ini memakai kuota penyimpanan Anda: jika tidak ada anggota lain yang memiliki ruang untuknya, brankas ini dihapus untuk semua orang.</string>
     <string name="t_e47962269e8e">Item ini mendapat semua yang dimiliki item lain tetapi belum ada padanya. Item lain masuk ke Baru Dihapus.</string>
@@ -411,6 +412,7 @@
     <string name="t_45e6d03206c4">Brankas {names} dibuat.</string>
     <string name="t_a6fa2a9d7b6e">Tim itu yang akan membayar paket Anda. Langganan Anda sendiri tetap berjalan sampai Anda membatalkannya di tempat Anda membelinya.</string>
     <string name="t_1ca7b4aa201c">Agen ini hanya melihat nama, jadi berikan asisten hanya server MCP Plaintext (perintah plaintext, argumen mcp, dengan dua variabel pertama), seperti di atas.\n\nJangan beri akses shell atau file: dengan shell, asisten dapat memakai kunci untuk membaca isinya.</string>
+    <string name="t_0f6c67e69f4f">Item ini tetap di {vault}, jadi orang dan agen berikut akan melihat semua isinya: {names}</string>
     <string name="t_83b83cbe891b">Impor berhenti setelah item yang sedang diproses. Yang sudah diimpor sampai saat itu tetap ada di brankas Anda, jadi mengimpor file ini lagi akan menambahkan item tersebut dua kali.</string>
     <string name="t_c4ddf42058bc">Tautan ini tidak bisa dibuka lagi oleh siapa pun yang memilikinya, secara permanen.</string>
     <string name="t_ba954c3b8032">Tautan ini berlaku sekali, selama 7 hari, untuk orang yang baru memakai Plaintext: mendaftar dengannya akan mengundang mereka ke tim Anda, dan membuat kalian berdua saling terverifikasi.</string>
@@ -514,6 +516,9 @@
         <item quantity="other">Gabungkan {n} item menjadi satu?</item>
     </plurals>
     <string name="t_eecd403b9dfa">Digabungkan ke {title}</string>
+    <plurals name="t_b5136d37bece">
+        <item quantity="other">Digabungkan ke {title}, tetapi {n} item tetap di tempatnya: {failures}</item>
+    </plurals>
     <string name="t_f655932a6da6">Gabungkan…</string>
     <string name="t_49db55016f27">Kecilkan setelah menyalin</string>
     <string name="t_176f9c52f29f">Bulan dan tahun</string>
@@ -616,6 +621,7 @@
     <string name="t_25603dd4125b">Hanya pemilik brankas yang dapat memberikannya kepada agen.</string>
     <string name="t_181bc4a615a9">Hanya agen yang membuat agen turunan (orang membuat agen).</string>
     <string name="t_1793414f8d9c">Lakukan ini hanya untuk kode di layar yang ada di depan Anda. Orang yang menunjukkan kode kepada Anda, misalnya lewat panggilan, sedang mencoba masuk ke akun Anda. Perangkat itu akan mendapatkan nama pengguna dan kunci rahasia Anda, dan tetap memerlukan kata sandi Anda.</string>
+    <string name="t_4f3df744a5ef">Hanya item dengan jenis yang sama yang dapat digabungkan.</string>
     <string name="t_f09bdfd40d53">Hanya item bertag (opsional)</string>
     <string name="t_5ac940e3ed9f">Hanya sekali lihat</string>
     <string name="t_77ded87dd54a">Hanya orang yang membuat, mengubah, dan menghapus templat.</string>
@@ -1212,6 +1218,7 @@
     <string name="t_ea9d37a148b3">Anda hanya dapat melihat {name}, jadi Ke dimulai dari brankas default Anda.</string>
     <string name="t_ff42d8627b0a">Anda hanya dapat melihat {name}, jadi Ke dimulai dari {vault}.</string>
     <string name="t_2707ff878dd0">Anda hanya dapat melihat {vaults}, jadi item di sana tetap memiliki tag ini.</string>
+    <string name="t_a80d24f44869">Anda hanya dapat melihat {vault}, jadi item di dalamnya tidak dapat digabungkan.</string>
     <string name="t_8bc8a7f88b26">Anda dapat menulis ke brankas ini lagi, jadi perubahan ini akan dikirim pada sinkronisasi berikutnya.</string>
     <string name="t_984843f4f19d">Anda dihitung sebagai satu orang.</string>
     <string name="t_bf5c5caac787">Anda dihitung sebagai satu. Di Plaintext Cloud, masing-masing seharga $0,99 per bulan atau $3,49 per tahun.</string>

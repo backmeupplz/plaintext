@@ -818,10 +818,19 @@ m.Dismiss(Finding.Duplicate, copyA, "Wiki", true, [copyA.Item, copyB.Item]);
 await Until(() => Group() == null && m.Dismissed.Count(x => x.Findings.Contains(Finding.Duplicate)) == 2 && m.Toast?.Undo != null, "Dismiss hides the group, with Undo");
 m.Toast!.Undo!();
 await Until(() => Group() != null, "Undo brings the group back");
-m.Merge(Group()!, Group()!.Items.First(i => i.Id == copyA.Item));
+Check(m.MergePreview([copyA, copyB]) is { PasswordsDiffer: true, Rows.Length: 2 }, "what a merge would do");
+m.Merge([.. Group()!.Items.Where(i => i.Id != copyA.Item)], Group()!.Items.First(i => i.Id == copyA.Item));
 await Until(() => Group() == null && m.Toast?.Message == "Merged into Wiki", "Merge makes one item of them");
 Check(m.Item(copyA)! is { Password: "correct-horse-battery-staple-11" } kept && kept.Notes.EndsWith("The old one") && kept.PasswordHistory.Any(h => h.Password == "correct-horse-battery-staple-12")
     && m.Core.Items(acct, vault, "", false).All(i => i.Id != copyB.Item), "the one kept has its own password, the other's notes, and its password in the history");
+
+// Merge… for picked items: one type only, across vaults, with the other in Recently Deleted of its own vault.
+var copyC = new ItemRef(acct, work.Id, Ffi.NewItemId());
+await m.Save(acct, work.Id, null, copyC.Item, Ffi.ItemTemplate("login") with { Title = "Wiki at work", Username = "alice.work", Password = "correct-horse-battery-staple-13", Urls = ["https://wiki.example"] });
+Check(m.MergeOff([copyA, doc]) == "Only items of the same type can be merged." && m.MergeOff([copyA, copyC]) == null, "Merge… says why it's off");
+m.Merge([m.Items.First(i => i.Id == copyC.Item)], m.Items.First(i => i.Id == copyA.Item));
+await Until(() => m.Item(copyC)?.Trashed > 0 && !m.Running.Contains(Model.Merging), "Merge… across vaults leaves the other in Recently Deleted");
+Check(m.Item(copyA)!.PasswordHistory.Any(h => h.Password == "correct-horse-battery-staple-13") && m.Item(copyC)!.Password == "correct-horse-battery-staple-13", "with nothing lost");
 
 // Related items and item links.
 var wikiLink = Ffi.ItemLink(copyA.Vault, copyA.Item);

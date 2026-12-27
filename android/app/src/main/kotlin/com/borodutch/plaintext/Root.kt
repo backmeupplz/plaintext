@@ -149,7 +149,7 @@ private fun Main() {
                 val list = if (single) Modifier.weight(1f) else Modifier.width(listWidth)
                 // Beside the rail and the detail pane, the window's side insets (a cutout, side nav buttons) are theirs.
                 val sides = if (single) Modifier else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                Box(list.fillMaxHeight().then(sides)) { Tabs(bar = single) }
+                Box(list.fillMaxHeight().then(sides)) { CompositionLocalProvider(LocalWide provides wide) { Tabs(bar = single) } }
             }
             if (!single) VerticalDivider(color = P.surface)
             if (!single || page != null) {

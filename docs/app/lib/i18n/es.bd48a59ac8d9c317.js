@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "La solicitud vino de {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Podrá ver la bóveda que elijas. Cámbialo o retíraselo desde Miembros de la bóveda.",
 "It can't change the vault": "No puede cambiar la bóveda",
+"It changed on another device meanwhile.": "Cambió en otro dispositivo mientras tanto.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Se quitará de todos los elementos que la tengan. Cada elemento conserva su versión anterior en su historial.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Cuenta para tu almacenamiento: si ninguno de los demás tiene espacio para ella, se elimina para todos.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Cuenta para tu almacenamiento: si ninguno de los demás tiene espacio para ella, se elimina para todos.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "Creó las bóvedas {names}.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Solo ve nombres, así que dale al asistente únicamente el servidor MCP de Plaintext (comando plaintext, argumento mcp, con las dos primeras variables), como arriba.\n\nNo le des acceso a una shell ni a archivos: con una shell podría usar la clave para leer el contenido.",
 "It starts with A1 and is on your Emergency Kit.": "Empieza por A1 y está en tu kit de emergencia.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "El elemento se queda en {vault}, así que estas personas y agentes verán todo lo que contiene: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Se detiene después del elemento en el que está. Lo que haya importado hasta entonces se queda en tus bóvedas, así que volver a importar este archivo añadiría esos elementos dos veces.",
 "It stops opening for everyone who has it, for good.": "Deja de abrirse para cualquiera que lo tenga, definitivamente.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Funciona en una sola pestaña a la vez, para que dos pestañas nunca sobrescriban los cambios de la otra. Si lo usas aquí, se bloquea la otra pestaña.",
@@ -567,6 +569,10 @@ export default {
 "other": "¿Combinar {n} elementos en uno?"
 },
 "Merged into {title}": "Combinado en {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Combinado en {title}, pero {n} elemento se quedó donde estaba: {failures}",
+"other": "Combinado en {title}, pero {n} elementos se quedaron donde estaban: {failures}"
+},
 "Merge…": "Combinar…",
 "Month and year": "Mes y año",
 "More vaults for {name}": "Más bóvedas para {name}",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Código de un solo uso",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Solo los propietarios de una bóveda ven su actividad, y aquí no eres propietario de ninguna bóveda.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Hazlo solo con un código que esté en una pantalla delante de ti. Si alguien te muestra un código, por ejemplo en una llamada, está intentando entrar en tu cuenta. Ese dispositivo recibe tu nombre de usuario y tu clave secreta, y aun así necesita tu contraseña.",
+"Only items of the same type can be merged.": "Solo se pueden combinar elementos del mismo tipo.",
 "Only items tagged (optional)": "Solo elementos con estas etiquetas (opcional)",
 "Only one view": "Solo una visualización",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Aquí solo piden acceso tus propios agentes, y este no es uno de ellos. Si sabes de quién es, responde fuera de Plaintext.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Solo puedes ver {name}, así que Destino empieza en tu bóveda predeterminada.",
 "You can only view {name}, so Into starts on {vault}.": "Solo puedes ver {name}, así que Destino empieza en {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Solo puedes ver {vaults}, así que los elementos que hay allí conservan la etiqueta.",
+"You can only view {vault}, so its items can’t be merged.": "Solo puedes ver {vault}, así que sus elementos no se pueden combinar.",
 "You can write to this vault again, so these changes go out with the next sync.": "Puedes volver a escribir en esta bóveda, así que estos cambios se enviarán en la próxima sincronización.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Cambiaste la contraseña de esta cuenta en este navegador. Desbloquéala con la nueva. Si ninguna de las dos contraseñas funciona, se cambió en otro dispositivo: vuelve a iniciar sesión con tu kit de emergencia (Configuración → Añadir cuenta, o aquí Iniciar sesión con tu kit de emergencia) y la contraseña más reciente.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Tú cuentas como uno. En Plaintext Cloud, cada uno cuesta US$0.99 al mes o US$3.49 al año.",

@@ -373,7 +373,7 @@ enum Cmd {
         #[arg(long)]
         dismissed: bool,
     },
-    /// Make one item of duplicates in one vault: the first keeps its password and gets everything the others have, and the others go to Recently Deleted (to the archive, for an agent that may edit but not delete)
+    /// Make one item of several of the same type, from any of your vaults: the first keeps its password, stays where it is and gets everything the others have, and the others go to Recently Deleted. An agent merges items of one vault, into the archive where it may edit but not delete
     Merge {
         /// The item to keep (an id when the names are the same: `plaintext watchtower --json`)
         keep: String,
@@ -2406,30 +2406,54 @@ fn run(cli: Cli) -> Res<()> {
         }
         Cmd::Merge { keep, others, vault, yes } => {
             let mut s = state::open()?;
-            let (vid, keep, it) = s.one(&keep, vault_opt(&s, &vault)?.as_ref())?;
+            let within = vault_opt(&s, &vault)?;
+            let (vid, keep, it) = s.one(&keep, within.as_ref())?;
             let title = it.title.clone();
-            // The others by name or id in the same vault: only items of one vault merge.
-            let others = others.iter().map(|o| Ok(s.one(o, Some(&vid))?.1)).collect::<Res<Vec<Hex>>>()?;
-            let (merged, _) = s.merge_plan(&vid, keep, &others)?;
+            // The others by name or id, from any vault; of several with one name, the one in the same vault.
+            let others = others.iter().map(|o| Ok(s.one(o, within.as_ref()).or_else(|e| s.one(o, Some(&vid)).map_err(|_| e))?)).collect::<Res<Vec<(Hex, Hex, Item)>>>()?;
+            if others.iter().any(|o| o.2.kind != it.kind) {
+                return Err(organize::ONE_TYPE.into());
+            }
+            let one_vault = others.iter().all(|o| o.0 == vid);
+            if !one_vault && std::env::var("PLAINTEXT_AGENT_KEY").is_ok() {
+                return Err(organize::ONE_VAULT.into());
+            }
+            if one_vault {
+                s.merge_plan(&vid, keep, &others.iter().map(|o| o.1).collect::<Vec<_>>())?;
+            }
             let trash = s.policy(&vid).changes == Changes::Delete;
+            let name = |v: &Hex| s.vaults[v].meta.name.clone();
+            let all: Vec<_> = std::iter::once((0, vid, keep, &it)).chain(others.iter().map(|(v, id, o)| (0, *v, *id, o))).collect();
+            let readers = organize::merge_readers(&[&organize::Access::of(&s)], &all).swap_remove(0);
+            if !readers.is_empty() {
+                note!("They can open {}, so they'll see everything merged into {title}: {}", name(&vid), readers.join(", "));
+            }
             if !yes {
                 // An agent that doesn't see contents gets the titles alone, and isn't told which passwords are the same.
                 let see = s.policy(&vid).contents == Contents::See;
-                let olds: Vec<_> = others.iter().filter_map(|id| Some((id, s.vaults[&vid].get(id)?))).collect();
-                note!("Merge into {title} ({}) in {}:", &keep.to_string()[..8], s.vaults[&vid].meta.name);
-                for (id, o) in &olds {
+                note!("Merge into {title} ({}) in {}:", &keep.to_string()[..8], name(&vid));
+                for (v, id, o) in &others {
                     let sub = o.subtitle();
-                    note!("  {} ({}){}", o.title, &id.to_string()[..8], if see && !sub.is_empty() { format!(", {sub}") } else { String::new() });
+                    note!("  {} ({}{}){}", o.title, &id.to_string()[..8], if one_vault { String::new() } else { format!(" in {}", name(v)) }, if see && !sub.is_empty() { format!(", {sub}") } else { String::new() });
                 }
-                if see && olds.iter().any(|(_, o)| !o.password.is_empty() && o.password != merged.password) {
+                if see && others.iter().map(|(_, _, o)| o).chain([&it]).map(|o| o.password.as_str()).filter(|p| !p.is_empty()).collect::<std::collections::BTreeSet<_>>().len() > 1 {
                     note!("Their passwords are different: {title} has one of them, and the others go to its password history.");
                 }
                 if !confirm(&format!("It gets everything the others have, and they go to {}. Merge? [y/N] ", if trash { "Recently Deleted" } else { "the archive" }))? {
                     return Err("nothing was merged".into());
                 }
             }
-            let r = s.merge_items(&vid, keep, &others, trash).map(drop);
-            kept(&s, r)?;
+            let at: Vec<organize::At> = others.iter().map(|(v, id, _)| (0, *v, *id)).collect();
+            let r = organize::merge_across(&mut [&mut s], (0, vid, keep), &at);
+            let stayed: Vec<String> = r.iter().flatten().zip(&others).filter_map(|(r, o)| Some(format!("{} in {} ({})", o.2.title, s.vaults[&o.0].meta.name, r.as_ref().err()?))).collect();
+            // Across vaults an error means the others stayed where they were, and the merge isn't left to a later sync.
+            match r {
+                Err(e) if !one_vault => return Err(e.into()),
+                r => kept(&s, r.map(drop))?,
+            }
+            if !stayed.is_empty() {
+                return Err(format!("{title} has everything the others have now, but these stayed where they were: {}", stayed.join(", ")).into());
+            }
             say!("Merged {} into {title}.", if others.len() == 1 { "1 item".to_string() } else { format!("{} items", others.len()) });
         }
         Cmd::Kinds { json } => kinds(json)?,

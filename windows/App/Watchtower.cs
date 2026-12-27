@@ -182,31 +182,11 @@ static class WatchtowerPage
             var first = g.Items[0];
             var r = new ItemRef(first.AccountId, first.VaultId, first.Id);
             var title = ("title", (object)Text.Untitled(first.Title));
-            var busy = model.Running.Contains("dismiss/" + r.Key) || g.Items.Any(i => model.Running.Contains("merge/" + i.Id));
-            var merge = RowButton(L("Merge…"), Lf("Merge the copies of {title}", title), () => _ = AskMerge(model, col.XamlRoot, g), !busy);
+            var busy = model.Running.Contains("dismiss/" + r.Key) || model.Running.Contains(Model.Merging);
+            var merge = RowButton(L("Merge…"), Lf("Merge the copies of {title}", title), () => Dialogs.Run(model, () => Dialogs.Merge(model, col.XamlRoot, g.Items.Select(i => new ItemRef(i.AccountId, i.VaultId, i.Id)).ToArray())), !busy);
             var dismiss = RowButton(L("Dismiss"), Lf("Dismiss this for {title}", title), () => model.Dismiss(Finding.Duplicate, r, first.Title, true, [.. g.Items.Select(i => i.Id)]), !busy);
-            col.Children.Add(Row(8, dismiss, merge).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 4, 0, 4); }));
+            col.Children.Add(Row(8, dismiss, g.Items.DistinctBy(i => i.Kind).Count() == 1 ? merge : null).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 4, 0, 4); }));
         }
         return Card(col, 4);
-    }
-
-    /// <summary>Merge…: which of the copies to keep, asked first.</summary>
-    static async Task AskMerge(Model model, XamlRoot root, DuplicateGroup g)
-    {
-        var choice = new RadioButtons { Header = L("Which one do you want to keep?") };
-        foreach (var s in g.Items) choice.Items.Add(new RadioButton { Content = Col(0, T(Text.Untitled(s.Title)), Muted(CopyText(s), 12)) }.Also(b => AutomationProperties.SetName(b, $"{Text.Untitled(s.Title)}, {CopyText(s)}")));
-        choice.SelectedIndex = 0;
-        var content = Col(12, T(L("It gets everything the others have that it doesn’t. The others go to Recently Deleted.")),
-            g.PasswordsDiffer ? T(L("Their passwords are different. The one you keep stays in use, and the others go to its password history.")) : null, choice);
-        var d = new ContentDialog
-        {
-            XamlRoot = root,
-            Title = Lf("Merge {n} items into one?", ("n", g.Items.Length)),
-            Content = new ScrollViewer { Content = content },
-            PrimaryButtonText = L("Merge"),
-            CloseButtonText = L("Cancel"),
-            DefaultButton = ContentDialogButton.Primary,
-        }.Localized();
-        if (await d.ShowAsync() == ContentDialogResult.Primary) model.Merge(g, g.Items[Math.Max(0, choice.SelectedIndex)]);
     }
 }

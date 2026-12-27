@@ -25,13 +25,13 @@
 // filling and this page. Each call here picks the accounts up from there first, under a lock the background
 // takes too (`shared`), locking and idling are the background's, and reloading or closing the page locks
 // nothing. See DESIGN "The extension's full view".
-import init, { Account, brandTile, BreachedSites, checkPassword, dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, splitAddress, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
+import init, { Account, brandTile, BreachedSites, checkPassword, dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemBrand, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, Merge, newItemId, notesBlocks, openForKey, openSecretKey, ownKind, Pairing, parseDeviceCode, qrCode, readQr, resealSecretKey, sealForKey, setNewLoginsExact, shownSections as shownFor, sshFile, sshFill, sshGenerate, sshImport, sshShown, splitAddress, strength, templateFromItem, templateIcons, totp, Watchtower, wifiCode } from './pkg/plaintext_wasm.js'
 import { generatedHistory } from './lib/generated.js'
 import { send } from './lib/net.js'
 import { b64, useBackend } from './lib/ui.js'
 import { t } from './lib/i18n.js'
 
-export { dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, splitAddress, strength, templateFromItem, templateIcons, totp, wifiCode }
+export { dateHint, dateRead, dateShown, deviceCode, fillCardType, generate, insecureUrl, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, locationLink, locationMoved, locationPlaced, maxAttachment, Merge, newItemId, notesBlocks, ownKind, parseDeviceCode, qrCode, readQr, sshFile, sshFill, sshImport, sshShown, splitAddress, strength, templateFromItem, templateIcons, totp, wifiCode }
 /** An item's sections as its page shows them: a card's Type says its number's network (DESIGN "Payment cards"). */
 export const shownSections = (it) => (it.kind === 'card' ? JSON.parse(shownFor(it.kind, JSON.stringify(it.sections ?? []))) : (it.sections ?? []))
 
@@ -433,6 +433,18 @@ async function batch(items, f) {
     at.forEach((i, n) => (out[i] = r[n]))
   }
   return out
+}
+
+/** `f(merge, list)` with `items`' accounts in a `Merge`, and the items as it names them. */
+async function merging(items, f, more = []) {
+  const keys = [...new Set([...items.map((x) => x.key), ...more])]
+  const m = new Merge()
+  try {
+    for (const k of keys) m.add(acct(k))
+    return await f(m, JSON.stringify(items.map((x) => [keys.indexOf(x.key), x.vault, x.id])))
+  } finally {
+    m.free()
+  }
 }
 
 /** `change` for a call that changes nothing here (a poll): its copies aren't kept again after it. */
@@ -1186,10 +1198,28 @@ const handlers = {
   setDismissed({ key, vault, ids, finding, dismissed }) {
     return serial(() => change(key, (a) => a.setDismissed(vault, ids, finding, dismissed, sites?.list ?? new BreachedSites())))
   },
-  /** Make one item of copies in one vault: `keep` gets everything the `others` have that it doesn't, and they go to
-   *  Recently Deleted. */
-  mergeItems({ key, vault, keep, others }) {
-    return serial(() => change(key, (a) => a.mergeItems(vault, keep, others)))
+  /** What merging `items` (`[{key, vault, id}]`) would do, to ask which one to keep: `{items: [{at, title, subtitle,
+   *  updated, readers}], passwords_differ}`, `at` each one's place in `items`. */
+  mergePreview({ items }) {
+    // With every unlocked account, so none of the person's own is named as someone new.
+    return serial(() => merging(items, (m, list) => JSON.parse(m.preview(list)), open.keys()))
+  },
+  /** Make one item of several, of any unlocked accounts: `keep` gets everything the `others` (each `{key, vault, id}`)
+   *  have that it doesn't, and they go to Recently Deleted. Gives `null` or `{message, name}` for each of the others,
+   *  one that stayed where it was; when it throws, all of them did. */
+  mergeItems({ keep, others }) {
+    const keys = [...new Set([keep, ...others].map((x) => x.key))]
+    // As an upload: attachments may outlast the idle time.
+    return serial(() => transfer(() => change(keep.key, async () => {
+      try {
+        return await merging([keep, ...others], async (m, list) => JSON.parse(await m.run(list)))
+      } catch (e) {
+        // Which account's session ended isn't said: the next sync finds out, and locks that one.
+        throw e.name === 'signed_out' && keys.length > 1 ? fail('server', e.message) : e
+      } finally {
+        for (const k of keys.slice(1)) if (open.has(k)) await save(k, open.get(k))
+      }
+    })))
   },
   /** Watchtower's Change: the new password at the top of the item's history first, the current one left as it is. */
   keepPassword({ key, vault, id, password }) {

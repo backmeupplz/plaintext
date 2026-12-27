@@ -429,6 +429,7 @@ export default {
 "It asked from {ip}.": "Permintaan berasal dari {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Agen ini dapat melihat brankas yang Anda pilih. Ubah atau cabut akses itu dari Anggota brankas.",
 "It can't change the vault": "Agen tidak dapat mengubah brankas",
+"It changed on another device meanwhile.": "Item ini berubah di perangkat lain sementara itu.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Tag ini dilepas dari setiap item yang memilikinya. Setiap item menyimpan versi sebelumnya di riwayatnya.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Brankas ini memakai kuota penyimpanan Anda: jika tidak ada anggota lain yang memiliki ruang untuknya, brankas ini dihapus untuk semua orang.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Brankas ini memakai kuota penyimpanan Anda: jika tidak ada anggota lain yang memiliki ruang untuknya, brankas ini dihapus untuk semua orang.",
@@ -442,6 +443,7 @@ export default {
 "It made the vaults {names}.": "Brankas {names} dibuat.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Agen ini hanya melihat nama, jadi berikan asisten hanya server MCP Plaintext (perintah plaintext, argumen mcp, dengan dua variabel pertama), seperti di atas.\n\nJangan beri akses shell atau file: dengan shell, asisten dapat memakai kunci untuk membaca isinya.",
 "It starts with A1 and is on your Emergency Kit.": "Kunci ini diawali A1 dan tercantum di Kit Darurat Anda.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "Item ini tetap di {vault}, jadi orang dan agen berikut akan melihat semua isinya: {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Impor berhenti setelah item yang sedang diproses. Yang sudah diimpor sampai saat itu tetap ada di brankas Anda, jadi mengimpor file ini lagi akan menambahkan item tersebut dua kali.",
 "It stops opening for everyone who has it, for good.": "Tautan ini tidak bisa dibuka lagi oleh siapa pun yang memilikinya, secara permanen.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Plaintext hanya berjalan di satu tab dalam satu waktu, jadi dua tab tidak pernah saling menimpa perubahan. Menggunakannya di sini akan mengunci tab yang lain.",
@@ -554,6 +556,9 @@ export default {
 "other": "Gabungkan {n} item menjadi satu?"
 },
 "Merged into {title}": "Digabungkan ke {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "Digabungkan ke {title}, tetapi {n} item tetap di tempatnya: {failures}"
+},
 "Merge…": "Gabungkan…",
 "Month and year": "Bulan dan tahun",
 "More vaults for {name}": "Brankas lain untuk {name}",
@@ -667,6 +672,7 @@ export default {
 "One-time code": "Kode sekali pakai",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Hanya pemilik brankas yang dapat melihat aktivitasnya, dan Anda tidak memiliki brankas di sini.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Lakukan ini hanya untuk kode di layar yang ada di depan Anda. Orang yang menunjukkan kode kepada Anda, misalnya lewat panggilan, sedang mencoba masuk ke akun Anda. Perangkat itu akan mendapatkan nama pengguna dan kunci rahasia Anda, dan tetap memerlukan kata sandi Anda.",
+"Only items of the same type can be merged.": "Hanya item dengan jenis yang sama yang dapat digabungkan.",
 "Only items tagged (optional)": "Hanya item bertag (opsional)",
 "Only one view": "Hanya sekali lihat",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Hanya agen Anda sendiri yang meminta akses di sini, dan yang ini bukan salah satunya. Jika Anda mengenalnya, tanggapi di luar Plaintext.",
@@ -1355,6 +1361,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Anda hanya dapat melihat {name}, jadi Ke dimulai dari brankas default Anda.",
 "You can only view {name}, so Into starts on {vault}.": "Anda hanya dapat melihat {name}, jadi Ke dimulai dari {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Anda hanya dapat melihat {vaults}, jadi item di sana tetap memiliki tag ini.",
+"You can only view {vault}, so its items can’t be merged.": "Anda hanya dapat melihat {vault}, jadi item di dalamnya tidak dapat digabungkan.",
 "You can write to this vault again, so these changes go out with the next sync.": "Anda dapat menulis ke brankas ini lagi, jadi perubahan ini akan dikirim pada sinkronisasi berikutnya.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Anda mengubah kata sandi akun ini di browser ini. Buka kunci dengan kata sandi baru. Jika tidak ada kata sandi yang berhasil, kata sandi telah diubah di perangkat lain: masuk lagi dengan Kit Darurat Anda (Pengaturan → Tambahkan akun, atau Masuk dengan Kit Darurat Anda di sini) dan kata sandi terbaru.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Anda dihitung sebagai satu. Di Plaintext Cloud, masing-masing seharga $0,99 per bulan atau $3,49 per tahun.",

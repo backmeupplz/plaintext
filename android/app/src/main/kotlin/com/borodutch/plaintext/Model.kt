@@ -40,6 +40,7 @@ import uniffi.plaintext_ffi.ItemLink
 import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.LeaveCheck
 import uniffi.plaintext_ffi.LoginResult
+import uniffi.plaintext_ffi.MergePreview
 import uniffi.plaintext_ffi.MoveListener
 import uniffi.plaintext_ffi.MoveStep
 import uniffi.plaintext_ffi.NoticeInfo
@@ -1697,14 +1698,40 @@ class Model(val context: Context) {
         if (dismissed) flash(if (finding == Finding.NO_TWO_FACTOR) t("Stopped suggesting two-factor for {title}", "title" to name) else t("Dismissed for {title}", "title" to name)) { dismiss(finding, ref, title, false, ids) }
     }
 
-    /** Make one item of a group of copies: [keep] gets everything the others have that it doesn't, and they go to
-     *  Recently Deleted. */
-    fun merge(g: DuplicateGroup, keep: ItemSummary) = act("merge/${g.vaultId}/${g.items.first().id}") {
+    fun canEdit(account: String, vault: String) = vault(account, vault)?.role.let { it != null && it != Role.READER }
+
+    /** What merging [refs] (a group of copies, or the selection) would do, to ask which one to keep; null when there
+     *  aren't two of them here any more. */
+    fun mergePreview(refs: List<ItemRef>): MergePreview? = core.mergePreview(refs.map(::key)).takeIf { it.rows.size > 1 }
+
+    /** Why the selection can't be merged into one item, if it can't. */
+    fun mergeOff(refs: Set<ItemRef>): String? {
+        refs.firstOrNull { !canEdit(it.account, it.vault) }?.let { r ->
+            return t("You can only view {vault}, so its items can’t be merged.", "vault" to vaultName(vault(r.account, r.vault)?.name.orEmpty()))
+        }
+        val kinds = items.filter { it.ref in refs }.mapTo(HashSet()) { it.kind }
+        return if (kinds.size > 1) t("Only items of the same type can be merged.") else null
+    }
+
+    /** Make one item of several: [keep] gets everything the others have that it doesn't, and they go to Recently
+     *  Deleted. With [opens] it's then the one open, beside the list. */
+    fun merge(others: List<ItemSummary>, keep: ItemSummary, opens: Boolean) = act(MERGING) {
         val e = epoch
-        call { it.mergeItems(g.accountId, g.vaultId, keep.id, g.items.map { i -> i.id }.filter { id -> id != keep.id }) }
+        val results = call { it.mergeBatch(key(keep.ref), others.map { o -> key(o.ref) }) }
+        // Locked meanwhile: nothing to show.
         if (epoch != e) return@act
+        if (keep.ref in picked) {
+            endSelection()
+            // Not over an editor opened meanwhile, whose draft would go with it.
+            if (opens && !linkWaits) open(Route.Item(keep.ref))
+        }
+        val gone = others.zip(results).filter { it.second.error == null }.map { it.first.ref }
+        stack.removeAll { it is Route.Item && it.ref in gone }
         reload()
-        flash(t("Merged into {title}", "title" to keep.title.ifEmpty { t("Untitled") }))
+        fun title(i: ItemSummary) = i.title.ifEmpty { t("Untitled") }
+        val stayed = others.zip(results).mapNotNull { (o, r) -> r.error?.let { t("{title}: {error}", "title" to title(o), "error" to t(it)) } }
+        if (stayed.isEmpty()) flash(t("Merged into {title}", "title" to title(keep)))
+        else say(t("Merged into {title}, but {n} items stayed where they were: {failures}", "title" to title(keep), "n" to stayed.size, "failures" to stayed.joinToString("; ")))
     }
 
     /** Delete the selection at once (`trash_batch`: one pull and one push per vault), with one Undo for all of them. */
@@ -1906,6 +1933,7 @@ class Model(val context: Context) {
         const val BIOMETRICS = "biometrics"
         /** The [running] key of a move of many. */
         const val MOVING = "items-move"
+        const val MERGING = "items-merge"
 
         private fun key(r: ItemRef) = ItemKey(r.account, r.vault, r.item)
 

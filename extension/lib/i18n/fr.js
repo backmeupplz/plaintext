@@ -439,6 +439,7 @@ export default {
 "It asked from {ip}.": "La demande vient de {ip}.",
 "It can view the vault you pick. Change that, or take it back, from the vault’s Members.": "Il pourra consulter le coffre choisi. Modifiez ou retirez cet accès depuis les Membres du coffre.",
 "It can't change the vault": "Il ne peut pas modifier le coffre",
+"It changed on another device meanwhile.": "Il a changé entre-temps sur un autre appareil.",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "Elle sera retirée de tous les éléments qui la portent. Chaque élément conserve sa version précédente dans son historique.",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "Il est décompté de votre stockage : si aucun des autres n’a la place de l’accueillir, il sera supprimé pour tout le monde.",
 "It counts against your storage: if none of the others has room for it, it’s deleted for everyone.": "Il est décompté de votre stockage : si aucun des autres n’a la place de l’accueillir, il sera supprimé pour tout le monde.",
@@ -452,6 +453,7 @@ export default {
 "It made the vaults {names}.": "Il a créé les coffres {names}.",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "Il ne voit que les noms : ne donnez donc à l’assistant que le serveur MCP de Plaintext (commande plaintext, argument mcp, avec les deux premières variables), comme ci-dessus.\n\nNe lui donnez aucun accès au shell ni aux fichiers : avec un shell, il pourrait utiliser la clé pour lire le contenu.",
 "It starts with A1 and is on your Emergency Kit.": "Elle commence par A1 et figure sur votre kit d’urgence.",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "L’élément reste dans {vault}, donc ces personnes et agents verront tout ce qu’il contient : {names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "Il s’arrête après l’élément en cours. Ce qu’il a importé jusque-là reste dans vos coffres : importer à nouveau ce fichier ajouterait donc ces éléments en double.",
 "It stops opening for everyone who has it, for good.": "Il ne s’ouvrira plus pour personne, définitivement.",
 "It works in one tab at a time, so two tabs never overwrite each other’s changes. Using it here locks the other tab.": "Il fonctionne dans un seul onglet à la fois, pour que deux onglets n’écrasent jamais les modifications l’un de l’autre. L’utiliser ici verrouille l’autre onglet.",
@@ -567,6 +569,10 @@ export default {
 "other": "Fusionner {n} éléments en un seul ?"
 },
 "Merged into {title}": "Fusionné dans {title}",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"one": "Fusionné dans {title}, mais {n} élément est resté où il était : {failures}",
+"other": "Fusionné dans {title}, mais {n} éléments sont restés où ils étaient : {failures}"
+},
 "Merge…": "Fusionner…",
 "Month and year": "Mois et année",
 "More vaults for {name}": "Plus de coffres pour {name}",
@@ -684,6 +690,7 @@ export default {
 "One-time code": "Code à usage unique",
 "Only a vault’s owners see its activity, and you don’t own a vault here.": "Seuls les propriétaires d’un coffre voient son activité, et vous n’êtes propriétaire d’aucun coffre ici.",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "Ne le faites que pour un code affiché sur un écran devant vous. Quelqu’un qui vous montre un code, lors d’un appel par exemple, essaie d’accéder à votre compte. Cet appareil reçoit votre nom d’utilisateur et votre clé secrète, et a encore besoin de votre mot de passe.",
+"Only items of the same type can be merged.": "Seuls des éléments du même type peuvent être fusionnés.",
 "Only items tagged (optional)": "Uniquement les éléments étiquetés (facultatif)",
 "Only one view": "Une seule consultation",
 "Only your own agents ask for access here, and this isn’t one of them. If you know them, answer outside Plaintext.": "Seuls vos propres agents demandent un accès ici, et celui-ci n’en fait pas partie. Si vous connaissez cette personne, répondez-lui en dehors de Plaintext.",
@@ -1383,6 +1390,7 @@ export default {
 "You can only view {name}, so Into starts on your default vault.": "Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur votre coffre par défaut.",
 "You can only view {name}, so Into starts on {vault}.": "Vous pouvez seulement consulter {name} : Vers est donc d’abord réglé sur {vault}.",
 "You can only view {vaults}, so the items there keep the tag.": "Vous pouvez seulement consulter {vaults} : les éléments qui s’y trouvent gardent donc l’étiquette.",
+"You can only view {vault}, so its items can’t be merged.": "Vous pouvez seulement consulter {vault}, donc ses éléments ne peuvent pas être fusionnés.",
 "You can write to this vault again, so these changes go out with the next sync.": "Vous pouvez de nouveau modifier ce coffre : ces modifications partiront à la prochaine synchronisation.",
 "You changed this account’s password in this browser. Unlock with the new one. If neither password works, it was changed on another device: sign in again with your Emergency Kit (Settings → Add account, or Sign in with your Emergency Kit here) and the newest password.": "Vous avez changé le mot de passe de ce compte dans ce navigateur. Déverrouillez avec le nouveau. Si aucun des deux mots de passe ne fonctionne, il a été changé sur un autre appareil : reconnectez-vous avec votre kit d’urgence (Paramètres → Ajouter un compte, ou Se connecter avec votre kit d’urgence ici) et le mot de passe le plus récent.",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "Vous comptez pour une place. Sur Plaintext Cloud, chacune coûte 0,99 $ par mois ou 3,49 $ par an.",

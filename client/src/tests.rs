@@ -7781,3 +7781,305 @@ fn own_templates() {
     again.sync().unwrap();
     assert_eq!(again.templates().iter().map(|(_, _, t)| t.name.as_str()).collect::<Vec<_>>(), ["Meanwhile", "Offline"]);
 }
+
+/// A transport that asks its `CutOn` about each request (its method and path): `Some(false)` never sends it, `Some(true)`
+/// sends it and loses the answer.
+struct Cut(Http, std::cell::RefCell<CutOn>);
+type CutOn = Box<dyn FnMut(&str, &str) -> Option<bool>>;
+
+impl Transport for Cut {
+    fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+        let cut = self.1.borrow_mut()(method, path);
+        if cut != Some(false) {
+            let r = self.0.send(method, path, token, body)?;
+            if cut.is_none() {
+                return Ok(r);
+            }
+        }
+        Err(Error::Network("connection reset".into()))
+    }
+    fn host(&self) -> String {
+        self.0.host()
+    }
+}
+
+/// Items of two vaults merged into one (DESIGN "Merging"): the one kept gets everything, a passkey with its PRF secret
+/// and an attachment encrypted again for its vault included, and the other goes to Recently Deleted in its own vault
+/// only once that reached the server. Any step failing leaves it live, and merging again adds nothing twice.
+#[test]
+fn a_merge_across_vaults_loses_nothing() {
+    let (url, path) = server();
+    let (ask, _) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let mut alice = Session::login(Cut(Http::new(&url), std::cell::RefCell::new(Box::new(|_, _| None))), &derive("alice pw", &ask), "laptop").unwrap();
+    alice.sync().unwrap();
+    let mut phone = login(&url, "alice pw", &ask);
+    let home = alice.default_vault().unwrap();
+    let agents = alice.create_vault("AI agents").unwrap();
+    let ids: Vec<Hex> = (0..4).map(|_| plaintext_core::new_item_id()).collect();
+    let [google, key, linked, card] = ids[..] else { unreachable!() };
+    let salt = [7; 32];
+    let passkey = plaintext_core::passkey::new("google.com", b"me", "me", 5);
+    let prf = passkey.prf(&salt).unwrap();
+    let mut it = Item { kind: "login".into(), title: "Google".into(), notes: "made on the laptop".into(), passkeys: vec![passkey.clone()], related: vec![linked], created: 5, updated: 5, ..Default::default() };
+    it.files.push(alice.upload_file(&home, "codes.txt", b"recovery codes").unwrap());
+    alice.put_item(&home, key, it.clone()).unwrap();
+    alice.put_item(&home, linked, item("Linked", "l")).unwrap();
+    alice.put_item(&agents, google, item("Google login", "pw-1")).unwrap();
+    alice.put_item(&home, card, Item { kind: "card".into(), title: "Visa".into(), ..Default::default() }).unwrap();
+    let at = |s: &[(Hex, Hex)]| s.iter().map(|(v, i)| (0, *v, *i)).collect::<Vec<_>>();
+    let (into, from) = ((0, agents, google), at(&[(home, key)]));
+    let cut = |s: &Session<Cut>, f: CutOn| *s.t.1.borrow_mut() = f;
+    let refused = |r: Result<Vec<Result<()>>>, why: &str| assert!(matches!(&r, Err(Error::Refused(m)) if m.contains(why)), "{r:?}");
+
+    // Not of one type, itself, one twice, or one in Recently Deleted.
+    refused(organize::merge_across(&mut [&mut alice], into, &at(&[(home, card)])), "same type");
+    refused(organize::merge_across(&mut [&mut alice], into, &[]), "at least one other");
+    refused(organize::merge_across(&mut [&mut alice], into, &[into]), "each once");
+    refused(organize::merge_across(&mut [&mut alice], into, &[from[0], from[0]]), "each once");
+    alice.set_trashed(&home, key, true).unwrap();
+    assert!(matches!(organize::merge_across(&mut [&mut alice], into, &from), Err(Error::NotFound(_))));
+    alice.set_trashed(&home, key, false).unwrap();
+
+    // Offline, with the attachment's upload failing, or with the merged item's push failing: nothing changed, on this
+    // device or the server, and nothing waits to be sent.
+    let (files, items) = (format!("/v1/vaults/{agents}/files/"), format!("/v1/vaults/{agents}"));
+    let was = |alice: &Session<Cut>, phone: &mut Session<Http>, what: &str| {
+        phone.sync().unwrap();
+        for v in [&alice.vaults, &phone.vaults] {
+            assert_eq!((v[&agents].get(&google).unwrap().passkeys.len(), v[&agents].get(&google).unwrap().files.len()), (0, 0), "{what}");
+            assert!(!v[&home].get(&key).unwrap().is_trashed(), "{what}");
+            assert!(!v[&home].has_changes() && !v[&agents].has_changes(), "{what}");
+        }
+    };
+    let put_items = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    for (what, at) in [("offline", ""), ("upload", files.as_str()), ("push", items.as_str())] {
+        let (at, what2, seen) = (at.to_string(), what, put_items.clone());
+        cut(&alice, Box::new(move |m, p| {
+            seen.borrow_mut().push(format!("{m} {p}"));
+            (what2 == "offline" || m == "PUT" && if what2 == "push" { p == at } else { p.starts_with(&at) }).then_some(false)
+        }));
+        let r = organize::merge_across(&mut [&mut alice], into, &from);
+        assert!(matches!(r, Err(Error::Network(_))), "{what}: {r:?} {:?}", put_items.borrow());
+        cut(&alice, Box::new(|_, _| None));
+        was(&alice, &mut phone, what);
+    }
+
+    // The push lands and its answer is lost: the other stays live.
+    let at2 = items.clone();
+    cut(&alice, Box::new(move |m, p| (m == "PUT" && p == at2).then_some(true)));
+    assert!(matches!(organize::merge_across(&mut [&mut alice], into, &from), Err(Error::Network(_))));
+    cut(&alice, Box::new(|_, _| None));
+    alice.sync().unwrap();
+    assert_eq!(alice.vaults[&agents].get(&google).unwrap().passkeys.len(), 1, "it did land");
+    assert!(!alice.vaults[&home].get(&key).unwrap().is_trashed());
+    // The merged item lands and the other's vault fails: it stays live, and says why.
+    let at3 = format!("/v1/vaults/{home}");
+    cut(&alice, Box::new(move |m, p| (m == "PUT" && p == at3).then_some(false)));
+    let r = organize::merge_across(&mut [&mut alice], into, &from).unwrap();
+    assert!(matches!(r[..], [Err(Error::Network(_))]), "{r:?}");
+    assert!(!alice.vaults[&home].get(&key).unwrap().is_trashed() && !alice.vaults[&home].has_changes());
+    // The other edited on another device just before it would go: it stays, with that edit.
+    phone.sync().unwrap();
+    let (at4, edit) = (format!("/v1/vaults/{agents}"), std::rc::Rc::new(std::cell::RefCell::new(phone)));
+    let e2 = edit.clone();
+    cut(&alice, Box::new(move |m, p| {
+        if m == "PUT" && p == at4 {
+            let mut phone = e2.borrow_mut();
+            let mut it = phone.vaults[&home].get(&key).unwrap().clone();
+            it.title = "Google (phone)".into();
+            phone.put_item(&home, key, it).unwrap();
+        }
+        None
+    }));
+    let r = organize::merge_across(&mut [&mut alice], into, &from).unwrap();
+    assert!(matches!(&r[..], [Err(Error::Refused(m))] if m.contains("another device")), "{r:?}");
+    cut(&alice, Box::new(|_, _| None));
+    let phone = &mut *edit.borrow_mut();
+    let mut it = alice.vaults[&home].get(&key).unwrap().clone();
+    assert!(!it.is_trashed() && it.title == "Google (phone)");
+    it.title = "Google".into();
+    alice.put_item(&home, key, it).unwrap();
+
+    // Now all of it, for the fourth time: everything is there once.
+    assert!(organize::merge_across(&mut [&mut alice], into, &from).unwrap()[0].is_ok());
+    phone.sync().unwrap();
+    let (kept, gone) = (phone.vaults[&agents].get(&google).unwrap().clone(), phone.vaults[&home].get(&key).unwrap().clone());
+    assert_eq!((kept.password.as_str(), kept.passkeys.len(), kept.files.len()), ("pw-1", 1, 1));
+    assert_eq!(kept.notes, "Merged from Google\nmade on the laptop");
+    assert_eq!(kept.passkeys[0].private_key, passkey.private_key);
+    assert_eq!(kept.passkeys[0].prf(&salt), Some(prf));
+    assert!(kept.related.is_empty(), "nobody there can see what it was linked to");
+    assert_eq!(phone.download_file(&agents, &kept.files[0]).unwrap(), b"recovery codes");
+    // Its history has what it was, and restoring that keeps the passkey and the attachment.
+    assert!(kept.history.last().unwrap().get("passkeys").is_none_or(|p| p.as_array().unwrap().is_empty()));
+    assert!(kept.history_lines().iter().any(|(_, l)| l.iter().any(|l| l.contains("Notes"))), "{:?}", kept.history_lines());
+    phone.restore_version(&agents, google, kept.history.len() - 1).unwrap();
+    let was = phone.vaults[&agents].get(&google).unwrap();
+    assert!(was.notes.is_empty() && was.passkeys == kept.passkeys && was.files == kept.files, "{was:?}");
+    // The other is whole in Recently Deleted, and restores.
+    assert!(gone.is_trashed() && gone.passkeys.len() == 1 && gone.files.len() == 1);
+    phone.set_trashed(&home, key, false).unwrap();
+    assert_eq!(phone.download_file(&home, &phone.vaults[&home].get(&key).unwrap().files[0]).unwrap(), b"recovery codes");
+    let _ = std::fs::remove_file(path);
+}
+
+/// The kept item edited on another device just before the merged one goes out, and then the connection lost: an error
+/// that leaves the other live, while the merge goes out over that edit with the next sync, losing neither.
+#[test]
+fn a_merge_over_another_devices_edit() {
+    let (url, path) = server();
+    let (ask, _) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let mut alice = Session::login(Cut(Http::new(&url), std::cell::RefCell::new(Box::new(|_, _| None))), &derive("alice pw", &ask), "laptop").unwrap();
+    alice.sync().unwrap();
+    let home = alice.default_vault().unwrap();
+    let agents = alice.create_vault("AI agents").unwrap();
+    let (keep, other) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    let passkey = plaintext_core::passkey::new("google.com", b"me", "me", 5);
+    let mut it = Item { passkeys: vec![passkey], notes: "made on the laptop".into(), ..item("Google", "") };
+    // The same attachment twice comes once.
+    it.files = (0..2).map(|_| alice.upload_file(&home, "codes.txt", b"recovery codes").unwrap()).collect();
+    alice.put_item(&home, other, it).unwrap();
+    alice.put_item(&agents, keep, item("Google login", "pw-1")).unwrap();
+    let mut phone = login(&url, "alice pw", &ask);
+    phone.sync().unwrap();
+
+    // The other made a card there, which this device hasn't heard of yet.
+    let was = phone.vaults[&home].get(&other).unwrap().clone();
+    phone.put_item(&home, other, Item { kind: "card".into(), ..was.clone() }).unwrap();
+    let r = organize::merge_across(&mut [&mut alice], (0, agents, keep), &[(0, home, other)]);
+    assert!(matches!(&r, Err(Error::Refused(m)) if m == organize::ONE_TYPE), "{r:?}");
+    phone.put_item(&home, other, was).unwrap();
+    alice.sync().unwrap();
+
+    let (at, phone, mut n) = (format!("/v1/vaults/{agents}"), std::rc::Rc::new(std::cell::RefCell::new(phone)), 0);
+    let p2 = phone.clone();
+    *alice.t.1.borrow_mut() = Box::new(move |m, p| {
+        if m != "PUT" || p != at {
+            return None;
+        }
+        n += 1;
+        if n > 1 {
+            return Some(false);
+        }
+        let mut phone = p2.borrow_mut();
+        let it = Item { username: "me@phone".into(), ..phone.vaults[&agents].get(&keep).unwrap().clone() };
+        phone.put_item(&agents, keep, it).unwrap();
+        None
+    });
+    let r = organize::merge_across(&mut [&mut alice], (0, agents, keep), &[(0, home, other)]);
+    assert!(matches!(r, Err(Error::Network(_))), "{r:?}");
+    *alice.t.1.borrow_mut() = Box::new(|_, _| None);
+    alice.sync().unwrap();
+    let mut phone = phone.borrow_mut();
+    phone.sync().unwrap();
+    let kept = phone.vaults[&agents].get(&keep).unwrap();
+    assert_eq!((kept.password.as_str(), kept.passkeys.len(), kept.files.len()), ("pw-1", 1, 1));
+    assert!(phone.vaults[&agents].items().any(|(_, i)| i.username == "me@phone"), "the phone's edit is there");
+    assert!(!phone.vaults[&home].get(&other).unwrap().is_trashed());
+    // Merged again, it goes.
+    assert!(organize::merge_across(&mut [&mut alice], (0, agents, keep), &[(0, home, other)]).unwrap()[0].is_ok());
+    let _ = std::fs::remove_file(path);
+}
+
+/// Across accounts, and with a vault that may only be read on either side (DESIGN "Merging").
+#[test]
+fn a_merge_across_accounts() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    bob.sync().unwrap();
+    let (hers, his) = (alice.default_vault().unwrap(), bob.default_vault().unwrap());
+    let fam = alice.create_vault("Family").unwrap();
+    let ids: Vec<Hex> = (0..4).map(|_| plaintext_core::new_item_id()).collect();
+    alice.put_item(&hers, ids[0], item("Router", "one")).unwrap();
+    let mut it = item("Router", "two");
+    it.files.push(bob.upload_file(&his, "wifi.png", b"png").unwrap());
+    bob.put_item(&his, ids[1], it).unwrap();
+    alice.put_item(&fam, ids[2], item("Router", "three")).unwrap();
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    bob.sync().unwrap();
+    // Read-only, as the one kept or as one of the others: refused, and nothing changed.
+    for (keep, other) in [((1, fam, ids[2]), (1, his, ids[1])), ((1, his, ids[1]), (1, fam, ids[2]))] {
+        let r = organize::merge_across(&mut [&mut alice, &mut bob], keep, &[other]);
+        assert!(matches!(r, Err(Error::Core(plaintext_core::Error::ReadOnly))), "{r:?}");
+    }
+    assert!(bob.vaults[&his].get(&ids[1]).unwrap().password == "two" && !bob.vaults[&his].has_changes() && !bob.vaults[&fam].has_changes());
+    // Two accounts' items, and one in the kept one's own vault, which it's in through either account.
+    alice.share_vault(&fam, "bob", Role::Writer, None).unwrap();
+    alice.put_item(&fam, ids[3], item("Router", "four")).unwrap();
+    bob.sync().unwrap();
+    let r = organize::merge_across(&mut [&mut alice, &mut bob], (0, fam, ids[2]), &[(0, hers, ids[0]), (1, his, ids[1]), (1, fam, ids[3])]).unwrap();
+    assert!(r.len() == 3 && r.iter().all(Result::is_ok), "{r:?}");
+    let kept = alice.vaults[&fam].get(&ids[2]).unwrap().clone();
+    let mut olds: Vec<&str> = kept.password_history.iter().map(|p| p.password.as_str()).collect();
+    olds.sort();
+    assert_eq!((kept.password.as_str(), olds), ("three", vec!["four", "one", "two"]));
+    assert_eq!(alice.download_file(&fam, &kept.files[0]).unwrap(), b"png");
+    assert!(alice.vaults[&hers].get(&ids[0]).unwrap().is_trashed() && alice.vaults[&fam].get(&ids[3]).unwrap().is_trashed() && bob.vaults[&his].get(&ids[1]).unwrap().is_trashed());
+
+    // An agent merges within one vault only.
+    let work = alice.create_vault("Work").unwrap();
+    let (x, y) = (plaintext_core::new_item_id(), plaintext_core::new_item_id());
+    alice.put_item(&work, x, item("Router", "five")).unwrap();
+    alice.put_item(&fam, y, item("Router", "six")).unwrap();
+    let all = Policy { contents: Contents::Names, changes: Changes::Edit, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("tidy", &[(work, all.clone()), (fam, all)], false, None, |e| e.to_string()).unwrap();
+    let mut tidy = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&key).unwrap()), "agent").unwrap();
+    tidy.sync().unwrap();
+    assert!(matches!(organize::merge_across(&mut [&mut tidy], (0, work, x), &[(0, fam, y)]), Err(Error::Refused(m)) if m.contains("one vault")));
+    organize::merge_across(&mut [&mut tidy], (0, fam, y), &[(0, fam, ids[2])]).unwrap();
+    let left = tidy.vaults[&fam].get(&ids[2]).unwrap();
+    assert!(left.archived && !left.is_trashed(), "one that may not delete archives it");
+    let _ = std::fs::remove_file(path);
+}
+
+/// Who a merge would show something new (`merge_readers`): the people of the kept one's vault, agents by their level and
+/// tags there, and the child agents given it.
+#[test]
+fn who_sees_a_merged_item() {
+    let (url, path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    for (who, pw) in [("bob", "bob pw"), ("carol", "carol pw")] {
+        let code = alice.invite().unwrap();
+        join(Http::new(&url), who, pw, Some(&code), "phone");
+    }
+    alice.sync().unwrap();
+    let (home, fam) = (alice.default_vault().unwrap(), alice.create_vault("Family").unwrap());
+    let ids: Vec<Hex> = (0..3).map(|_| plaintext_core::new_item_id()).collect();
+    let [mine, plain, tagged] = ids[..] else { unreachable!() };
+    alice.put_item(&home, mine, item("Google", "one")).unwrap();
+    alice.put_item(&fam, plain, item("Google", "two")).unwrap();
+    alice.put_item(&fam, tagged, Item { tags: vec!["deploy".into()], ..item("Google", "three") }).unwrap();
+    alice.share_vault(&fam, "bob", Role::Reader, None).unwrap();
+    alice.share_vault(&fam, "carol", Role::Reader, Some(now() + 1)).unwrap();
+    let level = |contents, tags: &[&str]| Policy { contents, changes: Changes::None, tags: tags.iter().map(|t| t.to_string()).collect(), ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("tidy", &[(home, level(Contents::Names, &[])), (fam, level(Contents::See, &[]))], false, None, |e| e.to_string()).unwrap();
+    alice.new_agent_with("ci", &[(fam, level(Contents::Use, &["deploy"]))], false, None, |e| e.to_string()).unwrap();
+    let mut tidy = Session::login(Http::new(&url), &derive_agent(&AgentKey::parse(&key).unwrap()), "agent").unwrap();
+    tidy.sync().unwrap();
+    tidy.create_child("kid", &[(fam, plain)], Contents::Use, None).unwrap();
+    alice.sync().unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(2)); // carol's access has ended
+    let readers = |items: &[(Hex, Hex)]| {
+        let items: Vec<_> = items.iter().map(|(v, i)| (0, *v, *i, alice.vaults[v].get(i).unwrap())).collect();
+        organize::merge_readers(&[&organize::Access::of(&alice)], &items)
+    };
+    let name = |list: &[&str]| list.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    // From the vault only alice and an agent that sees names there have, into the family's.
+    assert_eq!(readers(&[(fam, plain), (home, mine)]), [name(&["bob", "tidy", "tidy.kid"]), vec![]]);
+    // Within one vault: the agent limited to a tag sees the merged item, which has it, whichever is kept.
+    assert_eq!(readers(&[(fam, plain), (fam, tagged)]), [name(&["ci", "tidy.kid"]), name(&["ci"])]);
+    assert_eq!(readers(&[(fam, tagged), (fam, tagged)]), [name(&[]), vec![]]);
+
+    // A login that fills only on its own subdomain keeps to it once merged into one that didn't say.
+    let exact = Item { urls: vec!["https://admin.example.com".into()], exact_host: true, ..item("Admin", "a") };
+    assert!(organize::merged(&item("Example", ""), &[(mine, &exact)], 1).0.exact_host);
+    // One passkey in both: the higher sign count stays, since a site refuses one it has seen.
+    let key = plaintext_core::passkey::new("example.com", b"me", "me", 5);
+    let with = |counter| Item { passkeys: vec![plaintext_core::item::Passkey { counter, ..key.clone() }], ..item("Example", "") };
+    assert_eq!(organize::merged(&with(3), &[(mine, &with(7))], 1).0.passkeys, with(7).passkeys);
+    assert_eq!(organize::merged(&with(7), &[(mine, &with(3))], 1).0.passkeys, with(7).passkeys);
+    let _ = std::fs::remove_file(path);
+}

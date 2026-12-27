@@ -407,6 +407,7 @@
 "It also downloads Have I Been Pwned’s list of breached sites and compares it with your items here, so nobody learns which sites you use.": "它也會下載 Have I Been Pwned 的資料外洩網站清單，並在這裡與你的項目比對，因此沒有人會知道你使用哪些網站。",
 "It asked from {ip}.": "請求來自 {ip}。",
 "It can't change the vault": "它無法變更保險庫",
+"It changed on another device meanwhile.": "它在這段期間已在另一部裝置上變更。",
 "It comes off every item that has it. Each item keeps its earlier version in its history.": "所有帶有這個標籤的項目都會移除它。每個項目的上一個版本會保留在其記錄中。",
 "It counts against your storage: if none of the others has room for it, it's deleted for everyone.": "它佔用的是你的儲存空間：如果其他人都沒有足夠空間，它會對所有人刪除。",
 "It gets everything the others have that it doesn’t. The others go to Recently Deleted.": "它會取得其他項目有而它沒有的所有內容。其他項目會移到「最近刪除」。",
@@ -419,6 +420,7 @@
 "It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.": "之後會由該團隊支付你的方案費用。你自己的訂閱會持續，直到你在購買的地方取消為止。",
 "It searches your items above the app you're in. Enter types a login's username and password into that app, Ctrl+Enter its one-time code, and Ctrl+C copies the password.": "它會在你正在使用的應用程式上方搜尋你的項目。按 Enter 會將登入資料的使用者名稱和密碼輸入到該應用程式，按 Ctrl+Enter 輸入它的一次性驗證碼，按 Ctrl+C 則複製密碼。",
 "It sees names only, so give the assistant only the Plaintext MCP server (command plaintext, argument mcp, with the first two variables), as above.\n\nGive it no shell or file access: with a shell it could use the key to read contents.": "它只能看到名稱，所以只給助理 Plaintext MCP 伺服器（指令 plaintext，引數 mcp，加上前兩個變數），如上所示。\n\n不要給它 shell 或檔案存取權：有了 shell，它就能用金鑰讀取內容。",
+"It stays in {vault}, so these people and agents will see everything in it: {names}": "該項目會留在 {vault} 中，因此以下人員和代理程式會看到其中的所有內容：{names}",
 "It stops after the item it's on. What it imported by then stays in your vaults, so importing this file again would add those items twice.": "它會在處理完目前的項目後停止。到那時已匯入的內容會留在你的保險庫中，所以再次匯入這個檔案會讓那些項目重複新增。",
 "It stops opening for everyone who has it, for good.": "任何擁有這個連結的人都將永久無法再開啟它。",
 "It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.": "它只能使用一次，有效期 7 天，供第一次使用 Plaintext 的人使用：用它註冊會邀請對方加入你的團隊，並讓你們互相驗證。",
@@ -530,6 +532,9 @@
 "other": "要將 {n} 個項目合併為一個嗎？"
 },
 "Merged into {title}": "已合併到「{title}」",
+"Merged into {title}, but {n} items stayed where they were: {failures}": {
+"other": "已合併到「{title}」，但有 {n} 個項目留在原處：{failures}"
+},
 "Merge…": "合併…",
 "Minimize after copying": "複製後最小化",
 "Month and year": "年月",
@@ -643,6 +648,7 @@
 "Only a vault's owners can give it to an agent.": "只有保險庫的擁有者才能把它交給代理程式。",
 "Only an agent makes child agents (people make agents).": "只有代理程式能建立子代理程式（代理程式由人建立）。",
 "Only do this for a code on a screen in front of you. Someone who shows you a code, on a call say, is trying to get into your account. That device gets your username and Secret Key, and still needs your password.": "只對你眼前螢幕上的代碼這樣做。如果有人向你出示代碼（例如在通話中），就是想要進入你的帳號。那台裝置會取得你的使用者名稱和秘密金鑰，但仍需要你的密碼。",
+"Only items of the same type can be merged.": "只能合併同一類型的項目。",
 "Only items tagged (optional)": "僅限有這些標籤的項目（選填）",
 "Only items tagged {tags}": "僅限標籤為 {tags} 的項目",
 "Only one view": "只能檢視一次",
@@ -1240,6 +1246,7 @@
 "You can only view {name}, so Into starts on your default vault.": "你只能檢視 {name}，所以「匯入到」會先選擇你的預設保險庫。",
 "You can only view {name}, so Into starts on {vault}.": "你只能檢視 {name}，所以「匯入到」會先選擇 {vault}。",
 "You can only view {vaults}, so the items there keep the tag.": "你只能檢視 {vaults}，因此其中的項目會保留這個標籤。",
+"You can only view {vault}, so its items can’t be merged.": "你只能檢視 {vault}，因此無法合併其中的項目。",
 "You can write to this vault again, so these changes go out with the next sync.": "你又可以寫入這個保險庫了，所以這些變更會在下次同步時送出。",
 "You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.": "你自己也算一個。在 Plaintext Cloud 上，每個席位每月 $0.99 或每年 $3.49。",
 "You won't be able to sign in to that site with it on any of your devices. This can't be undone.": "你將無法在任何裝置上用它登入該網站。這個動作無法復原。",
