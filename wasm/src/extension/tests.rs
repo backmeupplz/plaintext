@@ -659,7 +659,8 @@ fn the_web_app_signs_up_and_edits_items() {
 
     // A template made from it: its fields, not its values; another item from that; then without it.
     let j = crate::extension::template_from_item(serde_json::to_string(&got).unwrap()).unwrap();
-    assert!(!j.contains("4111"));
+    // Eight digits: four can turn up in a random id.
+    assert!(!j.replace(' ', "").contains("41111111"));
     let mut t: Value = serde_json::from_str(&j).unwrap();
     t["name"] = "Work card".into();
     let tid = t["id"].as_str().unwrap().to_string();

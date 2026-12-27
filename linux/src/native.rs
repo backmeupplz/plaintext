@@ -839,6 +839,13 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
     signed.await.map_err(not_allowed)
 }
 
+/// Nothing picked (no vault of their own to save a new login in, say): the prompt's Allow waits for a pick.
+fn allow_ready(inside: &impl IsA<gtk::Widget>, ready: bool) {
+    if let Some(d) = inside.ancestor(adw::AlertDialog::static_type()).and_downcast::<adw::AlertDialog>() {
+        d.set_response_enabled("allow", ready);
+    }
+}
+
 /// Where a new passkey goes (DESIGN "Where it's saved"): the site's logins and *New login*, one of them picked, and a
 /// search for any other login; the second part is the one picked. `list` asks the core for the places matching a search.
 fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> + 'static) -> (gtk::Widget, Rc<RefCell<Option<PasskeyPlace>>>) {
@@ -874,6 +881,7 @@ fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> 
             let tell = move |p: Option<&PasskeyPlace>| {
                 let text = p.filter(|p| !p.others.is_empty()).map(|p| tf("Everyone in {vault} will be able to use this passkey too: {names}.", &[("vault", &crate::sharing::vault_name(&p.vault_name)), ("names", &p.others.join(", "))]));
                 ui::set_note(&shared, text.as_deref());
+                allow_ready(&shared, p.is_some());
             };
             rows.remove_all();
             let several = model.accounts.borrow().len() > 1;
@@ -908,6 +916,8 @@ fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> 
         }
     };
     fill(String::new());
+    let p = pick.clone();
+    col.connect_map(move |c| allow_ready(c, p.borrow().is_some()));
     search.connect_search_changed(move |s| fill(s.text().into()));
     (col.upcast(), pick)
 }

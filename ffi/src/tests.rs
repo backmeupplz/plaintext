@@ -4373,6 +4373,16 @@ fn merge_picked_items() {
     other.sync(z.clone()).unwrap();
     assert_eq!(other.item(z, fam.clone(), shared.id.clone()).unwrap().files.len(), 1);
 
+    // This device can't keep its copy (a full disk, here a file where the account's folder goes): merged all the same.
+    let (four, five) = (add(&a, &fam, "Four", "4"), add(&a, &home, "Five", "5"));
+    let folder = { let acct = app.acct(&a).unwrap(); let s = acct.session.lock().unwrap(); app.dir_for(&s.account) };
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, b"").unwrap();
+    let r = app.merge_batch(four.clone(), vec![five.clone()]).unwrap();
+    std::fs::remove_file(&folder).unwrap();
+    assert!(r[0].error.is_none() && app.item(a.clone(), home.clone(), five.id).unwrap().trashed > 0);
+    assert!(app.item(a.clone(), fam.clone(), four.id).unwrap().password_history.iter().any(|p| p.password == "5"));
+
     // Offline, across vaults: refused with nothing changed. Within one vault it waits here.
     let (one, two, far) = (add(&a, &home, "One", "1"), add(&a, &home, "Two", "2"), add(&a, &fam, "Three", "3"));
     app.acct(&a).unwrap().session.lock().unwrap().t.base = OFFLINE.into();

@@ -1,0 +1,3 @@
+When a site saves a new passkey, Plaintext now says which login it goes to, and you can pick another or search for one.
+
+Select several items and merge them into one, even from different vaults or accounts.

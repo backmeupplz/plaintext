@@ -1209,17 +1209,25 @@ const handlers = {
    *  one that stayed where it was; when it throws, all of them did. */
   mergeItems({ keep, others }) {
     const keys = [...new Set([keep, ...others].map((x) => x.key))]
+    let merged
     // As an upload: attachments may outlast the idle time.
     return serial(() => transfer(() => change(keep.key, async () => {
       try {
-        return await merging([keep, ...others], async (m, list) => JSON.parse(await m.run(list)))
+        const r = await merging([keep, ...others], async (m, list) => JSON.parse(await m.run(list)))
+        // Across vaults it's on the server by now.
+        if (others.some((o) => o.vault !== keep.vault)) merged = r
+        return r
       } catch (e) {
         // Which account's session ended isn't said: the next sync finds out, and locks that one.
         throw e.name === 'signed_out' && keys.length > 1 ? fail('server', e.message) : e
       } finally {
         for (const k of keys.slice(1)) if (open.has(k)) await save(k, open.get(k))
       }
-    })))
+    }))).catch((e) => {
+      // Merged there, but not kept here (no room, say): the next sync brings it.
+      if (merged && e.name !== 'busy') return merged
+      throw e
+    })
   },
   /** Watchtower's Change: the new password at the top of the item's history first, the current one left as it is. */
   keepPassword({ key, vault, id, password }) {

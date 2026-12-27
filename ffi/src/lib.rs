@@ -5075,7 +5075,10 @@ impl PlaintextApp {
         let saved = accts.iter().zip(&held).map(|(a, s)| self.persist(a, s)).collect::<Vec<_>>();
         drop(held);
         let r = r.map_err(online_only)?;
-        saved.into_iter().collect::<Res<()>>()?;
+        // Merged on the server, so a copy this device couldn't keep (a full disk) is no error: the next sync brings it.
+        if saved.iter().any(|s| matches!(s, Err(PlaintextError::Locked))) {
+            return Err(PlaintextError::Locked);
+        }
         Ok(r.into_iter().map(|r| BatchResult::of(r.map(|()| None).map_err(online_only))).collect())
     }
 }
