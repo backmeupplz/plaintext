@@ -396,7 +396,7 @@ A card's network comes from its number, in the shared Rust (`core::card`), so ev
   - `plaintext add` and `edit --field "Address=…"` split it the same way, and a 1Password import keeps the fields the export has.
 - **Filling the address.** Wherever a card fills, the form around it gets the holder's name and that address too:
   - Only fields for a name (full, first, last) or an address, never an email, a phone or a company, and none that says it's for shipping or delivery, which may be somebody else's.
-  - A name, and an address, goes in whole or not at all: where the person typed any part of one, theirs stays. A menu, and a country the page chose, don't count as typed, and what another card put there before is replaced.
+  - A name, and an address, goes in whole or not at all: where the person typed any part of one, theirs stays. A menu, and a country the page chose, don't count as typed, and in a browser what another card put there before is replaced, or emptied where the new one has nothing for it (an apartment, a state); a menu or a country goes back to what the page had chosen. A card with no address leaves the address there as it is.
   - Of two addresses on a card, the first with a street and a city or postcode fills, never some of each.
   - A box for the whole address gets the street and apartment where the form asks for the city or postcode itself, and else all of it.
   - A menu of countries, or of the US states and Canada's provinces, is matched by name or code, however either side writes it ("USA", "United States", `US`). A box for two characters gets the code.

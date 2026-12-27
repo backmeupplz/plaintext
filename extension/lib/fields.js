@@ -109,12 +109,18 @@ globalThis.plaintextFields = (() => {
     return BILLING.includes(token) && (!/\b(ship(ping)?|deliver(y)?|recipient)\b/.test(says) || /\bbilling\b/.test(says))
   }
 
-  /** What of the holder's `fields` (each `{ token, text, had, ours, list }`: what the card has for it, what's in it now,
-   *  what a fill put there, whether it's a menu) to fill. A name, and an address, goes in whole or not at all: where the
-   *  person typed any part of one, theirs stays, and two never mix. A country is often chosen by the page itself. */
+  /** Which of `fields` (each `{ token, text, had, ours }`: what the item has for it, what's in it now, what a fill put
+   *  there) a fill changes: those it has text for, and those that still hold what the item picked before put there, to be
+   *  emptied, so an address isn't a mix of two. An address stays where the item has none, and so does the rest where it
+   *  has none of that. */
+  const changes = (fields) => fields.filter((f) => f.text || (f.had && f.had === f.ours && fields.some((x) => x.text && place(x.token) === place(f.token))))
+
+  /** What of the holder's `fields` (each as `changes` takes them, with whether it's a menu, `list`) to fill or
+   *  empty. A name, and an address, goes in whole or not at all: where the person typed any part of one, theirs stays, and
+   *  two never mix. A country is often chosen by the page itself. */
   function holder(fields) {
     const typed = (f) => !f.list && !f.token.startsWith('country') && f.had.trim() && f.had !== f.text && f.had !== f.ours
-    const free = (some) => (some.some(typed) ? [] : some.filter((f) => f.text))
+    const free = (some) => (some.some(typed) ? [] : changes(some))
     const named = (f) => NAMES.includes(f.token)
     return [...free(fields.filter(named)), ...free(fields.filter((f) => !named(f)))]
   }
@@ -496,5 +502,5 @@ globalThis.plaintextFields = (() => {
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
   const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
 
-  return { PAYS, around, classify, billing, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  return { PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
 })()

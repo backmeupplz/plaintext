@@ -581,6 +581,37 @@ await prefs({ auto: true, picker: true })
     check((await address()) === '|Germany|||||', `but not once the person ${how} (${await address()})`)
   }
 
+  // Another card picked next: what the first had and it doesn't (a code, an apartment, a country, a state the menu has)
+  // goes, but not what the person typed. The country goes back to the page's own.
+  if (PAIRED) {
+    writeFileSync(many, '')
+    for (const [path, typed, want] of [
+      ['/card-billing', '', '5555555555554444||Bob|Example|2 Work Rd||Shelbyville||46176|US'],
+      ['/card-billing', '9', '5555555555554444||Bob|Example|1 Main St|Apt 49|Springfield|IL|62701|DE'],
+      ['/card-redraw', '', '5555555555554444||||2 Work Rd||Shelbyville||46176|Canada'],
+    ]) {
+      await open(path)
+      for (const card of ['Demo Visa', 'Work card']) {
+        await site.click('[name=cardnumber]')
+        f = await picker()
+        if (f) await pickRow(f, card)
+        await sleep(3500)
+        if (card === 'Work card') break
+        if (typed) await site.type('[name=address2]', typed)
+        // By hand, or the first fill would put it in again.
+        await site.focus('[name=cardnumber]')
+        await site.evaluate(() => document.activeElement.select())
+        await site.keyboard.press('Backspace')
+        await site.evaluate(() => document.activeElement.blur())
+      }
+      v = await values()
+      const got = ['cardnumber', 'cvc', 'fn', 'ln', 'address1', 'address2', 'city', 'state', 'zip', 'country'].map((k) => v[k] ?? '').join('|')
+      check(got === want, `another card on ${path}: ${typed ? 'an address changed by hand stays whole' : 'nothing of the first is left'} (${got})`)
+    }
+    rmSync(many)
+    await fresh()
+  }
+
   // Where nothing is drawn anew, the address still goes in when the person types elsewhere or presses a button meanwhile.
   for (const how of ['typing an email', 'pressing a button']) {
     await open('/card-billing')

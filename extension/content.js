@@ -644,18 +644,20 @@
 
   /** `values` as `fields` take them: beside a city's or a postcode's own field, a box for the address is for the street. */
   const around = (fields, values) => (values.city && fields.some(([, token]) => token === 'address-level2' || token === 'postal-code') ? { ...values, full: '' } : values)
-  /** What a card's holder fill put in each field: another card picked next may replace that, unlike what the person typed. */
+  /** What a fill put in each field, `value`, and what it held before the first, `was`: another item picked next may
+   *  replace or empty that, unlike what the person typed (unless a fill put the very same there). */
   const held = new WeakMap()
   /** Fill the holder's name and address into `fields` (lib/fields.js `holder` says which), and `own`, the
    *  card's fields as `putAll` takes them; how many it filled. `only`: whether a field may be filled. */
   function fillHolder(fields, values, own = [], only = () => true) {
     values = around(fields, values)
-    const each = FIELDS.holder(fields.map(([el, token]) => ({ el, token, text: FIELDS.value(token, values, describe(el)), had: el.value, ours: held.get(el), list: el.localName === 'select' })))
+    const each = FIELDS.holder(fields.map(([el, token]) => ({ el, token, text: FIELDS.value(token, values, describe(el)), had: el.value, ours: held.get(el)?.value, list: el.localName === 'select' })))
     // The card's own go in again only in the page itself: a frame doesn't see the page's Pay button pressed.
     return putAll(TOP && own.length ? ['holder', 'card'] : ['holder'], [...each, ...own], values, (f) => only(f) && (FIELDS.KIND[f[1]] === 'card' || FIELDS.along(f[1], each)), fields.map(([el]) => el))
   }
   let settling // ends the last `putAll`, for another that takes these fields
-  /** Put `each` (`{ el, token, text, had }`) in, and see it through while the page takes it in; how many went in at once.
+  /** Put `each` (`{ el, token, text, had }`, no text to empty it) in, and see it through while the page takes it in; how
+   *  many went in at once.
    *  Another country may have the page draw its address form anew (Apple's checkout asks its server first, which can take
    *  seconds): that loses the address, and one put in meanwhile can make Apple's lose the card too. So it goes in once the
    *  form is drawn anew, or in a moment where it isn't. Then, until 15 seconds go by with nothing to do, or the person
@@ -667,16 +669,11 @@
     settling?.([...taken, ...each.map(({ el }) => el)])
     if (!each.length) return 0
     const form = formOf(each[0].el)
-    const turns = each.some(({ el, token, text }) => {
-      const i = token.startsWith('country') ? optionOf(el, token, text) : -1
-      return i === null ? el.value !== text : i >= 0 && i !== el.selectedIndex
-    })
+    const turns = each.some(({ el, token, text }) => token.startsWith('country') && ![null, el.value].includes(goal(el, token, text)))
     let late = turns ? each.filter(({ token }) => FIELDS.place(token) && !token.startsWith('country')) : []
     let n = 0
     for (const x of each) {
-      if (late.includes(x) || !put(x.el, x.token, x.text)) continue
-      held.set(x.el, x.el.value)
-      n++
+      if (!late.includes(x) && put(x.el, x.token, x.text)) n++
     }
     const times = {}
     let wait = 5
@@ -690,11 +687,11 @@
       let went = false
       for (const [el, token] of fields.filter(fits)) {
         const text = FIELDS.value(token, v, describe(el))
-        if (!text || token.startsWith('country') || times[token] === 3) continue
-        if (el.localName === 'select' ? optionOf(el, token, text) === el.selectedIndex : el.value && !late.some((x) => x.token === token && x.had === el.value)) continue
+        const old = late.some((x) => x.token === token && x.had === el.value)
+        if (!(text || old) || token.startsWith('country') || times[token] === 3) continue
+        if (el.localName === 'select' ? goal(el, token, text) === el.value : el.value && !old) continue
         if (!put(el, token, text)) continue
         times[token] = (times[token] ?? 0) + 1
-        held.set(el, el.value)
         went = true
       }
       late = []
@@ -706,7 +703,7 @@
     const rush = (next = []) => {
       const was = focused()
       const now = late.filter(({ el, had }) => !next.includes(el) && seen(el) && el.value === had)
-      for (const { el, token, text } of now) if (put(el, token, text)) held.set(el, el.value)
+      for (const { el, token, text } of now) put(el, token, text)
       if (now.length && was?.isConnected) was.focus()
     }
     const stop = (e) => {
@@ -726,15 +723,25 @@
     }
     return n
   }
-  /** The menu's option for `text`, -1 for none, or null where `el` is no menu. */
-  const optionOf = (el, token, text) => (el.localName === 'select' ? FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text }))) : null)
-  /** Put `text` in a field, or pick a menu's option for it; false when the menu has none. A country that's there already
-   *  is left alone: told of it again, Apple's checkout goes back to its own. */
+  /** What `text` makes a field's value: in a menu its option's. With no text a field is emptied, but a menu or a country
+   *  goes back to what the page had chosen before the first fill, as does a menu with no option for the text that still
+   *  holds what a fill put there. Null for a menu left as it is. */
+  function goal(el, token, text) {
+    const menu = el.localName === 'select'
+    if (!text && held.has(el) && (menu || token.startsWith('country'))) return held.get(el).was
+    if (!menu) return text
+    const option = el.options[FIELDS.option(token, text, [...el.options].map((o) => ({ value: o.value, text: o.text })))]
+    return option?.value ?? (held.get(el)?.value === el.value ? held.get(el).was : null)
+  }
+  /** Put `text` in a field as `goal` has it; false for a menu left as it is. A country that's there already is
+   *  left alone: told of it again, Apple's checkout goes back to its own. */
   function put(el, token, text) {
-    const i = optionOf(el, token, text)
-    if (i === -1) return false
-    const value = i === null ? text : el.options[i].value
-    if (!token.startsWith('country') || el.value !== value) setAny(el, value)
+    const value = goal(el, token, text)
+    if (value === null) return false
+    const before = el.value
+    const last = held.get(el)
+    if (!token.startsWith('country') || before !== value) setAny(el, value)
+    held.set(el, { value: el.value, was: last?.value === before ? last.was : before })
     return true
   }
 
@@ -754,8 +761,8 @@
     const shown = ([, token]) => !only || only.includes(token)
     const own = profileFields(kind, here)
     const v = around(own, values)
-    const each = own.filter(shown).map(([el, token]) => ({ el, token, text: FIELDS.value(token, v, describe(el)), had: el.value })).filter((x) => x.text)
-    const n = kind === 'card' ? fillHolder(holderFields(own, here).filter(shown), values, each, shown) : putAll([kind], each, v, shown)
+    const each = FIELDS.changes(own.filter(shown).map(([el, token]) => ({ el, token, text: FIELDS.value(token, v, describe(el)), had: el.value, ours: held.get(el)?.value })))
+    const n = kind === 'card' ? fillHolder(holderFields(own, here).filter(shown), values, each, shown) : putAll([kind], each, v, shown, own.filter(([, token]) => FIELDS.along(token, each)).map(([el]) => el))
     return { result: n ? 'filled' : 'no-form' }
   }
 
