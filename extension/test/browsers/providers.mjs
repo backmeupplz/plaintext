@@ -4,6 +4,7 @@
 // each, as Shopify's, Adyen's and Braintree's do, and /all a whole card, as Stripe's; ?dark for white text on nothing.
 // And Proton's: a page at any host whose form is in a frame of <its name>-api.<its site>, which holds Chargebee's frames,
 // a box each, over a button of its own; /faded has a second such frame that can't be seen.
+// /consent, at any host, is like Google's consent page: a link whose words are the query's, to a help page in a new tab.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import http from 'node:http'
@@ -29,6 +30,7 @@ export async function providers() {
     const u = new URL(req.url, 'https://x')
     res.writeHead(200, { 'content-type': 'text/html' })
     if (['/pay', '/faded'].includes(u.pathname)) return res.end(outer(req.headers.host, u.pathname === '/faded'))
+    if (u.pathname === '/consent') return res.end(`<!doctype html><title>Sign in</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>`)
     res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))
   })
   rmSync(dir, { recursive: true, force: true })

@@ -921,7 +921,7 @@
     (e) => {
       if (!e.isTrusted) return
       const g = closestTo(target(e), 'a, button, [role=button], [role=link]')
-      if (g && GOOGLE.test(label(g))) return ask({ action: 'googleClicked' })
+      if (g && viaGoogle(g)) return ask({ action: 'googleClicked' })
       // Signing out, or switching accounts: nothing signs in by itself on this site in this tab for a while.
       if (g && /^(sign ?out|log ?out|log ?off|use another account|switch accounts?|add (another )?account)\b/i.test(label(g))) return ask({ action: 'signedOut' })
       const a = closestTo(target(e), '[data-identifier]')
@@ -1043,12 +1043,14 @@
   // the extension's own (picker.html) in the top layer. The frame asks the background for its list, so nothing
   // saved is drawn by this script or reaches the page; this only places it, and learns its height.
 
-  const GOOGLE = /\b((sign|log) ?(in|on|up)|continue|connect) (with|using|via|through) google\b/i
+  const GOOGLE = /^(?!.*\b(learn|about|how|help)\b).*\b((sign|log) ?(in|on|up)|continue|connect) (with|using|via|through) google\b/i
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
+  /** A site's "Sign in with Google". Never on Google's own sign-in, whose consent page links those words to its help. */
+  const viaGoogle = (b) => location.hostname !== 'accounts.google.com' && label(b).length < 60 && GOOGLE.test(label(b))
   /** The site's own "Sign in with Google" button, if the person can see it. */
   function googleButton() {
-    return all('a, button, [role=button]').find((b) => /google/i.test(`${b.textContent} ${b.getAttribute('aria-label')}`) && label(b).length < 60 && GOOGLE.test(label(b)) && seen(b)) ?? null
+    return all('a, button, [role=button]').find((b) => /google/i.test(`${b.textContent} ${b.getAttribute('aria-label')}`) && viaGoogle(b) && seen(b)) ?? null
   }
 
   /** The email addresses the page shows (Google's password and code steps show the account's, as do chooser lists). */

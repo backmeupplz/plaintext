@@ -915,6 +915,24 @@ if (f) await pickRow(f, 'Continue with Google')
 check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 20000)) && codeOk(await got()), `Continue with Google: the button, the chooser, password and code by themselves (${(await got()) || site.url()})`)
 await site.screenshot({ path: `${shots}/07-google-done-${theme}.png` })
 
+// Google's consent page links "Sign in with Google" to its help: not a way in, there or (as "Learn more…") on a site,
+// even with Google remembered for it, as a click on that link used to do.
+if (!FIREFOX) {
+  await prefs({ auto: true, picker: true })
+  for (const [host, key, says, opens] of [['accounts.google.com', 'google.com', 'Sign in with Google', 0], ['shop.example', 'shop.example', 'Learn more about Sign in with Google', 0], ['shop.example', 'shop.example', 'Sign in with Google', 1]]) {
+    await forget()
+    await ext((key) => chrome.storage.local.set({ used: { [key]: { google: true } }, google: { [key]: { at: Date.now() } } }), key)
+    const before = new Set(browser.targets())
+    await site.goto(`https://${host}/consent?says=${encodeURIComponent(says)}`)
+    await sleep(3000)
+    const tabs = browser.targets().filter((t) => !before.has(t) && t.type() === 'page' && t.url().endsWith('/help'))
+    check(tabs.length === opens, `"${says}" on ${host} is ${opens ? '' : 'not '}pressed (${tabs.length})`)
+    for (const t of tabs) await (await t.page()).close()
+  }
+  await forget()
+  await prefs({ auto: false, picker: true })
+}
+
 // Not now: gone from the site for a day; the mark in the field still opens it.
 await site.goto(`${SITE}/login`)
 f = await picker()
