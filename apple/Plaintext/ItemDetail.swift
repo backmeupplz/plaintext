@@ -840,7 +840,7 @@ struct FieldRow: View {
         .onTapGesture {
             // Revealed notes may have links to tap; the button copies them.
             if prose && revealed { return }
-            if kind == "url", let u = webURL(value) { openURL(u) } else { model.copyValue(value, what: label.prefix(1).uppercased() + label.dropFirst()) }
+            if kind == "url", let u = webURL(value) { openURL(u) } else { model.copyValue(value, what: label.prefix(1).uppercased() + label.dropFirst(), leave: false) }
         }
         .listRowBackground(Palette.surface)
         // Back on that item later, it's hidden again.
@@ -885,7 +885,7 @@ struct TotpRow: View {
                 }
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
-                .onTapGesture { model.copyValue(c.code, what: what) }
+                .onTapGesture { model.copyValue(c.code, what: what, leave: false) }
             } else {
                 FieldRow(label: label, value: t("That one-time code setup isn't valid."), kind: "text", largeType: .constant(nil))
             }

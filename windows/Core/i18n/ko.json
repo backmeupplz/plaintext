@@ -56,7 +56,7 @@
 "After 5 minutes": "5분 후",
 "After 8 hours": "8시간 후",
 "After 90 seconds": "90초 후",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "항목에서 무언가를 복사하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "복사 버튼을 사용하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요. 필드 자체를 누르면 복사만 해요.",
 "Agent": "에이전트",
 "Agent key": "에이전트 키",
 "Agent of {owner}": "{owner}의 에이전트",

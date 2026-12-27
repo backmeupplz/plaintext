@@ -107,7 +107,7 @@
  "After 5 minutes": "5 मिनट के बाद",
  "After 8 hours": "8 घंटे के बाद",
  "After 90 seconds": "90 सेकंड के बाद",
- "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "किसी आइटम से कुछ कॉपी करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें।",
+ "After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "कॉपी बटन इस्तेमाल करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें। फ़ील्ड को दबाने पर सिर्फ़ कॉपी होता है।",
  "After you sign up, Plaintext offers to save the new login.": "साइन अप करने के बाद Plaintext नया लॉगिन सेव करने की पेशकश करता है।",
  "After {n} hours": {
   "one": "{n} घंटे के बाद",

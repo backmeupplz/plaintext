@@ -487,8 +487,8 @@ impl Model {
         }
     }
 
-    /// Copy one of an item's values from the main window: with *Minimize after copying* on, the window then goes, so the
-    /// person can paste at once.
+    /// Copy one of an item's values with a copy button, menu or shortcut: with *Minimize after copying* on, the window
+    /// then goes, so the person can paste at once.
     pub fn copy_value(&self, text: &str, what: &str, sensitive: bool) {
         self.copy(text, what, sensitive);
         if self.settings.borrow().minimize_after_copy
@@ -498,7 +498,8 @@ impl Model {
         }
     }
 
-    /// Copy anything else (a code, a key, a link), or from Quick Access, which closes by itself.
+    /// Copy with a press on the field itself, or anything else (a code, a key, a link), or from Quick Access, which closes
+    /// by itself.
     pub fn copy(&self, text: &str, what: &str, sensitive: bool) {
         let seconds = if sensitive { self.settings.borrow().clipboard_seconds } else { 0 };
         *self.clipboard.borrow_mut() = Some(crate::clip::copy(text, seconds, sensitive));

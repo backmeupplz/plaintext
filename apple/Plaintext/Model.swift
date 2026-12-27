@@ -496,12 +496,13 @@ final class AppModel: ObservableObject {
     }
 
     /// Copy one of an item's values from the main window: with *Minimize after copying* on, the Mac's window then goes,
-    /// so the person can paste at once. (An iPhone or iPad app can't minimize itself.)
-    func copyValue(_ text: String, what: String) {
+    /// so the person can paste at once. (An iPhone or iPad app can't minimize itself.) `leave`: not for a press on the
+    /// field itself, only for a copy button, menu or shortcut.
+    func copyValue(_ text: String, what: String, leave: Bool = true) {
         let copied = copy(text, what: what)
         if copied { wentWell() }
         #if os(macOS)
-        if copied, UserDefaults.standard.bool(forKey: Prefs.minimizeAfterCopy) { MainWindow.stepAside() }
+        if copied, leave, UserDefaults.standard.bool(forKey: Prefs.minimizeAfterCopy) { MainWindow.stepAside() }
         #endif
     }
 

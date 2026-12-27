@@ -64,7 +64,7 @@
     <string name="t_ca437ba763e1">Po 5 minutach</string>
     <string name="t_a61d3ac29af9">Po 8 godzinach</string>
     <string name="t_e38f3822487c">Po 90 sekundach</string>
-    <string name="t_7ffdc375c723">Gdy skopiujesz coś z elementu, Plaintext się zminimalizuje, żeby można było od razu wkleić.</string>
+    <string name="t_4a11a2de620b">Gdy użyjesz przycisku kopiowania, Plaintext się zminimalizuje, żeby można było od razu wkleić. Naciśnięcie samego pola tylko kopiuje.</string>
     <string name="t_e5e417146d20">Klucz agenta</string>
     <string name="t_64acf7e2a759">Agenci</string>
     <string name="t_6da0aec4d8a4">Wszystkie elementy</string>

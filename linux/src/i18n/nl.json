@@ -58,7 +58,7 @@
 "Address or coordinates": "Adres of coördinaten",
 "After 30 seconds": "Na 30 seconden",
 "After 90 seconds": "Na 90 seconden",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Als je een kopieerknop gebruikt, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken. Druk je op het veld zelf, dan wordt er alleen gekopieerd.",
 "After {n} hours": {
 "one": "Na {n} uur",
 "other": "Na {n} uur"

@@ -400,10 +400,10 @@ fun Group(content: @Composable () -> Unit) {
 @Composable
 fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secret, what: String = label, fromItem: Boolean = true, onLarge: (() -> Unit)?) {
     val model = LocalContext.current.model
-    val copy = { if (fromItem) model.copyValue(value, what, sensitive = secret) else model.copy(value, what, sensitive = secret) }
+    val copy = { leave: Boolean -> if (fromItem) model.copyValue(value, what, sensitive = secret, leave = leave) else model.copy(value, what, sensitive = secret) }
     var shown by remember(value) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = copy).heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable { copy(false) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -415,7 +415,7 @@ fun FieldRow(label: String, value: String, secret: Boolean, mono: Boolean = secr
         }
         if (secret) IconButton(onClick = { shown = !shown }) { Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (shown) t("Hide {label}", "label" to lower(what)) else t("Reveal {label}", "label" to lower(what)), tint = P.muted) }
         if (onLarge != null) IconButton(onClick = onLarge) { Icon(Icons.Rounded.TextFields, t("Show {label} in large type", "label" to lower(label)), tint = P.muted) }
-        IconButton(onClick = copy) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(what)), tint = P.accent) }
+        IconButton(onClick = { copy(true) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(what)), tint = P.accent) }
     }
 }
 
@@ -451,7 +451,7 @@ fun TotpRow(spec: String, label: String = t("One-time code")) {
     if (c == null) { FieldRow(label, t("That one-time code setup isn't valid."), secret = false, onLarge = null); return }
     val grouped = { s: String -> if (s.length == 6) s.take(3) + " " + s.drop(3) else s }
     Row(
-        Modifier.fillMaxWidth().clickable { model.copyValue(c.code, t("One-time code")) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable { model.copyValue(c.code, t("One-time code"), leave = false) }.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

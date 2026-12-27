@@ -195,7 +195,7 @@ fun LocationRow(label: String, value: String) {
                 Text(t("Open in a maps app"), color = P.accent, style = MaterialTheme.typography.labelLarge)
             }
         }
-        IconButton(onClick = { model.copy(value, label, sensitive = false) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.accent) }
+        IconButton(onClick = { model.copyValue(value, label, sensitive = false) }) { Icon(Icons.Rounded.ContentCopy, t("Copy {label}", "label" to lower(label)), tint = P.accent) }
     }
 }
 

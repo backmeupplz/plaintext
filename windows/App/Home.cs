@@ -1031,8 +1031,7 @@ sealed class HomeScreen : IScreen
         // Not a tap on its copy button.
         item.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
-            for (var o = e.OriginalSource as DependencyObject; o != null && o != item; o = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(o))
-                if (o is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;
+            if (OnButton(e.OriginalSource, item)) return;
             if (narrow && pane == Pane.None && item.IsSelected && !Down(VirtualKey.Control) && !Down(VirtualKey.Shift)) Open(r);
         }), true);
         return item;

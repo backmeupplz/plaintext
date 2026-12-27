@@ -209,7 +209,7 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
     away.set_title(t("Minimize after copying"));
     // The parent's window: this row isn't in one yet.
     away.set_subtitle(if parent.as_ref().native().is_none_or(|n| ui::minimizes(&n)) {
-        t("After you copy something from an item, Plaintext minimizes, so you can paste right away.")
+        t("After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.")
     } else {
         t("Your desktop doesn't minimize windows, so Plaintext hides in the tray instead, if “Keep running in the background” is on.")
     });

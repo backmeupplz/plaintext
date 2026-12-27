@@ -62,7 +62,7 @@
     <string name="t_ca437ba763e1">5 dakika sonra</string>
     <string name="t_a61d3ac29af9">8 saat sonra</string>
     <string name="t_e38f3822487c">90 saniye sonra</string>
-    <string name="t_7ffdc375c723">Bir öğeden bir şey kopyaladığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz.</string>
+    <string name="t_4a11a2de620b">Bir kopyalama düğmesini kullandığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz. Alanın kendisine basmak yalnızca kopyalar.</string>
     <string name="t_e5e417146d20">Ajan anahtarı</string>
     <string name="t_64acf7e2a759">Ajanlar</string>
     <string name="t_6da0aec4d8a4">Tüm öğeler</string>

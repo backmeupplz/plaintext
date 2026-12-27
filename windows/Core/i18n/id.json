@@ -56,7 +56,7 @@
 "After 5 minutes": "Setelah 5 menit",
 "After 8 hours": "Setelah 8 jam",
 "After 90 seconds": "Setelah 90 detik",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Setelah Anda menyalin sesuatu dari item, Plaintext dikecilkan agar Anda bisa langsung menempelkannya.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Setelah Anda memakai tombol salin, Plaintext dikecilkan agar Anda bisa langsung menempelkannya. Menekan kolomnya sendiri hanya menyalin.",
 "Agent": "Agen",
 "Agent key": "Kunci agen",
 "Agent of {owner}": "Agen milik {owner}",

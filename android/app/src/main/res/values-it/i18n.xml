@@ -62,7 +62,7 @@
     <string name="t_ca437ba763e1">Dopo 5 minuti</string>
     <string name="t_a61d3ac29af9">Dopo 8 ore</string>
     <string name="t_e38f3822487c">Dopo 90 secondi</string>
-    <string name="t_7ffdc375c723">Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito.</string>
+    <string name="t_4a11a2de620b">Dopo che usi un pulsante di copia, Plaintext si riduce a icona, così puoi incollare subito. Se premi il campo stesso, viene solo copiato.</string>
     <string name="t_e5e417146d20">Chiave dell’agente</string>
     <string name="t_64acf7e2a759">Agenti</string>
     <string name="t_6da0aec4d8a4">Tutti gli elementi</string>

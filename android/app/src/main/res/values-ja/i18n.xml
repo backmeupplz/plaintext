@@ -61,7 +61,7 @@
     <string name="t_ca437ba763e1">5分後</string>
     <string name="t_a61d3ac29af9">8時間後</string>
     <string name="t_e38f3822487c">90秒後</string>
-    <string name="t_7ffdc375c723">アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。</string>
+    <string name="t_4a11a2de620b">コピーボタンを使うとPlaintextが最小化され、すぐに貼り付けられます。フィールド自体を押した場合はコピーだけします。</string>
     <string name="t_e5e417146d20">エージェントのキー</string>
     <string name="t_64acf7e2a759">エージェント</string>
     <string name="t_6da0aec4d8a4">すべてのアイテム</string>

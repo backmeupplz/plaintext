@@ -57,7 +57,7 @@
 "After 5 minutes": "Tras 5 minutos",
 "After 8 hours": "Tras 8 horas",
 "After 90 seconds": "Tras 90 segundos",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Después de copiar algo de un elemento, Plaintext se minimiza para que puedas pegarlo enseguida.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Después de usar un botón de copiar, Plaintext se minimiza para que puedas pegar enseguida. Si pulsas el campo, solo se copia.",
 "Agent": "Agente",
 "Agent key": "Clave del agente",
 "Agent of {owner}": "Agente de {owner}",

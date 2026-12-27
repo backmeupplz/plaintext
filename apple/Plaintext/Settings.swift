@@ -114,7 +114,7 @@ struct SettingsView: View {
                 #if os(macOS)
                 Toggle(isOn: $minimizeAfterCopy) {
                     Text("Minimize after copying")
-                    Text("After you copy something from an item, Plaintext minimizes, so you can paste right away.")
+                    Text("After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.")
                 }
                 Toggle(isOn: $stepAside) {
                     Text("Return to the browser after unlocking")

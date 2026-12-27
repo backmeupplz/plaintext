@@ -107,7 +107,7 @@
  "After 5 minutes": "Dopo 5 minuti",
  "After 8 hours": "Dopo 8 ore",
  "After 90 seconds": "Dopo 90 secondi",
- "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito.",
+ "After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Dopo che usi un pulsante di copia, Plaintext si riduce a icona, così puoi incollare subito. Se premi il campo stesso, viene solo copiato.",
  "After you sign up, Plaintext offers to save the new login.": "Dopo la registrazione, Plaintext ti proporrà di salvare il nuovo login.",
  "After {n} hours": {
   "one": "Dopo {n} ora",

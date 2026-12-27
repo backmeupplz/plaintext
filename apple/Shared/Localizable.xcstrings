@@ -8280,133 +8280,133 @@
         }
       }
     },
-    "After you copy something from an item, Plaintext minimizes, so you can paste right away.": {
+    "After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "بعد نسخ أي شيء من عنصر، يُصغَّر Plaintext لتتمكن من اللصق فورًا."
+            "value": "بعد استخدام زر النسخ، يُصغَّر Plaintext لتتمكن من اللصق فورًا. أما الضغط على الحقل نفسه فينسخ فقط."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn du etwas aus einem Eintrag kopierst, wird Plaintext minimiert, damit du es gleich einfügen kannst."
+            "value": "Wenn du eine Schaltfläche zum Kopieren benutzt, wird Plaintext minimiert, damit du gleich einfügen kannst. Ein Klick auf das Feld selbst kopiert nur."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Después de copiar algo de un elemento, Plaintext se minimiza para que puedas pegarlo enseguida."
+            "value": "Después de usar un botón de copiar, Plaintext se minimiza para que puedas pegar enseguida. Si pulsas el campo, solo se copia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand vous copiez quelque chose d’un élément, Plaintext se réduit pour que vous puissiez le coller aussitôt."
+            "value": "Quand vous utilisez un bouton de copie, Plaintext se réduit pour que vous puissiez coller aussitôt. Appuyer sur le champ lui-même ne fait que copier."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "किसी आइटम से कुछ कॉपी करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें।"
+            "value": "कॉपी बटन इस्तेमाल करने के बाद Plaintext मिनिमाइज़ हो जाता है, ताकि आप तुरंत पेस्ट कर सकें। फ़ील्ड को दबाने पर सिर्फ़ कॉपी होता है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setelah Anda menyalin sesuatu dari item, Plaintext dikecilkan agar Anda bisa langsung menempelkannya."
+            "value": "Setelah Anda memakai tombol salin, Plaintext dikecilkan agar Anda bisa langsung menempelkannya. Menekan kolomnya sendiri hanya menyalin."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopo che copi qualcosa da un elemento, Plaintext si riduce a icona, così puoi incollare subito."
+            "value": "Dopo che usi un pulsante di copia, Plaintext si riduce a icona, così puoi incollare subito. Se premi il campo stesso, viene solo copiato."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイテムから何かをコピーするとPlaintextが最小化され、すぐに貼り付けられます。"
+            "value": "コピーボタンを使うとPlaintextが最小化され、すぐに貼り付けられます。フィールド自体を押した場合はコピーだけします。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "항목에서 무언가를 복사하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요."
+            "value": "복사 버튼을 사용하면 바로 붙여넣을 수 있도록 Plaintext가 최소화돼요. 필드 자체를 누르면 복사만 해요."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken."
+            "value": "Als je een kopieerknop gebruikt, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken. Druk je op het veld zelf, dan wordt er alleen gekopieerd."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gdy skopiujesz coś z elementu, Plaintext się zminimalizuje, żeby można było od razu wkleić."
+            "value": "Gdy użyjesz przycisku kopiowania, Plaintext się zminimalizuje, żeby można było od razu wkleić. Naciśnięcie samego pola tylko kopiuje."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois que você copia algo de um item, o Plaintext é minimizado para você colar na hora."
+            "value": "Depois que você usa um botão de copiar, o Plaintext é minimizado para você colar na hora. Pressionar o próprio campo só copia."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Depois de copiar algo de um item, o Plaintext é minimizado para poder colar de imediato."
+            "value": "Depois de usar um botão de copiar, o Plaintext é minimizado para poder colar de imediato. Premir o próprio campo apenas copia."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Когда вы копируете что-то из записи, Plaintext сворачивается, чтобы можно было сразу вставить."
+            "value": "Когда вы нажимаете кнопку копирования, Plaintext сворачивается, чтобы можно было сразу вставить. Нажатие на само поле только копирует."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "När du har kopierat något från ett objekt minimeras Plaintext, så att du kan klistra in direkt."
+            "value": "När du har använt en kopieringsknapp minimeras Plaintext, så att du kan klistra in direkt. Om du trycker på själva fältet kopieras det bara."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เมื่อคัดลอกข้อมูลจากรายการแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที"
+            "value": "เมื่อใช้ปุ่มคัดลอกแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที ส่วนการกดที่ช่องเองจะคัดลอกเท่านั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir öğeden bir şey kopyaladığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz."
+            "value": "Bir kopyalama düğmesini kullandığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz. Alanın kendisine basmak yalnızca kopyalar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Коли ви копіюєте щось із запису, Plaintext згортається, щоб можна було одразу вставити."
+            "value": "Коли ви натискаєте кнопку копіювання, Plaintext згортається, щоб можна було одразу вставити. Натискання на саме поле лише копіює."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sau khi bạn sao chép nội dung từ một mục, Plaintext sẽ thu nhỏ để bạn dán được ngay."
+            "value": "Sau khi bạn dùng nút sao chép, Plaintext sẽ thu nhỏ để bạn dán được ngay. Nhấn vào chính trường đó thì chỉ sao chép."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从项目中复制内容后，Plaintext 会最小化，方便你立即粘贴。"
+            "value": "使用复制按钮后，Plaintext 会最小化，方便你立即粘贴。按字段本身则只复制。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從項目複製內容後，Plaintext 會最小化，方便你立即貼上。"
+            "value": "使用複製按鈕後，Plaintext 會最小化，方便你立即貼上。按欄位本身則只複製。"
           }
         }
       }

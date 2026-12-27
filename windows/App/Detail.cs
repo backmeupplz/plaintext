@@ -387,7 +387,7 @@ sealed class ItemDetail
         }
         trailing.Add(Icon(Symbol.Copy, Lf("Copy {label}", ("label", label)), () => model.CopyValue(value, label, sensitive: secret), P.Accent));
         var row = Spread(Col(2, Label(label), text).Also(c => c.VerticalAlignment = VerticalAlignment.Center), [.. trailing]);
-        return Clickable(row, () => model.CopyValue(value, label, sensitive: secret));
+        return Clickable(row, () => model.Copy(value, label, sensitive: secret));
     }
 
     /// <summary>The notes with a button that copies them as typed; hidden ones are dots until revealed, and never
@@ -558,13 +558,13 @@ sealed class ItemDetail
         timer.Start();
         var row = Spread(Col(2, Label(label), code, next).Also(c => c.VerticalAlignment = VerticalAlignment.Center), ringBox,
             Icon(Symbol.Copy, L("Copy one-time code"), () => { if (current != null) model.CopyValue(current.Code, L("One-time code")); }, P.Accent));
-        return Clickable(row, () => { if (current != null) model.CopyValue(current.Code, L("One-time code")); });
+        return Clickable(row, () => { if (current != null) model.Copy(current.Code, L("One-time code")); });
     }
 
     static UIElement Clickable(Grid row, Action onClick)
     {
         var b = new Border { Child = row, Padding = new Thickness(12, 8, 4, 8), MinHeight = 56, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), CornerRadius = new CornerRadius(8) };
-        b.Tapped += (s, e) => { if (e.OriginalSource is not FrameworkElement { Parent: Button } && e.OriginalSource is not Button) onClick(); };
+        b.Tapped += (_, e) => { if (!OnButton(e.OriginalSource, b)) onClick(); };
         b.PointerEntered += (_, _) => b.Background = P.Code;
         b.PointerExited += (_, _) => b.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         return b;

@@ -57,7 +57,7 @@
 "After 5 minutes": "Na 5 minuten",
 "After 8 hours": "Na 8 uur",
 "After 90 seconds": "Na 90 seconden",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Als je een kopieerknop gebruikt, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken. Druk je op het veld zelf, dan wordt er alleen gekopieerd.",
 "Agent": "Agent",
 "Agent key": "Agentsleutel",
 "Agent of {owner}": "Agent van {owner}",

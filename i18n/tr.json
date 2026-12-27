@@ -107,7 +107,7 @@
  "After 5 minutes": "5 dakika sonra",
  "After 8 hours": "8 saat sonra",
  "After 90 seconds": "90 saniye sonra",
- "After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Bir öğeden bir şey kopyaladığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz.",
+ "After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Bir kopyalama düğmesini kullandığınızda Plaintext simge durumuna küçülür, böylece hemen yapıştırabilirsiniz. Alanın kendisine basmak yalnızca kopyalar.",
  "After you sign up, Plaintext offers to save the new login.": "Kaydolduktan sonra Plaintext yeni giriş bilgisini kaydetmeyi önerir.",
  "After {n} hours": {
   "one": "{n} saat sonra",

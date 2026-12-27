@@ -174,6 +174,15 @@ static class Ui
         return b;
     }
 
+    /// <summary>A tap inside <paramref name="row"/> that landed on one of its buttons: the button's alone. Its source is
+    /// whatever was drawn there (the glyph, deep in the button's template), and WinUI passes it on to the row too.</summary>
+    public static bool OnButton(object source, DependencyObject row)
+    {
+        for (var o = source as DependencyObject; o != null && o != row; o = VisualTreeHelper.GetParent(o))
+            if (o is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return true;
+        return false;
+    }
+
     /// <summary>A borderless icon button whose name screen readers say.</summary>
     public static Button Icon(Symbol symbol, string name, Action onClick, Brush? color = null)
     {

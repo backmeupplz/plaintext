@@ -288,7 +288,7 @@ fun SecurityScreen() {
                 ChoiceRow(t("Clear copied secrets"), clip, listOf(30 to t("After 30 seconds"), 90 to t("After 90 seconds"), 300 to t("After 5 minutes")), open) {
                     clip = it; model.vault.clipboardSeconds = it
                 }
-                SwitchRow(t("Minimize after copying"), minimize, open, t("After you copy something from an item, Plaintext minimizes, so you can paste right away.")) { minimize = it; model.vault.minimizeAfterCopy = it }
+                SwitchRow(t("Minimize after copying"), minimize, open, t("After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.")) { minimize = it; model.vault.minimizeAfterCopy = it }
                 if (open) NavRow(t("Generator history"), t("Passwords and usernames you generated and used")) { history = true }
             }
             Text(

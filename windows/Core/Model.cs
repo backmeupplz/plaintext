@@ -255,8 +255,9 @@ internal sealed partial class Model
     }
 
     /// <summary>
-    /// Copy one of an item's values from the main window: with *Minimize after copying* on, the window then goes, so the
-    /// person can paste at once. (A code, a key, a link, or Quick Access, which closes by itself: <see cref="Copy"/>.)
+    /// Copy one of an item's values with a copy button, menu or shortcut: with *Minimize after copying* on, the window
+    /// then goes, so the person can paste at once. (A press on the field itself, a code, a key, a link, or Quick Access,
+    /// which closes by itself: <see cref="Copy"/>.)
     /// </summary>
     public bool CopyValue(string text, string what, bool sensitive = true)
     {

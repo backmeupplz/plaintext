@@ -136,7 +136,7 @@ sealed class SettingsPage
             enabled: model.HelloAvailable && !model.Running.Contains(Model.HelloWork)));
         col.Children.Add(Choice(L("Clear copied secrets"), s.ClipboardSeconds, [(30, L("After 30 seconds")), (90, L("After 90 seconds")), (300, L("After 5 minutes"))], v => s.ClipboardSeconds = v));
         col.Children.Add(Switch(L("Minimize after copying"), s.MinimizeAfterCopy, on => s.MinimizeAfterCopy = on));
-        col.Children.Add(Muted(L("After you copy something from an item, Plaintext minimizes, so you can paste right away."), 12));
+        col.Children.Add(Muted(L("After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies."), 12));
         col.Children.Add(Switch(L("Return to the browser after unlocking"), s.StepAside, on => s.StepAside = on));
         col.Children.Add(Muted(L("When you unlock Plaintext for the browser extension, its window goes out of the way by itself."), 12));
         col.Children.Add(Link(L("Generator history"), () => Dialogs.Run(model, () => GeneratorDialog.History(host.XamlRoot, model))).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left));

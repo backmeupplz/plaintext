@@ -59,7 +59,7 @@ internal val STRINGS: Map<String, Int> = hashMapOf(
     "After 5 minutes" to R.string.t_ca437ba763e1,
     "After 8 hours" to R.string.t_a61d3ac29af9,
     "After 90 seconds" to R.string.t_e38f3822487c,
-    "After you copy something from an item, Plaintext minimizes, so you can paste right away." to R.string.t_7ffdc375c723,
+    "After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies." to R.string.t_4a11a2de620b,
     "Agent key" to R.string.t_e5e417146d20,
     "Agents" to R.string.t_64acf7e2a759,
     "All items" to R.string.t_6da0aec4d8a4,

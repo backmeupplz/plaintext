@@ -1,0 +1,1 @@
+Minimize after copying: only a copy button, menu or shortcut minimizes Plaintext now. Tapping a field copies it and keeps Plaintext open.

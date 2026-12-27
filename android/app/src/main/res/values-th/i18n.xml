@@ -61,7 +61,7 @@
     <string name="t_ca437ba763e1">หลังจาก 5 นาที</string>
     <string name="t_a61d3ac29af9">หลังจาก 8 ชั่วโมง</string>
     <string name="t_e38f3822487c">หลังจาก 90 วินาที</string>
-    <string name="t_7ffdc375c723">เมื่อคัดลอกข้อมูลจากรายการแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที</string>
+    <string name="t_4a11a2de620b">เมื่อใช้ปุ่มคัดลอกแล้ว Plaintext จะย่อหน้าต่างลง เพื่อให้วางได้ทันที ส่วนการกดที่ช่องเองจะคัดลอกเท่านั้น</string>
     <string name="t_e5e417146d20">คีย์เอเจนต์</string>
     <string name="t_64acf7e2a759">เอเจนต์</string>
     <string name="t_6da0aec4d8a4">รายการทั้งหมด</string>

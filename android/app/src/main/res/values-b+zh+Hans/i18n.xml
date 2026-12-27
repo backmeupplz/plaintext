@@ -61,7 +61,7 @@
     <string name="t_ca437ba763e1">5 分钟后</string>
     <string name="t_a61d3ac29af9">8 小时后</string>
     <string name="t_e38f3822487c">90 秒后</string>
-    <string name="t_7ffdc375c723">从项目中复制内容后，Plaintext 会最小化，方便你立即粘贴。</string>
+    <string name="t_4a11a2de620b">使用复制按钮后，Plaintext 会最小化，方便你立即粘贴。按字段本身则只复制。</string>
     <string name="t_e5e417146d20">智能体密钥</string>
     <string name="t_64acf7e2a759">智能体</string>
     <string name="t_6da0aec4d8a4">所有项目</string>

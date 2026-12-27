@@ -57,7 +57,7 @@
 "Address or coordinates": "Địa chỉ hoặc tọa độ",
 "After 30 seconds": "Sau 30 giây",
 "After 90 seconds": "Sau 90 giây",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "Sau khi bạn sao chép nội dung từ một mục, Plaintext sẽ thu nhỏ để bạn dán được ngay.",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "Sau khi bạn dùng nút sao chép, Plaintext sẽ thu nhỏ để bạn dán được ngay. Nhấn vào chính trường đó thì chỉ sao chép.",
 "After {n} hours": {
 "other": "Sau {n} giờ"
 },

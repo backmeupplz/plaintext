@@ -57,7 +57,7 @@
 "Address or coordinates": "地址或坐标",
 "After 30 seconds": "30 秒后",
 "After 90 seconds": "90 秒后",
-"After you copy something from an item, Plaintext minimizes, so you can paste right away.": "从项目中复制内容后，Plaintext 会最小化，方便你立即粘贴。",
+"After you use a copy button, Plaintext minimizes, so you can paste right away. Pressing the field itself only copies.": "使用复制按钮后，Plaintext 会最小化，方便你立即粘贴。按字段本身则只复制。",
 "After {n} hours": {
 "other": "{n} 小时后"
 },

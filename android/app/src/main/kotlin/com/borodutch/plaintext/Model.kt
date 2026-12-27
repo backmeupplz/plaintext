@@ -451,11 +451,11 @@ class Model(val context: Context) {
     private var leavingToPaste = false
 
     /** Copy one of an item's values: with *Minimize after copying* on, the app then goes to the back, so the person can
-     *  paste at once. */
-    fun copyValue(text: String, what: String, sensitive: Boolean = true) {
+     *  paste at once. [leave]: not for a tap on the field itself, only for a copy button, menu or shortcut. */
+    fun copyValue(text: String, what: String, sensitive: Boolean = true, leave: Boolean = true) {
         copy(text, what, sensitive)
         wentWell()
-        if (vault.minimizeAfterCopy) leavingToPaste = toBack?.invoke() == true
+        if (leave && vault.minimizeAfterCopy) leavingToPaste = toBack?.invoke() == true
     }
 
     /** A value the generator made was used: it goes into the history (DESIGN "Generated values"). */

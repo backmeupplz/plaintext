@@ -859,7 +859,7 @@ fn value_row(model: &Rc<Model>, label_text: &str, value: &str, secret: bool, mon
         return row;
     }
     let (m, value2, lt) = (model.clone(), value.to_string(), label_text.to_string());
-    on_activate(&row, move || m.copy_value(&value2, &lt, secret));
+    on_activate(&row, move || m.copy(&value2, &lt, secret));
     row
 }
 
@@ -973,7 +973,7 @@ pub fn url_row(model: &Rc<Model>, label_text: &str, url: &str) -> gtk::ListBoxRo
     open.connect_clicked(move |b| open_url(b, &u));
     row.add_suffix(&open);
     let (m, u, lt) = (model.clone(), url.to_string(), label_text.to_string());
-    on_activate(row.upcast_ref(), move || m.copy_value(&u, &lt, false));
+    on_activate(row.upcast_ref(), move || m.copy(&u, &lt, false));
     row.upcast()
 }
 
@@ -997,7 +997,7 @@ pub fn location_row(model: &Rc<Model>, label_text: &str, value: &str) -> gtk::Li
     }
     let copy = icon_button("edit-copy-symbolic", &tf("Copy {label}", &[("label", &label_text)]));
     let (m, v, lt) = (model.clone(), value.to_string(), label_text.to_string());
-    copy.connect_clicked(move |_| m.copy(&v, &lt, false));
+    copy.connect_clicked(move |_| m.copy_value(&v, &lt, false));
     row.add_suffix(&copy);
     let (m, v, lt) = (model.clone(), value.to_string(), label_text.to_string());
     on_activate(row.upcast_ref(), move || m.copy(&v, &lt, false));
@@ -1257,17 +1257,17 @@ pub fn totp_row(model: &Rc<Model>, spec: &str, label_text: &str) -> gtk::ListBox
         update();
         glib::ControlFlow::Continue
     });
-    let copy_code = {
+    let copy_code = |put: fn(&Model, &str, &str, bool)| {
         let (m, spec) = (model.clone(), spec.clone());
         move || {
             if let Some(c) = plaintext_ffi::totp_code(spec.clone()) {
-                m.copy_value(&c.code, t("One-time code"), true);
+                put(&m, &c.code, t("One-time code"), true);
             }
         }
     };
-    let cc = copy_code.clone();
-    copy.connect_clicked(move |_| cc());
-    on_activate(&row, copy_code);
+    let button = copy_code(Model::copy_value);
+    copy.connect_clicked(move |_| button());
+    on_activate(&row, copy_code(Model::copy));
     row
 }
 

@@ -61,7 +61,7 @@
     <string name="t_ca437ba763e1">5 分鐘後</string>
     <string name="t_a61d3ac29af9">8 小時後</string>
     <string name="t_e38f3822487c">90 秒後</string>
-    <string name="t_7ffdc375c723">從項目複製內容後，Plaintext 會最小化，方便你立即貼上。</string>
+    <string name="t_4a11a2de620b">使用複製按鈕後，Plaintext 會最小化，方便你立即貼上。按欄位本身則只複製。</string>
     <string name="t_e5e417146d20">代理程式金鑰</string>
     <string name="t_64acf7e2a759">代理程式</string>
     <string name="t_6da0aec4d8a4">所有項目</string>

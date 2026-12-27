@@ -62,7 +62,7 @@
     <string name="t_ca437ba763e1">Na 5 minuten</string>
     <string name="t_a61d3ac29af9">Na 8 uur</string>
     <string name="t_e38f3822487c">Na 90 seconden</string>
-    <string name="t_7ffdc375c723">Als je iets uit een item kopieert, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken.</string>
+    <string name="t_4a11a2de620b">Als je een kopieerknop gebruikt, wordt Plaintext geminimaliseerd, zodat je meteen kunt plakken. Druk je op het veld zelf, dan wordt er alleen gekopieerd.</string>
     <string name="t_e5e417146d20">Agentsleutel</string>
     <string name="t_64acf7e2a759">Agents</string>
     <string name="t_6da0aec4d8a4">Alle items</string>
