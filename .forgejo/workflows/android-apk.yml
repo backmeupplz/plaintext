@@ -1,0 +1,45 @@
+# The release's Android APK is made on a developer's machine (android/release-apk.sh) and attached to the release on
+# git.borodutch.com by hand. This copies it to the same release on the GitHub mirror, where Plain APK and Obtainium look
+# for it, once it's there and release.yml has published the GitHub release. It waits up to three hours for both; for an
+# APK attached later, run it by hand with the tag. The APK isn't in the signed SHA256SUMS: Android checks its signature
+# on every update.
+# Not a job of release.yml: Forgejo refuses a run by hand there, since it skips a longer chain of jobs than it can follow.
+name: android apk
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.1.25
+        required: true
+permissions:
+  contents: read
+jobs:
+  github:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - run: |
+          command -v gh ||
+            for i in 1 2 3; do
+              sudo apt-get update && sudo apt-get install -y gh && break
+              [ "$i" -lt 3 ] || exit 1
+              echo "apt-get failed, try $((i + 1)) of 3 in 20 s"; sleep 20
+            done
+      - env:
+          GH_TOKEN: ${{ secrets.GH_MIRROR_TOKEN }}
+          GH_REPO: ${{ github.repository }} # gh talks to github.com/backmeupplz/plaintext, not to the Forgejo remote
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ $TAG =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::$TAG isn't a release's tag"; exit 1; }
+          apk=plaintext-android-${TAG#v}.apk
+          for i in $(seq 181); do
+            [ -s "$apk" ] || { curl -fsSL -o part "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$apk" && mv part "$apk"; } || true
+            [ -s "$apk" ] && [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false ] && break
+            [ "$i" = 181 ] && { echo "::error::After three hours $TAG has no $apk, or no published GitHub release: run this by hand with the tag once both are there"; exit 1; }
+            sleep 60
+          done
+          sha256sum "$apk"
+          gh release upload "$TAG" "$apk" --clobber
