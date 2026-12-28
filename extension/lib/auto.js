@@ -19,8 +19,8 @@
 //   local    autofill {auto, picker, v}   the two settings: Sign in automatically and the picker (both on; `v`
 //                                      2 once saved since Sign in automatically turned on by default). Safari has
 //                                      no settings page: there they're the Mac app's (`settingsFrom`).
-//            used {site: {key, vault, id} | {google: true}}   the login last signed in with on each site (ids only);
-//                                      neither read nor written in a private window (`lastUsed`)
+//            used {site: {key, vault, id} | {google: true}}   the login last signed in with on each site (ids only):
+//                                      first in the picker, and the shortcut's when nothing else decides; neither read nor written in a private window (`lastUsed`)
 //            quiet {site: until}       sites where the person closed the picker with Not now, for a day (its cards
 //                                      under `card:<site>`)
 //            google {site: {at, key, vault, id, email}}   sites where the person used the site's "Sign in with
@@ -71,8 +71,8 @@ async function setIn(name, key, value) {
   await chrome.storage.local.set({ [name]: m }).catch(() => {})
 }
 
-/** In a private window (`isPrivate`), the login last used outside it decides nothing (with several logins the picker
- *  asks), and what's used in it isn't remembered. */
+/** In a private window (`isPrivate`), the login last used outside it decides nothing, and what's used in it isn't
+ *  remembered. */
 export const lastUsed = async (tabId, site) => ((await isPrivate(tabId)) ? undefined : (await map('used'))[site])
 export const setUsed = async (tabId, site, value) => {
   if (!(await isPrivate(tabId))) await setIn('used', site, value)
@@ -99,11 +99,12 @@ async function flowOf(tabId) {
   return null
 }
 
-/** Which login signs in by itself, or null (then the picker asks). `rows` are all the page's logins, and `ok` says
+/** Which login is meant, or null (then the picker asks). `rows` are all the page's logins, and `ok` says
  *  which can do this step (a code step needs a one-time code): the choice is made among all of them and then must
  *  pass, so a code step whose account (named, or chosen before) has no code never takes another login's. In order:
  *  one the page names (it shows its email, as Google's password and code steps do, or it's typed in the username
- *  field), the one chosen on an earlier step of this sign-in, the page's only login, the one last used on the site.
+ *  field), the one chosen on an earlier step of this sign-in, the page's only login, the one last used on the site
+ *  (`last`: only for the shortcut, which a person presses; a page that opens never signs in with it, #1955).
  *  A username typed that no login has means the person is signing in as someone else, and a password or code step
  *  with no username field (`alone`) that names an email no login has is someone else's account: nothing then. */
 export function choose(rows, { emails = [], typed = '', alone = false }, flow, last, ok = () => true) {
@@ -126,10 +127,21 @@ function ordered(rows, hints, flow, last) {
 /** Was step `kind` submitted by Plaintext moments ago in this sign-in? Then the page came back to it. */
 const looped = (flow, kind) => Boolean(flow?.steps?.[kind] && Date.now() - flow.steps[kind] < LOOP_MS)
 
+/** Is step `kind` the start of another sign-in (a second Google account, say, in the same tab or one it opened)? It is
+ *  once `flow` did that step, or, for the steps a sign-in begins with, any after it: its login isn't meant then. */
+const anew = (flow, kind) => [kind, ...(kind === 'chooser' || kind === 'username' ? ['username', 'password', 'code'] : [])].some((k) => flow?.steps?.[k])
+
+/** When each step was submitted, with `kind` now by `r`: those of `flow` too if it goes on with `r`, or if it's another
+ *  sign-in, only the ones the loop guard still counts. */
+function stepsWith(r, kind, flow) {
+  const before = Object.entries((same(r, flow) && flow.steps) || {}).filter(([k]) => !anew(flow, kind) || looped(flow, k))
+  return { ...Object.fromEntries(before), [kind]: Date.now() }
+}
+
 /** Fill `r` and press the page's button, then remember it: for the next steps of this sign-in (with when this
  *  step was submitted) and as the site's last used. */
 async function signIn(ops, tabId, page, r, kind, flow, quiet) {
-  const steps = { ...(flow && same(r, flow) ? flow.steps : {}), [kind]: Date.now() }
+  const steps = stepsWith(r, kind, flow)
   await ops.fill(tabId, r.account, r.vault, r.id, { submit: true, quiet, remember: { auto: true, steps, username: r.username } })
   await setUsed(tabId, siteOf(hostOf(page)), { key: r.account, vault: r.vault, id: r.id })
 }
@@ -164,28 +176,30 @@ export async function onStep(ops, tabId, page, msg) {
   const site = siteOf(hostOf(page))
   const flow = await flowOf(tabId)
   const again = looped(flow, kind)
+  // The sign-in this step goes on with, if any: what's chosen in one doesn't decide the next.
+  const going = anew(flow, kind) ? null : flow
   // A sign-in the person started from the picker (or "Continue with Google") goes on by itself, whatever the setting;
   // never right after the person signed out here (or went to switch accounts), and never without a button that says
   // it signs in (a password asked again before a deletion or a payment is filled at most, from the picker).
   const out = (await chrome.storage.session.get(`out:${tabId}`).catch(() => ({})))[`out:${tabId}`]
   const signedOut = out?.site === site && Date.now() - out.at < OUT_MS
-  const automatic = !again && !signedOut && msg.submit !== false && (p.auto || flow?.auto)
+  const automatic = !again && !signedOut && msg.submit !== false && (p.auto || going?.auto)
   // The page came back to a step just submitted: stop there, and don't go on by itself in this tab.
   if (again && flow?.auto) await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, auto: false })
 
   if (kind === 'chooser') {
     // Only in a sign-in Plaintext is running, and only the account it's signing in as.
-    const want = [flow?.username, flow?.email].map(lower).find((e) => e && msg.emails?.map(lower).includes(e))
-    if (!automatic || !flow?.auto || !want) return null
+    const want = [going?.username, going?.email].map(lower).find((e) => e && msg.emails?.map(lower).includes(e))
+    if (!automatic || !going?.auto || !want) return null
     await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, steps: { ...flow.steps, chooser: Date.now() } })
     return { choose: want }
   }
   if (kind === 'methods') {
     // Only in a sign-in Plaintext is running, whose login has the code the next step asks for. Not once a code was
     // sent: then it didn't take, or the person came back for another way.
-    if (!automatic || !flow?.auto || looped(flow, 'code')) return null
+    if (!automatic || !going?.auto || looped(flow, 'code')) return null
     const rows = await ops.list(tabId).then((r) => logins(r.rows), () => [])
-    if (!choose(rows, msg, flow, await lastUsed(tabId, site), fits('code'))) return null
+    if (!choose(rows, msg, going, null, fits('code'))) return null
     await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, steps: { ...flow.steps, methods: Date.now() } })
     return { authenticator: true }
   }
@@ -209,7 +223,8 @@ export async function onStep(ops, tabId, page, msg) {
   }
   const rows = all.filter(fits(kind))
   if (automatic && !locked) {
-    const r = kind === 'google' ? null : choose(all, msg, flow, last, fits(kind))
+    // Several logins and nothing that says which: the picker asks, whichever was used last (#1955).
+    const r = kind === 'google' ? null : choose(all, msg, going, null, fits(kind))
     try {
       if (r) {
         await signIn(ops, tabId, page, r, kind, flow, true)
@@ -394,7 +409,7 @@ export async function fillAndGo(fill, tabId, key, vault, id) {
   const hints = await hintsOf(tabId)
   const kind = KINDS.has(hints?.kind) ? hints.kind : 'password'
   const flow = await flowOf(tabId)
-  const steps = { ...(same({ account: key, vault, id }, flow) ? flow.steps : {}), [kind]: Date.now() }
+  const steps = stepsWith({ account: key, vault, id }, kind, flow)
   try {
     await fill(tabId, key, vault, id, { submit: true, remember: { auto: true, steps } })
   } catch (e) {

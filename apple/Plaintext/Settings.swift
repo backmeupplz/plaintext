@@ -168,7 +168,7 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $signInAutomatically) {
                     Text("Sign in automatically")
-                    Text("When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.")
+                    Text("When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.")
                 }
             } header: {
                 Text("Signing in on websites")

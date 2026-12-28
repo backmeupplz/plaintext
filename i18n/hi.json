@@ -2480,7 +2480,7 @@
  "What the link shows": "लिंक में क्या दिखेगा",
  "What to generate": "क्या जनरेट करना है",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "इसमें जो कुछ है, वह हमेशा के लिए मिट जाएगा। आपके सेव किए गए पासवर्ड आपके वॉल्ट में बने रहेंगे।",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "जब किसी पेज के लिए एक ही लॉगिन सेव हो, या वह लॉगिन जिसे आपने वहां पिछली बार इस्तेमाल किया था, तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "जब किसी पेज के लिए एक ही लॉगिन सेव हो तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। कई लॉगिन हों, तो वह पूछता है कि कौन सा। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "विंडो बंद होने पर Plaintext मेनू बार में रहता है, Quick Access और ब्राउज़र एक्सटेंशन के लिए।",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "विंडो बंद होने पर Plaintext ट्रे में रहता है, Quick Access और ब्राउज़र एक्सटेंशन के लिए।",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "विंडो बंद होने पर Plaintext ट्रे में रहता है, Quick Access के लिए।",

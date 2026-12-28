@@ -376,8 +376,8 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
   await site.setViewport(view)
 }
 
-// Signing in (#1774), with the Mac app's settings: the picker over a login page, a pick that signs in, the last used
-// signing in by itself as the page opens, the popup's Fill going on through a sign-in's later steps, the prompt on a
+// Signing in (#1774), with the Mac app's settings: the picker over a login page, a pick that signs in, the picker
+// again the next time, the popup's Fill going on through a sign-in's later steps, the prompt on a
 // login page while the app is locked, the picker alone with Sign in automatically off, and nothing at all with both
 // settings off or when the app doesn't say.
 {
@@ -426,10 +426,15 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
   check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'a pick in the picker fills and signs in')
   await forget(false)
   await site.goto(`${SITE}/login`)
-  check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'Sign in automatically: the login last used there signs in as the page opens')
+  check((await picker()) && site.url().endsWith('/login'), 'Sign in automatically with two logins: the picker asks again')
+  // A page that names the account signs in as it opens.
+  await forget(false)
+  await site.goto(`${SITE}/steps/password?u=alice@example.com`)
+  check((await waitUrl(/\/steps\/done/)) && (await got()).startsWith('alice@example.com'), `Sign in automatically: the login the page names (${await got()})`)
   const fills = asked().filter((a) => a.action === 'fill')
   const offers = asked().slice(signingIn).filter((a) => a.action === 'saveOffer')
-  check(fills.at(-1)?.quiet === true && !fills.at(-2)?.quiet && !fills[0]?.quiet && offers.length > 0 && offers.every((a) => a.quiet), `the app hears that a sign-in as the page opened, and the page's submits (${offers.length}), aren't the person using it (its idle lock), and that a pick and the popup's Fill are`)
+  // (Its password and code, then before them the pick.)
+  check(fills.at(-1)?.quiet === true && fills.at(-2)?.quiet === true && !fills.at(-3)?.quiet && !fills[0]?.quiet && offers.length > 0 && offers.every((a) => a.quiet), `the app hears that a sign-in as the page opened, and the page's submits (${offers.length}), aren't the person using it (its idle lock), and that a pick and the popup's Fill are`)
 
   // A sign-in in steps from the popup's Fill: username, Next, then the password and code steps by themselves.
   await forget(true)
@@ -441,7 +446,7 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
   const g = await got()
   check(done && g.startsWith('alice@example.com') && codes().some((c) => g.includes(c)) && asked().filter((a) => a.action === 'fill').length - before >= 3, `the popup's Fill goes on through the password and code steps (${g})`)
 
-  // Locked: the page asks in its corner; Unlock has the app unlock (Touch ID), and the page then signs in.
+  // Locked: the page asks in its corner; Unlock has the app unlock (Touch ID), and the picker then asks which login.
   await forget(false)
   writeFileSync(lockedApp, '')
   await site.goto(`${SITE}/login`)
@@ -450,7 +455,8 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
   check(unlock && !(await picker(1000)) && site.url().endsWith('/login'), 'locked: the page asks to sign in with Plaintext, and nothing opens or signs in by itself')
   await site.screenshot({ path: `${shots}/05-locked-prompt.png` })
   if (unlock) await site.mouse.click(unlock.x, unlock.y)
-  check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com' && !existsSync(lockedApp), `Unlock in the prompt: the app unlocks, then the page signs in (${site.url()})`)
+  f = await picker()
+  check(f && (await titles(f)).length === 2 && !existsSync(lockedApp), `Unlock in the prompt: the app unlocks, then the picker asks which login (${f && (await titles(f))})`)
   rmSync(lockedApp, { force: true })
 
   // The picker on and Sign in automatically off: the picker asks, though a login was used there last.

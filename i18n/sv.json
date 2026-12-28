@@ -2480,7 +2480,7 @@
  "What the link shows": "Vad länken visar",
  "What to generate": "Vad som ska genereras",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Det som finns i den försvinner för gott. Lösenord som du har sparat finns kvar i dina valv.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "När en sida har en enda inloggning sparad, eller en som du använde där senast, fyller Plaintext i den och loggar in när sidan öppnas. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "När en sida har en enda inloggning sparad, fyller Plaintext i den och loggar in när sidan öppnas. Finns det flera frågar Plaintext vilken. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "När fönstret stängs stannar Plaintext i menyraden, för Snabbåtkomst och webbläsartillägget.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "När fönstret stängs stannar Plaintext i systemfältet, för Snabbåtkomst och webbläsartillägget.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "När fönstret stängs stannar Plaintext i systemfältet, för Snabbåtkomst.",

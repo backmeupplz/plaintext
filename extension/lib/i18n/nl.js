@@ -1367,7 +1367,7 @@ export default {
 "What the link shows": "Wat de link laat zien",
 "What to generate": "Wat er gegenereerd wordt",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Wat erin staat, is voorgoed weg. Wachtwoorden die je hebt bewaard, blijven in je kluizen.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Als er voor een pagina één login is opgeslagen, of als je daar de vorige keer een login hebt gebruikt, vult Plaintext die in en logt in zodra de pagina opent. Komt de pagina terug bij het inlogformulier, dan stopt het en vraagt het je.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Als er voor een pagina één login is opgeslagen, vult Plaintext die in en logt in zodra de pagina opent. Zijn het er meer, dan vraagt het welke. Komt de pagina terug bij het inlogformulier, dan stopt het en vraagt het je.",
 "When this device locks": "Als dit apparaat wordt vergrendeld",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Als je het zo lang niet hebt gebruikt, hier of via de knop in de werkbalk. Vergrendel je het hier, dan wordt ook de knop in de werkbalk vergrendeld, en andersom.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Als je het zo lang niet hebt gebruikt. De pagina opnieuw laden of sluiten vergrendelt het ook.",

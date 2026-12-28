@@ -2564,7 +2564,7 @@
  "What the link shows": "Що показує посилання",
  "What to generate": "Що згенерувати",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Усе, що в ній є, зникне назавжди. Збережені паролі залишаться у ваших сейфах.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Якщо для сторінки збережено один логін або є логін, який ви використали там минулого разу, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо сторінка знову показує форму входу, він зупиняється і питає.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Якщо для сторінки збережено один логін, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо логінів кілька, він питає, який вибрати. Якщо сторінка знову показує форму входу, він зупиняється і питає.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "Коли вікно закривається, Plaintext залишається на смузі меню для «Швидкого доступу» й розширення браузера.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "Коли вікно закривається, Plaintext залишається в треї для «Швидкого доступу» й розширення браузера.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "Коли вікно закривається, Plaintext залишається в треї для «Швидкого доступу».",

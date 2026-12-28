@@ -1367,7 +1367,7 @@ export default {
 "What the link shows": "Was der Link zeigt",
 "What to generate": "Was generiert werden soll",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Was darin steht, ist endgültig weg. Passwörter, die du gespeichert hast, bleiben in deinen Tresoren.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Wenn für eine Seite ein Login gespeichert ist oder du dort zuletzt eines verwendet hast, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Wenn für eine Seite ein Login gespeichert ist, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Bei mehreren fragt es, welches. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach.",
 "When this device locks": "Wenn dieses Gerät gesperrt wird",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Wenn du es so lange nicht benutzt hast, hier oder über die Schaltfläche in der Symbolleiste. Sperren hier sperrt auch die Schaltfläche in der Symbolleiste, und umgekehrt.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Wenn du es so lange nicht benutzt hast. Neu laden oder Schließen der Seite sperrt es ebenfalls.",

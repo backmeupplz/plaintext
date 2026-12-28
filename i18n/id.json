@@ -2438,7 +2438,7 @@
  "What the link shows": "Yang ditampilkan tautan",
  "What to generate": "Yang akan dibuat",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Isinya hilang selamanya. Kata sandi yang Anda simpan tetap ada di brankas Anda.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Jika suatu halaman memiliki satu info masuk tersimpan, atau info masuk yang terakhir Anda pakai di sana, Plaintext mengisinya dan masuk saat halaman terbuka. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Jika suatu halaman memiliki satu info masuk tersimpan, Plaintext mengisinya dan masuk saat halaman terbuka. Jika ada beberapa, Plaintext bertanya yang mana. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "Saat jendelanya ditutup, Plaintext tetap ada di bar menu, untuk Akses Cepat dan ekstensi browser.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "Saat jendelanya ditutup, Plaintext tetap ada di baki sistem, untuk Akses Cepat dan ekstensi browser.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "Saat jendelanya ditutup, Plaintext tetap ada di baki sistem, untuk Akses Cepat.",

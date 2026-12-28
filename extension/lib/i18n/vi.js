@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "Liên kết hiển thị những gì",
 "What to generate": "Nội dung cần tạo",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Nội dung trong đó sẽ mất vĩnh viễn. Mật khẩu bạn đã lưu vẫn ở trong các kho của bạn.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Khi một trang có một thông tin đăng nhập được lưu, hoặc có thông tin bạn đã dùng ở đó lần trước, Plaintext sẽ điền và đăng nhập ngay khi trang mở. Nếu trang quay lại biểu mẫu đăng nhập, Plaintext sẽ dừng và hỏi bạn.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Khi một trang có một thông tin đăng nhập được lưu, Plaintext sẽ điền và đăng nhập ngay khi trang mở. Nếu có nhiều thông tin, Plaintext sẽ hỏi dùng thông tin nào. Nếu trang quay lại biểu mẫu đăng nhập, Plaintext sẽ dừng và hỏi bạn.",
 "When this device locks": "Khi thiết bị này khóa",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Khi bạn không dùng trong khoảng thời gian này, ở đây hoặc qua nút trên thanh công cụ. Khóa ở đây cũng khóa nút trên thanh công cụ, và ngược lại.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Khi bạn không dùng trong khoảng thời gian này. Tải lại hoặc đóng trang cũng sẽ khóa.",

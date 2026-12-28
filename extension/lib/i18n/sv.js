@@ -1367,7 +1367,7 @@ export default {
 "What the link shows": "Vad länken visar",
 "What to generate": "Vad som ska genereras",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Det som finns i den försvinner för gott. Lösenord som du har sparat finns kvar i dina valv.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "När en sida har en enda inloggning sparad, eller en som du använde där senast, fyller Plaintext i den och loggar in när sidan öppnas. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "När en sida har en enda inloggning sparad, fyller Plaintext i den och loggar in när sidan öppnas. Finns det flera frågar Plaintext vilken. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar.",
 "When this device locks": "När den här enheten låses",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "När du inte har använt det så här länge, här eller via verktygsfältsknappen. Låser du det här låses även verktygsfältsknappen, och tvärtom.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "När du inte har använt det så här länge. Det låses också om du läser in sidan igen eller stänger den.",

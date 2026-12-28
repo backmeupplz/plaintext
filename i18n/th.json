@@ -2438,7 +2438,7 @@
  "What the link shows": "สิ่งที่ลิงก์แสดง",
  "What to generate": "สิ่งที่จะสร้าง",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "สิ่งที่อยู่ในประวัติจะหายไปอย่างถาวร รหัสผ่านที่คุณบันทึกไว้ยังอยู่ในตู้นิรภัยของคุณ",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ หรือมีรายการที่คุณใช้ที่นั่นครั้งล่าสุด Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากมีหลายรายการ Plaintext จะถามว่าใช้รายการใด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "เมื่อปิดหน้าต่าง Plaintext จะยังอยู่ในแถบเมนู เพื่อใช้ “เข้าถึงด่วน” และส่วนขยายเบราว์เซอร์",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "เมื่อปิดหน้าต่าง Plaintext จะยังอยู่ในถาดระบบ เพื่อใช้ “เข้าถึงด่วน” และส่วนขยายเบราว์เซอร์",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "เมื่อปิดหน้าต่าง Plaintext จะยังอยู่ในถาดระบบ เพื่อใช้ “เข้าถึงด่วน”",

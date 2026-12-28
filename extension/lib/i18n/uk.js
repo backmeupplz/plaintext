@@ -1425,7 +1425,7 @@ export default {
 "What the link shows": "Що показує посилання",
 "What to generate": "Що згенерувати",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Усе, що в ній є, зникне назавжди. Збережені паролі залишаться у ваших сейфах.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Якщо для сторінки збережено один логін або є логін, який ви використали там минулого разу, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо сторінка знову показує форму входу, він зупиняється і питає.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Якщо для сторінки збережено один логін, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо логінів кілька, він питає, який вибрати. Якщо сторінка знову показує форму входу, він зупиняється і питає.",
 "When this device locks": "Коли блокується цей пристрій",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Коли ви не користувалися ним стільки часу тут чи через кнопку на панелі інструментів. Блокування тут блокує й кнопку на панелі, і навпаки.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Коли ви не користувалися ним стільки часу. Перезавантаження чи закриття сторінки теж блокує його.",

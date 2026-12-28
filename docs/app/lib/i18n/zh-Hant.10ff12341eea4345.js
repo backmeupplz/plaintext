@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "連結顯示的內容",
 "What to generate": "要產生的內容",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "其中的內容會永久消失。你儲存的密碼仍在保險庫中。",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "如果頁面只儲存了一筆登入資料，或有你上次在那裡用過的登入資料，Plaintext 會在頁面開啟時填入並登入。如果頁面又回到登入表單，它會停下來詢問你。",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "如果頁面只儲存了一筆登入資料，Plaintext 會在頁面開啟時填入並登入。如果有多筆，它會詢問要使用哪一筆。如果頁面又回到登入表單，它會停下來詢問你。",
 "When this device locks": "這台裝置鎖定時",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "在這裡或透過工具列按鈕閒置這麼久之後。在這裡鎖定也會鎖定工具列按鈕，反之亦然。",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "閒置這麼久之後。重新載入或關閉頁面也會鎖定。",

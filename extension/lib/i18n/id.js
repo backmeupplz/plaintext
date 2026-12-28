@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "Yang ditampilkan tautan",
 "What to generate": "Yang akan dibuat",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Isinya hilang selamanya. Kata sandi yang Anda simpan tetap ada di brankas Anda.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Jika suatu halaman memiliki satu info masuk tersimpan, atau info masuk yang terakhir Anda pakai di sana, Plaintext mengisinya dan masuk saat halaman terbuka. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Jika suatu halaman memiliki satu info masuk tersimpan, Plaintext mengisinya dan masuk saat halaman terbuka. Jika ada beberapa, Plaintext bertanya yang mana. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya.",
 "When this device locks": "Saat perangkat ini terkunci",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Saat Anda tidak memakainya selama ini, baik di sini maupun dari tombol toolbar. Mengunci di sini juga mengunci tombol toolbar, begitu pula sebaliknya.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Saat Anda tidak memakainya selama ini. Memuat ulang atau menutup halaman juga akan menguncinya.",

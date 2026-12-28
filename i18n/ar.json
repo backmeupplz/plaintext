@@ -2648,7 +2648,7 @@
  "What the link shows": "ما يعرضه الرابط",
  "What to generate": "ما تريد توليده",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "سيُحذف كل ما فيه نهائيًا. تبقى كلمات المرور التي حفظتها في خزناتك.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، أو بيانات استخدمتها فيها آخر مرة، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن كانت هناك عدة بيانات، يسأل أيها تريد. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "‏عند إغلاق نافذته، يبقى Plaintext في شريط القائمة، للوصول السريع ولإضافة المتصفح.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "عند إغلاق نافذته، يبقى Plaintext في علبة النظام، للوصول السريع ولإضافة المتصفح.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "عند إغلاق نافذته، يبقى Plaintext في علبة النظام، للوصول السريع.",

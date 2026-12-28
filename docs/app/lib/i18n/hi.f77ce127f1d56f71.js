@@ -1367,7 +1367,7 @@ export default {
 "What the link shows": "लिंक में क्या दिखेगा",
 "What to generate": "क्या जनरेट करना है",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "इसमें जो कुछ है, वह हमेशा के लिए मिट जाएगा। आपके सेव किए गए पासवर्ड आपके वॉल्ट में बने रहेंगे।",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "जब किसी पेज के लिए एक ही लॉगिन सेव हो, या वह लॉगिन जिसे आपने वहां पिछली बार इस्तेमाल किया था, तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "जब किसी पेज के लिए एक ही लॉगिन सेव हो तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। कई लॉगिन हों, तो वह पूछता है कि कौन सा। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।",
 "When this device locks": "यह डिवाइस लॉक होने पर",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "जब आपने इसे इतनी देर तक इस्तेमाल न किया हो, यहां या टूलबार बटन से। यहां लॉक करने पर टूलबार बटन भी लॉक हो जाता है, और इसका उल्टा भी।",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "जब आपने इसे इतनी देर तक इस्तेमाल न किया हो। पेज रीलोड करने या बंद करने पर भी यह लॉक हो जाता है।",

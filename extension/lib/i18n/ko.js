@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "링크에 표시할 내용",
 "What to generate": "생성할 항목",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "기록에 있는 내용은 영구적으로 사라져요. 저장한 비밀번호는 보관함에 그대로 있어요.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "페이지에 저장된 로그인 정보가 하나이거나 지난번에 그곳에서 사용한 로그인 정보가 있으면, 페이지가 열릴 때 Plaintext가 채우고 로그인해요. 페이지가 다시 로그인 양식으로 돌아오면 멈추고 물어봐요.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "페이지에 저장된 로그인 정보가 하나이면, 페이지가 열릴 때 Plaintext가 채우고 로그인해요. 여러 개이면 어느 것을 쓸지 물어봐요. 페이지가 다시 로그인 양식으로 돌아오면 멈추고 물어봐요.",
 "When this device locks": "이 기기가 잠길 때",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "여기서든 툴바 버튼에서든 이 시간 동안 사용하지 않으면 잠겨요. 여기서 잠그면 툴바 버튼도 잠기고, 반대도 마찬가지예요.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "이 시간 동안 사용하지 않으면 잠겨요. 페이지를 새로 고치거나 닫아도 잠겨요.",

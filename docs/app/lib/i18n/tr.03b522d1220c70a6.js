@@ -1367,7 +1367,7 @@ export default {
 "What the link shows": "Bağlantının gösterdikleri",
 "What to generate": "Ne oluşturulacak",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "İçindekiler kalıcı olarak silinir. Kaydettiğiniz parolalar kasalarınızda kalır.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Bir sayfa için kayıtlı tek bir giriş bilgisi ya da orada son kullandığınız bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Sayfa giriş formuna geri dönerse durur ve size sorar.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Bir sayfa için kayıtlı tek bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Birden fazlaysa hangisini kullanacağını sorar. Sayfa giriş formuna geri dönerse durur ve size sorar.",
 "When this device locks": "Bu cihaz kilitlendiğinde",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "Burada veya araç çubuğu düğmesinden bu kadar süre kullanmadığınızda. Burada kilitlemek araç çubuğu düğmesini de kilitler, tersi de geçerlidir.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "Bu kadar süre kullanmadığınızda. Sayfayı yenilemek veya kapatmak da kilitler.",

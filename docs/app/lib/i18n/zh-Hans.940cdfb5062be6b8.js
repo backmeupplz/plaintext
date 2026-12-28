@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "链接显示的内容",
 "What to generate": "要生成的内容",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "其中的内容将永久消失。你保存的密码仍在保险库中。",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "如果页面只保存了一条登录信息，或有你上次在那里用过的登录信息，Plaintext 会在页面打开时填充并登录。如果页面回到了登录表单，它会停下来询问你。",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "如果页面只保存了一条登录信息，Plaintext 会在页面打开时填充并登录。如果有多条，它会询问使用哪一条。如果页面回到了登录表单，它会停下来询问你。",
 "When this device locks": "此设备锁定时",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "在此处或通过工具栏按钮闲置达到此时长时锁定。在此处锁定也会锁定工具栏按钮，反之亦然。",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "闲置达到此时长时锁定。重新加载或关闭页面也会锁定。",

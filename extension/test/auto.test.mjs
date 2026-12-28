@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs'
 
 // lib/auto.js's own storage and tabs: tab 2 is in a private window.
 const stored = {}
+const session = {}
 globalThis.chrome = {
-  storage: { session: { set: async () => {} }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
-  tabs: { get: async (id) => ({ id, incognito: id === 2 }) },
+  storage: { session: { get: async (k) => ({ [k]: session[k] }), set: async (x) => void Object.assign(session, structuredClone(x)) }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
+  // (Tab 4 was opened by tab 3.)
+  tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined }) },
 }
-const { choose, defaults, lastUsed, onCard, setUsed } = await import('../lib/auto.js')
+const { choose, defaults, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
 const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -93,12 +95,46 @@ test('the page names the account (the email Google shows on its password and cod
   assert.equal(choose([alice, bob], { emails: ['bob@gmail.com'] }, ids(alice), ids(alice)), bob)
 })
 
-test('then the step before, the only login, the last used; otherwise nothing (the picker asks)', () => {
+test('then the step before, the only login, the last used (for the shortcut); otherwise nothing', () => {
   assert.equal(choose([alice, bob], {}, ids(bob), ids(alice)), bob)
   assert.equal(choose([alice], {}, null, null), alice)
   assert.equal(choose([alice, bob], {}, null, ids(bob)), bob)
   assert.equal(choose([alice, bob], {}, null, null), null)
   assert.equal(choose([], {}, null, ids(bob)), null)
+})
+
+test('a page that opens, with several logins: the picker asks, whichever was used last or by a sign-in before (#1955)', async () => {
+  const page = 'https://accounts.google.com/signin'
+  const filled = []
+  const ops = (...rows) => ({ list: async () => ({ rows: rows.map((r) => ({ ...r, here: true, kind: 'login', has_password: true, has_totp: true })) }), fill: async (tab, key, vault, id, { remember }) => void (filled.push(id), (session[`filled:${tab}`] = { ...remember, key, vault, id, at: Date.now() })) })
+  const both = ops(alice, bob)
+  const step = (kind, tab = 3, o = both, more = {}) => onStep(o, tab, page, { kind, submit: true, ...more })
+  const flow = (steps, more = {}) => (session['filled:3'] = { ...ids(alice), auto: true, username: alice.username, at: Date.now(), steps, ...more })
+  const ago = Date.now() - 3 * 60_000
+  await setUsed(3, 'google.com', ids(alice))
+  for (const kind of ['username', 'password', 'code']) assert.ok((await step(kind))?.nonce, kind)
+  assert.deepEqual(filled, [])
+  // One login: signs in by itself. So does the one the page names, and the one chosen on the step before.
+  assert.equal(await step('username', 3, ops(alice)), null)
+  delete session['filled:3']
+  assert.equal(await step('password', 3, both, { emails: ['bob@gmail.com'] }), null)
+  flow({ username: ago })
+  assert.equal(await step('password'), null)
+  assert.equal(await step('code'), null)
+  assert.deepEqual(filled.splice(0), ['1', '2', '1', '1'])
+  // Minutes after that sign-in, its first page again, there or in a tab opened from it: another account may be meant.
+  flow({ username: ago, password: ago, code: ago })
+  for (const tab of [3, 4]) assert.ok((await step('username', tab))?.nonce, `tab ${tab}`)
+  assert.equal(await step('chooser', 4, both, { emails: ['alice@gmail.com', 'bob@gmail.com'] }), null)
+  flow({ password: ago, code: ago })
+  assert.ok((await step('username'))?.nonce, 'the username typed by hand the first time')
+  // Continue with Google: the account it goes on with, in the chooser or on the first page.
+  flow({ google: Date.now() })
+  assert.deepEqual(await step('chooser', 4, both, { emails: ['alice@gmail.com', 'bob@gmail.com'] }), { choose: 'alice@gmail.com' })
+  flow({ google: Date.now() })
+  assert.equal(await step('username', 4), null)
+  assert.deepEqual(filled, ['1'])
+  for (const k of Object.keys(session)) delete session[k]
 })
 
 test('a private window: the login last used outside it decides nothing, and none is remembered there', async () => {

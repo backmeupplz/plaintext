@@ -1483,7 +1483,7 @@ export default {
 "What the link shows": "ما يعرضه الرابط",
 "What to generate": "ما تريد توليده",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "سيُحذف كل ما فيه نهائيًا. تبقى كلمات المرور التي حفظتها في خزناتك.",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، أو بيانات استخدمتها فيها آخر مرة، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل.",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن كانت هناك عدة بيانات، يسأل أيها تريد. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل.",
 "When this device locks": "عندما يُقفل هذا الجهاز",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "عندما لا تستخدمه طوال هذه المدة، هنا أو من زر شريط الأدوات. قفله هنا يقفل زر شريط الأدوات أيضًا، والعكس صحيح.",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "عندما لا تستخدمه طوال هذه المدة. إعادة تحميل الصفحة أو إغلاقها يقفله أيضًا.",

@@ -2480,7 +2480,7 @@
  "What the link shows": "Was der Link zeigt",
  "What to generate": "Was generiert werden soll",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "Was darin steht, ist endgültig weg. Passwörter, die du gespeichert hast, bleiben in deinen Tresoren.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Wenn für eine Seite ein Login gespeichert ist oder du dort zuletzt eines verwendet hast, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Wenn für eine Seite ein Login gespeichert ist, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Bei mehreren fragt es, welches. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "Wenn sein Fenster geschlossen wird, bleibt Plaintext in der Menüleiste, für den Schnellzugriff und die Browsererweiterung.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "Wenn sein Fenster geschlossen wird, bleibt Plaintext im Infobereich, für den Schnellzugriff und die Browsererweiterung.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "Wenn sein Fenster geschlossen wird, bleibt Plaintext im Infobereich, für den Schnellzugriff.",

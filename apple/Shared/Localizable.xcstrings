@@ -174251,133 +174251,133 @@
         }
       }
     },
-    "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": {
+    "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، أو بيانات استخدمتها فيها آخر مرة، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل."
+            "value": "عندما تكون للصفحة بيانات تسجيل دخول واحدة محفوظة لها، يملؤها Plaintext ويسجّل الدخول عند فتح الصفحة. وإن كانت هناك عدة بيانات، يسأل أيها تريد. وإن عادت الصفحة إلى نموذج تسجيل الدخول، يتوقف ويسأل."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn für eine Seite ein Login gespeichert ist oder du dort zuletzt eines verwendet hast, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach."
+            "value": "Wenn für eine Seite ein Login gespeichert ist, füllt Plaintext es beim Öffnen der Seite aus und meldet dich an. Bei mehreren fragt es, welches. Kehrt die Seite zu ihrem Anmeldeformular zurück, hört es auf und fragt nach."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si una página tiene una sola credencial guardada, o una que usaste allí la última vez, Plaintext la rellena e inicia sesión al abrirse la página. Si la página vuelve a su formulario de inicio de sesión, se detiene y te pregunta."
+            "value": "Si una página tiene una sola credencial guardada, Plaintext la rellena e inicia sesión al abrirse la página. Si hay varias, te pregunta cuál. Si la página vuelve a su formulario de inicio de sesión, se detiene y te pregunta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand une page a un seul identifiant enregistré, ou celui que vous y avez utilisé la dernière fois, Plaintext le remplit et vous connecte dès l’ouverture de la page. Si la page revient à son formulaire de connexion, il s’arrête et vous demande."
+            "value": "Quand une page a un seul identifiant enregistré, Plaintext le remplit et vous connecte dès l’ouverture de la page. S’il y en a plusieurs, il vous demande lequel. Si la page revient à son formulaire de connexion, il s’arrête et vous demande."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जब किसी पेज के लिए एक ही लॉगिन सेव हो, या वह लॉगिन जिसे आपने वहां पिछली बार इस्तेमाल किया था, तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।"
+            "value": "जब किसी पेज के लिए एक ही लॉगिन सेव हो तो पेज खुलते ही Plaintext उसे भरकर साइन इन करता है। कई लॉगिन हों, तो वह पूछता है कि कौन सा। अगर पेज फिर से अपने लॉगिन फ़ॉर्म पर लौटता है, तो वह रुककर पूछता है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jika suatu halaman memiliki satu info masuk tersimpan, atau info masuk yang terakhir Anda pakai di sana, Plaintext mengisinya dan masuk saat halaman terbuka. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya."
+            "value": "Jika suatu halaman memiliki satu info masuk tersimpan, Plaintext mengisinya dan masuk saat halaman terbuka. Jika ada beberapa, Plaintext bertanya yang mana. Jika halaman kembali ke formulir masuknya, Plaintext berhenti dan bertanya."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando una pagina ha un solo login salvato, o uno che hai usato lì l’ultima volta, Plaintext lo compila ed effettua l’accesso all’apertura della pagina. Se la pagina torna al suo modulo di accesso, si ferma e chiede."
+            "value": "Quando una pagina ha un solo login salvato, Plaintext lo compila ed effettua l’accesso all’apertura della pagina. Se ce ne sono diversi, chiede quale. Se la pagina torna al suo modulo di accesso, si ferma e chiede."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ページ用に保存されたログインが1つだけの場合、または前回そこで使ったログインがある場合、ページが開くとPlaintextが入力してサインインします。ページがログインフォームに戻ったときは、止まって確認します。"
+            "value": "ページ用に保存されたログインが1つだけの場合、ページが開くとPlaintextが入力してサインインします。複数ある場合は、どれを使うか確認します。ページがログインフォームに戻ったときは、止まって確認します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "페이지에 저장된 로그인 정보가 하나이거나 지난번에 그곳에서 사용한 로그인 정보가 있으면, 페이지가 열릴 때 Plaintext가 채우고 로그인해요. 페이지가 다시 로그인 양식으로 돌아오면 멈추고 물어봐요."
+            "value": "페이지에 저장된 로그인 정보가 하나이면, 페이지가 열릴 때 Plaintext가 채우고 로그인해요. 여러 개이면 어느 것을 쓸지 물어봐요. 페이지가 다시 로그인 양식으로 돌아오면 멈추고 물어봐요."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als er voor een pagina één login is opgeslagen, of als je daar de vorige keer een login hebt gebruikt, vult Plaintext die in en logt in zodra de pagina opent. Komt de pagina terug bij het inlogformulier, dan stopt het en vraagt het je."
+            "value": "Als er voor een pagina één login is opgeslagen, vult Plaintext die in en logt in zodra de pagina opent. Zijn het er meer, dan vraagt het welke. Komt de pagina terug bij het inlogformulier, dan stopt het en vraagt het je."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gdy strona ma zapisane jedne dane logowania albo takie, których użyto na niej ostatnio, Plaintext wypełnia je i loguje przy otwarciu strony. Jeśli strona wróci do formularza logowania, zatrzymuje się i pyta."
+            "value": "Gdy strona ma zapisane jedne dane logowania, Plaintext wypełnia je i loguje przy otwarciu strony. Gdy jest ich kilka, pyta, których użyć. Jeśli strona wróci do formularza logowania, zatrzymuje się i pyta."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando uma página tem um só login salvo para ela, ou um que você usou lá da última vez, o Plaintext o preenche e entra assim que a página abre. Se a página voltar ao formulário de login, ele para e pergunta."
+            "value": "Quando uma página tem um só login salvo para ela, o Plaintext o preenche e entra assim que a página abre. Se houver vários, ele pergunta qual. Se a página voltar ao formulário de login, ele para e pergunta."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando uma página tem uma única credencial guardada, ou uma que usou lá da última vez, o Plaintext preenche-a e inicia sessão quando a página abre. Se a página voltar ao formulário de início de sessão, para e pergunta."
+            "value": "Quando uma página tem uma única credencial guardada, o Plaintext preenche-a e inicia sessão quando a página abre. Se houver várias, pergunta qual. Se a página voltar ao formulário de início de sessão, para e pergunta."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если для страницы сохранен один логин или вы использовали там логин в прошлый раз, Plaintext заполняет его и входит сразу при открытии страницы. Если страница возвращается к форме входа, Plaintext останавливается и спрашивает."
+            "value": "Если для страницы сохранен один логин, Plaintext заполняет его и входит сразу при открытии страницы. Если логинов несколько, он спрашивает, какой выбрать. Если страница возвращается к форме входа, Plaintext останавливается и спрашивает."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "När en sida har en enda inloggning sparad, eller en som du använde där senast, fyller Plaintext i den och loggar in när sidan öppnas. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar."
+            "value": "När en sida har en enda inloggning sparad, fyller Plaintext i den och loggar in när sidan öppnas. Finns det flera frågar Plaintext vilken. Om sidan kommer tillbaka till sitt inloggningsformulär stannar Plaintext och frågar."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ หรือมีรายการที่คุณใช้ที่นั่นครั้งล่าสุด Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ"
+            "value": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากมีหลายรายการ Plaintext จะถามว่าใช้รายการใด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir sayfa için kayıtlı tek bir giriş bilgisi ya da orada son kullandığınız bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Sayfa giriş formuna geri dönerse durur ve size sorar."
+            "value": "Bir sayfa için kayıtlı tek bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Birden fazlaysa hangisini kullanacağını sorar. Sayfa giriş formuna geri dönerse durur ve size sorar."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Якщо для сторінки збережено один логін або є логін, який ви використали там минулого разу, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо сторінка знову показує форму входу, він зупиняється і питає."
+            "value": "Якщо для сторінки збережено один логін, Plaintext заповнює його і виконує вхід, щойно сторінка відкривається. Якщо логінів кілька, він питає, який вибрати. Якщо сторінка знову показує форму входу, він зупиняється і питає."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khi một trang có một thông tin đăng nhập được lưu, hoặc có thông tin bạn đã dùng ở đó lần trước, Plaintext sẽ điền và đăng nhập ngay khi trang mở. Nếu trang quay lại biểu mẫu đăng nhập, Plaintext sẽ dừng và hỏi bạn."
+            "value": "Khi một trang có một thông tin đăng nhập được lưu, Plaintext sẽ điền và đăng nhập ngay khi trang mở. Nếu có nhiều thông tin, Plaintext sẽ hỏi dùng thông tin nào. Nếu trang quay lại biểu mẫu đăng nhập, Plaintext sẽ dừng và hỏi bạn."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果页面只保存了一条登录信息，或有你上次在那里用过的登录信息，Plaintext 会在页面打开时填充并登录。如果页面回到了登录表单，它会停下来询问你。"
+            "value": "如果页面只保存了一条登录信息，Plaintext 会在页面打开时填充并登录。如果有多条，它会询问使用哪一条。如果页面回到了登录表单，它会停下来询问你。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果頁面只儲存了一筆登入資料，或有你上次在那裡用過的登入資料，Plaintext 會在頁面開啟時填入並登入。如果頁面又回到登入表單，它會停下來詢問你。"
+            "value": "如果頁面只儲存了一筆登入資料，Plaintext 會在頁面開啟時填入並登入。如果有多筆，它會詢問要使用哪一筆。如果頁面又回到登入表單，它會停下來詢問你。"
           }
         }
       }

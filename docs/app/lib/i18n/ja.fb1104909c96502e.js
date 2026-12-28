@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "リンクで見せる内容",
 "What to generate": "生成するもの",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "履歴の内容は完全に消えます。保存したパスワードは保管庫に残ります。",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "ページ用に保存されたログインが1つだけの場合、または前回そこで使ったログインがある場合、ページが開くとPlaintextが入力してサインインします。ページがログインフォームに戻ったときは、止まって確認します。",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "ページ用に保存されたログインが1つだけの場合、ページが開くとPlaintextが入力してサインインします。複数ある場合は、どれを使うか確認します。ページがログインフォームに戻ったときは、止まって確認します。",
 "When this device locks": "このデバイスがロックされたとき",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "ここでもツールバーボタンからも、この時間使わなかったときにロックします。ここでロックするとツールバーボタンもロックされ、その逆も同様です。",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "この時間使わなかったときにロックします。ページを再読み込みしたり閉じたりしてもロックされます。",

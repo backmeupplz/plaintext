@@ -1338,7 +1338,7 @@ export default {
 "What the link shows": "สิ่งที่ลิงก์แสดง",
 "What to generate": "สิ่งที่จะสร้าง",
 "What’s in it is gone for good. Passwords you saved stay in your vaults.": "สิ่งที่อยู่ในประวัติจะหายไปอย่างถาวร รหัสผ่านที่คุณบันทึกไว้ยังอยู่ในตู้นิรภัยของคุณ",
-"When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ หรือมีรายการที่คุณใช้ที่นั่นครั้งล่าสุด Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ",
+"When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "เมื่อหน้าเว็บมีข้อมูลเข้าสู่ระบบที่บันทึกไว้หนึ่งรายการ Plaintext จะป้อนและลงชื่อเข้าใช้ทันทีที่หน้าเปิด หากมีหลายรายการ Plaintext จะถามว่าใช้รายการใด หากหน้าเว็บกลับมาที่แบบฟอร์มลงชื่อเข้าใช้อีก Plaintext จะหยุดและถามคุณ",
 "When this device locks": "เมื่ออุปกรณ์นี้ล็อก",
 "When you haven’t used it for this long, here or from the toolbar button. Locking it here locks the toolbar button too, and the other way round.": "เมื่อไม่ได้ใช้งานนานเท่านี้ ทั้งที่นี่และจากปุ่มบนแถบเครื่องมือ การล็อกที่นี่จะล็อกปุ่มบนแถบเครื่องมือด้วย และในทางกลับกัน",
 "When you haven’t used it for this long. Reloading or closing the page locks it too.": "เมื่อไม่ได้ใช้งานนานเท่านี้ การโหลดหน้าซ้ำหรือปิดหน้าก็จะล็อกด้วย",

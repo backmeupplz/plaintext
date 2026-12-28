@@ -2438,7 +2438,7 @@
  "What the link shows": "連結顯示的內容",
  "What to generate": "要產生的內容",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "其中的內容會永久消失。你儲存的密碼仍在保險庫中。",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "如果頁面只儲存了一筆登入資料，或有你上次在那裡用過的登入資料，Plaintext 會在頁面開啟時填入並登入。如果頁面又回到登入表單，它會停下來詢問你。",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "如果頁面只儲存了一筆登入資料，Plaintext 會在頁面開啟時填入並登入。如果有多筆，它會詢問要使用哪一筆。如果頁面又回到登入表單，它會停下來詢問你。",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "視窗關閉後，Plaintext 會留在選單列中，供快速存取和瀏覽器擴充功能使用。",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "視窗關閉後，Plaintext 會留在系統匣中，供快速存取和瀏覽器擴充功能使用。",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "視窗關閉後，Plaintext 會留在系統匣中，供快速存取使用。",

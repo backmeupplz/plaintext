@@ -2438,7 +2438,7 @@
  "What the link shows": "リンクで見せる内容",
  "What to generate": "生成するもの",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "履歴の内容は完全に消えます。保存したパスワードは保管庫に残ります。",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "ページ用に保存されたログインが1つだけの場合、または前回そこで使ったログインがある場合、ページが開くとPlaintextが入力してサインインします。ページがログインフォームに戻ったときは、止まって確認します。",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "ページ用に保存されたログインが1つだけの場合、ページが開くとPlaintextが入力してサインインします。複数ある場合は、どれを使うか確認します。ページがログインフォームに戻ったときは、止まって確認します。",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "ウィンドウを閉じても、クイックアクセスとブラウザ拡張機能のためにPlaintextはメニューバーに残ります。",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "ウィンドウを閉じても、クイックアクセスとブラウザ拡張機能のためにPlaintextはシステムトレイに残ります。",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "ウィンドウを閉じても、クイックアクセスのためにPlaintextはシステムトレイに残ります。",

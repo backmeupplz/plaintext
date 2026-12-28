@@ -1,7 +1,7 @@
 // autofill.mjs's sign-ins in Firefox, through geckodriver with --allow-system-access (Firefox keeps extension pages
 // away from WebDriver otherwise, and its WebDriver BiDi can't open them): the picker and a pick, Sign in
 // automatically and its loop guard, a sign-in in steps from one pick, a Google-style code step by itself and from the
-// popup's Fill, two accounts' logins (the picker, the keyboard, then the last used), and "Sign in with Google".
+// popup's Fill, two accounts' logins (the picker, the keyboard, then the picker again), and "Sign in with Google".
 //   node autofill-firefox.mjs <xpi> <server> <secret key> <password> <shots dir>
 // FIREFOX_PATH: a Firefox binary; BOB_SK: bob's Secret Key; DARK=1 for dark screenshots.
 import { Builder, By, Key } from 'selenium-webdriver'
@@ -201,7 +201,8 @@ if (process.env.BOB_SK) {
   check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', `keyboard pick of the second login (${await got()})`)
   await fresh()
   await go(`${SITE}/login`)
-  check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
+  check((await picker()) && (await d.getCurrentUrl()).endsWith('/login'), 'then the picker asks again')
+  await d.switchTo().defaultContent()
 }
 
 // A card, in the page's own card field: nothing by itself, the list under the field on a click, and since Firefox can't

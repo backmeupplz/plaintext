@@ -2,8 +2,8 @@
 // site.mjs, in Chrome or Firefox: the picker on a login page and a pick that signs in; Sign in automatically with
 // one login, and its loop guard on a password the page keeps refusing; a sign-in in steps (username, password,
 // one-time code, each with a Next in no form) from one pick; a code step on its own modelled on Google's 2-Step
-// Verification, by itself and from the popup's Fill; two accounts' logins for one site (the picker asks, then the
-// last used signs in); and "Sign in with Google" on another site, remembered and offered next time. With PAIRED=1
+// Verification, by itself and from the popup's Fill; two accounts' logins for one site (the picker asks, every
+// time); and "Sign in with Google" on another site, remembered and offered next time. With PAIRED=1
 // (Chrome), the same through a stand-in for the desktop app (fake-app.mjs) over native messaging instead of the
 // extension's own accounts, and a card from the app's vaults filled from the popup. Either way, the list of cards under
 // a page's card field.
@@ -163,7 +163,13 @@ await site.goto(`${SITE}/login`)
 check((await picker()) && site.url().endsWith('/login'), 'the same step again within 2 minutes: no sign-in by itself, the picker asks')
 await fresh()
 await site.goto(`${SITE}/login`)
-check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', PAIRED ? 'Sign in automatically: the last used, signed in as the page opens' : 'Sign in automatically: one login, signed in as the page opens')
+if (PAIRED) {
+  // Several logins: asked every time, whichever was used last (#1955). (A pick, so that the page below is signed in.)
+  f = await picker()
+  check(f && site.url().endsWith('/login') && (await titles(f)).join() === 'Demo shop,Second shop', `Sign in automatically with two logins: the picker asks, the last used on top (${f && (await titles(f))})`)
+  if (f) await pickRow(f, 'Demo shop')
+  await waitUrl(/\/welcome/)
+} else check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'Sign in automatically: one login, signed in as the page opens')
 // Signing out: nothing signs in by itself on the site in this tab for a while.
 await fresh()
 await site.click('#out')
@@ -344,7 +350,23 @@ if (PAIRED) {
   check((await waitUrl(/\/welcome/)) && (await got()) === 'second@example.com', 'a pick of the second login signs in with it')
   await fresh()
   await site.goto(`${SITE}/login`)
-  check((await waitUrl(/\/welcome/)) && (await got()) === 'second@example.com', 'then the last used signs in by itself')
+  f = await picker()
+  check(f && site.url().endsWith('/login') && (await titles(f)).join() === 'Second shop,Demo shop', `then the picker asks again, the last used on top (${f && (await titles(f))})`)
+  // Minutes after a sign-in in steps, its first page again in the same tab: another account may be meant, so it asks.
+  await forget()
+  await site.goto(`${SITE}/steps/user`)
+  f = await picker()
+  if (f) await pickRow(f, 'Demo shop')
+  check((await waitUrl(/\/steps\/done/, 15000)) && (await got()).startsWith('alice@example.com'), `a sign-in in steps goes on with the login picked (${await got()})`)
+  await ext(async () => {
+    const s = await chrome.storage.session.get(null)
+    for (const [k, v] of Object.entries(s)) if (k.startsWith('filled:')) await chrome.storage.session.set({ [k]: { ...v, steps: Object.fromEntries(Object.entries(v.steps ?? {}).map(([n, at]) => [n, at - 3 * 60_000])) } })
+  })
+  await site.goto(`${SITE}/steps/user`)
+  f = await picker()
+  check(f && site.url().endsWith('/steps/user'), `its first page again minutes later: the picker asks (${site.url()})`)
+  if (f) await pickRow(f, 'Demo shop')
+  check((await waitUrl(/\/steps\/done/, 15000)) && (await got()).startsWith('alice@example.com'), `and a pick of the same login goes through every step again (${await got()})`)
 
   // A card from the app's vaults, filled from the popup on a checkout page (in view: a tall page), never its PIN.
   await prefs({ auto: false, picker: false })
@@ -403,7 +425,8 @@ if (PAIRED) {
   check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', `keyboard pick of the second login (${await got()})`)
   await fresh()
   await site.goto(`${SITE}/login`)
-  check((await waitUrl(/\/welcome/)) && (await got()) === 'bob@example.com', 'then the last used signs in by itself')
+  f = await picker()
+  check(f && site.url().endsWith('/login') && (await f.$eval('.pick', (e) => e.textContent)).includes('bob@example.com'), 'then the picker asks again, the last used on top')
 }
 
 // ---------- A field the page focused itself, and a button that waits for it (Apple's sign-in) ----------

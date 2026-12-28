@@ -2480,7 +2480,7 @@
  "What the link shows": "Bağlantının gösterdikleri",
  "What to generate": "Ne oluşturulacak",
  "What’s in it is gone for good. Passwords you saved stay in your vaults.": "İçindekiler kalıcı olarak silinir. Kaydettiğiniz parolalar kasalarınızda kalır.",
- "When a page has one login saved for it, or one you used there last time, Plaintext fills it and signs in as the page opens. If the page comes back to its login form, it stops and asks.": "Bir sayfa için kayıtlı tek bir giriş bilgisi ya da orada son kullandığınız bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Sayfa giriş formuna geri dönerse durur ve size sorar.",
+ "When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.": "Bir sayfa için kayıtlı tek bir giriş bilgisi varsa, Plaintext sayfa açılırken onu doldurur ve oturum açar. Birden fazlaysa hangisini kullanacağını sorar. Sayfa giriş formuna geri dönerse durur ve size sorar.",
  "When its window closes, Plaintext stays in the menu bar, for Quick Access and the browser extension.": "Penceresi kapandığında Plaintext, Hızlı Erişim ve tarayıcı uzantısı için menü çubuğunda kalır.",
  "When its window closes, Plaintext stays in the tray, for Quick Access and the browser extension.": "Penceresi kapandığında Plaintext, Hızlı Erişim ve tarayıcı uzantısı için sistem tepsisinde kalır.",
  "When its window closes, Plaintext stays in the tray, for Quick Access.": "Penceresi kapandığında Plaintext, Hızlı Erişim için sistem tepsisinde kalır.",
