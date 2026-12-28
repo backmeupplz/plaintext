@@ -111,12 +111,18 @@ class Form(
             // Each field with the page (or frame) it sits in: the nearest web domain above it.
             class F(val node: AssistStructure.ViewNode, val domain: String?, val scheme: String?)
             val fields = Fields<F>()
-            fun walk(n: AssistStructure.ViewNode, domain: String?, scheme: String?) {
+            // [login]: it's a login's password, whatever it's marked as ([loginPassword]).
+            fun walk(n: AssistStructure.ViewNode, domain: String?, scheme: String?, login: Boolean) {
                 val (d, sch) = if (!n.webDomain.isNullOrEmpty()) n.webDomain to n.webScheme else domain to scheme
-                if (n.autofillId != null && n.autofillType == View.AUTOFILL_TYPE_TEXT && n.visibility == View.VISIBLE) fields.add(kind(n), F(n, d, sch))
-                for (i in 0 until n.childCount) walk(n.getChildAt(i), d, sch)
+                if (n.autofillId != null && n.autofillType == View.AUTOFILL_TYPE_TEXT && n.visibility == View.VISIBLE) {
+                    fields.add(kind(n).let { if (it == Kind.NewPassword && login) Kind.Password else it }, F(n, d, sch))
+                }
+                val children = List(n.childCount) { n.getChildAt(it) }
+                val tags = if (n.htmlInfo != null) children.map { tag(it) } else emptyList()
+                val pw = loginPassword(tag(n), tags)
+                children.forEachIndexed { i, c -> walk(c, d, sch, pw != null && tags[i] === pw) }
             }
-            for (i in 0 until s.windowNodeCount) walk(s.getWindowNodeAt(i).rootViewNode, null, null)
+            for (i in 0 until s.windowNodeCount) walk(s.getWindowNodeAt(i).rootViewNode, null, null, false)
             var user = fields.user
             val pass = fields.pass
             var newPass = fields.newPass
@@ -151,11 +157,22 @@ class Form(
         }
 
         private val USERISH = Regex("user|mail|login|account|e-mail|phone", RegexOption.IGNORE_CASE)
-        private val NEWISH = Regex("new|confirm|repeat|retype", RegexOption.IGNORE_CASE)
+        private val PASSISH = Regex("pass|pw|senha|contrase|clave|kennwort|wachtwoord|haslo|parol|secret|mdp|heslo|jelszo|sifre|losen|salasana|adgangskode|(^|[^a-z])pin([^a-z]|$)", RegexOption.IGNORE_CASE)
+        internal val NEWISH = Regex("new|confirm|repeat|retype", RegexOption.IGNORE_CASE)
         private val SEARCHISH = Regex("(^|[^a-z])(search|query)|(^|[^a-z0-9])q([^a-z0-9]|$)", RegexOption.IGNORE_CASE)
 
+        /** A page's field that takes a username, whatever it's marked as: some mark it `new-password` too, to keep autofill out. */
+        internal fun userField(t: Tag): Boolean {
+            val named = camel("${t.attrs["name"]} ${t.attrs["id"]}")
+            return t.crowd != "PASSWORD" && t.crowd !in NEW_CROWD && !PASSISH.containsMatchIn(named) && !searchish(named) &&
+                (t.type == "email" || t.type in setOf("text", "tel", "") && USERISH.containsMatchIn(named))
+        }
+
+        /** camelCase as words. */
+        internal fun camel(s: String) = s.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+
         /** A search box, never a username: `q` is the usual name of one on the web. camelCase words count (`etSearch`). */
-        internal fun searchish(s: String) = SEARCHISH.containsMatchIn(s.replace(Regex("([a-z])([A-Z])"), "$1 $2"))
+        internal fun searchish(s: String) = SEARCHISH.containsMatchIn(camel(s))
 
         /**
          * A field for a one-time code, by its Autofill hints or its html `autocomplete`, whatever its input type (often a
@@ -166,18 +183,27 @@ class Form(
 
         private val CODE_HINTS = setOf("smsotpcode", "2faappotpcode", "one-time-code")
 
+        private fun attributes(n: AssistStructure.ViewNode) = n.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
+
+        /** Chrome gives a field's `autocomplete` and placeholder only as its hints and its hint. */
+        private fun tag(n: AssistStructure.ViewNode) = Tag(
+            n.htmlInfo?.tag.orEmpty().lowercase(),
+            mapOf("placeholder" to n.hint.orEmpty(), "autocomplete" to n.autofillHints.orEmpty().joinToString(" ")) + attributes(n), n.visibility == View.VISIBLE,
+        )
+
         private fun kind(n: AssistStructure.ViewNode): Kind? {
             val hints = n.autofillHints.orEmpty().map { it.lowercase() }
-            val a = n.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
+            val a = attributes(n)
             // A card's field (a security code in a password box) is never a login's.
             if (profileToken(hints, a["autocomplete"]) in CARD_TOKENS) return null
             // One box per digit marked on the first box only (maxlength 1): left alone, as the whole code doesn't fit in it.
             if (codeish(hints, a["autocomplete"])) return Kind.Code.takeIf { (a["maxlength"]?.toIntOrNull() ?: n.maxTextLength) !in 1..5 }
-            // A new password (autocomplete="new-password", the newPassword hint, or a field named so) is never filled with a saved one.
+            // A new password (autocomplete="new-password", the newPassword hint, or a field named so) is never filled with
+            // a saved one, unless only its mark says it's new, in a login's form ([loginPassword]).
             val new = hints.any { "new" in it && "password" in it } || "new-password" in a["autocomplete"].orEmpty().lowercase() ||
                 NEWISH.containsMatchIn(if (n.htmlInfo != null) "${a["name"]} ${a["id"]}" else "${n.idEntry} ${n.hint}")
             val password = if (new) Kind.NewPassword else Kind.Password
-            if (hints.any { "password" in it }) return password
+            if (hints.any { "password" in it }) return if (new && n.htmlInfo != null && userField(tag(n))) Kind.Username else password
             if ("username" in hints) return Kind.MarkedUsername
             if (hints.any { "email" in it }) return Kind.Username
             n.htmlInfo?.let { h ->
@@ -213,6 +239,79 @@ class Form(
         }.getOrDefault(pkg)
     }
 }
+
+/** An html element of a page's form as its browser describes it: its tag and attributes, and whether the person can see it. */
+internal class Tag(val name: String, val attrs: Map<String, String>, val shown: Boolean = true) {
+    val type get() = attrs["type"].orEmpty().lowercase()
+    /** What Chrome's users typed in the field: PASSWORD in a login's. */
+    val crowd get() = attrs["crowdsourcing-autofill-hints"].orEmpty()
+}
+
+// The extension's words (fields.js `signingUp`, `signsIn`, `newPassword`), kept the same but for how an address says it (`newpassword`, `password/change`).
+private val UP = Regex(
+    "sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис",
+    RegexOption.IGNORE_CASE,
+)
+private val IN = Regex(
+    "(?<!\\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\\p{L})",
+    RegexOption.IGNORE_CASE,
+)
+private val CHOOSES = Regex(
+    "reset|recover|forgot|(new|choose|create|set|change|update)[ /]?(a |your ?)*(new )?password|password/new|password[ /]?(change|update|edit)|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль",
+    RegexOption.IGNORE_CASE,
+)
+
+/** What Chrome's users type in a new password's field, whatever its type. */
+private val NEW_CROWD = setOf("NEW_PASSWORD", "PROBABLY_NEW_PASSWORD", "ACCOUNT_CREATION_PASSWORD", "CONFIRMATION_PASSWORD")
+
+/** "Already a member. Log in", around a sign-up's fields. */
+private val ALREADY = Regex("already|have an account|bereits|déjà|\\bya (tienes|eres)|já (tem|é)|\\bgià\\b|\\bal een\\b|masz już|(?<!\\p{L})(уже|вже)(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+/** "Back to login", around a reset's fields; not a login's "Welcome back to Acme". */
+private val BACK = Regex("(?<!welcome )\\b(back|return) to|zurück zu|retour|volver|voltar|\\btorna|terug naar|wróć|назад|вернуться|повернутися", RegexOption.IGNORE_CASE)
+
+/** An address under the login's own where a new account gets its first password: `/login/activate`. */
+private val FIRST = Regex("/(activat|invit|enrol|first ?time|new ?user|(set ?)?initial)", RegexOption.IGNORE_CASE)
+
+/**
+ * The password of a page's [form] that signs in, so it's a login's though it's marked as a new one, as some sites do to
+ * keep browsers' own autofill out (TikTok): the only one of the form, with nothing about signing up or choosing one (the
+ * extension's `loginAnyway`). Null for none; another field so marked, such as the username, is never it. A browser gives
+ * Autofill no title, heading, button text or path of the page, so this goes by what it does give:
+ * - Chrome: what its users typed in that field (`crowdsourcing-autofill-hints`: PASSWORD for a login's), the form's
+ *   name, and its fields' labels. A hidden field's is the page's text around it, where a login may say that it signs in.
+ * - Firefox: the attributes of the form (where it's sent) and of its button.
+ * A visible field's own words never say it signs in: "login" is often a username's, in a sign-up too.
+ * ponytail: Chrome knows a form by its name and its fields' names, so a site whose sign-up has the very same ones as its
+ * login, and no word that says so, is taken for it. Only the page's own words could tell them apart.
+ */
+internal fun loginPassword(form: Tag, inner: List<Tag>): Tag? {
+    val submits = setOf("submit", "image")
+    // Not a button that shows the password or leads to "Forgot password".
+    val buttons = inner.filter { it.name == "button" && it.type in submits + "" || it.name == "input" && it.type in submits }
+    val (fields, hidden) = inner.filter { it.name == "input" && it.type !in submits }.partition { it.shown }
+    val pw = fields.singleOrNull { it.type == "password" } ?: return null
+    if (pw.crowd !in setOf("", "NO_SERVER_DATA", "PASSWORD")) return null
+    // A new password in any other field, which may show it as text.
+    if (fields.any { f ->
+            Form.NEWISH.containsMatchIn("${f.attrs["name"]} ${f.attrs["id"]}") || f.crowd in NEW_CROWD ||
+                f !== pw && "new-password" in f.attrs["autocomplete"].orEmpty().lowercase() && !Form.userField(f)
+        }) return null
+    val around = hidden.mapNotNull { it.attrs["label"]?.take(1000) }
+    val all = (buttons + fields + form).flatMap(::says) + around
+    if (all.any { UP.containsMatchIn(it) || CHOOSES.containsMatchIn(it) } || around.any { ALREADY.containsMatchIn(it) } || says(form).any { FIRST.containsMatchIn(it.substringBefore('?').substringBefore('#')) }) return null
+    // An address says it signs in only by its path, not by where it goes next. Up to a question: "Got an account? Sign in" is a sign-up's.
+    val signs = (buttons + form).flatMap(::says).map { it.substringBefore('?').substringBefore('#') } + around.filterNot { BACK.containsMatchIn(it) }.map { it.substringBefore('?') }
+    return pw.takeIf { it.crowd == "PASSWORD" || signs.any { IN.containsMatchIn(it) } }
+}
+
+/** What an element's attributes say, as words: `login-form`, `sign_in`, an action without its site. Cut short: a page can send any length. */
+private fun says(t: Tag) = t.attrs.filterKeys { it in setOf("name", "id", "label", "aria-label", "title", "placeholder", "action") || TEST_ID.matches(it) }
+    .map { (k, v) -> v.take(1000).let { if (k == "action") it.replace(Regex("^\\s*(\\w+:)?//[^/?#]*"), "") else it } }
+    .map { Form.camel(it).replace(Regex("[_\\-.\\[\\]]+"), " ") }
+
+/** `data-testid`, `data-e2e`…: what a site's own tests call an element (TikTok's `login-button`). */
+private val TEST_ID = Regex("data-(test|e2e|qa|cy|uia).*")
 
 /** [label] as shown when asking what to fill: an app also by its package, since any app can call itself "Google". */
 internal fun shown(target: String, label: String) = target.removePrefix("androidapp://").let { pkg -> if (pkg == target || pkg == label) label else "$label ($pkg)" }

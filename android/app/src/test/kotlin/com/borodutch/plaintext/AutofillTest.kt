@@ -45,6 +45,84 @@ class AutofillTest {
         assertFalse(Form.codeish(listOf("password"), "current-password"))
     }
 
+    /** What a page's form is made of, as Chrome and Firefox describe real ones: `input type=password name=pw`. */
+    private fun tag(name: String, vararg attrs: Pair<String, String>, shown: Boolean = true) = Tag(name, attrs.toMap(), shown)
+
+    private fun loginForm(form: Tag, inner: List<Tag>) = loginPassword(form, inner) != null
+
+    @Test
+    fun loginPasswordMarkedNew() {
+        val form = tag("form", "name" to "")
+        fun chrome(crowd: String?, vararg attrs: Pair<String, String>) =
+            tag("input", *listOfNotNull("type" to "password", "label" to "Password", crowd?.let { "crowdsourcing-autofill-hints" to it }).toTypedArray(), *attrs)
+        val email = tag("input", "name" to "username", "type" to "text", "label" to "Email or username")
+        // Chrome on TikTok: nothing in its form says it signs in, but its users' own logins do.
+        assertTrue(loginForm(form, listOf(email, chrome("PASSWORD"))))
+        // And on a sign-up (Discord, GitLab), or with no such word about it (Proton's).
+        assertFalse(loginForm(form, listOf(email, chrome("ACCOUNT_CREATION_PASSWORD"))))
+        assertFalse(loginForm(tag("form", "name" to "loginForm"), listOf(email, chrome("NEW_PASSWORD"))))
+        assertFalse(loginForm(tag("form", "name" to "account-form"), listOf(email, chrome("NO_SERVER_DATA"))))
+        assertFalse(loginForm(form, listOf(email, chrome(null))))
+        // Orange ES: a hidden field's label is the text around it, where the page says it signs in.
+        fun around(text: String, shown: Boolean = false) = tag("input", "name" to "goto", "type" to "text", "label" to text, shown = shown)
+        assertTrue(loginForm(form, listOf(around("Identifícate para ver tu oferta y mucho más Entrar ¿Es tu primer acceso? Empieza aquí"), email, chrome("NO_SERVER_DATA"))))
+        for (s in listOf("Got an account? Sign in", "Already have an account Log in", "Already a member. Log in")) assertFalse(s, loginForm(form, listOf(around(s), email, chrome("NO_SERVER_DATA"))))
+        for (s in listOf("Служебный вход", "Вам нужен пароль. Войти")) assertTrue(s, loginForm(form, listOf(around(s), email, chrome("NO_SERVER_DATA"))))
+        assertFalse(loginForm(form, listOf(around("Уже есть аккаунт. Войти"), email, chrome("NO_SERVER_DATA"))))
+        // A reset's way back to the login doesn't say that it signs in, nor stops Chrome's own word for it.
+        for (s in listOf("Pick a password Back to sign in", "Passwort festlegen Zurück zum Login", "Définir le mot de passe Retour à la connexion")) assertFalse(s, loginForm(form, listOf(around(s), email, chrome("NO_SERVER_DATA"))))
+        assertTrue(loginForm(form, listOf(around("Back to the shop. Log in"), email, chrome("PASSWORD"))))
+        for (s in listOf("Welcome back to Acme Log in", "Willkommen zurück! Anmelden", "Welkom terug Inloggen", "Send feedback to us Log in")) assertTrue(s, loginForm(form, listOf(around(s), email, chrome("NO_SERVER_DATA"))))
+        assertTrue(loginForm(form, listOf(around("Email Password New customer? Start here"), email, chrome("PASSWORD"))))
+        // A username field called "login" says nothing: a sign-up's is too.
+        assertFalse(loginForm(form, listOf(tag("input", "name" to "user[login]", "type" to "text", "label" to "Login"), chrome("NO_SERVER_DATA"))))
+        assertTrue(loginForm(tag("form", "name" to "loginForm"), listOf(email, chrome("NO_SERVER_DATA"))))
+        // Firefox: the form's address and its button.
+        val pw = tag("input", "type" to "password", "autocomplete" to "new-password")
+        val action = "https://areaclientes.orange.es/public/api/logadoUnico/v1/orange/login"
+        assertTrue(loginForm(tag("form", "action" to action), listOf(email, pw)))
+        assertTrue(loginForm(tag("form", "action" to "/users/sign_in"), listOf(email, pw)))
+        assertTrue(loginForm(tag("form"), listOf(email, pw, tag("button", "type" to "submit", "data-e2e" to "login-button"))))
+        assertFalse(loginForm(tag("form"), listOf(email, pw)))
+        // The site's own name or where it goes next doesn't say so.
+        assertFalse(loginForm(tag("form", "action" to "https://login.example.com/account?next=/login"), listOf(email, pw)))
+        assertFalse(loginForm(tag("form", "action" to "//login.example.com/account"), listOf(email, pw)))
+        assertTrue(loginForm(tag("form", "action" to "/login?next=/home#top"), listOf(email, pw)))
+        assertTrue(loginForm(tag("form", "action" to "/login?next=/invite/abc"), listOf(email, pw)))
+        assertFalse(loginForm(tag("form", "action" to "/users", "data-testid" to "signup-form"), listOf(email, pw, tag("button", "type" to "submit", "data-testid" to "new-user-register-button"))))
+        // Another button there isn't the form's: "Forgot password", or "Log in instead" of signing up.
+        assertTrue(loginForm(tag("form", "action" to "/login"), listOf(email, pw, tag("button", "type" to "button", "id" to "forgot-password"))))
+        assertFalse(loginForm(tag("form"), listOf(email, pw, tag("button", "type" to "button", "id" to "go-to-login"))))
+        // A password being chosen or signed up with, on the sign-in's own address or in Chrome's own opinion.
+        for (address in listOf("/login/reset", "/login/register", "/account/forgot-password", "/login/changepassword", "/login/newPassword", "/login/password/change", "/login/password/new", "/login/change/password", "/login/changeyourpassword", "/wp-login.php?action=register", "/login?action=setpassword&token=x", "/login/activate", "/login/invite/abc", "/login/first-time", "/login/new-user", "/signin/enroll", "/login/set-initial-password")) assertFalse(address, loginForm(tag("form", "action" to address), listOf(pw)))
+        assertFalse(loginForm(tag("form", "action" to "/login"), listOf(tag("input", "type" to "password", "placeholder" to "Create a password"))))
+        assertFalse(loginForm(form, listOf(email, chrome("PASSWORD", "label" to "Choose a password"))))
+        assertFalse(loginForm(form, listOf(email, chrome("PASSWORD", "name" to "newPassword"))))
+        // The password itself, not a username marked so too: a password never goes into a field that shows it.
+        val user = tag("input", "type" to "text", "name" to "username", "autocomplete" to "new-password")
+        assertSame(pw, loginPassword(tag("form", "action" to "/login"), listOf(user, pw)))
+        assertFalse(loginForm(tag("form", "action" to "/login"), listOf(user)))
+        // A username is one by its type or its name, though marked as a new password; a password shown as text isn't.
+        fun userField(type: String, named: String, crowd: String = "") = Form.userField(tag("input", "type" to type, "name" to named, "crowdsourcing-autofill-hints" to crowd))
+        for ((type, named) in listOf("email" to "x", "text" to "username", "tel" to "phone", "" to "username")) assertTrue(named, userField(type, named))
+        for ((type, named) in listOf("password" to "user", "text" to "user_password", "text" to "accountPwd", "text" to "userPw", "text" to "loginSenha", "text" to "userPin", "text" to "login_mdp", "text" to "user_sifre", "text" to "user-search", "text" to "captcha")) assertFalse(named, userField(type, named))
+        assertFalse(userField("text", "login2", "PASSWORD"))
+        assertFalse(userField("text", "login2", "NEW_PASSWORD"))
+        // A change-password form whose new one is in a text box: no login, so the new one is saved.
+        val current = chrome("PASSWORD", "name" to "pw")
+        assertFalse(loginForm(form, listOf(current, tag("input", "type" to "text", "name" to "newPwd", "label" to "Neues Kennwort"))))
+        assertFalse(loginForm(form, listOf(current, tag("input", "type" to "text", "name" to "pw2", "crowdsourcing-autofill-hints" to "NEW_PASSWORD"))))
+        assertFalse(loginForm(form, listOf(current, tag("input", "type" to "text", "name" to "password1", "label" to "Neues Kennwort", "autocomplete" to "new-password"))))
+        // Any length of it.
+        assertTrue(loginForm(tag("form", "action" to "/login", "title" to "set " + "a ".repeat(100_000)), listOf(pw)))
+        // Two passwords are a sign-up's or a change's. A hidden one doesn't count.
+        assertFalse(loginForm(tag("form", "action" to "/login"), listOf(pw, pw)))
+        assertTrue(loginForm(tag("form", "action" to "/login"), listOf(tag("input", "type" to "password", shown = false), pw)))
+        // Not only in English.
+        for (id in listOf("войти", "ВХОД", "se connecter", "Zaloguj")) assertTrue(id, loginForm(tag("form"), listOf(pw, tag("button", "aria-label" to id))))
+        for (id in listOf("Регистрация", "S'inscrire", "Passwort zurücksetzen")) assertFalse(id, loginForm(tag("form", "action" to "/login"), listOf(pw, tag("button", "aria-label" to id))))
+    }
+
     @Test
     fun searchBoxes() {
         for (s in listOf("q null", "search_src_text null", "null null Search the site", "query", "etSearch null", "toolbarSearchInput")) assertTrue(s, Form.searchish(s))
