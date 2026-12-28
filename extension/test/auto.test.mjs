@@ -25,6 +25,12 @@ test("a login goes into a frame of the page's own origin, or Apple's sign-in in 
   for (const url of ['http://idmsa.apple.com/', 'https://idmsa.apple.com:8443/', 'https://x.idmsa.apple.com/', 'https://ads.apple.com/', 'https://idmsa.apple.com.evil.example/', 'https://idmsa.apple.com@evil.example/']) assert.ok(!takesLogin('https://appstoreconnect.apple.com/login', url), url)
   assert.ok(takesLogin('https://example.com/a', 'https://example.com/b'))
   assert.ok(!takesLogin('https://example.com/', 'https://login.example.com/'))
+  // The other companies' own, each only in its own secure pages.
+  for (const [page, url] of [['https://www.plex.tv/sign-in/', 'https://app.plex.tv/auth-form/'], ['https://client.schwab.com/', 'https://sws-gateway-nr.schwab.com/ui/host/'], ['https://mail.163.com/', 'https://dl.reg.163.com/webzj/x']]) {
+    assert.ok(takesLogin(page, url), page)
+    for (const other of [page.replace('https:', 'http:'), 'https://evil.example/', `https://${new URL(page).host}.evil.example/`, 'https://www.apple.com/']) assert.ok(!takesLogin(other, url), other)
+  }
+  assert.ok(!takesLogin('https://notplex.tv/', 'https://app.plex.tv/') && !takesLogin('https://www.plex.tv/', 'https://ads.plex.tv/'))
 })
 
 test("a content script speaks for its tab's page from the top frame or Apple's sign-in frame, and from no other", () => {
@@ -78,7 +84,7 @@ test("a provider's frame may be within a frame of the page's own origin, or Prot
 
 test('the content script is in just those frames from the start', () => {
   const [, framed] = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).content_scripts
-  assert.deepEqual(framed.matches, ['https://idmsa.apple.com', ...plaintextFields.PAYS].map((o) => `${o}/*`))
+  assert.deepEqual(framed.matches, [...Object.keys(plaintextFields.LOGINS), ...plaintextFields.PAYS].map((o) => `${o}/*`))
 })
 
 test('the page names the account (the email Google shows on its password and code steps)', () => {

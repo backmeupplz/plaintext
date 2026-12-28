@@ -172,7 +172,7 @@ check((await picker()) && site.url().endsWith('/login'), 'after Sign out: no sig
 
 // What it leaves alone, with Sign in automatically on: a password asked again before a deletion (its button deletes),
 // a password field the page covers, a form that posts to another site. Nothing is sent, nothing goes into hidden fields.
-for (const [path, what] of [['/reauth', 'a re-auth form whose button deletes the account'], ['/covered-login', 'a covered password field'], ['/offsite', 'a form posting to another site'], ['/login/reset', 'a password being reset'], ['/login/new', 'a password for a new account'], ['/login/workspace', 'a box for a workspace, not a username']]) {
+for (const [path, what] of [['/reauth', 'a re-auth form whose button deletes the account'], ['/covered-login', 'a covered password field'], ['/offsite', 'a form posting to another site'], ['/news/login', "a newsletter's box on a page of ways to sign in"], ['/over/login', 'a sign-up over a Log in button'], ['/login/reset', 'a password being reset'], ['/login/new', 'a password for a new account'], ['/login/workspace', 'a box for a workspace, not a username']]) {
   await fresh()
   await site.goto(`${SITE}${path}`)
   await sleep(2500)
@@ -264,13 +264,33 @@ if (f) await pickRow(f, 'Demo shop')
 check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()) && (await got()).startsWith('alice@example.com'), `one pick: username, Next, password, Next, code, Next (${await got()})`)
 
 // Sign-in pages as real sites make them (site.mjs): each offers the picker, and a pick signs in.
-for (const [path, what] of [['/platform/login', "a username known only by its label (AWS's)"], ['/bank/login', 'the only field of a page that signs in'], ['/in-or-up', 'one step that signs in or up'], ['/Account/Login', "a login's password marked as a new one (confused.com's)"], ['/see-through', "a button drawn by the text under it (Amazon's)"], ['/two-forms', 'a login beside a sign-up form']]) {
+for (const [path, what] of [['/platform/login', "a username known only by its label (AWS's)"], ['/bank/login', 'the only field of a page that signs in'], ['/in-or-up', 'one step that signs in or up'], ['/Account/Login', "a login's password marked as a new one (confused.com's)"], ['/see-through', "a button drawn by the text under it (Amazon's)"], ['/x/login', "a see-through password box and a button that shows later (X's)"], ['/epic/login', "a password box off the page (Epic's)"], ['/icon/login', "a button that's just an icon (Ubiquiti's)"], ['/outside/login', "a button outside a form whose own is hidden (Orange's)"], ['/two-forms', 'a login beside a sign-up form']]) {
   await forget()
   await site.goto(`${SITE}${path}`)
   f = await picker()
   if (f) await pickRow(f, 'Demo shop')
   const done = f && (await waitUrl(/\/(welcome|steps\/done)/, 15000))
   check(done && (await got()).startsWith('alice@example.com'), `${what}: the picker, and a pick signs in (${f ? site.url() : 'no picker'})`)
+}
+
+// A company's sign-in in a frame from another of its addresses (providers.mjs: Plex's), and the same frame in a page that
+// isn't the company's, which gets nothing.
+if (PAIRED) {
+  await forget()
+  await site.goto('https://www.plex.tv/sign-in')
+  f = await picker()
+  if (f) await sleep(400)
+  await site.screenshot({ path: `${shots}/03b-picker-frame-${theme}.png` })
+  if (f) await pickRow(f, 'Demo shop')
+  await sleep(2500)
+  const inFrame = async () => {
+    const s = site.frames().find((x) => x.url().startsWith('https://app.plex.tv/'))
+    return s ? s.evaluate(() => document.querySelector('#got')?.textContent ?? [...document.querySelectorAll('input')].map((i) => i.value).join()) : 'no frame'
+  }
+  check((await inFrame()) === 'signed in: alice@example.com', `a sign-in framed from the company's other address: the picker, and a pick signs in (${await inFrame()})`)
+  await forget()
+  await site.goto('https://plex.example/sign-in')
+  check(!(await picker(3000)) && (await inFrame()) === ',', `the same frame in another company's page: nothing (${await inFrame()})`)
 }
 
 // A code step on its own (Google's 2-Step Verification): the login the page names by its email.

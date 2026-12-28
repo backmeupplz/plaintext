@@ -151,7 +151,7 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
   const c = await creds(page)
   let r = await fillLoginIn(tabId, 0, page, c, creds, code, submit)
   // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it, or
-  // Apple's sign-in in Apple's pages. Never another origin's, even one of the same site (a tenant's subdomain in an
+  // the company's own sign-in frame (lib/fields.js `LOGINS`). Never another origin's, even one of the same site (a tenant's subdomain in an
   // ad's frame, say).
   let elsewhere = null
   if (r?.result === 'no-form') {
@@ -196,21 +196,19 @@ async function fillLoginIn(tabId, frameId, url, c, creds, code, submit) {
 
 const sameOrigin = (page, url) => new URL(url).origin === new URL(page).origin
 
-/** Whether a login for `page` may go into a frame at `url` in it: one of the page's own origin, or Apple's sign-in
- *  (App Store Connect's, iCloud's), which Apple's https pages frame from idmsa.apple.com, where only Apple gets it. */
-export const takesLogin = (page, url) => sameOrigin(page, url) || appleFrame(page, url)
-function appleFrame(page, url) {
-  const p = new URL(page)
-  return new URL(url).origin === 'https://idmsa.apple.com' && p.protocol === 'https:' && /(^|\.)(apple|icloud)\.com$/.test(p.hostname)
-}
+/** Whether a login for `page` may go into a frame at `url` in it: one of the page's own origin, or its company's
+ *  sign-in, which its https pages frame from another of its addresses, where only it gets the login (Apple's from
+ *  idmsa.apple.com; lib/fields.js `LOGINS`). */
+export const takesLogin = (page, url) => sameOrigin(page, url) || signInFrame(page, url)
+const signInFrame = (page, url) => globalThis.plaintextFields.signInFrame(page, new URL(url).origin)
 
-/** The page a content script's message is about, as the browser reports it: its tab's top frame, or Apple's sign-in
- *  frame in Apple's pages, which stands for the page around it. Null for any other frame, and for a sandboxed one, whose
+/** The page a content script's message is about, as the browser reports it: its tab's top frame, or its company's
+ *  sign-in frame (`LOGINS`), which stands for the page around it. Null for any other frame, and for a sandboxed one, whose
  *  origin is opaque whatever its address (Chrome says; content.js doesn't run there at all). */
 export function loginPage({ tab, frameId, url = '', origin }) {
   if (tab?.id == null || !/^https?:/.test(url) || (origin && origin !== new URL(url).origin)) return null
   if (frameId === 0) return url
-  return /^https:/.test(tab.url ?? '') && appleFrame(tab.url, url) ? tab.url : null
+  return /^https:/.test(tab.url ?? '') && signInFrame(tab.url, url) ? tab.url : null
 }
 
 /** The page a payment provider's card frame speaks for, as the browser reports both: a secure one that frames an origin
@@ -222,7 +220,7 @@ export function cardPage({ tab, frameId, url = '', origin }) {
 const pays = (page, url) => secure(page) && globalThis.plaintextFields.PAYS.includes(new URL(url).origin)
 
 /** What the page says about its login step (content.js `hints`): the top frame's word, or when it has no step, that of
- *  Apple's sign-in frame, the only other one that looks for one. */
+ *  its company's sign-in frame, the only other one that looks for one. */
 export async function hintsOf(tabId) {
   const top = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
   if (!top || top.kind) return top

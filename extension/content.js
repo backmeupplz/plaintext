@@ -1,4 +1,4 @@
-// Runs in web pages' top frames, in Apple's sign-in frame (FRAMED below) and in payment
+// Runs in web pages' top frames, in companies' own sign-in frames (FRAMED below) and in payment
 // providers' card frames (PAYS), and in a tab's other frames only when a fill finds no form in the top one (the
 // background injects it then; there it only fills). It never sees a saved secret
 // until the person picks an item in
@@ -15,10 +15,10 @@
   if (globalThis.__plaintext || window.origin !== location.origin) return
   globalThis.__plaintext = true
   const TOP = window.top === window
-  /** Apple's sign-in, which App Store Connect and iCloud frame: a login page like a top one. The background answers it
-   *  only in Apple's own pages (lib/tabs.js `loginPage`). */
-  const FRAMED = !TOP && location.origin === 'https://idmsa.apple.com'
   const FIELDS = globalThis.plaintextFields
+  /** A company's sign-in that its own pages frame (Apple's in App Store Connect and iCloud): a login page like a top
+   *  one. The background answers it only in that company's pages (lib/tabs.js `loginPage`). */
+  const FRAMED = !TOP && Object.hasOwn(FIELDS.LOGINS, location.origin)
   /** A payment provider's frame, right in the page or one frame deeper (`DEEP`): it takes a card, and nothing else here
    *  is for it. The page around it draws the list and says whether the frame is really seen (`cardFrames`), as this
    *  can't; so does the frame in between, which the background takes only from the page's own site (lib/fields.js
@@ -179,10 +179,13 @@
     return `${label} ${placeholder}`
   }
 
+  /** Clearly a sign-in's field, not a newsletter's in the footer: a password, or named or labelled as a username. */
+  const forLogin = (f) => f.type === 'password' || /user|log ?in/i.test(`${f.autocomplete} ${f.name} ${f.id} ${reads(f)}`)
+
   /** What the page says it's for: its title, its headings and the button `b` that moves it on. */
   const pageSays = (b) => [document.title, ...all('h1, h2').map((h) => h.textContent), label(b)]
-  /** It says it signs in, there or in its address (/Account/Login). */
-  const signsInHere = (b) => [...pageSays(b), words(location.pathname)].some(FIELDS.signsIn)
+  /** It says it signs in, there or in its address (/Account/Login, or X's ?mode=login), or is only a sign-in. */
+  const signsInHere = (b) => FRAMED || [...pageSays(b), words(location.pathname)].some(FIELDS.signsIn) || /[?&]\w+=(log|sign)[-_]?in(&|$)/i.test(location.search)
   /** It says it signs up or subscribes, and not that the same step signs in ("Sign in or create an account"). */
   const signsUpHere = (b) => FIELDS.signingUp(label(b)) || (pageSays(b).some(FIELDS.signingUp) && !pageSays(b).some(FIELDS.signsInOrUp))
   /** A login's password though it's marked as a new one, as sites do to keep browsers' own autofill out (TikTok): the
@@ -190,7 +193,10 @@
   function loginAnyway(p) {
     if (passwords(formOf(p) ?? document).length !== 1) return false
     const b = submitFor(p, true)
-    return Boolean(b) && signsInHere(b) && !signsUpHere(b) && ![...pageSays(b), words(location.pathname), reads(p)].some(FIELDS.newPassword)
+    // Its form's own button, where that shows one (Orange's is hidden, its Entrar outside the form): not a "Log in" further down a sign-up page.
+    // (NetEase's sign-in frame has a link for a button.)
+    if (b ? formOf(p) && formOf(b) !== formOf(p) && submits(formOf(p)).some(shown) : !FRAMED) return false
+    return signsInHere(b) && !signsUpHere(b) && ![...pageSays(b), words(location.pathname), reads(p)].some(FIELDS.newPassword)
   }
   const forNew = (p) => /new-password/.test(p.autocomplete) && !loginAnyway(p)
 
@@ -272,6 +278,7 @@
   /** Every control of the form, including buttons outside it that join with form="…" (image inputs aren't in
    *  `elements`, nor is what's in a component, so they're looked up too). */
   const controls = (form) => [...new Set([...formElements.call(form), ...all('button, input[type=submit], input[type=image]')])].filter((b) => formOf(b) === form)
+  const submits = (form) => controls(form).filter((b) => (b instanceof HTMLButtonElement ? b.type === 'submit' : b instanceof HTMLInputElement && /^(submit|image)$/.test(b.type)))
   function destinations(el) {
     const form = el && formOf(el)
     if (!form) return []
@@ -299,6 +306,16 @@
     return { pw, user, otp: code && (!login || formOf(code) === formOf(login)) ? code : null }
   }
 
+  /** Without the password field when it's only there for the next step, while the username's is seen: see-through (X's) or
+   *  far off the page (Epic's). Not one that's just covered or scrolled away, which goes with the username. */
+  function thisStep({ pw, user, otp }) {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect()
+      return r.right + scrollX > 0 && r.bottom + scrollY > 0 && (el.checkVisibility?.({ opacityProperty: true }) ?? true)
+    }
+    return { pw: pw && user && !drawn(pw) && seen(user) ? null : pw, user, otp }
+  }
+
   /** Fill the login form, and the one-time-code field. The background has
    *  checked the item belongs to this page, and sends the code (`''` when the
    *  login has none) only once this asks for it. */
@@ -311,7 +328,7 @@
    *  field that isn't is left out (a hidden copy beside the real one), and the page's own button is pressed after. */
   function fill({ username, password, code, origin, allowActions = [], submit = false }) {
     if (!at(origin)) return { result: 'moved' }
-    let { pw, user, otp } = loginFields()
+    let { pw, user, otp } = submit ? thisStep(loginFields()) : loginFields()
     if (submit) {
       if (user && !seen(user)) user = pw || otp ? null : user
       if ([pw, user, otp].some((f) => f && !seen(f))) return { result: 'hidden' }
@@ -348,7 +365,7 @@
     })
   /** What a button says: its text, its value, or its label. */
   const label = (b) => (b?.innerText || (b && slotted(b)) || b?.value || b?.getAttribute?.('aria-label') || b?.alt || b?.title || (b && named(b)) || '').trim().replace(/\s+/g, ' ')
-  // Only buttons that say they move a sign-in on are pressed (lib/fields.js `movesOn`, its words in ten languages), in
+  // Only buttons that say they move a sign-in on are pressed (lib/fields.js `movesOn`, its words in fourteen languages), in
   // a form too: a form whose button deletes, pays, saves or changes something (a password asked again before a
   // deletion, say) is filled at most, never sent.
 
@@ -361,9 +378,11 @@
     const ok = (b) => (b.disabled || b.getAttribute('aria-disabled') === 'true' ? waiting && shown(b) : seen(b) || drawnUnder(b))
     const form = formOf(field)
     if (form) {
-      const own = controls(form).filter((b) => (b instanceof HTMLButtonElement ? b.type === 'submit' : b instanceof HTMLInputElement && /^(submit|image)$/.test(b.type)))
+      const own = submits(form)
       const b = own.find((b) => FIELDS.movesOn(label(b)) && ok(b))
       if (b) return b
+      // Its only one, that's just an icon (Ubiquiti's arrow), on a page that signs in.
+      if (own.length === 1 && !label(own[0]) && forLogin(field) && ok(own[0]) && signsInHere(null) && !signsUpHere(null)) return own[0]
     }
     const says = (b) => FIELDS.movesOn(label(b))
     for (const scope of [form, document]) {
@@ -456,7 +475,7 @@
    *  sees going in. So a field further down the page fills only once it's scrolled into view. In a frame it must show
    *  within the frame's view, and the frame itself is held to the same, where the field is, in its parent and up to
    *  the top: these frames have the page's own origin, so their parents can be read, and a frame whose parent can't
-   *  be (one inside another site's frame) fills nothing, but for Apple's sign-in, whose parent is Apple's own page, and
+   *  be (one inside another site's frame) fills nothing, but for a company's sign-in, whose parent is its own page, and
    *  a payment provider's, which the page's own content script checks from outside (`cardFrames`). */
   function seen(el) {
     let r = el.getBoundingClientRect()
@@ -913,7 +932,7 @@
     return false
   })
 
-  // The rest is the top frame's, and Apple's sign-in's, and for its card fields a payment provider's: other frames only
+  // The rest is the top frame's, and a company's sign-in's, and for its card fields a payment provider's: other frames only
   // fill.
   if (!TOP && !FRAMED && !PAYS) return
 
@@ -1045,7 +1064,7 @@
       prompting = false
       closeToast()
     }
-    const site = FRAMED ? 'apple.com' : location.hostname.replace(/^www\./, '')
+    const site = FRAMED ? FIELDS.LOGINS[location.origin][0] : location.hostname.replace(/^www\./, '')
     note(
       say('unlockAsk', `Sign in to ${site} with Plaintext?`, [site]),
       [
@@ -1105,9 +1124,10 @@
   /** The page's login step, if the person can see it: `{ kind, field, typed }`, where `field` is where the picker
    *  goes and `typed` what's already in the username field. Never a sign-up or change-password form. */
   function loginStep() {
-    const { pw, user, otp } = loginFields()
+    const fields = loginFields()
     // Only new passwords. (A sign-up form beside the login's own, as Hacker News has, doesn't matter.)
-    if (!pw && passwords().length) return null
+    if (!fields.pw && passwords().length) return null
+    const { pw, user, otp } = thisStep(fields)
     if (pw) {
       // A form with two passwords is a sign-up or a password change.
       if (passwords(formOf(pw) ?? document).length > 1 || !seen(pw)) return null
@@ -1119,14 +1139,12 @@
     return null
   }
 
-  /** A username-first page (the password comes on the next step): a field marked as the username, or one named for
-   *  it on a page that says it signs in; a button that moves on; and nothing saying it signs up or subscribes. */
+  /** A username-first page (the password comes on the next step): a field marked as the username that has a button that
+   *  moves on, or one named for it on a page that says it signs in (X shows its button only once something is typed); and
+   *  nothing saying it signs up or subscribes. */
   function usernameStep(user) {
     const b = submitFor(user, true)
-    if (!b) return false
-    // (Apple's says only the app's name.)
-    if (FRAMED) return true
-    return !signsUpHere(b) && (/\busername\b/.test(user.autocomplete) || signsInHere(b))
+    return !signsUpHere(b) && ((Boolean(b) && /\busername\b/.test(user.autocomplete)) || (signsInHere(b) && (Boolean(b) || (forLogin(user) && !(formOf(user) && submits(formOf(user)).some(shown))))))
   }
 
   /** Without a login step: Google's list of ways to prove it's you (its Authenticator is type 6, in every language),

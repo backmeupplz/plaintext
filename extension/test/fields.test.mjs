@@ -330,11 +330,11 @@ test("an edit is the person's only when it put in just what the browser said, at
   assert.ok(!edited(at('ab', 'か', 'insertCompositionText', { base: null }), 'abか'))
 })
 
-test('a button that moves a sign-in on, in ten languages, and never one that goes another way', () => {
+test('a button that moves a sign-in on, in fourteen languages, and never one that goes another way', () => {
   const { movesOn, signingUp, signsIn } = globalThis.plaintextFields
-  for (const s of ['Next', 'Sign in', 'Log in', 'Continue', 'Verify', 'Submit form', 'Weiter', 'Anmelden', 'Se connecter', 'Suivant', 'Iniciar sesión', 'Siguiente', 'Próximo', 'Accedi', 'Volgende', 'Zaloguj się', 'Далее', 'Войти', 'Продолжить', 'Увійти', 'Далі'])
+  for (const s of ['Next', 'Proceed', 'Let’s go', "Let's go", 'Sign in', 'Log in', 'Continue', 'Verify', 'Submit form', 'Weiter', 'Anmelden', 'Se connecter', 'Suivant', 'Iniciar sesión', 'Siguiente', 'Próximo', 'Accedi', 'Volgende', 'Zaloguj się', 'Далее', 'Войти', 'Продолжить', 'Увійти', 'Далі', '登录', '登 录', '下一步', 'ログイン', '次へ', '로그인', '다음', 'Giriş yap', 'Devam et'])
     assert.ok(movesOn(s), s)
-  for (const s of ['Forgot password?', 'Create account', 'Sign in with Google', 'Next step: pay', 'Nextcloud', 'Signing', 'Konto löschen', 'Weiter mit Google', 'Weiter zur Kasse', 'Passwort vergessen', 'Créer un compte', 'Continuer avec Apple', 'Continuar con Apple', 'Continuar com Google', 'Doorgaan met Google', 'Удалить аккаунт', 'Подтвердить', 'Забыли пароль?', 'Продолжить через Google', 'Pagar', 'Zapłać'])
+  for (const s of ['Forgot password?', 'Create account', 'Sign in with Google', 'Next step: pay', 'Nextcloud', 'Signing', 'Konto löschen', 'Weiter mit Google', 'Weiter zur Kasse', 'Passwort vergessen', 'Créer un compte', 'Continuer avec Apple', 'Continuar con Apple', 'Continuar com Google', 'Doorgaan met Google', 'Удалить аккаунт', 'Подтвердить', 'Забыли пароль?', 'Продолжить через Google', 'Pagar', 'Zapłać', '登录/注册', '微信登录', '继续支付', '新規登録', '続行して支払う', '회원가입', '계속 결제', 'Devam et ve öde', 'Google ile devam et', '确认删除'])
     assert.ok(!movesOn(s), s)
   assert.ok(signsIn('Вход в аккаунт') && signsIn('Anmeldung') && signsIn('Sign in to GitHub') && !signsIn('Design'))
   assert.ok(signingUp('Регистрация') && signingUp('Créer un compte') && signingUp('Sign up') && !signingUp('Sign in'))
@@ -342,8 +342,8 @@ test('a button that moves a sign-in on, in ten languages, and never one that goe
 
 test('one line that signs in or up, a password being chosen, and a field that says it takes a username', () => {
   const { signsInOrUp, newPassword, saysUsername } = globalThis.plaintextFields
-  for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up']) assert.ok(signsInOrUp(s), s)
-  for (const s of ['Create your account. Have one? Sign in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
+  for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up', 'Create an account or sign in', '登录/注册']) assert.ok(signsInOrUp(s), s)
+  for (const s of ['Create your account. Have one? Sign in', 'Create your account. Already a member: log in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
   for (const s of ['Reset your password', 'Choose a password', 'Create your new password', 'Passwort zurücksetzen', 'Nouveau mot de passe']) assert.ok(newPassword(s), s)
   for (const s of ['Password', 'Enter your password', 'Welcome back', 'Login']) assert.ok(!newPassword(s), s)
   for (const s of ['Username', 'User ID', 'Login ID', 'Email or phone', 'Email address', 'Benutzername', 'Identifiant', 'Usuario', 'Логин']) assert.ok(saysUsername(s), s)

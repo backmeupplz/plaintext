@@ -21,7 +21,7 @@ const ITEMS = [
 // apartment or country, and a state the pages' menus don't have.
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) ITEMS.push({ ...ITEMS[2], id: 'work', title: 'Work card', subtitle: 'Mastercard •••• 4444', sections: [[['Cardholder name', 'text', 'Bob Example'], ['Number', 'card_number', '5555 5555 5555 4444'], ['Expiry date', 'month_year', '2030-09']], [['Street address', 'text', '2 Work Rd'], ['City', 'text', 'Shelbyville'], ['State', 'text', 'IN'], ['Postal code', 'text', '46176']]].map((fields) => ({ title: '', fields: fields.map(([label, type, value]) => ({ label, type, value })) })) })
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) for (let n = 3; n < 10; n++) ITEMS.push({ ...ITEMS[1], id: `shop-${n}`, title: `Shop ${n}`, username: `user${n}@example.com` })
-const here = (page) => /^http:\/\/localhost:8090\//.test(page ?? '')
+const here = (page) => /^(http:\/\/localhost:8090|https:\/\/www\.plex\.tv|https:\/\/plex\.example)\//.test(page ?? '')
 const locked = () => existsSync(process.env.FAKE_APP_LOCKED ?? '')
 
 function answer(m) {

@@ -4,6 +4,8 @@
 // each, as Shopify's, Adyen's and Braintree's do, and /all a whole card, as Stripe's; ?dark for white text on nothing.
 // And Proton's: a page at any host whose form is in a frame of <its name>-api.<its site>, which holds Chargebee's frames,
 // a box each, over a button of its own; /faded has a second such frame that can't be seen.
+// Plex's sign-in, as companies frame one from another of their addresses (fields.js LOGINS): /sign-in at any host frames
+// app.plex.tv's /auth-form, which says what was sent.
 // /paypage is Barclaycard's payment page, by its style guide's ids, as HMRC frames it: labels and menus, nothing marked.
 // /consent, at any host, is like Google's consent page: a link whose words are the query's, to a help page in a new tab.
 import { execFileSync } from 'node:child_process'
@@ -37,6 +39,16 @@ export async function providers() {
     const u = new URL(req.url, 'https://x')
     res.writeHead(200, { 'content-type': 'text/html' })
     if (['/pay', '/faded'].includes(u.pathname)) return res.end(outer(req.headers.host, u.pathname === '/faded'))
+    if (u.pathname === '/sign-in') return res.end('<!doctype html><title>Plex</title><iframe src="https://app.plex.tv/auth-form" width=520 height=560 style="border:0"></iframe>')
+    if (u.pathname === '/auth-form' && req.method === 'POST') {
+      let body = ''
+      req.on('data', (c) => (body += c))
+      return req.on('end', () => {
+        const q = new URLSearchParams(body)
+        res.end(`<!doctype html><p id=got>${q.get('password') === 'hunter2-demo' ? 'signed in' : 'wrong'}: ${q.get('email')}</p>`)
+      })
+    }
+    if (u.pathname === '/auth-form') return res.end('<!doctype html><title>Plex</title><form method=post><label>Email or Username<input name=email type=email autocomplete="username email"></label><br><label>Password<input name=password type=password autocomplete=current-password></label><br><button type=submit>Sign In</button></form>')
     if (u.pathname === '/paypage') return res.end(paypage)
     if (u.pathname === '/consent') return res.end(`<!doctype html><title>Sign in</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>`)
     res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))

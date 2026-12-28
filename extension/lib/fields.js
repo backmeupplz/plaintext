@@ -4,6 +4,31 @@
 globalThis.plaintextFields = (() => {
   const CARD = ['cc-name', 'cc-given-name', 'cc-family-name', 'cc-number', 'cc-csc', 'cc-exp', 'cc-exp-month', 'cc-exp-year', 'cc-type']
   const IDENTITY = ['name', 'given-name', 'additional-name', 'family-name', 'email', 'tel', 'organization', 'street-address', 'address-line1', 'address-line2', 'address-level2', 'address-level1', 'postal-code', 'country', 'country-name']
+  /** Sign-ins that a company's own pages show in a frame from another of its addresses, and the sites whose https pages
+   *  may: the only frames of another origin a login goes into. Each serves only the company's own sign-in, never what
+   *  someone else puts up, and each pair is one seen on the real site. The manifest's content_scripts name them too
+   *  (test/auto.test.mjs checks they agree). */
+  const LOGINS = {
+    'https://idmsa.apple.com': ['apple.com', 'icloud.com'], // App Store Connect, iCloud
+    'https://app.plex.tv': ['plex.tv'],
+    'https://connect.ubisoft.com': ['ubisoft.com'],
+    'https://secure.soundcloud.com': ['soundcloud.com'],
+    'https://sws-gateway-nr.schwab.com': ['schwab.com'],
+    'https://login.gog.com': ['gog.com'],
+    'https://passport.aliyun.com': ['aliyun.com'],
+    'https://passport.alibabacloud.com': ['alibabacloud.com'],
+    'https://dl.reg.163.com': ['163.com'], // NetEase's mail, either of the two
+    'https://dl2.reg.163.com': ['163.com'],
+    'https://passport.126.com': ['126.com'],
+    'https://passport-v6.yeah.net': ['yeah.net'],
+    'https://xui.ptlogin2.qq.com': ['qq.com'],
+    'https://accounts.douban.com': ['douban.com'],
+  }
+  /** Whether a frame of `origin` in `page` is that page's company's sign-in. */
+  const signInFrame = (page, origin) => {
+    const p = new URL(page)
+    return p.protocol === 'https:' && Object.hasOwn(LOGINS, origin) && LOGINS[origin].some((s) => p.hostname === s || p.hostname.endsWith(`.${s}`))
+  }
   /** Where payment providers serve the card fields that shops frame: the only frames of another origin a card goes into.
    *  Each serves only the provider's own pages, never a shop's. The manifest's content_scripts name them too
    *  (test/auto.test.mjs checks they agree). */
@@ -472,14 +497,14 @@ globalThis.plaintextFields = (() => {
   // A button that moves a sign-in on starts with one of NEXT's words; one that says any of NOT_NEXT's goes another
   // way (another way in, a new account, help, going back) or does something else (deletes, pays, saves, changes,
   // confirms), so it's never pressed, and a form behind one is filled at most. English, German, French, Spanish,
-  // Portuguese, Italian, Dutch, Polish, Russian and Ukrainian; a page in another language gets its fields filled and
+  // Portuguese, Italian, Dutch, Polish, Russian, Ukrainian, Chinese, Japanese, Korean and Turkish; a page in another language gets its fields filled and
   // the person presses its button. Each language's words that never move on stand beside its words that do, so a
   // button only gets pressed in a language whose refusals are listed too. (`(?!\p{L})`, not `\b`, which only knows
   // ASCII letters: "Далее" would never end a word.)
   const NEXT = new RegExp(
     '^(' +
       [
-        'next|continue|sign ?in|log ?in|log ?on|sign ?on|verify|submit',
+        'next|continue|proceed|let.s go|sign ?in|log ?in|log ?on|sign ?on|verify|submit',
         'weiter|anmelden|einloggen|fortfahren|bestätigen und weiter',
         'suivant|continuer|se connecter|connexion|valider',
         'siguiente|continuar|iniciar sesión|acceder|entrar|verificar',
@@ -489,6 +514,10 @@ globalThis.plaintextFields = (() => {
         'dalej|kontynuuj|zaloguj( się)?',
         'далее|продолжить|войти|вход|подтвердить вход',
         'далі|продовжити|увійти|вхід',
+        '登 ?[录錄入]|下一步|继续|繼續',
+        'ログイン(する)?|サインイン(する)?|次へ|続ける|続行(する)?',
+        '로그인(하기)?|다음|계속(하기)?',
+        'giriş yap|oturum aç|devam( et)?|ileri|sonraki',
       ].join('|') +
       ')(?!\\p{L})',
     'iu',
@@ -505,22 +534,27 @@ globalThis.plaintextFields = (() => {
       'zapomnia|resetuj|utwórz|załóż|zarejestruj|inn|wstecz|wróć|anuluj|wyślij|pomoc|usuń|zamknij|zapłać|płać|kup|zamów|zapisz|zmień|aktualizuj|przelew|potwierdź|autoryzuj|zatwierdź|zezwól|przez ',
       'забыл|сброс|создать|регистр|друг|назад|отмена|отменить|отправить|повторно|помощь|удалить|закрыть|оплат|купить|заказ|сохранить|изменить|обновить|перевод|подтвердить(?! вход)|разрешить|через ',
       'забул|скинути|створити|реєстр|інш|назад|скасувати|надіслати|повторно|допомога|видалити|закрити|оплат|купити|замов|зберегти|змінити|оновити|переказ|підтвердити|дозволити|через ',
+      '忘记|忘記|重置|重設|注册|註冊|创建|建立|其他|返回|取消|发送|發送|获取|獲取|帮助|幫助|删除|刪除|移除|关闭|關閉|支付|付款|购买|購買|订单|訂單|保存|儲存|更改|修改|更新|转账|轉帳|确认|確認|授权|授權|批准|允许|允許|微信|手机|手機|短信|扫码|掃碼|使用',
+      '忘れ|リセット|登録|作成|別の|他の|戻る|キャンセル|再送|送信|ヘルプ|削除|閉じる|支払|購入|注文|変更|振込|送金|承認|許可|パスキー',
+      '잊|재설정|가입|만들기|생성|다른|뒤로|취소|다시|보내기|전송|도움말|삭제|제거|닫기|결제|구매|주문|저장|변경|수정|업데이트|이체|송금|확인|승인|허용|패스키',
+      'unut|sıfırla|oluştur|kaydol|kayıt|üye ol|başka|farklı|geri|iptal|yeniden|gönder|yardım|(?<!\\p{L})sil|kaldır|kapat|(?<!\\p{L})öde|satın|sipariş|kaydet|değiştir|güncelle|aktar|havale|onayla|yetkilendir|izin ver| ile ',
     ].join('|'),
     'iu',
   )
   /** The button moves a sign-in on: Plaintext may press it. */
   const movesOn = (says) => NEXT.test(says) && !NOT_NEXT.test(says)
   /** The page says it signs up or subscribes, not in. */
-  const UP = /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис/iu
+  const UP = /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис|注册|註冊|订阅|訂閱|创建|建立帳|登録|作成|購読|가입|만들기|구독|kaydol|kayıt ol|üye ol|oluştur|abone/iu
   const signingUp = (says) => UP.test(says)
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
-  const IN = /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu
+  const IN = /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})|登[录錄入]|ログイン|サインイン|로그인|giriş yap|oturum aç/iu
   const signsIn = (says) => IN.test(says)
-  /** One line that offers both, signing in first ("Sign in or create an account"): the same step does either. */
-  const signsInOrUp = (says) => IN.test(says) && says.search(IN) < says.search(UP)
+  /** One line that offers both ("Sign in or create an account"): the same step does either. Not a sign-up's "Already have
+   *  an account? Sign in". */
+  const signsInOrUp = (says) => IN.test(says) && UP.test(says) && !/[?？]|already|have an account/i.test(says)
   /** Words for choosing a new password: a password field there is for a new one, on whatever page. */
   const newPassword = (says) =>
-    /reset|recover|forgot|(new|choose|create|set|change|update) (a |your )*(new )?password|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль/iu.test(says)
+    /reset|recover|forgot|(new|choose|create|set|change|update) (a |your )*(new )?password|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль|重置|重設|找回|设置密码|設定密碼|新密码|新密碼|再設定|新しいパスワード|재설정|새 비밀번호|yeni (şifre|parola)/iu.test(says)
 
   // ---------- A username field known only by what the person reads (content.js `usernameFor`) ----------
   const USERNAME =
@@ -531,5 +565,5 @@ globalThis.plaintextFields = (() => {
   /** Words that say it takes something else. */
   const saysNotUsername = (says) => NOT_USERNAME.test(says)
 
-  return { PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, saysUsername, saysNotUsername }
+  return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, saysUsername, saysNotUsername }
 })()
