@@ -2,6 +2,7 @@
 // proxy whose every CONNECT ends at a TLS server here, with a certificate made on the spot. The browser is started with it
 // as its https proxy, and told to take the certificate. The frames, by path: /number, /expiry, /cvc and /name have a box
 // each, as Shopify's, Adyen's and Braintree's do, and /all a whole card, as Stripe's; ?dark for white text on nothing.
+// /address is Stripe's address form: the rest of it shows a moment after the street has something in it.
 // And Proton's: a page at any host whose form is in a frame of <its name>-api.<its site>, which holds Chargebee's frames,
 // a box each, over a button of its own; /faded has a second such frame that can't be seen.
 // Plex's sign-in, as companies frame one from another of their addresses (fields.js LOGINS): /sign-in at any host frames
@@ -18,6 +19,11 @@ import { join } from 'node:path'
 const box = { number: '<input name=number autocomplete=cc-number inputmode=numeric placeholder="1234 1234 1234 1234">', expiry: '<input name=expiry autocomplete=cc-exp placeholder="MM / YY">', cvc: '<input name=cvc type=password autocomplete=cc-csc maxlength=4>', name: '<input name=name autocomplete=cc-name>' }
 const frame = (path, dark) => `<!doctype html><style>body{margin:0}input{display:block;box-sizing:border-box;width:100%;height:40px;font:16px system-ui;border:1px solid #999;${dark ? 'color:#fff;background:transparent' : ''}}</style>
 <form>${path === '/all' ? box.number + box.expiry + box.cvc : (box[path.slice(1)] ?? '')}</form>`
+
+const address = `<!doctype html><style>body{margin:0}label,input,select{display:block;box-sizing:border-box;width:100%;font:16px system-ui}input,select{height:32px}</style>
+<form><label>Full name<input name=name autocomplete="billing name"></label><label>Country<select name=country autocomplete="billing country"><option value=CA selected>Canada</option><option value=DE>Germany</option></select></label>
+<label>Address<input name=line1 autocomplete="billing address-line1"></label><div id=rest hidden><label>City<input name=city autocomplete="billing address-level2"></label><label>Postal code<input name=postal autocomplete="billing postal-code"></label></div></form>
+<script>document.querySelector('[name=line1]').addEventListener('input', () => setTimeout(() => (rest.hidden = false), 400))</script>`
 
 const menu = (id, first, all) => `<select id=${id} name=${id}><option value="">${first}</option>${all.map((x) => `<option value="${x}">${x}</option>`).join('')}</select>`
 const paypage = `<!doctype html><style>body{margin:16px;font:16px system-ui}label,input{display:block}input{width:250px;height:24px;margin:0 0 16px}</style><h2>Card details</h2><form id=cardEntryForm autocomplete=off>
@@ -50,6 +56,7 @@ export async function providers() {
     }
     if (u.pathname === '/auth-form') return res.end('<!doctype html><title>Plex</title><form method=post><label>Email or Username<input name=email type=email autocomplete="username email"></label><br><label>Password<input name=password type=password autocomplete=current-password></label><br><button type=submit>Sign In</button></form>')
     if (u.pathname === '/paypage') return res.end(paypage)
+    if (u.pathname === '/address') return res.end(address)
     if (u.pathname === '/consent') return res.end(`<!doctype html><title>Sign in</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>`)
     res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))
   })

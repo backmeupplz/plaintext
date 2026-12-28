@@ -284,6 +284,27 @@ for (const keys of [false, true]) {
   check(mine.holder === 'Alice Example' && !mine.cvv && !mine.cardnumber && !v['js.stripe.com'].number && !v['ads.example'].number, `and only them and the page's name on the card (${JSON.stringify([mine, v])})`)
 }
 
+// A provider's address form in a frame of its own (Stripe's): the cards from there too, and one yes fills both frames,
+// with the boxes that show only once the street is in.
+await go(`${SITE}/pay-address`)
+await fresh()
+await d.switchTo().window(siteHandle)
+await sleep(1000)
+const top = await d.executeScript(`return document.querySelector('#address').getBoundingClientRect().toJSON()`)
+await d.switchTo().frame(await d.findElement(By.css('#address')))
+const street = await d.executeScript(`return document.querySelector('[name=line1]').getBoundingClientRect().toJSON()`)
+await d.findElement(By.css('[name=line1]')).click()
+await d.switchTo().defaultContent()
+check(await picker(), "a provider's address form offers the cards")
+await sleep(500)
+await d.actions().move({ x: Math.round(top.left + 100), y: Math.round(top.top + street.bottom + 76), origin: 'viewport' }).click().perform()
+const sure = await d.wait(async () => d.switchTo().alert().then((a) => a, () => false), 5000).catch(() => null)
+await sure?.accept()
+await d.switchTo().defaultContent()
+await sleep(4000)
+const both = (await inFrames())['js.stripe.com']
+check(sure && [both.country, both.line1, both.city, both.postal, both.number].join('|') === 'DE|1 Main St|Springfield|62701|4111111111111111', `and a yes, asked once, fills both, and what shows after the street (${JSON.stringify(both)})`)
+
 // A provider's frames within another frame, as Proton's are.
 await go('https://account.proton.me/pay')
 await fresh()

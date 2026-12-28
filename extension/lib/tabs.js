@@ -328,15 +328,22 @@ async function framesWithin(tabId, page, deep, say, name) {
   return out
 }
 
-/** Where the provider's frame `frameId`, itself within a frame of the page, shows in that one: `{ left, top }`, or null
- *  when that isn't one that may hold it, or doesn't show it. */
-export const cardInside = async (tabId, page, frameId) => (await cardFrames(tabId, page)).find((f) => f.frameId === frameId && f.group) ?? null
+/** The provider's frame `frameId`, or null when it's within one that may not hold it or doesn't show it; with `holder`, when
+ *  no frame of that provider beside it takes a card's number either. Within a frame of the page, `{ left, top }` is where
+ *  it shows in that one. */
+export async function cardInside(tabId, page, frameId, holder) {
+  const all = await cardFrames(tabId, page)
+  const f = all.find((x) => x.frameId === frameId)
+  return f && (!holder || all.some((x) => x.origin === f.origin && x.group === f.group && has(x, 'cc-number'))) ? f : null
+}
+const has = (frame, ...tokens) => frame.fields.some((x) => tokens.includes(x.token))
 
 /** Fill a card into a payment provider's frames, which may have a field each. The page's content script says which: only
  *  frames the person can see, held to what a page's own fields are, of one form and one provider (content.js
  *  `cardFrames`, which also fills the holder's name and address that the page asks for itself). `frame`: the one the card was
- *  picked in. The result is `own` when the card is for the page's own fields instead. */
-async function fillCardFrames(tabId, page, values, holder, picked, frame) {
+ *  picked in. The result is `own` when the card is for the page's own fields instead. `just`: into this frame only. */
+async function fillCardFrames(tabId, page, values, holder, picked, frame, just) {
+  const turn = (turns[tabId] = {})
   const found = await cardFrames(tabId, page, true)
   if (!found.length) return { result: frame == null ? 'own' : 'no-form' }
   const here = found.find((f) => f.frameId === frame)?.nonce
@@ -345,10 +352,28 @@ async function fillCardFrames(tabId, page, values, holder, picked, frame) {
   let n = 0
   for (const { nonce, tokens } of r?.take ?? []) {
     const f = found.find((x) => x.nonce === nonce)
+    if (just != null && f.frameId !== just) continue
     const got = await chrome.tabs.sendMessage(tabId, { action: 'fillForm', kind: 'card', values, origin: f.origin, only: tokens }, { frameId: f.frameId }).catch(() => null)
-    if (got?.result === 'filled') n++
+    if (got?.result !== 'filled') continue
+    n++
+    if (just == null && tokens.some((t) => /^(street-address|address-line1)$/.test(t)) && !has(f, ...TOWN)) fillRest(tabId, page, values, f.frameId, turn).catch(() => {})
   }
   return { result: n ? 'filled' : (r?.result ?? 'no-form') }
+}
+const turns = {} // tab → its last fill of a card into providers' frames
+const TOWN = ['address-level2', 'address-level1', 'postal-code']
+/** An address form may show only the street's box until that has something in it (Stripe's): once the rest shows, it goes
+ *  in too, into fields the page's content script finds seen like the first ones. Not after another fill (`turn`). */
+async function fillRest(tabId, page, values, frameId, turn) {
+  let n = 0
+  for (let i = 0; i < 16; i++) {
+    await new Promise((r) => setTimeout(r, 250))
+    const now = await chrome.tabs.sendMessage(tabId, { action: 'cardFrame' }, { frameId })
+    if (turns[tabId] !== turn) return
+    // Drawn in one after another, maybe: once no more come.
+    if (has(now, ...TOWN) && now.fields.length === n) return void (await fillCardFrames(tabId, page, values, null, undefined, frameId, frameId))
+    n = now.fields.length
+  }
 }
 
 /** What the account picker's buttons asked the popup to open on for this tab (`generate` or `new`), once, and for a

@@ -884,9 +884,9 @@
       if (numbers.length && numbers.every((f) => beside(numbers[0]).includes(f))) a = numbers[0]
     }
     if (!a) return { result: 'no-form' }
-    fillHolder(profileFields('holder', null, a.form), holder)
+    if (holder) fillHolder(profileFields('holder', null, a.form), holder)
     for (const el of all('input')) {
-      const token = holder.name && formOf(el) === a.form && usable(el) && seen(el) ? tokenOf(el) : null
+      const token = holder?.name && formOf(el) === a.form && usable(el) && seen(el) ? tokenOf(el) : null
       if (/^cc-(given-|family-)?name$/.test(token)) setAny(el, FIELDS.value(token, holder))
     }
     return { take: beside(a).map(({ nonce, tokens }) => ({ nonce, tokens })) }
@@ -1387,13 +1387,16 @@
 
   // ---------- Cards in the page's own card fields ----------
 
-  /** A box for part of a card, in a secure page, in a form with a card's number in view: what a fill would fill. In a
-   *  payment provider's frame, which may hold one box, the number may be in the next one. */
+  /** A box for part of a card, or for its holder's name or address (`ofHolder`), in a secure page, in a form with a card's
+   *  number in view: what a fill would fill. In a payment provider's frame, which may hold one box, the number may be in
+   *  the next one, which for the holder's the background looks for (lib/tabs.js `cardInside`). */
   function cardField(t) {
-    if (!(TOP || PAYS) || !isSecureContext || !(t instanceof HTMLInputElement) || !usable(t) || FIELDS.KIND[tokenOf(t)] !== 'card') return false
-    const form = profileFields('card', t)
-    return form.some(([el]) => el === t) && (PAYS || form.some(([, token]) => token === 'cc-number'))
+    if (!(TOP || PAYS) || !isSecureContext || !(t instanceof HTMLInputElement) || !usable(t)) return false
+    const holders = ofHolder(t)
+    if (!holders && FIELDS.KIND[tokenOf(t)] !== 'card') return false
+    return profileFields(holders ? 'holder' : 'card', t).some(([el]) => el === t) && (PAYS || profileFields('card', t).some(([, token]) => token === 'cc-number'))
   }
+  const ofHolder = (t) => FIELDS.billing(tokenOf(t), describe(t))
   // In a payment provider's frame, the field whose list the page around it shows, and whether the arrows are in the list.
   let listing = null
   let keys = false
@@ -1417,7 +1420,7 @@
   async function listIn(t, action) {
     listing = t
     keys = false
-    const r = await ask({ action, box: boxOf(t), deep: DEEP })
+    const r = await ask({ action, box: boxOf(t), deep: DEEP, holder: ofHolder(t) })
     // (Meanwhile the list of the frame the person came from may have closed, which clears it here too.)
     if (r?.shown && focused() === t) listing = t
     else if (listing === t) listing = null
@@ -1544,13 +1547,18 @@
   function onFocusIn(e) {
     markIn(target(e))
   }
-  function markIn(t) {
+  /** `sure`: the background said a card goes with `t`. */
+  function markIn(t, sure) {
     if (!(t instanceof HTMLInputElement) || !usable(t)) return
     const inForm = PAYS ? [] : passwords(formOf(t) ?? document)
     const isLogin = PAYS ? false : t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
     const isCard = cardField(t)
     if (!(isLogin || isCard) || t.getBoundingClientRect().width < 80) return
-    if (PAYS && !inside) return void ask({ action: 'cardInside' }).then((ok) => (inside = ok === true) && focused() === t && markIn(t))
+    if (PAYS && !sure) {
+      const holder = ofHolder(t)
+      // The holder's each time: the frame for the card may come later than this one.
+      if (!inside || holder) return void ask({ action: 'cardInside', holder }).then((ok) => (inside ||= ok === true) && ok === true && focused() === t && markIn(t, true))
+    }
     field = t
     card = isCard
     mark.title = card ? say('fillCard', 'Fill a card') : say('signIn', 'Sign in with Plaintext')

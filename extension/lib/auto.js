@@ -247,13 +247,14 @@ export async function onCard(ops, tabId, page, msg = {}, frame) {
 }
 /** The picker offered to the page's content script, or for a card field in a payment provider's frame, to the page
  *  around it, which draws the list over that frame (it's too small to hold it). `box`: the field's, within the frame.
- *  `deep`: that frame is within another of the page's, which must be one that may hold it. */
+ *  `deep`: that frame is within another of the page's, which must be one that may hold it. `holder`: the field is for the
+ *  name or address of a card's holder, which a frame beside it must take the number of. */
 async function offerIn(tabId, page, msg, frame) {
-  const at = frame != null && msg.deep ? await cardInside(tabId, page, frame) : { left: 0, top: 0 }
+  const at = frame != null && (msg.deep || msg.holder) ? await cardInside(tabId, page, frame, msg.holder === true) : {}
   if (!at) return null
   const nonce = await offer(tabId, msg, frame)
   if (frame == null) return { nonce }
-  const [left, top, right, bottom] = ['left', 'top', 'right', 'bottom'].map((k) => (Number(msg.box?.[k]) || 0) + at[/left|right/.test(k) ? 'left' : 'top'])
+  const [left, top, right, bottom] = ['left', 'top', 'right', 'bottom'].map((k) => (Number(msg.box?.[k]) || 0) + (at[/left|right/.test(k) ? 'left' : 'top'] ?? 0))
   await chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'frame', nonce, box: { left, top, right, bottom }, from: frame }, { frameId: 0 }).catch(() => {})
   return { shown: true }
 }
@@ -279,9 +280,9 @@ export async function fromLoginPage(ops, msg, sender) {
       return onStep(ops, tabId, page, msg)
     case 'cardStep':
       return onCard(ops, tabId, page, msg, frame)
-    // Whether a provider's frame within another frame is one that takes a card.
+    // Whether a provider's frame within another frame is one that takes a card, or one for its holder has a card's beside it.
     case 'cardInside':
-      return framed ? Boolean(await cardInside(tabId, page, frame)) : null
+      return framed ? Boolean(await cardInside(tabId, page, frame, msg.holder === true)) : null
     // Between a payment provider's frame and the page that shows its list: the person typed in that field or left it
     // (`hide`), left it for something outside its frame, which may be the list (`away`), or the page closed the list
     // (`closed`).

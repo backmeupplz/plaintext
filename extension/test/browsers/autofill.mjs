@@ -587,6 +587,18 @@ await prefs({ auto: true, picker: true })
     if (!typed) await site.screenshot({ path: `${shots}/13-card-billing-${theme}.png` })
   }
 
+  // From the address too.
+  await open('/card-billing')
+  await site.click('[name=address1]')
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(2500)
+  v = await values()
+  check([v.cardnumber, v.address1, v.zip, v.ship].join('|') === '4111111111111111|1 Main St|62701|', `the list opens from the card's address too (${JSON.stringify(v)})`)
+  await open('/card-billing')
+  await site.click('[name=ship]')
+  check(!(await picker(1500)), "but not from shipping's")
+
   // A form drawn anew for the card's country, a moment after the fill, gets the address again, and so does a second pick;
   // not once the person has changed something.
   await open('/card-redraw')
@@ -772,6 +784,28 @@ await prefs({ auto: true, picker: true })
   await sleep(1500)
   v = await inFrames('js.stripe.com')
   check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123', `and fills (${JSON.stringify(v)})`)
+
+  // A provider's address form in a frame of its own (Stripe's, as Claude's checkout has it): the cards from there too, and
+  // one pick fills both frames, with the boxes that show only once the street is in. Not where nothing takes a card.
+  const clickAddress = async () => {
+    const r = await site.$eval('#address', (e) => e.getBoundingClientRect().toJSON())
+    const y = await site.frames().find((x) => x.url().endsWith('/address')).$eval('[name=line1]', (e) => e.getBoundingClientRect().top + 16)
+    await site.mouse.click(r.left + 100, r.top + y)
+  }
+  await open('/pay-address')
+  await sleep(1000)
+  await clickAddress()
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo Visa', "a provider's address form beside a card's: a click lists the cards")
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(4000)
+  v = await inFrames('js.stripe.com')
+  check([v.name, v.country, v.line1, v.city, v.postal, v.number, v.cvc].join('|') === 'Alice Example|DE|1 Main St|Springfield|62701|4111111111111111|123', `and a pick fills both, and what shows after the street (${JSON.stringify(v)})`)
+  await open('/only-address')
+  await sleep(1000)
+  await clickAddress()
+  check(!(await picker(2000)), 'an address form with no card beside it: no list')
+  check(!(await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')), 'and no mark')
 
   // A provider's whole payment page (Barclaycard's, in HMRC's): labels and menus, nothing marked for autofill.
   await open('/pay-page')
