@@ -4,7 +4,7 @@
 Plaintext: Password Manager
 
 ## Subtitle (max 30)
-Open source and post-quantum
+Post-quantum encryption
 
 ## Keywords (max 100)
 passkeys,autofill,vault,2fa,totp,authenticator,self-hosted,encrypted,login,family,wallet,import

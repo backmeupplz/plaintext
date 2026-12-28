@@ -4,10 +4,10 @@
 Plaintext: Gestor contraseñas
 
 ## Subtitle (max 30)
-Código abierto y poscuántico
+Cifrado poscuántico
 
 ## Keywords (max 100)
-administrador,contraseña,claves,bóveda,llaves,acceso,passkeys,autorrelleno,cifrado,2fa,totp,familia
+administrador,contraseña,claves,bóveda,llaves,acceso,passkeys,autorrelleno,2fa,totp,familia
 
 ## Description (max 4000)
 Plaintext es un gestor de contraseñas de código abierto que cifra todo en tus dispositivos antes de que ningún servidor lo vea, con una criptografía diseñada para resistir a las computadoras cuánticas.

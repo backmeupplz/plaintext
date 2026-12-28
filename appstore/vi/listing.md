@@ -4,10 +4,10 @@
 Plaintext: Quản lý mật khẩu
 
 ## Subtitle (max 30)
-Mã nguồn mở và hậu lượng tử
+Mã hóa hậu lượng tử
 
 ## Keywords (max 100)
-password,manager,trình,passkey,khóa,truy,cập,tự,động,điền,hóa,xác,thực,2fa,totp,két,gia,đình
+password,manager,trình,passkey,khóa,truy,cập,tự,động,điền,xác,thực,2fa,totp,két,gia,đình
 
 ## Description (max 4000)
 Plaintext là trình quản lý mật khẩu mã nguồn mở, mã hóa mọi thứ ngay trên thiết bị của bạn trước khi bất kỳ máy chủ nào nhìn thấy, với nền tảng mật mã được xây dựng để đứng vững trước máy tính lượng tử.

@@ -4,7 +4,7 @@
 Plaintext: Passwortmanager
 
 ## Subtitle (max 30)
-Open Source und Post-Quanten
+Post-Quanten-Verschlüsselung
 
 ## Keywords (max 100)
 passwort,manager,kennwort,tresor,passkeys,2fa,totp,authenticator,verschlüsselt,login,familie,hosten

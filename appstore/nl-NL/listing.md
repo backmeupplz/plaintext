@@ -4,7 +4,7 @@
 Plaintext: Wachtwoordmanager
 
 ## Subtitle (max 30)
-Open source en post-kwantum
+Post-kwantumversleuteling
 
 ## Keywords (max 100)
 wachtwoord,wachtwoorden,password,manager,kluis,passkeys,2fa,totp,versleuteld,inloggen,login,familie

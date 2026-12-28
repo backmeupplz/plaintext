@@ -4,10 +4,10 @@
 Plaintext: Gestore password
 
 ## Subtitle (max 30)
-Open source e post-quantistico
+Crittografia post-quantistica
 
 ## Keywords (max 100)
-manager,passkey,cassaforte,autocompilazione,crittografia,credenziali,login,2fa,totp,famiglia
+manager,passkey,cassaforte,autocompilazione,credenziali,login,2fa,totp,famiglia
 
 ## Description (max 4000)
 Plaintext è un gestore di password open source che crittografa tutto sui tuoi dispositivi prima che qualsiasi server lo veda, con una crittografia progettata per resistere ai computer quantistici.

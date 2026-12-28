@@ -4,7 +4,7 @@
 Plaintext: Lösenordshanterare
 
 ## Subtitle (max 30)
-Öppen källkod, postkvantkrypto
+Postkvantkryptering
 
 ## Keywords (max 100)
 lösenord,password,manager,valv,lösennyckel,passkey,autofyll,kryptering,2fa,totp,inloggning,familj

@@ -31,7 +31,9 @@ ships with it: once the release has made its App Store versions, and before they
 with the key at `~/.appstoreconnect/private_keys/AuthKey_3FT23S9NSM.p8`, as for `apple/release.sh`. With no version
 being prepared it starts the next one itself, so whoever submits the release must attach the build to that version
 instead of creating another (App Store Connect allows only one version being prepared, and refuses a second with a
-409). The Name and Subtitle go on the app info that the new version opens. An update needs What's New in every
+409). The Name and Subtitle go on the app info that the new version opens. Neither may say anything
+Apple can read as a price: App Review refused the subtitle "Open source and post-quantum" under 2.3.7 (2026-12-28), so
+"open source" belongs in the description only. An update needs What's New in every
 localization before it can go to review, and nothing here sets it (`appstore.py` can, but Plaintext's releases don't
 run it), so set each locale's when submitting: in English, or from
 `fastlane/metadata/android/<language>/changelogs/`. Keywords are counted in characters; if Apple refuses one as too

@@ -4,10 +4,10 @@
 Plaintext: Menedżer haseł
 
 ## Subtitle (max 30)
-Open source i postkwantowy
+Szyfrowanie postkwantowe
 
 ## Keywords (max 100)
-hasła,hasło,menadżer,sejf,klucze,dostępu,passkeys,autouzupełnianie,szyfrowanie,2fa,totp,rodzina
+hasła,hasło,menadżer,sejf,klucze,dostępu,passkeys,autouzupełnianie,2fa,totp,rodzina
 
 ## Description (max 4000)
 Plaintext to menedżer haseł o otwartym kodzie, który szyfruje wszystko na Twoich urządzeniach, zanim zobaczy to jakikolwiek serwer, a jego kryptografia jest zbudowana tak, by oprzeć się komputerom kwantowym.

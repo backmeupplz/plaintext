@@ -4,10 +4,10 @@
 Plaintext: Pengelola Sandi
 
 ## Subtitle (max 30)
-Sumber terbuka, pascakuantum
+Enkripsi pascakuantum
 
 ## Keywords (max 100)
-kata,password,manager,passkey,brankas,isi,otomatis,enkripsi,keamanan,login,2fa,totp,keluarga,kunci
+kata,password,manager,passkey,brankas,isi,otomatis,keamanan,login,2fa,totp,keluarga,kunci
 
 ## Description (max 4000)
 Plaintext adalah pengelola kata sandi sumber terbuka yang mengenkripsi semuanya di perangkat Anda sebelum server mana pun melihatnya, dengan kriptografi yang dirancang untuk tetap bertahan menghadapi komputer kuantum.

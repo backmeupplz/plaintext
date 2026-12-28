@@ -4,10 +4,10 @@
 Plaintext: Şifre Yöneticisi
 
 ## Subtitle (max 30)
-Açık kaynak, kuantum sonrası
+Kuantum sonrası şifreleme
 
 ## Keywords (max 100)
-parola,geçiş,anahtarı,passkey,otomatik,doldurma,şifreleme,güvenlik,2fa,totp,giriş,aile,password
+parola,geçiş,anahtarı,passkey,otomatik,doldurma,güvenlik,2fa,totp,giriş,aile,password
 
 ## Description (max 4000)
 Plaintext, her şeyi herhangi bir sunucu görmeden önce cihazlarınızda şifreleyen ve kuantum bilgisayarlara karşı dayanacak şekilde tasarlanmış kriptografi kullanan açık kaynaklı bir parola yöneticisidir.
