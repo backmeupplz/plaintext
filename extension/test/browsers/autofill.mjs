@@ -682,7 +682,7 @@ await prefs({ auto: true, picker: true })
   // In payment providers' frames: the list under the field, over the page, and one pick fills the frames of that provider
   // in that form, and the page's own name on the card, but nothing more of the card in the page.
   await forget()
-  const framed = async () => Promise.all(site.frames().slice(1).map(async (x) => [new URL(x.url()).host, await x.evaluate(() => Object.fromEntries([...document.querySelectorAll('input')].map((e) => [e.name, e.value]))).catch(() => ({}))]))
+  const framed = async () => Promise.all(site.frames().slice(1).map(async (x) => [new URL(x.url()).host, await x.evaluate(() => Object.fromEntries([...document.querySelectorAll('input, select')].map((e) => [e.name, e.value]))).catch(() => ({}))]))
   const inFrames = async (host) => Object.assign({}, ...(await framed()).filter(([h]) => h === host).map(([, v]) => v))
   /** Click into the box at `y` of the frame #number. */
   const clickFrame = async (y = 20) => {
@@ -752,6 +752,16 @@ await prefs({ auto: true, picker: true })
   await sleep(1500)
   v = await inFrames('js.stripe.com')
   check(v.number === '4111111111111111' && v.expiry === '07 / 29' && v.cvc === '123', `and fills (${JSON.stringify(v)})`)
+
+  // A provider's whole payment page (Barclaycard's, in HMRC's): labels and menus, nothing marked for autofill.
+  await open('/pay-page')
+  await sleep(1000)
+  await clickFrame(140)
+  f = await picker()
+  if (f) await pickRow(f, 'Demo Visa')
+  await sleep(1500)
+  v = await inFrames('pp.ephapay.net')
+  check(v.cardNumber === '4111111111111111' && v.expiryMonth === '07' && v.expiryYear === '2029' && v.csc === '123' && v.cardholderName, `a provider's own payment page fills whole (${JSON.stringify(v)})`)
 
   // From the mark.
   await open('/pay-one')

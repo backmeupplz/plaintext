@@ -35,7 +35,7 @@ sealed class SettingsPage
     }
 
     string Key() => string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork) + Passkeys.State + model.Running.Contains(PasskeyWork)
-        + string.Join(",", MainWindow.Instance.Pipe.Clients.Paired.Select(p => p.Id)) + MainWindow.Instance.Ssh.Taken;
+        + string.Join(",", MainWindow.Instance.Pipe.Clients.Paired.Select(p => p.Id)) + MainWindow.Instance.Ssh.Taken + MainWindow.Instance.Updater.Version;
 
     const string PasskeyWork = "passkeys";
 
@@ -224,6 +224,13 @@ sealed class SettingsPage
         var version = typeof(SettingsPage).Assembly.GetName().Version;
         col.Children.Add(Spread(T(L("Version")), Muted($"{version?.Major}.{version?.Minor}.{version?.Build}")));
         ServerVersions(col);
+        if (Updater.Supported)
+        {
+            col.Children.Add(Switch(L("Check for new versions"), s.LookForUpdates, on => { s.LookForUpdates = on; if (on) _ = MainWindow.Instance.Updater.Look(); }));
+            col.Children.Add(Muted(Updater.Installs ? L("Plaintext asks GitHub for its latest version. Scoop downloads it, and it's installed when you restart Plaintext.") : L("Plaintext asks GitHub for its latest version and tells you when there's a new one."), 12));
+            if (MainWindow.Instance.Updater.Version is { } newer)
+                col.Children.Add(Spread(T(Lf("Plaintext {version} is ready", ("version", newer))).Also(t => t.VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center), Secondary(Updater.Action, MainWindow.Instance.Updater.Act)));
+        }
         col.Children.Add(Wrap(16,
             Link(L("Send feedback…"), () => Feedback.Send(model)),
             new HyperlinkButton { Content = L("Source code"), NavigateUri = new Uri("https://github.com/backmeupplz/plaintext") },

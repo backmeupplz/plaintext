@@ -4,6 +4,7 @@
 // each, as Shopify's, Adyen's and Braintree's do, and /all a whole card, as Stripe's; ?dark for white text on nothing.
 // And Proton's: a page at any host whose form is in a frame of <its name>-api.<its site>, which holds Chargebee's frames,
 // a box each, over a button of its own; /faded has a second such frame that can't be seen.
+// /paypage is Barclaycard's payment page, by its style guide's ids, as HMRC frames it: labels and menus, nothing marked.
 // /consent, at any host, is like Google's consent page: a link whose words are the query's, to a help page in a new tab.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -15,6 +16,12 @@ import { join } from 'node:path'
 const box = { number: '<input name=number autocomplete=cc-number inputmode=numeric placeholder="1234 1234 1234 1234">', expiry: '<input name=expiry autocomplete=cc-exp placeholder="MM / YY">', cvc: '<input name=cvc type=password autocomplete=cc-csc maxlength=4>', name: '<input name=name autocomplete=cc-name>' }
 const frame = (path, dark) => `<!doctype html><style>body{margin:0}input{display:block;box-sizing:border-box;width:100%;height:40px;font:16px system-ui;border:1px solid #999;${dark ? 'color:#fff;background:transparent' : ''}}</style>
 <form>${path === '/all' ? box.number + box.expiry + box.cvc : (box[path.slice(1)] ?? '')}</form>`
+
+const menu = (id, first, all) => `<select id=${id} name=${id}><option value="">${first}</option>${all.map((x) => `<option value="${x}">${x}</option>`).join('')}</select>`
+const paypage = `<!doctype html><style>body{margin:16px;font:16px system-ui}label,input{display:block}input{width:250px;height:24px;margin:0 0 16px}</style><h2>Card details</h2><form id=cardEntryForm autocomplete=off>
+<label for=cardholderName>Name on card</label><input id=cardholderName name=cardholderName autocomplete=off><label for=cardNumber>Card number</label><input id=cardNumber name=cardNumber autocomplete=off maxlength=23>
+<label for=expiryMonth>Expiry date</label>${menu('expiryMonth', 'Month', Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')))}${menu('expiryYear', 'Year', Array.from({ length: 12 }, (_, i) => String(2026 + i)))}
+<label for=csc>Card security code</label><input id=csc name=csc type=password autocomplete=off maxlength=4><button type=button>Continue</button></form>`
 
 const inner = (name) => `<iframe id=${name} src="https://js.chargebee.com/${name}" style="border:0;display:block;margin:0 0 8px;width:300px;height:40px"></iframe>`
 const around = `<!doctype html><style>body{margin:0;padding:6px}</style>${['number', 'expiry', 'cvc'].map(inner).join('')}<button type=button>Card help</button>`
@@ -30,6 +37,7 @@ export async function providers() {
     const u = new URL(req.url, 'https://x')
     res.writeHead(200, { 'content-type': 'text/html' })
     if (['/pay', '/faded'].includes(u.pathname)) return res.end(outer(req.headers.host, u.pathname === '/faded'))
+    if (u.pathname === '/paypage') return res.end(paypage)
     if (u.pathname === '/consent') return res.end(`<!doctype html><title>Sign in</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>`)
     res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))
   })

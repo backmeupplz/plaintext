@@ -45,6 +45,9 @@ sealed class MainWindow : Window
     /// <summary>The browser extension's host and the CLI reach the app here.</summary>
     public readonly ClientPipe Pipe;
     public readonly SshPipe Ssh;
+    public readonly Updater Updater;
+    /// <summary>What to do once this has quit: start the update.</summary>
+    Action? quit;
 
     /// <summary>
     /// Where the data lives: PLAINTEXT_HOME moves it (a second profile, a test run); by default it's in the user's local,
@@ -124,6 +127,7 @@ sealed class MainWindow : Window
             Model.ClearClipboard();
             Model.WipeOpened();
             tray?.Dispose();
+            try { quit?.Invoke(); } catch (Exception) { /* no PowerShell: Plaintext is quit, and opens as it was */ }
             Application.Current.Exit();
         };
         AppWindow.Changed += (_, e) =>
@@ -166,6 +170,7 @@ sealed class MainWindow : Window
         ApplyCapture();
         Pipe = ClientPipe.Start(this);
         Ssh = new SshPipe(this, Pipe.Clients);
+        Updater = new Updater(this);
 
         // Many changes in a row draw once.
         var queued = false;
@@ -234,16 +239,17 @@ sealed class MainWindow : Window
         else if (Model.TakeLink() is { } item) h.Show(item);
     }
 
-    /// <summary>The icon's "Quit Plaintext", or a newer version started: closes for real, whatever closing the window is set to do.</summary>
-    public void Quit()
+    /// <summary>The icon's "Quit Plaintext", or a newer version started: closes for real, whatever closing the window is set to do. <paramref name="then"/> runs as it goes.</summary>
+    public void Quit(Action? then = null)
     {
-        if (HoldQuit()) return;
+        if (HoldQuit(then)) return;
+        quit = then;
         quitting = true;
         Close(); // AppWindow.Closing hears only of the person closing the window
     }
 
     /// <summary>Whether quitting now would lose something: it then asks about it in the window, or quits by itself once that's kept.</summary>
-    bool HoldQuit()
+    bool HoldQuit(Action? then = null)
     {
         if (waitingToQuit) return true;
         // An import cut short: its dialog asks, and a stop ends it after the item it's on. With the dialog gone (a lock
@@ -255,7 +261,7 @@ sealed class MainWindow : Window
             return true;
         }
         // Changes in the editor, which may be open in the hidden window.
-        if (screen is HomeScreen home && home.AskFirst(Quit)) { Raise(); return true; }
+        if (screen is HomeScreen home && home.AskFirst(() => Quit(then))) { Raise(); return true; }
         // A Save not kept on this PC yet (it waits for a sync's request): quitting waits for it, hidden. Refused meanwhile,
         // its editor is open again with what was typed, and the window comes back instead.
         if (Model.Saving == 0) return false;
@@ -268,7 +274,7 @@ sealed class MainWindow : Window
             while (Model.Saving > 0) await Task.Delay(50);
             waitingToQuit = false;
             if (Model.SavesRefused != refused) AppWindow.Show();
-            else Quit();
+            else Quit(then);
         });
         return true;
     }
@@ -278,6 +284,9 @@ sealed class MainWindow : Window
     {
         if (tray?.Notify(text) != true) Model.Say(text);
     }
+
+    /// <summary>News, from the icon only: what <paramref name="click"/> opens shows it too.</summary>
+    public void Notify(string text, string title, Action click) => tray?.Notify(text, title, click);
 
     async Task Init()
     {

@@ -18,6 +18,9 @@ For an app that connects to your browsers, install the portable zip with Scoop o
 
     choco install plaintext-desktop
 
+From Scoop, it updates itself from 0.1.29 on: it has Scoop download a new version and says **Restart to update** once that's
+ready. Chocolatey's updates with `choco upgrade plaintext-desktop`. An unpacked zip says when a new version is out.
+
 It saves and uses passkeys in the browsers paired with it, through the extension. Windows' own list of passkey managers
 takes only the Store version or the MSIX below ([Passkeys](#passkeys)).
 
@@ -139,7 +142,7 @@ Windows' October 2026 update on; https://webauthn.io's advanced settings and Cor
   export, Watchtower's breach check, the generator, the Emergency Kit PDF). `Tests/` runs it on any OS against a real server.
 - `App/`: the WinUI windows, built in code. `Platform.cs` holds the Windows parts: Windows Hello, DPAPI, the
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
-  `Restart.cs` asks to restart an older version still running into this one,
+  `Restart.cs` asks to restart an older version still running into this one, `Updater.cs` looks for a newer one and has Scoop install it,
   `QuickAccess.cs` is the Quick Access window, `Watchtower.cs` the Watchtower page, and `Dialogs.cs` the dialogs for
   vaults, Move to vault, import and export, with Windows' Open and Save dialogs. `Sharing.cs`, `Inbox.cs` and
   `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick Access lists

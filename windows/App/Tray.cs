@@ -146,7 +146,7 @@ sealed class Tray : IDisposable
             window.DispatcherQueue.TryEnqueue(() => window.ShowQuickAccess(front));
             return true;
         }
-        if (msg == QuitAsked) { window.DispatcherQueue.TryEnqueue(window.Quit); return true; }
+        if (msg == QuitAsked) { window.DispatcherQueue.TryEnqueue(() => window.Quit()); return true; }
         if (msg != Callback) return false;
         switch ((uint)(l.ToInt64() & 0xFFFF))
         {

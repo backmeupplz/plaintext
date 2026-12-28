@@ -1,0 +1,1 @@
+Nothing new on Android in this version. The browser extension signs in and fills cards on more sites.

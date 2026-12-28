@@ -42,6 +42,23 @@ Check(Upgrade.Pick(["Plaintext"], "K1", "0.1.18") == (0, true), "0.1.17 and earl
 Check(Upgrade.Pick(["K2 0.1.18", "Plaintext", "K1 0.1.18"], "K1", "0.1.19") == (2, true) && Upgrade.Pick(["Plaintext", "K2 0.1.17"], "K1", "0.1.18") == (0, true), "another data folder's copy isn't the one");
 Check(Upgrade.Pick(["K1 0.1.9"], "K1", "0.1.10") == (0, true) && Upgrade.Pick(["K1 0.1.18"], "K1", "0.1.18") == (0, false) && Upgrade.Pick(["K1 0.2.0"], "K1", "0.1.99") == (0, false) && Upgrade.Pick(["K1 x"], "K1", "0.1.18") == (0, false), "versions compare by number, and only an older one is restarted");
 Check(Upgrade.Pick([], "K1", "0.1.18") == (-1, false) && Upgrade.Pick(["K2 0.1.17", "K10 0.1.17"], "K1", "0.1.18") == (-1, false) && Upgrade.Pick(["Plaintext", "Plaintext"], "K1", "0.1.18") == (-1, false), "none when there's no telling");
+
+// The portable zip's own updates: which version is out, and whether Scoop installed this one.
+Check(Upgrade.Newer("""{"version": "0.1.10"}""", "0.1.9") == "0.1.10" && Upgrade.Newer("""{"version": "0.1.9"}""", "0.1.9") == null && Upgrade.Newer("""{"version": "0.1.8"}""", "0.1.9") == null, "a newer version, by number");
+Check(new[] { "<html>", "{}", """{"version": 2}""", """{"version": "1"}""", """{"version": "0.2.0'; calc"}""" }.All(x => Upgrade.Newer(x, "0.1.9") == null), "and nothing but a version");
+var scoopRoot = Path.Combine(dir, "it's scoop");
+var scoopApp = Path.Combine(scoopRoot, "apps", "plaintext-desktop", "current");
+Directory.CreateDirectory(scoopApp);
+Check(Upgrade.ScoopRoot(scoopApp + Path.DirectorySeparatorChar) == null, "with no Scoop beside it, not the person's own");
+Directory.CreateDirectory(Path.GetDirectoryName(Upgrade.ScoopScript(scoopRoot))!);
+File.WriteAllText(Upgrade.ScoopScript(scoopRoot), "");
+File.WriteAllText(Path.Combine(scoopApp, "Plaintext.exe"), "");
+File.WriteAllText(Path.Combine(scoopApp, "scoop-install.json"), """{"bucket": "plaintext", "hold": true}""");
+Check(Upgrade.ScoopRoot(scoopApp) == null, "nor one the person holds at its version");
+File.WriteAllText(Path.Combine(scoopApp, "scoop-install.json"), """{"bucket": "plaintext"}""");
+Check(Upgrade.ScoopRoot(scoopApp + Path.DirectorySeparatorChar) == Path.GetFullPath(scoopRoot) && Upgrade.ScoopRoot(scoopRoot) == null && Upgrade.ScoopRoot(Path.GetPathRoot(Path.GetFullPath(dir))!) == null, "Scoop's folder, from the app's");
+Check(Upgrade.ScoopUpdate(scoopRoot, "0.1.10", 7) is var run && run.Contains("-Id 7 ") && run.Contains("it''s scoop") && !run.Contains("it's scoop"), "a quote in the folder's name stays inside it");
+Directory.Delete(scoopRoot, true);
 Check(wifi == """WIFI:T:WPA;S:Café\; 北京 \"5G\";P:p\;a\:s\,s\\w;;""" && Seen(wifi) == wifi, "a Wi-Fi item's code reads back whole");
 
 // A generated SSH key goes into its item, which then shows what the key gives; a TextBox's line breaks don't break it.

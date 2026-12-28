@@ -65,6 +65,7 @@ sealed class HomeScreen : IScreen
     bool narrow, wide;
     bool updatingList;
     string? sidebarDrawn, emptyDrawn;
+    readonly Border update = new(); // the sidebar's row for a newer version
     /// <summary>The list's width while its edge is dragged, before it's saved.</summary>
     double? liveWidth;
     double? dragFrom;
@@ -438,6 +439,7 @@ sealed class HomeScreen : IScreen
         }
         updatingList = false;
         SelectSidebar();
+        if (update.Child == null && MainWindow.Instance.Updater?.Version != null) update.Child = NavButton("\uE777", Updater.Action, MainWindow.Instance.Updater.Act);
         if (sidebar.Child != null) return;
         var newVaultRow = NavButton("\uE710", L("New vault"), () => Dialogs.Run(model, () => Dialogs.NewVault(model, view.XamlRoot)));
         var settingsRow = NavButton("\uE713", L("Settings"), ShowSettings);
@@ -453,7 +455,7 @@ sealed class HomeScreen : IScreen
         g.Children.Add(Spread(Wordmark(22).Also(w => { w.Margin = new Thickness(12, 4, 0, 16); w.VerticalAlignment = VerticalAlignment.Top; }), menu.Also(m => m.VerticalAlignment = VerticalAlignment.Top)));
         Grid.SetRow(sideList, 1);
         g.Children.Add(sideList);
-        var bottom = Col(2, newVaultRow, settingsRow, feedbackRow, lockRow);
+        var bottom = Col(2, update, newVaultRow, settingsRow, feedbackRow, lockRow);
         Grid.SetRow(bottom, 2);
         g.Children.Add(bottom);
         sidebar.Child = g;

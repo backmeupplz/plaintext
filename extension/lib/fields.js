@@ -18,6 +18,19 @@ globalThis.plaintextFields = (() => {
     'https://web.squarecdn.com', // Square
     'https://js.mollie.com',
     'https://js.chargebee.com',
+    'https://pp.ephapay.net', // Barclaycard Smartpay (HMRC)
+    'https://payments.worldpay.com', // Worldpay
+    'https://access.worldpay.com',
+    'https://flex.cybersource.com', // Cybersource, and Barclaycard Smartpay Fuse
+    'https://secureacceptance.cybersource.com',
+    'https://js.globalpay.com', // Global Payments
+    'https://cdn.eu.trustpayments.com', // Trust Payments
+    'https://webservices.securetrading.net',
+    'https://js.authorize.net',
+    'https://accept.authorize.net',
+    'https://core.spreedly.com',
+    'https://api.recurly.com',
+    'https://api.eu.recurly.com',
   ]
   /** Whether a frame of `origin` in the https page `page` may have a provider's frame in it, for its card fields: one of
    *  the page's own origin, or Proton's payment form, which each of its apps frames from its own API's host
