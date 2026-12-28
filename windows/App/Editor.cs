@@ -106,7 +106,7 @@ sealed class Editor
         model.Flash(L("Saved"));
     }
 
-    /// <summary>Shown again after a Save this PC refused, saying why.</summary>
+    /// <summary>Shown again after a Save this PC refused, saying why. Or opened with a one-time code over the one it had.</summary>
     public void Refused(string why) => error.Text = why;
 
     void Build()

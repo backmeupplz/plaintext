@@ -35,6 +35,7 @@
     <string name="t_f90866b8ce0e">إضافة جهاز</string>
     <string name="t_99d47266ec24">إضافة بيانات تسجيل دخول</string>
     <string name="t_0545db8a5834">إضافة رقم</string>
+    <string name="t_0a1b2214bcce">إضافة رمز لمرة واحدة</string>
     <string name="t_347e530ed156">إضافة مفتاح أمان</string>
     <string name="t_98b0ed858ae4">إضافة حساب</string>
     <string name="t_fa3b05b89fd9">أضف حسابًا على أي خادم: خادم عائلتك، أو خادم عملك، أو Plaintext Cloud.</string>
@@ -147,6 +148,7 @@
     <string name="t_820d6004b037">جارٍ الفحص…</string>
     <string name="t_d705f4b42e28">الوكلاء الفرعيون</string>
     <string name="t_3886b658ce31">اختر «الاستيراد من تطبيق آخر» مجددًا.</string>
+    <string name="t_3763d64f3b9f">اختر بيانات تسجيل الدخول التي تريد إضافته إليها، ثم احفظ.</string>
     <string name="t_c86b6742e78c">اختر إعدادًا لفتحه هنا.</string>
     <string name="t_186e563ae46d">اختر عنصرًا لتراه هنا.</string>
     <string name="t_3fd5588a2f04">اختيار ملف…</string>
@@ -1199,6 +1201,7 @@
     <string name="t_0276d74c3f5f">يحتاج مفتاح الأمان هذا إلى رمز PIN الخاص به. اكتبه، ثم حاول مرة أخرى.</string>
     <string name="t_744bd49f6acf">يطلب مفتاح الأمان هذا رمز PIN الخاص به. اكتبه، ثم قرّب مفتاح الأمان من الهاتف مجددًا، أو اضغط على «استخدام مفتاح الأمان الخاص بي» والمسه.</string>
     <string name="t_3599e60bd8ac">حُظر رمز PIN لمفتاح الأمان هذا بعد محاولات خاطئة كثيرة. إعادة ضبط تطبيق FIDO2 فيه (باستخدام Yubico Authenticator مثلًا) ترفع الحظر، لكنها تمسح بيانات اعتماد FIDO2 الأخرى عليه.</string>
+    <string name="t_9ab1e8bef8c2">تحتوي بيانات تسجيل الدخول هذه على رمز لمرة واحدة بالفعل. سيؤدي الحفظ إلى استبداله.</string>
     <string name="t_4a145bea7e04">لا تحتوي بيانات تسجيل الدخول هذه على رمز لمرة واحدة لملئه.</string>
     <string name="t_a182d3b55f62">لا تحتوي بيانات تسجيل الدخول هذه على ما يمكن ملؤه هنا.</string>
     <plurals name="t_fb27388eadc3">

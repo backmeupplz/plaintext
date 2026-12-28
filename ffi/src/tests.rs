@@ -3316,6 +3316,36 @@ fn related_items_and_item_links() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A one-time code link offers the logins it may go in, the site's first.
+#[test]
+fn code_link_logins() {
+    let url = server();
+    let (app, dir) = app();
+    let a = app.signup(url, "alice".into(), "pw".into(), Some("setup-code".into())).unwrap().account.id;
+    let home = app.vaults()[0].id.clone();
+    let add = |kind: &str, title: &str, username: &str, site: &str| {
+        let mut it = item_template(kind.into());
+        (it.title, it.username, it.urls) = (title.into(), username.into(), vec![site.into()]);
+        app.put_item(a.clone(), home.clone(), None, it).unwrap()
+    };
+    add("login", "Bank", "bob", "https://bank.example");
+    add("login", "Mail", "ann@example.com", "https://mail.example");
+    add("login", "Credit", "ann@example.com", "https://www.clearscore.com");
+    add("login", "ClearScore old", "bob", "");
+    add("note", "ClearScore note", "", "");
+    let gone = add("login", "ClearScore gone", "ann@example.com", "");
+    app.trash_item(a.clone(), home.clone(), gone).unwrap();
+    let link = "otpauth://totp/ClearScore:ann%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=ClearScore";
+    assert_eq!(code_setup(link.into()), Some(CodeSetup { issuer: "ClearScore".into(), account: "ann@example.com".into() }));
+    let titles = |l: &str, q: &str| app.code_logins(l.into(), q.into()).into_iter().map(|i| i.title).collect::<Vec<_>>();
+    assert_eq!(titles(link, ""), ["Credit", "ClearScore old", "Mail", "Bank"]);
+    assert_eq!(titles(link, "ban"), ["Bank"]);
+    assert!(titles("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP", "").is_empty());
+    app.lock(false);
+    assert!(titles(link, "").is_empty(), "locked, it says nothing of what's here");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A sync doesn't hold up what the person does: an edit made while it runs
 /// goes first, and the sync finishes after it (#1504).
 #[test]

@@ -856,6 +856,21 @@ Check(m.TakeLink() == null && m.Link == null && m.Banner?.StartsWith("That linkâ
 m.DismissBanner();
 Check(Model.LinkIn($"\"C:\\Apps\\Plaintext.exe\" \"{wikiLink}\"") == wikiLink && Model.LinkIn("Plaintext.exe -PluginActivated") == null, "the link in the arguments the zip's copy starts with");
 
+// One-time code links (a site's Open in authenticator app).
+var codeLink = "otpauth://totp/Plaintext:alice%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Wiki";
+Check(Model.LinkIn($"\"C:\\Apps\\Plaintext.exe\" \"{codeLink}\"") == codeLink, "a code's link in the arguments, whole, though it names Plaintext");
+m.OpenLink(codeLink);
+Check(m.TakeCode() == codeLink && m.Link == null && m.TakeCode() == null && m.Banner == null, "a code's link asks for its login, once");
+Check(m.Core.CodeLogins(codeLink, "")[0].Id == copyA.Item && m.Core.CodeLogins(codeLink, "router") is var others && others.Any(i => i.Id == router.Item) && others.All(i => i.Id != copyA.Item), "the site's login first, and any other by a search");
+m.OpenLink(wikiLink);
+Check(m.TakeCode() == null && m.TakeLink()?.Id == copyA.Item, "an item link isn't a code's");
+foreach (var bad in new[] { "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP", "OTPAUTH:", "otpauth://totp/x?secret=1" })
+{
+    m.OpenLink(bad);
+    Check(m.Link == null && m.Banner == "That isn't a one-time code setup.", $"not a code's link: {bad}");
+    m.DismissBanner();
+}
+
 m.SetFilter(new Filter.Vault(acct, work.Id));
 var check = await m.LeaveCheck(acct, work.Id);
 Check(check?.Name == "Office" && Text.LeaveWarning(work.Id, check).Contains("deleted with everything in it"), "leaving asks first, saying what goes");

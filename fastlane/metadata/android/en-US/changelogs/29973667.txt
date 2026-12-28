@@ -1,0 +1,3 @@
+A site's "Open in authenticator app" button now offers Plaintext: pick the login and its one-time code is saved there.
+
+A search ends when you delete the last item it found, and Back or Clear search ends one that found nothing.

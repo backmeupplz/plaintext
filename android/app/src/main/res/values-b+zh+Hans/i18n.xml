@@ -35,6 +35,7 @@
     <string name="t_f90866b8ce0e">添加设备</string>
     <string name="t_99d47266ec24">添加登录信息</string>
     <string name="t_0545db8a5834">添加数字</string>
+    <string name="t_0a1b2214bcce">添加一次性验证码</string>
     <string name="t_347e530ed156">添加安全密钥</string>
     <string name="t_98b0ed858ae4">添加账户</string>
     <string name="t_fa3b05b89fd9">在任意服务器上添加账户：家人的、公司的，或 Plaintext Cloud。</string>
@@ -137,6 +138,7 @@
     <string name="t_820d6004b037">正在检查…</string>
     <string name="t_d705f4b42e28">子智能体</string>
     <string name="t_3886b658ce31">请再次选择“从其他应用导入”。</string>
+    <string name="t_3763d64f3b9f">选择要添加到的登录信息，然后保存。</string>
     <string name="t_c86b6742e78c">选择一项设置，即可在这里打开。</string>
     <string name="t_186e563ae46d">选择一个项目，即可在这里查看。</string>
     <string name="t_3fd5588a2f04">选择文件…</string>
@@ -1079,6 +1081,7 @@
     <string name="t_0276d74c3f5f">此安全密钥需要 PIN 码。请输入 PIN 码，然后重试。</string>
     <string name="t_744bd49f6acf">此安全密钥需要 PIN 码。请输入 PIN 码，然后再次将安全密钥贴近手机，或点按“使用我的安全密钥”并触摸它。</string>
     <string name="t_3599e60bd8ac">由于输错次数过多，此安全密钥的 PIN 码已被锁定。重置其 FIDO2 应用（例如使用 Yubico Authenticator）可以解除锁定，但会清除安全密钥上的其他 FIDO2 凭据。</string>
+    <string name="t_9ab1e8bef8c2">此登录信息已有一次性验证码。保存后会将其替换。</string>
     <string name="t_4a145bea7e04">此登录信息没有可填充的一次性验证码。</string>
     <string name="t_a182d3b55f62">此登录信息在这里没有可填充的内容。</string>
     <plurals name="t_fb27388eadc3">

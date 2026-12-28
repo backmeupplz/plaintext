@@ -82,11 +82,12 @@ fn main() -> glib::ExitCode {
         }
         *built.borrow_mut() = Rc::downgrade(&build(app));
     });
-    // An item link (DESIGN "Related items and item links"), also from a second launch.
+    // An item link (DESIGN "Related items and item links") or a one-time code's, also from a second launch.
     app.connect_open(move |app, files, _| {
         app.activate();
         let m = model.borrow().upgrade();
         if let (Some(m), [f]) = (m, files) {
+            // Where gvfs runs, GIO writes the path anew (`%40` as `@`), but leaves the query, which has a code's secret.
             m.open_link(f.uri().into());
         }
     });
@@ -155,7 +156,7 @@ fn build(app: &adw::Application) -> Rc<Model> {
             for c in old {
                 stack.remove(&c);
             }
-            // An item link opened while it was locked.
+            // A link opened while it was locked.
             m.follow_link();
         }
     };
@@ -175,14 +176,17 @@ fn build(app: &adw::Application) -> Rc<Model> {
         }));
         let (hm, win) = (home.clone(), window.downgrade());
         h.show_item = Some(Rc::new(move |s| {
-            // Not under Settings, which has nothing to lose.
-            if let Some(d) = win.upgrade().and_then(|w| w.visible_dialog()).and_downcast::<adw::PreferencesDialog>() {
-                d.close();
-            }
+            win.upgrade().iter().for_each(make_way);
             let show = hm.borrow().as_ref().map(|h| h.show.clone());
             if let Some(show) = show {
                 show(s);
             }
+        }));
+        let (m, win) = (Rc::downgrade(&model), window.downgrade());
+        h.add_code = Some(Rc::new(move |link| {
+            let (Some(m), Some(w)) = (m.upgrade(), win.upgrade()) else { return };
+            make_way(&w);
+            home::code_dialog(&w, &m, link);
         }));
         let (t, st, win) = (toasts.clone(), shown_toasts.clone(), window.downgrade());
         h.toast = Some(Box::new(move |text, undo| {
@@ -616,6 +620,16 @@ fn quit_window(w: &adw::ApplicationWindow, quitting: &std::cell::Cell<bool>) {
     // A dialog took the close instead (libadwaita closes it), or Plaintext asked first: nothing is quitting.
     if w.is_visible() {
         quitting.set(false);
+    }
+}
+
+/// What a link opens isn't shown under or over Settings, or the logins an earlier link asked about: neither has anything
+/// to lose.
+fn make_way(w: &adw::ApplicationWindow) {
+    for _ in 0..2 {
+        if let Some(d) = w.visible_dialog().filter(|d| d.is::<adw::PreferencesDialog>() || d.widget_name() == home::CODE_DIALOG) {
+            d.close();
+        }
     }
 }
 

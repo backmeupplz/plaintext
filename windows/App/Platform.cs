@@ -148,6 +148,8 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     public const int ASFW_ANY = -1;
+    public const int SHCNE_ASSOCCHANGED = 0x08000000;
+    [DllImport("shell32.dll")] public static extern void SHChangeNotify(int what, uint flags, IntPtr a, IntPtr b);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBox(IntPtr h, string text, string caption, uint type);
 

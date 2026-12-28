@@ -56,6 +56,7 @@ import uniffi.plaintext_ffi.feedback
 import uniffi.plaintext_ffi.itemKinds
 import uniffi.plaintext_ffi.ownKind
 import uniffi.plaintext_ffi.TemplateData
+import uniffi.plaintext_ffi.codeSetup
 import uniffi.plaintext_ffi.itemLink
 import uniffi.plaintext_ffi.itemTemplate
 import uniffi.plaintext_ffi.splitAddress
@@ -157,6 +158,8 @@ sealed interface Route {
     data class People(val account: String) : Route
     data class Team(val account: String) : Route
     data class Links(val account: String) : Route
+    /** A one-time code's [link] was opened: which login it goes in. */
+    data class Code(val link: String) : Route
 }
 
 /** The vault the banner's problem ([text]) names: to leave, or whose unsent changes it offers to drop. */
@@ -487,9 +490,12 @@ class Model(val context: Context) {
     /** An editor, the steps of adding an account, or a sheet that mustn't go: a link waits for it to close. */
     val linkWaits get() = holding > 0 || stack.any { it.isEditor || it == Route.AddAccount }
 
-    /** An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when locked. */
+    /** An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when
+     *  locked. Or a one-time code's, which asks for the login it goes in ([Route.Code]) and is saved only by the editor. */
     fun openLink(l: String) {
-        if (core.openItemLink(l) is ItemLink.Invalid) say(t("That isn’t a link to an item in Plaintext.")) else link = l
+        if (codeSetup(l) != null) link = l
+        else if (l.startsWith("otpauth:", ignoreCase = true)) say(t("That isn't a one-time code setup."))
+        else if (core.openItemLink(l) is ItemLink.Invalid) say(t("That isn’t a link to an item in Plaintext.")) else link = l
     }
 
     fun dropLink() { link = null; linkFound = false }
@@ -498,6 +504,13 @@ class Model(val context: Context) {
     fun followLink() {
         val l = link ?: return
         if (locked || onboarding || finding) return
+        if (codeSetup(l) != null) {
+            if (linkWaits) { linkFound = true; return }
+            dropLink()
+            endSelection()
+            tab = Tab.Items
+            return open(Route.Code(l))
+        }
         (core.openItemLink(l) as? ItemLink.Found)?.let {
             if (linkWaits) { linkFound = true; return }
             dropLink()
@@ -530,6 +543,22 @@ class Model(val context: Context) {
             choose(if (s.trashed > 0uL) Filter.Trash else if (s.archived) Filter.Archive else Filter.All)
         }
         open(Route.Item(s.ref))
+    }
+
+    /** Opens the editor with a code's [link] in it, over the login picked or, with no [ref], as a new login. */
+    fun addCode(link: String, ref: ItemRef?) {
+        val edit = if (ref == null) {
+            val (a, v) = newItemTarget() ?: return say(t("There's no vault you can add items to yet."))
+            val setup = codeSetup(link)
+            Route.Edit(a, v, null, itemTemplate("login").apply { title = setup?.issuer.orEmpty(); username = setup?.account.orEmpty(); totp = link }, fresh = true)
+        } else {
+            val d = runCatching { core.item(ref.account, ref.vault, ref.item) }.getOrNull() ?: return
+            open(Route.Item(ref)) // what the save goes back to, with the code to type into the site
+            if (d.totp == link) return flash(t("Already saved in Plaintext"))
+            val had = d.totp.isNotBlank()
+            Route.Edit(ref.account, ref.vault, ref.item, d.apply { totp = link }, fresh = true).apply { if (had) error = t("This login already has a one-time code. Saving replaces it.") }
+        }
+        if (ref == null) open(edit) else push(edit)
     }
 
     fun copyLink(ref: ItemRef) {
@@ -1245,7 +1274,10 @@ class Model(val context: Context) {
             Filter.Nearby -> if (!hasPlaces) filter = Filter.All
             else -> {}
         }
+        val found = items.isNotEmpty()
         requery(every)
+        // The last item a search found is gone (deleted, archived, moved): so is the search, or the list stays empty.
+        if (found && items.isEmpty() && query.isNotEmpty()) { query = ""; requery(every) }
     }
 
     /** Re-read the list alone, for the search typed: nothing else [reload] reads changes with it. [every]: every item
@@ -1313,6 +1345,7 @@ class Model(val context: Context) {
     /** Show [f] in the list, out of a selection of many. */
     fun choose(f: Filter) {
         filter = f
+        items = emptyList() // another list may have none of what the search found: it stays, for the next one
         endSelection()
         reload()
     }

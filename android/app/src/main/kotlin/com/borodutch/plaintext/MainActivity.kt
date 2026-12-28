@@ -46,7 +46,7 @@ class MainActivity : FragmentActivity() {
         openLink(intent)
     }
 
-    /** An item link (`plaintext://item/…`), from any app or page. */
+    /** An item link (`plaintext://item/…`) or a one-time code's (`otpauth://totp/…`), from any app or page. */
     private fun openLink(i: Intent) {
         val link = i.data?.takeIf { i.action == Intent.ACTION_VIEW } ?: return
         model.openLink(link.toString())

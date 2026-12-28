@@ -271,7 +271,9 @@ enum Guard {
             TouchWatcher.install() // a new iPad window too
         }
         on(UIScreen.capturedDidChangeNotification) { _ in PrivacyCover.refresh() }
-        on(UserDefaults.didChangeNotification) { _ in PrivacyCover.refresh() }
+        // Not inside the notice: UIKit registers defaults of its own while it makes the first text field, and a window shown
+        // or hidden right there draws that field once more and crashes (opened by a link, on an iPhone Duo).
+        on(UserDefaults.didChangeNotification) { _ in Task { PrivacyCover.refresh() } }
         #if DEBUG
         // UI tests fold an iPhone Duo by turning it (-foldOnTurn, AutoFillTests.testFoldKeepsThePlace): sideways the
         // window's size classes are the inner display's (regular both ways), upright the cover's. The simulator has no

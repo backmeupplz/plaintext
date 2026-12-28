@@ -1460,6 +1460,22 @@ pub fn totp_code(spec: String) -> Option<TotpCode> {
     Some(TotpCode { code, remaining, period, next })
 }
 
+/// Who a one-time code link is for (`code_setup`), each "" when it doesn't say.
+#[derive(uniffi::Record, Clone, Debug, PartialEq)]
+pub struct CodeSetup {
+    /// The site: a new login's title.
+    pub issuer: String,
+    /// The username there.
+    pub account: String,
+}
+
+/// An `otpauth://totp/…` link, opened from anywhere (DESIGN "One-time code links"): offer the logins it may belong to
+/// (`PlaintextApp::code_logins`) and a new one, then open the editor with the link as its `totp`. None when it isn't one.
+#[uniffi::export]
+pub fn code_setup(link: String) -> Option<CodeSetup> {
+    tools::code_setup(&link).map(|c| CodeSetup { issuer: c.issuer, account: c.account })
+}
+
 /// The Secret Key in its canonical form, or why it's wrong.
 #[uniffi::export]
 pub fn normalize_secret_key(secret_key: String) -> Res<String> {
@@ -3097,6 +3113,24 @@ impl PlaintextApp {
             Some(r) => ItemLink::Found { item: summary(r) },
             None => ItemLink::Unknown,
         }
+    }
+
+    /// The logins a one-time code link (`code_setup`) can go in, of every vault the person may write to, or with a `query`
+    /// those that match it: the likeliest first, 50 at most (past that, a search finds the one). In a vault a stranger
+    /// shared they come last, since one planted there would hand its owner the code.
+    pub fn code_logins(&self, link: String, query: String) -> Vec<ItemSummary> {
+        let Some(setup) = tools::code_setup(&link) else { return vec![] };
+        let q = link::Query::new(&query);
+        let rows = self.rows.read().expect("lock");
+        let vaults = self.vaults.read().expect("lock");
+        let mut out = Vec::new();
+        for v in vaults.iter().filter(|v| matches!(v.role, Some(Role::Writer | Role::Owner))) {
+            let Ok(id) = v.id.parse::<Hex>() else { continue };
+            let logins = rows.iter().filter(|r| r.account == v.account_id && r.vault == id && r.item.kind == "login" && !r.item.archived && !r.item.is_trashed());
+            out.extend(logins.filter(|r| q.finds(&r.vault, &r.id, &r.item)).map(|r| ((!v.trusted, tools::code_fit(&r.item, &setup), v.members.len() > 1, r.item.title.to_lowercase()), r)));
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out.into_iter().take(50).map(|(_, r)| summary(r)).collect()
     }
 
     /// Put `password` at the top of an item's password history and leave the

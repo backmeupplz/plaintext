@@ -104,7 +104,7 @@ fun ItemEditor(r: Route.Edit) {
 
     fun close() = model.pop()
     // Not while saving: the save would land with its error nowhere to show.
-    fun back() { if (busy) return; if (d != original) confirmDiscard = true else close() }
+    fun back() { if (busy) return; if (d != original || r.fresh) confirmDiscard = true else close() }
     fun save() {
         if (d.totp.isNotBlank() && totpCode(d.totp.trim()) == null) { error = t("That isn't a valid one-time code setup."); return }
         if (busy) return
@@ -168,7 +168,7 @@ fun ItemEditor(r: Route.Edit) {
     val site = d.urls.firstOrNull { it.isNotBlank() } ?: ""
     BackHandler { if (scanning) scanning = false else back() }
     // An item link was opened: its item shows once this closes, so the same question.
-    LaunchedEffect(model.linkFound) { if (model.linkFound) { scanning = false; if (r.fresh && !busy) confirmDiscard = true else back() } }
+    LaunchedEffect(model.linkFound) { if (model.linkFound) { scanning = false; back() } }
 
     if (scanning) {
         Screen(t("Scan QR code"), onBack = { scanning = false }, close = true) { m ->

@@ -207,26 +207,31 @@ sealed class MainWindow : Window
         if (screen is HomeScreen h) h.Open(r);
     }
 
-    /// <summary>An item link, from Windows. The one Plaintext was started with waits for the window's first draw: redrawing the screen before it closes the app.</summary>
+    /// <summary>An item link or a one-time code's, from Windows. The one Plaintext was started with waits for the window's first draw: redrawing the screen before it closes the app.</summary>
     public void OpenLink(string link)
     {
         if (root.IsLoaded) Model.OpenLink(link);
         else root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() => Model.OpenLink(link));
     }
 
+    /// <summary>A dialog or menu is open. Not a tooltip, which stays as long as its button has the focus.</summary>
+    bool Covered => VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Any(p => p.Child is not ToolTip);
+
     bool linkWaits;
 
     /// <summary>
     /// An item link opened (<see cref="Model.OpenLink"/>) shows its item, once unlocked and with no dialog open: only one
-    /// can be, and the editor may ask about its changes.
+    /// can be, and the editor may ask about its changes. A one-time code's asks which login it goes in.
     /// </summary>
     async void FollowLink()
     {
         if (Model.Link == null || linkWaits || root.XamlRoot == null) return;
         linkWaits = true;
-        while (screen is HomeScreen && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count > 0) await Task.Delay(200);
+        while (screen is HomeScreen && Covered) await Task.Delay(200);
         linkWaits = false;
-        if (screen is HomeScreen h && Model.TakeLink() is { } item) h.Show(item);
+        if (screen is not HomeScreen h) return;
+        if (Model.TakeCode() is { } code) h.AddCode(code);
+        else if (Model.TakeLink() is { } item) h.Show(item);
     }
 
     /// <summary>The icon's "Quit Plaintext", or a newer version started: closes for real, whatever closing the window is set to do.</summary>
@@ -353,7 +358,7 @@ sealed class MainWindow : Window
     /// </summary>
     void NextNotice()
     {
-        if (root.XamlRoot != null && !OutOfSight && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count == 0 && Model.TakeNotice() is { } notice) _ = ShowNotice(notice.Account, notice.Notice);
+        if (root.XamlRoot != null && !OutOfSight && !Covered && Model.TakeNotice() is { } notice) _ = ShowNotice(notice.Account, notice.Notice);
     }
 
     /// <summary>A notice from an account's server (a change to its terms, say), once: said to be from the server, as plain text.</summary>

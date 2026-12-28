@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "Chọn 6 đến 12 chữ số. Mã PIN chỉ dùng được trên máy tính này.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Chọn Application Support rồi bấm Kết nối, để Plaintext có thể cho Chrome, Firefox, Edge và Brave biết nó ở đâu.",
  "Choose Import from another app again.": "Hãy chọn lại Nhập từ ứng dụng khác.",
+ "Choose a login to add it to, then save.": "Chọn thông tin đăng nhập để thêm mã vào, rồi lưu.",
  "Choose a setting to open it here.": "Chọn một mục cài đặt để mở ở đây.",
  "Choose an image": "Chọn hình ảnh",
  "Choose an image of the code…": "Chọn hình ảnh của mã…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Liên kết này có thể chỉ mở được một lần, nên hãy sao chép những gì bạn cần ngay bây giờ. Khi bạn tải lại hoặc rời trang này, liên kết có thể không mở lại được.",
  "This link's server doesn't use HTTPS": "Máy chủ của liên kết này không dùng HTTPS",
  "This list is out of date. Click into the field again.": "Danh sách này đã cũ. Hãy nhấp lại vào trường.",
+ "This login already has a one-time code. Saving replaces it.": "Thông tin đăng nhập này đã có mã dùng một lần. Khi lưu, mã cũ sẽ bị thay thế.",
  "This login has no one-time code to fill.": "Thông tin đăng nhập này không có mã dùng một lần để điền.",
  "This login has nothing to fill here.": "Thông tin đăng nhập này không có gì để điền ở đây.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

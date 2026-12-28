@@ -35,6 +35,7 @@
     <string name="t_f90866b8ce0e">Cihaz ekle</string>
     <string name="t_99d47266ec24">Giriş bilgisi ekle</string>
     <string name="t_0545db8a5834">Sayı ekle</string>
+    <string name="t_0a1b2214bcce">Tek kullanımlık kod ekle</string>
     <string name="t_347e530ed156">Güvenlik anahtarı ekle</string>
     <string name="t_98b0ed858ae4">Hesap ekle</string>
     <string name="t_fa3b05b89fd9">Herhangi bir sunucuda hesap ekleyin: ailenizinkinde, iş yerinizinkinde ya da Plaintext Cloud’da.</string>
@@ -139,6 +140,7 @@
     <string name="t_820d6004b037">Kontrol ediliyor…</string>
     <string name="t_d705f4b42e28">Alt ajanlar</string>
     <string name="t_3886b658ce31">Başka bir uygulamadan içe aktar’ı yeniden seçin.</string>
+    <string name="t_3763d64f3b9f">Ekleneceği giriş bilgisini seçin, ardından kaydedin.</string>
     <string name="t_c86b6742e78c">Burada açmak için bir ayar seçin.</string>
     <string name="t_186e563ae46d">Burada görmek için bir öğe seçin.</string>
     <string name="t_3fd5588a2f04">Dosya seç…</string>
@@ -1103,6 +1105,7 @@
     <string name="t_0276d74c3f5f">Bu güvenlik anahtarı için PIN gerekiyor. PIN’i girin, ardından tekrar deneyin.</string>
     <string name="t_744bd49f6acf">Bu güvenlik anahtarı PIN’ini istiyor. PIN’i girin, ardından güvenlik anahtarını yeniden telefona tutun ya da Güvenlik anahtarımı kullan’a dokunup anahtara dokunun.</string>
     <string name="t_3599e60bd8ac">Bu güvenlik anahtarının PIN’i çok fazla yanlış denemeden sonra engellendi. FIDO2 uygulamasını (örneğin Yubico Authenticator ile) sıfırlamak engeli kaldırır, ancak güvenlik anahtarındaki diğer FIDO2 oturum açma kimlik bilgilerini siler.</string>
+    <string name="t_9ab1e8bef8c2">Bu giriş bilgisinin zaten tek kullanımlık kodu var. Kaydederseniz değiştirilir.</string>
     <string name="t_4a145bea7e04">Bu giriş bilgisinde doldurulacak tek kullanımlık kod yok.</string>
     <string name="t_a182d3b55f62">Bu giriş bilgisinde burada doldurulacak bir şey yok.</string>
     <plurals name="t_fb27388eadc3">

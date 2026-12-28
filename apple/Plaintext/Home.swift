@@ -82,7 +82,7 @@ struct HomeView: View {
             tab = .items
         }
         .sheet(item: model.binding(\.editor)) { req in
-            ItemEditor(request: req)
+            Group { if let link = req.code { CodePicker(link: link) } else { ItemEditor(request: req) } }
                 #if os(macOS)
                 .frame(minWidth: 560, minHeight: 640)
                 #endif
@@ -1112,6 +1112,8 @@ struct QuickActions: View {
 struct ItemRow: View, Equatable {
     @EnvironmentObject var model: AppModel
     let item: ItemSummary
+    /// Names its vault whatever list is open.
+    var vault = false
 
     static func == (a: ItemRow, b: ItemRow) -> Bool { a.item == b.item }
 
@@ -1136,10 +1138,10 @@ struct ItemRow: View, Equatable {
     }
 
     private var secondary: String {
-        if model.nav == .nearby, let m = model.distances[item.key] {
+        if !vault, model.nav == .nearby, let m = model.distances[item.key] {
             return [distanceText(m), item.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
         }
-        if case .vault = model.nav ?? .all { return item.subtitle }
+        if !vault, case .vault = model.nav ?? .all { return item.subtitle }
         let multi = model.accounts.count > 1 || model.vaults.count > 1
         guard multi else { return item.subtitle }
         return [item.subtitle, item.vaultName.isEmpty ? "" : vaultName(item.vaultName)].filter { !$0.isEmpty }.joined(separator: " · ")

@@ -273,6 +273,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "6 से 12 अंक चुनें। यह PIN सिर्फ़ इसी कंप्यूटर पर काम करता है।",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Application Support चुनें और कनेक्ट करें पर क्लिक करें, ताकि Plaintext, Chrome, Firefox, Edge और Brave को बता सके कि वह कहां है।",
  "Choose Import from another app again.": "दूसरे ऐप से इंपोर्ट करें फिर से चुनें।",
+ "Choose a login to add it to, then save.": "वह लॉगिन चुनें जिसमें इसे जोड़ना है, फिर सेव करें।",
  "Choose a setting to open it here.": "यहां खोलने के लिए कोई सेटिंग चुनें।",
  "Choose an image": "इमेज चुनें",
  "Choose an image of the code…": "कोड की इमेज चुनें…",
@@ -2172,6 +2173,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "यह लिंक शायद सिर्फ़ एक बार खुले, इसलिए जो चाहिए वह अभी कॉपी कर लें। यह पेज रीलोड करने या छोड़ने के बाद, हो सकता है यह फिर न खुले।",
  "This link's server doesn't use HTTPS": "इस लिंक का सर्वर HTTPS इस्तेमाल नहीं करता",
  "This list is out of date. Click into the field again.": "यह सूची पुरानी हो गई है। फ़ील्ड में फिर से क्लिक करें।",
+ "This login already has a one-time code. Saving replaces it.": "इस लॉगिन में पहले से वन-टाइम कोड है। सेव करने पर वह बदल जाएगा।",
  "This login has no one-time code to fill.": "इस लॉगिन में भरने के लिए कोई वन-टाइम कोड नहीं है।",
  "This login has nothing to fill here.": "इस लॉगिन में यहां भरने के लिए कुछ नहीं है।",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

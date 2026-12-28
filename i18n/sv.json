@@ -273,6 +273,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "Välj 6 till 12 siffror. PIN-koden fungerar bara på den här datorn.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Välj Application Support och klicka på Anslut, så att Plaintext kan tala om för Chrome, Firefox, Edge och Brave var det finns.",
  "Choose Import from another app again.": "Välj Importera från en annan app igen.",
+ "Choose a login to add it to, then save.": "Välj en inloggning att lägga till den i och spara sedan.",
  "Choose a setting to open it here.": "Välj en inställning för att öppna den här.",
  "Choose an image": "Välj en bild",
  "Choose an image of the code…": "Välj en bild av koden…",
@@ -2172,6 +2173,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Länken kanske bara kan öppnas en gång, så kopiera det du behöver nu. När du läser in sidan igen eller lämnar den kanske den inte går att öppna igen.",
  "This link's server doesn't use HTTPS": "Länkens server använder inte HTTPS",
  "This list is out of date. Click into the field again.": "Listan är inaktuell. Klicka i fältet igen.",
+ "This login already has a one-time code. Saving replaces it.": "Den här inloggningen har redan en engångskod. Den ersätts när du sparar.",
  "This login has no one-time code to fill.": "Inloggningen har ingen engångskod att fylla i.",
  "This login has nothing to fill here.": "Inloggningen har inget att fylla i här.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

@@ -86,7 +86,7 @@ enum TagAsk: Identifiable {
 
 /// An item open in the editor.
 struct EditorRequest: Identifiable {
-    let id = UUID()
+    var id = UUID()
     var account: String
     var vault: String
     /// nil for a new item.
@@ -97,6 +97,8 @@ struct EditorRequest: Identifiable {
     var newId: String? = nil
     var original: ItemData? = nil
     var error: String? = nil
+    /// A one-time code's link: the sheet asks which login it goes in first (`CodePicker`), so the rest is still empty.
+    var code: String? = nil
 }
 
 enum Prefs {
@@ -270,7 +272,7 @@ final class AppModel: ObservableObject {
     /// An approval's notification was tapped: Home opens the Inbox (after the unlock, when locked).
     @Tracked var showInbox = false
     /// An item link opened from anywhere (DESIGN "Related items and item links"), until an unlock and a closed editor let
-    /// it show its item.
+    /// it show its item. Or a one-time code's (DESIGN "One-time code links"), which waits the same way.
     @Tracked var itemLink: String? = nil
     /// `itemLink`'s item is here and waits for the editor to close, which asks about its changes first.
     @Tracked var linkFound = false
@@ -1357,8 +1359,10 @@ final class AppModel: ObservableObject {
     }
 
     /// An item link was opened (`onOpenURL`): any page or program can do that, so all it does is show the item, after the
-    /// unlock when locked.
+    /// unlock when locked. Or a one-time code's, which asks for the login it goes in and is saved only by the editor.
     func openLink(_ link: String) {
+        if codeSetup(link: link) != nil { return itemLink = link }
+        if link.lowercased().hasPrefix("otpauth:") { return banner = t("That isn't a one-time code setup.") }
         if case .invalid = core.openItemLink(link: link) { return banner = t("That isn’t a link to an item in Plaintext.") }
         itemLink = link
     }
@@ -1372,6 +1376,12 @@ final class AppModel: ObservableObject {
     /// isn't here.
     func followLink() {
         guard let link = itemLink, !locked, holding.isEmpty, !finding else { return }
+        if codeSetup(link: link) != nil {
+            guard editor == nil else { return linkFound = true }
+            dropLink()
+            Task { editor = EditorRequest(account: "", vault: "", item: nil, data: itemTemplate(kind: "login"), code: link) }
+            return
+        }
         if case .found(let s) = core.openItemLink(link: link) {
             guard editor == nil else { return linkFound = true }
             dropLink()
@@ -1393,6 +1403,34 @@ final class AppModel: ObservableObject {
             }
             followLink()
         }
+    }
+
+    /// What the editor opens with for a code's `link`: the login picked, or with none a new one. Nil when there's nothing
+    /// to edit: the login has this very code already, say.
+    func addCode(_ link: String, to s: ItemSummary?) -> EditorRequest? {
+        guard let s else {
+            guard let (a, v) = newItemTarget(), let setup = codeSetup(link: link) else {
+                editor = nil
+                banner = t("There's no vault you can add items to yet.")
+                return nil
+            }
+            let blank = itemTemplate(kind: "login")
+            var data = blank
+            (data.title, data.username, data.totp) = (setup.issuer, setup.account, link)
+            return EditorRequest(account: a, vault: v, item: nil, data: data, newId: newItemId(), original: blank)
+        }
+        guard let had = try? core.item(account: s.accountId, vault: s.vaultId, id: s.id) else { return nil }
+        show(item: s) // what the save goes back to, with the code to type into the site
+        guard had.totp != link else {
+            editor = nil
+            flash(t("Already saved in Plaintext"))
+            return nil
+        }
+        var data = had
+        data.totp = link
+        let replaces = !had.totp.trimmingCharacters(in: .whitespaces).isEmpty
+        return EditorRequest(account: s.accountId, vault: s.vaultId, item: s.id, data: data, original: had,
+                             error: replaces ? t("This login already has a one-time code. Saving replaces it.") : nil)
     }
 
     /// Link another item of the same vault to this one, or take the link off.

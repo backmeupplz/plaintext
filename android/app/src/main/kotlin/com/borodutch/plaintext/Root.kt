@@ -200,6 +200,7 @@ private fun Page(top: Route) {
         is Route.People -> PeopleScreen(top.account)
         is Route.Team -> TeamScreen(top.account)
         is Route.Links -> LinksScreen(top.account)
+        is Route.Code -> CodeScreen(top.link)
     }
 }
 

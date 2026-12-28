@@ -1528,17 +1528,30 @@ internal sealed partial class Model
 
     // ----- Item links and related items (DESIGN "Related items and item links") -----
 
-    /// <summary>An item link opened from anywhere, until the window can show its item (<see cref="TakeLink"/>): after the unlock when locked.</summary>
+    /// <summary>
+    /// An item link opened from anywhere, until the window can show its item (<see cref="TakeLink"/>): after the unlock when
+    /// locked. Or a one-time code's, <c>otpauth://totp/…</c> (<see cref="TakeCode"/>), which holds a secret: never logged.
+    /// </summary>
     public string? Link { get; private set; }
     /// <summary>A sync was asked for <see cref="Link"/>'s item, which this PC didn't have.</summary>
     bool linkSynced;
 
-    /// <summary>An item link was opened: any page or program can do that, so all it does is show the item.</summary>
+    /// <summary>An item link was opened: any page or program can do that, so all it does is show the item. A one-time code's only asks for the login it goes in.</summary>
     public void OpenLink(string link)
     {
-        if (Core.OpenItemLink(link) is ItemLink.Invalid) { Say(L("That isn’t a link to an item in Plaintext.")); return; }
+        var code = Ffi.CodeSetup(link) != null;
+        if (!code && link.StartsWith("otpauth:", StringComparison.OrdinalIgnoreCase)) { Say(L("That isn't a one-time code setup.")); return; }
+        if (!code && Core.OpenItemLink(link) is ItemLink.Invalid) { Say(L("That isn’t a link to an item in Plaintext.")); return; }
         (Link, linkSynced) = (link, false);
         Notify();
+    }
+
+    /// <summary><see cref="Link"/> when it's a one-time code's (DESIGN "One-time code links"), once, to ask which login it goes in. Null while locked.</summary>
+    public string? TakeCode()
+    {
+        if (Link is not { } link || Locked || Ffi.CodeSetup(link) == null) return null;
+        Link = null;
+        return link;
     }
 
     /// <summary>
@@ -1556,10 +1569,10 @@ internal sealed partial class Model
         return null;
     }
 
-    /// <summary>The item link in the arguments the app was started with (the portable zip's; Windows gives the MSIX the link itself).</summary>
+    /// <summary>The link in the arguments the app was started with (the portable zip's; Windows gives the MSIX the link itself). The first one: a code's link can name Plaintext too.</summary>
     public static string? LinkIn(string arguments)
     {
-        var at = arguments.IndexOf("plaintext:", StringComparison.OrdinalIgnoreCase);
+        var at = new[] { "plaintext:", "otpauth:" }.Select(s => arguments.IndexOf(s, StringComparison.OrdinalIgnoreCase)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
         return at < 0 ? null : arguments[at..].Trim('"', ' ');
     }
 

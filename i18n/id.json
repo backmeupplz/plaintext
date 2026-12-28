@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "Pilih 6 sampai 12 digit. PIN hanya berlaku di komputer ini.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Pilih Application Support lalu klik Hubungkan, agar Plaintext dapat memberi tahu Chrome, Firefox, Edge, dan Brave di mana lokasinya.",
  "Choose Import from another app again.": "Pilih Impor dari aplikasi lain lagi.",
+ "Choose a login to add it to, then save.": "Pilih info masuk untuk menambahkannya, lalu simpan.",
  "Choose a setting to open it here.": "Pilih pengaturan untuk membukanya di sini.",
  "Choose an image": "Pilih gambar",
  "Choose an image of the code…": "Pilih gambar kode…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Tautan ini mungkin hanya dapat dibuka sekali, jadi salin yang Anda perlukan sekarang. Setelah Anda memuat ulang atau meninggalkan halaman ini, tautan mungkin tidak dapat dibuka lagi.",
  "This link's server doesn't use HTTPS": "Server tautan ini tidak memakai HTTPS",
  "This list is out of date. Click into the field again.": "Daftar ini sudah usang. Klik lagi kolomnya.",
+ "This login already has a one-time code. Saving replaces it.": "Info masuk ini sudah memiliki kode sekali pakai. Menyimpan akan menggantinya.",
  "This login has no one-time code to fill.": "Info masuk ini tidak memiliki kode sekali pakai untuk diisi.",
  "This login has nothing to fill here.": "Info masuk ini tidak memiliki apa pun untuk diisi di sini.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

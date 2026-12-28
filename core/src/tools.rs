@@ -180,6 +180,68 @@ pub fn totp(spec: &str, now: u64) -> Option<(String, u64)> {
     Some((format!("{code:0width$}", width = digits as usize), period - now % period))
 }
 
+/// Who an `otpauth://totp/…` link sets up a code for, as the link says it: the site and the username there, each "" when
+/// it doesn't say.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodeSetup {
+    pub issuer: String,
+    pub account: String,
+}
+
+/// Reads a link a site's *Open in authenticator app* opens (DESIGN "One-time code links"). None for anything no code comes
+/// from. Any page or program can open one, so what it says is only shown and offered, never saved by itself.
+pub fn code_setup(link: &str) -> Option<CodeSetup> {
+    const SCHEME: &str = "otpauth://totp/";
+    let link = link.trim();
+    if link.len() > 4096 || !link.get(..SCHEME.len())?.eq_ignore_ascii_case(SCHEME) {
+        return None;
+    }
+    totp(link, 0)?;
+    let (label, query) = link[SCHEME.len()..].split_once('?')?;
+    let label = percent_decode(label);
+    let (before, account) = label.split_once(':').unwrap_or(("", &label));
+    let issuer = query.split('&').filter_map(|kv| kv.split_once('=')).find(|(k, _)| k.eq_ignore_ascii_case("issuer")).map(|(_, v)| percent_decode(&v.replace('+', " ")));
+    let say = |s: &str| crate::api::safe_text(s, 100, false);
+    Some(CodeSetup { issuer: say(&issuer.filter(|i| !i.trim().is_empty()).unwrap_or_else(|| before.into())), account: say(account) })
+}
+
+fn percent_decode(s: &str) -> String {
+    let (b, mut out, mut i) = (s.as_bytes(), Vec::with_capacity(s.len()), 0);
+    while i < b.len() {
+        let hex = |at: usize| b.get(at).and_then(|c| (*c as char).to_digit(16));
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(hi), Some(lo)) => {
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+            }
+            (c, ..) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// How well a login suits a code, 0 best: the site's with that username, the site's, one with that username, any other.
+pub fn code_fit(it: &Item, setup: &CodeSetup) -> u8 {
+    let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let site = key(&setup.issuer);
+    // "GitHub" is in "github.com", and an issuer may be the whole host. One letter ("X") would be in everything.
+    let named = |s: &str| {
+        let s = key(s);
+        s == site || (site.chars().count() > 1 && s.contains(&site)) || (s.chars().count() > 1 && site.starts_with(&s))
+    };
+    let here = !site.is_empty() && (named(&it.title) || crate::findings::web_hosts(it).iter().any(|h| named(h)));
+    let user = !setup.account.is_empty() && it.username.trim().to_lowercase() == setup.account.to_lowercase();
+    match (here, user) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (false, false) => 3,
+    }
+}
+
 // ---------- Watchtower ----------
 
 /// The first 5 hex chars go to the breach service; the rest stays here.
@@ -517,6 +579,30 @@ mod tests {
     }
 
     /// RFC 6238 appendix B vectors (SHA-1 and SHA-256, 8 digits).
+    #[test]
+    fn code_links() {
+        let read = |l: &str| code_setup(l).map(|c| (c.issuer, c.account));
+        let said = |i: &str, a: &str| Some((i.to_string(), a.to_string()));
+        assert_eq!(read("otpauth://totp/ClearScore:ann%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=ClearScore"), said("ClearScore", "ann@example.com"));
+        assert_eq!(read(" OTPAUTH://TOTP/ACME%20Co%3A%20ann?secret=jbswy3dpehpk3pxp\n"), said("ACME Co", "ann"), "the site from the label");
+        assert_eq!(read("otpauth://totp/ann?secret=JBSWY3DPEHPK3PXP&issuer=ACME+Co"), said("ACME Co", "ann"));
+        assert_eq!(read("otpauth://totp/?secret=JBSWY3DPEHPK3PXP"), said("", ""));
+        assert_eq!(read("otpauth://totp/%E2%80%AEx%0A%zz%?secret=JBSWY3DPEHPK3PXP"), said("", "x%zz%"), "nothing that hides or turns text");
+        let long = format!("otpauth://totp/{}?secret=JBSWY3DPEHPK3PXP", "a".repeat(5000));
+        for bad in ["", "JBSWY3DPEHPK3PXP", "otpauth://totp/x", "otpauth://totp/x?issuer=y", "otpauth://totp/x?secret=1", "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=1", "otpauth-migration://offline?data=x", "https://totp/x?secret=JBSWY3DPEHPK3PXP", "é", &long] {
+            assert_eq!(read(bad), None, "{bad:.60}");
+        }
+        let fit = |title: &str, url: &str, user: &str, issuer: &str| {
+            let it = Item { kind: "login".into(), title: title.into(), username: user.into(), urls: vec![url.into()], ..Default::default() };
+            code_fit(&it, &CodeSetup { issuer: issuer.into(), account: "Ann@example.com".into() })
+        };
+        assert_eq!(fit("Credit", "https://app.clearscore.com/login", "ann@example.com", "ClearScore"), 0);
+        assert_eq!(fit("Clear Score", "", "bob", "ClearScore"), 1);
+        assert_eq!(fit("GitHub", "", "", "github.com"), 1);
+        assert_eq!(fit("Bank", "https://bank.example", "ann@example.com", "ClearScore"), 2);
+        assert_eq!((fit("Xbox", "", "", "X"), fit("X", "", "", "X"), fit("Bank", "", "", "")), (3, 1, 3));
+    }
+
     #[test]
     fn totp_rfc6238() {
         let sha1 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // "12345678901234567890"

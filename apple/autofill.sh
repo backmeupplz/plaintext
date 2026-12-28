@@ -34,6 +34,7 @@
 # With SECTIONS=1 it removes sections in the editor, an empty one and one that holds something, which asks first.
 # With TEMPLATES=1 it makes an item template from a card and one from scratch, an item from it, then deletes the template.
 # With RELATED=1 it makes two items related and opens item links: over the list, over the editor, bad ones, and locked.
+# With CODES=1 it opens one-time code links: into a login, over an editor, as a new login, bad ones, and locked.
 # With RATE=1 it copies a username in an app first opened long ago, and iOS's rating dialog comes up, once.
 # With LINK=1 it makes a share link that shows only the password, then deletes it from Your share links.
 # With LANG_PICK=1 it picks Deutsch in Settings → Language and checks the app speaks German when it opens again.
@@ -237,6 +238,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${TEMPLATES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testOwnTemplates
 [ "${NEARBY:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testNearby
 [ "${RELATED:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRelatedItemsAndItemLinks
+[ "${CODES:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCodeLinks
 [ "${LANG_PICK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguagePicker
 if [ -n "${STORE_LANGS:-}" ]; then
   # The test writes the next language to PT_RELABEL and waits for the demo items to have its names.

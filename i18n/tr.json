@@ -273,6 +273,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "6 ila 12 rakam seçin. PIN yalnızca bu bilgisayarda çalışır.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Application Support klasörünü seçip Bağla’ya tıklayın; böylece Plaintext, Chrome, Firefox, Edge ve Brave’e nerede olduğunu bildirebilir.",
  "Choose Import from another app again.": "Başka bir uygulamadan içe aktar’ı yeniden seçin.",
+ "Choose a login to add it to, then save.": "Ekleneceği giriş bilgisini seçin, ardından kaydedin.",
  "Choose a setting to open it here.": "Burada açmak için bir ayar seçin.",
  "Choose an image": "Bir resim seçin",
  "Choose an image of the code…": "Kodun bir resmini seçin…",
@@ -2172,6 +2173,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Bu bağlantı yalnızca bir kez açılabilir, bu yüzden ihtiyacınız olanı şimdi kopyalayın. Bu sayfayı yeniden yüklediğinizde veya bu sayfadan ayrıldığınızda bağlantı bir daha açılmayabilir.",
  "This link's server doesn't use HTTPS": "Bu bağlantının sunucusu HTTPS kullanmıyor",
  "This list is out of date. Click into the field again.": "Bu liste güncel değil. Alana yeniden tıklayın.",
+ "This login already has a one-time code. Saving replaces it.": "Bu giriş bilgisinin zaten tek kullanımlık kodu var. Kaydederseniz değiştirilir.",
  "This login has no one-time code to fill.": "Bu giriş bilgisinde doldurulacak tek kullanımlık kod yok.",
  "This login has nothing to fill here.": "Bu giriş bilgisinde burada doldurulacak bir şey yok.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

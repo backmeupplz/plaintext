@@ -6,7 +6,7 @@ use crate::store::{GenKind, GenOptions};
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
-use plaintext_ffi::{FieldData, ItemData, Recipe, SectionData};
+use plaintext_ffi::{FieldData, ItemData, ItemSummary, Recipe, SectionData};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -598,7 +598,41 @@ pub fn editor(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: String
     open_editor(parent.as_ref(), model, account, vault, item, data, original, None);
 }
 
-/// `editor` with what it started from (`original`, which leaving compares with), and why the last save failed.
+/// The editor with a one-time code's `link` in it (DESIGN "One-time code links"), over the login picked or, with none, as
+/// a new one. That's unsaved work from the start: leaving asks.
+pub fn add_code(parent: &gtk::Widget, model: &Rc<Model>, link: &str, login: Option<&ItemSummary>) {
+    let Some(s) = login else {
+        let Some((account, vault)) = model.new_item_target() else {
+            return model.say(t("There's no vault you can add items to yet."));
+        };
+        let blank = plaintext_ffi::item_template("login".into());
+        let mut d = blank.clone();
+        if let Some(c) = plaintext_ffi::code_setup(link.into()) {
+            (d.title, d.username) = (c.issuer, c.account);
+        }
+        d.totp = link.into();
+        return open_editor(parent, model, account, vault, None, d, blank, None);
+    };
+    // What Save goes back to, with the code to type into the site.
+    model.show_item(s);
+    let r = ItemRef::of(s);
+    // By the codes it gives: the same setup may be written differently (GIO rewrites `%40`, someone pasted the bare key).
+    let gives = |spec: &str| plaintext_ffi::totp_code(spec.trim().into()).map(|c| (c.code, c.next, c.period));
+    match model.core.item(r.account.clone(), r.vault.clone(), r.item.clone()) {
+        Ok(d) if gives(&d.totp) == gives(link) => model.toast(t("Already saved in Plaintext")),
+        Ok(now) if model.can_write(&r.account, &r.vault) && now.trashed == 0 => {
+            let had = (!now.totp.trim().is_empty()).then(|| t("This login already has a one-time code. Saving replaces it.").to_string());
+            let mut d = now.clone();
+            d.totp = link.into();
+            open_editor(parent, model, r.account, r.vault, Some(r.item), d, now, had);
+        }
+        Ok(_) => {}
+        Err(e) => model.show(&e),
+    }
+}
+
+/// `editor` with what it started from (`original`, which leaving compares with), and what it says at first: why the last
+/// save failed, or that this one replaces a code.
 #[allow(clippy::too_many_arguments)]
 fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: String, item: Option<String>, data: ItemData, original: ItemData, failed: Option<String>) {
     let (data, original) = (part_address(data), part_address(original));

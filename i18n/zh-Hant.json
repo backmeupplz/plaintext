@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "請選擇 6 到 12 位數字。這組 PIN 碼只在這台電腦上有效。",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "請選擇 Application Support 並按一下「連接」，讓 Plaintext 能告訴 Chrome、Firefox、Edge 和 Brave 它在哪裡。",
  "Choose Import from another app again.": "請再次選擇「從其他應用程式匯入」。",
+ "Choose a login to add it to, then save.": "選擇要新增到的登入資料，然後儲存。",
  "Choose a setting to open it here.": "選擇一項設定，就能在這裡開啟。",
  "Choose an image": "選擇圖片",
  "Choose an image of the code…": "選擇代碼的圖片…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "這個連結可能只能開啟一次，所以請現在複製所需的內容。一旦重新載入或離開這個頁面，它可能就無法再開啟。",
  "This link's server doesn't use HTTPS": "這個連結的伺服器沒有使用 HTTPS",
  "This list is out of date. Click into the field again.": "這個清單已經過時。請再按一下該欄位。",
+ "This login already has a one-time code. Saving replaces it.": "這筆登入資料已有一次性驗證碼。儲存後會取代它。",
  "This login has no one-time code to fill.": "這筆登入資料沒有可以填入的一次性驗證碼。",
  "This login has nothing to fill here.": "這筆登入資料在這裡沒有可以填入的內容。",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

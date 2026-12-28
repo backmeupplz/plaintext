@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "เลือกตัวเลข 6 ถึง 12 หลัก PIN ใช้ได้เฉพาะบนคอมพิวเตอร์เครื่องนี้",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "เลือก Application Support แล้วคลิก “เชื่อมต่อ” เพื่อให้ Plaintext บอก Chrome, Firefox, Edge และ Brave ได้ว่าแอปอยู่ที่ไหน",
  "Choose Import from another app again.": "เลือก “นำเข้าจากแอปอื่น” อีกครั้ง",
+ "Choose a login to add it to, then save.": "เลือกข้อมูลเข้าสู่ระบบที่จะเพิ่มรหัสนี้ แล้วบันทึก",
  "Choose a setting to open it here.": "เลือกการตั้งค่าเพื่อเปิดที่นี่",
  "Choose an image": "เลือกรูปภาพ",
  "Choose an image of the code…": "เลือกรูปของรหัส…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "ลิงก์นี้อาจเปิดได้เพียงครั้งเดียว จึงควรคัดลอกสิ่งที่ต้องการตอนนี้ เมื่อโหลดหน้าซ้ำหรือออกจากหน้านี้ ลิงก์อาจเปิดไม่ได้อีก",
  "This link's server doesn't use HTTPS": "เซิร์ฟเวอร์ของลิงก์นี้ไม่ได้ใช้ HTTPS",
  "This list is out of date. Click into the field again.": "รายการนี้ไม่เป็นปัจจุบัน คลิกที่ช่องอีกครั้ง",
+ "This login already has a one-time code. Saving replaces it.": "ข้อมูลเข้าสู่ระบบนี้มีรหัสใช้ครั้งเดียวอยู่แล้ว การบันทึกจะแทนที่รหัสเดิม",
  "This login has no one-time code to fill.": "ข้อมูลเข้าสู่ระบบนี้ไม่มีรหัสใช้ครั้งเดียวให้ป้อน",
  "This login has nothing to fill here.": "ข้อมูลเข้าสู่ระบบนี้ไม่มีอะไรให้ป้อนที่นี่",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

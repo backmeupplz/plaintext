@@ -293,15 +293,21 @@ sealed class ItemDetail
 
     static string ItemNote(ItemSummary s) => s.Subtitle.Length > 0 ? s.Subtitle : Text.KindName(s.Kind);
 
-    UIElement ItemLine(ItemSummary s) => Row(12, Icons.Tile(model, s, 32),
-        Col(0, T(Text.Untitled(s.Title), wrap: false), T(ItemNote(s), 12, P.Muted, wrap: false)).Also(c => c.VerticalAlignment = VerticalAlignment.Center));
+    UIElement ItemLine(ItemSummary s) => ItemLine(model, s, ItemNote(s));
+
+    static UIElement ItemLine(Model model, ItemSummary s, string note) => Row(12, Icons.Tile(model, s, 32),
+        Col(0, T(Text.Untitled(s.Title), wrap: false), T(note, 12, P.Muted, wrap: false)).Also(c => c.VerticalAlignment = VerticalAlignment.Center));
 
     /// <summary>Another item of the same vault, to show on this one's page. Null when none was chosen.</summary>
-    async Task<ItemSummary?> PickRelated(ItemSummary[] related)
+    Task<ItemSummary?> PickRelated(ItemSummary[] related) => PickItem(model, View.XamlRoot, L("Add related item"),
+        [Muted(L("Pick an item in the same vault. Each will show the other on its page."))], L("Search"), L("This vault has no other items to add."), ItemNote,
+        query => [.. model.Core.Items(r.Account, r.Vault, query, false).Where(s => s.Id != r.Item && related.All(x => x.Id != s.Id))]);
+
+    /// <summary>One of the items <paramref name="found"/> gives for a search, in a dialog under <paramref name="intro"/>; <paramref name="empty"/> says there are none to search. Null when none was chosen.</summary>
+    public static async Task<ItemSummary?> PickItem(Model model, XamlRoot root, string title, UIElement[] intro, string hint, string empty, Func<ItemSummary, string> note, Func<string, ItemSummary[]> found)
     {
-        ItemSummary[] Found(string query) => [.. model.Core.Items(r.Account, r.Vault, query, false).Where(s => s.Id != r.Item && related.All(x => x.Id != s.Id))];
-        var search = new TextBox { PlaceholderText = L("Search"), CornerRadius = new CornerRadius(8) };
-        AutomationProperties.SetName(search, L("Search"));
+        var search = new TextBox { PlaceholderText = hint, CornerRadius = new CornerRadius(8) };
+        AutomationProperties.SetName(search, hint);
         var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 320, MinWidth = 320 };
         AutomationProperties.SetName(list, L("Items"));
         // Only the rows in sight are made: a vault can hold thousands.
@@ -309,27 +315,28 @@ sealed class ItemDetail
         list.ContainerContentChanging += (_, e) =>
         {
             if (e.InRecycleQueue || e.Item is not ItemSummary s || e.ItemContainer.ContentTemplateRoot is not Border row) return;
-            row.Child = ItemLine(s);
-            AutomationProperties.SetName(e.ItemContainer, $"{Text.Untitled(s.Title)}, {ItemNote(s)}");
+            row.Child = ItemLine(model, s, note(s));
+            AutomationProperties.SetName(e.ItemContainer, $"{Text.Untitled(s.Title)}, {note(s)}");
             e.Handled = true;
         };
         var none = Muted("");
         void Fill()
         {
-            var items = Found(search.Text);
+            var items = found(search.Text);
             list.ItemsSource = items;
-            none.Text = search.Text.Length == 0 ? L("This vault has no other items to add.") : L("No matches");
-            none.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            none.Text = search.Text.Length == 0 ? empty : L("No matches");
+            none.Visibility = items.Length == 0 && none.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         Fill();
         search.TextChanged += (_, _) => Fill();
         var d = new ContentDialog
         {
-            XamlRoot = View.XamlRoot,
-            Title = L("Add related item"),
-            Content = Col(12, Muted(L("Pick an item in the same vault. Each will show the other on its page.")), search, none, list),
+            XamlRoot = root,
+            Title = title,
+            Content = Col(12, [.. intro, search, none, list]),
             CloseButtonText = L("Cancel"),
         }.Localized();
+        d.Opened += (_, _) => search.Focus(FocusState.Programmatic); // ready to type, whatever intro begins with
         ItemSummary? chosen = null;
         list.ItemClick += (_, e) => { chosen = e.ClickedItem as ItemSummary; d.Hide(); };
         await d.ShowAsync();

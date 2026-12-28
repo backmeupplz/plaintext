@@ -55,6 +55,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="plaintext" android:host="item" />
             </intent-filter>
+            <!-- A site's "Open in authenticator app" (DESIGN "One-time code links"). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="otpauth" android:host="totp" />
+            </intent-filter>
         </activity>
         <!-- Autofill: logins in other apps and browsers. Locked, it only offers to unlock. -->
         <service

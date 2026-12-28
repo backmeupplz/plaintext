@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "6～12桁の数字を選んでください。PINはこのコンピューターでのみ使えます。",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "「Application Support」を選んで「接続」をクリックしてください。PlaintextがChrome、Firefox、Edge、Braveに自分の場所を伝えられるようになります。",
  "Choose Import from another app again.": "もう一度「ほかのアプリから読み込む」を選んでください。",
+ "Choose a login to add it to, then save.": "追加先のログインを選んで、保存してください。",
  "Choose a setting to open it here.": "設定を選ぶと、ここに開きます。",
  "Choose an image": "画像を選択",
  "Choose an image of the code…": "コードの画像を選択…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "このリンクは1回しか開けない可能性があるため、必要な内容は今コピーしてください。再読み込みしたりこのページを離れたりすると、もう開けないかもしれません。",
  "This link's server doesn't use HTTPS": "このリンクのサーバーはHTTPSを使っていません",
  "This list is out of date. Click into the field again.": "このリストは古くなっています。もう一度フィールドをクリックしてください。",
+ "This login already has a one-time code. Saving replaces it.": "このログインにはすでにワンタイムコードがあります。保存すると置き換えられます。",
  "This login has no one-time code to fill.": "このログインには入力できるワンタイムコードがありません。",
  "This login has nothing to fill here.": "このログインには、ここに入力できるものがありません。",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

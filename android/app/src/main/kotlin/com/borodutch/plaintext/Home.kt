@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -111,6 +112,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
@@ -131,6 +133,7 @@ import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.MergePreview
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.TemplateData
+import uniffi.plaintext_ffi.codeSetup
 import uniffi.plaintext_ffi.itemFromTemplate
 import uniffi.plaintext_ffi.itemKinds
 import uniffi.plaintext_ffi.itemTemplate
@@ -214,6 +217,9 @@ fun ItemsScreen() {
     // Where Move to vault… is choosing a vault for the selection.
     var targeting by remember { mutableStateOf(false) }
     var merging by remember { mutableStateOf<MergePreview?>(null) }
+    // Back ends a search before it leaves the app. Not from an item open beside the list: that closes first.
+    val focus = LocalFocusManager.current
+    BackHandler(enabled = model.query.isNotEmpty() && model.stack.isEmpty()) { model.query = ""; model.requery(); focus.clearFocus() }
     // Selecting many (UI.md "Selecting many"): Back goes back to one item first.
     BackHandler(enabled = model.selecting) { model.endSelection() }
     Scaffold(
@@ -283,6 +289,7 @@ fun ItemsScreen() {
                             if (model.query.isEmpty() && v?.role != null && v.role != Role.READER) {
                                 SecondaryButton(t("Import into {name}…", "name" to vaultName(v.name)), { model.openImport() }, Modifier.widthIn(max = 280.dp))
                             }
+                            if (model.query.isNotEmpty()) SecondaryButton(t("Clear search"), { model.query = ""; model.requery() }, Modifier.widthIn(max = 280.dp))
                         }
                     }
                 }
@@ -311,6 +318,31 @@ fun ItemsScreen() {
     if (targeting) {
         val refs = model.picked.toList()
         MoveDialog(moveTargets(model, refs), onDismiss = { targeting = false }) { v -> targeting = false; model.moveMany(refs, v) }
+    }
+}
+
+/** A site's *Open in authenticator app* (DESIGN "One-time code links"): the login the code goes in, the likeliest first.
+ *  The editor opens with it, and nothing is saved until Save. */
+@Composable
+fun CodeScreen(link: String) {
+    val model = LocalContext.current.model
+    var query by remember { mutableStateOf("") }
+    val setup = remember(link) { codeSetup(link) }
+    val found = remember(model.version, link, query) { model.core.codeLogins(link, query) }
+    Screen(t("Add a one-time code"), onBack = { model.pop() }, close = true) { m ->
+        LazyColumn(m.imePadding().fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val who = listOfNotNull(setup?.issuer, setup?.account).filter { it.isNotEmpty() }.joinToString(" · ")
+                    if (who.isNotEmpty()) Text(who, color = P.fg, style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content))
+                    Text(t("Choose a login to add it to, then save."), color = P.muted)
+                    SecondaryButton(t("New login"), { model.addCode(link, null) }, icon = Icons.Rounded.Add)
+                    Field(t("Search logins"), query, { query = it })
+                    if (found.isEmpty() && query.isNotEmpty()) Text(t("No matches"), color = P.muted)
+                }
+            }
+            items(found, key = { it.ref.key }) { s -> ItemRow(s, vault = true) { model.addCode(link, s.ref) } }
+        }
     }
 }
 
@@ -450,15 +482,15 @@ private fun SearchField() {
 /**
  * A row: monogram, title, secondary line. Tap opens it; long-press shows the quick actions; swiping right copies
  * the password, swiping left adds to or removes from Favorites. With [onClick], a tap does that instead, with no
- * swipes or quick actions; [checked] shows a check box (selecting many).
+ * swipes or quick actions; [checked] shows a check box (selecting many); [vault] names its vault whatever list is open.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun ItemRow(s: ItemSummary, selected: Boolean = false, checked: Boolean? = null, onClick: (() -> Unit)? = null) {
+fun ItemRow(s: ItemSummary, selected: Boolean = false, checked: Boolean? = null, vault: Boolean = false, onClick: (() -> Unit)? = null) {
     val model = LocalContext.current.model
     var menu by remember { mutableStateOf(false) }
     val multi = model.accounts.size > 1 || model.vaults.size > 1
-    val secondary = if (model.filter == Filter.Nearby) listOfNotNull(model.distances[s.ref]?.let(::distanceText), s.subtitle.ifEmpty { null }).joinToString(" · ") else if (model.filter is Filter.Vault || !multi) s.subtitle else listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+    val secondary = if (model.filter == Filter.Nearby) listOfNotNull(model.distances[s.ref]?.let(::distanceText), s.subtitle.ifEmpty { null }).joinToString(" · ") else if ((model.filter is Filter.Vault && !vault) || !multi) s.subtitle else listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
     val trashed = s.trashed > 0uL
     // Each flag change sends both flags as they are now: one waits for the other, or it would undo it.
     val flagging = "flags/${s.ref.key}" in model.running

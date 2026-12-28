@@ -285,6 +285,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "Выберите от 6 до 12 цифр. PIN-код работает только на этом компьютере.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Выберите Application Support и нажмите «Подключить», чтобы Plaintext мог сообщить Chrome, Firefox, Edge и Brave, где он находится.",
  "Choose Import from another app again.": "Снова выберите «Импорт из другого приложения».",
+ "Choose a login to add it to, then save.": "Выберите логин, в который его добавить, и сохраните.",
  "Choose a setting to open it here.": "Выберите настройку, чтобы открыть ее здесь.",
  "Choose an image": "Выбрать изображение",
  "Choose an image of the code…": "Выбрать изображение кода…",
@@ -2246,6 +2247,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Эта ссылка может открыться только один раз, поэтому скопируйте нужное сейчас. Если вы перезагрузите страницу или уйдете с нее, ссылка может больше не открыться.",
  "This link's server doesn't use HTTPS": "Сервер этой ссылки не использует HTTPS",
  "This list is out of date. Click into the field again.": "Этот список устарел. Снова нажмите на поле.",
+ "This login already has a one-time code. Saving replaces it.": "В этом логине уже есть одноразовый код. При сохранении он будет заменён.",
  "This login has no one-time code to fill.": "В этом логине нет одноразового кода для заполнения.",
  "This login has nothing to fill here.": "В этом логине нет данных для заполнения здесь.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

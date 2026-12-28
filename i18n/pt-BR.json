@@ -273,6 +273,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "Escolha de 6 a 12 dígitos. O PIN funciona só neste computador.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Escolha Application Support e clique em Conectar, para que o Plaintext possa informar ao Chrome, Firefox, Edge e Brave onde ele está.",
  "Choose Import from another app again.": "Escolha Importar de outro app de novo.",
+ "Choose a login to add it to, then save.": "Escolha um login para adicioná-lo e salve.",
  "Choose a setting to open it here.": "Escolha uma configuração para abri-la aqui.",
  "Choose an image": "Escolher uma imagem",
  "Choose an image of the code…": "Escolher uma imagem do código…",
@@ -2172,6 +2173,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "Este link pode abrir só uma vez, então copie agora o que precisa. Depois que você recarregar ou sair desta página, ele pode não abrir de novo.",
  "This link's server doesn't use HTTPS": "O servidor deste link não usa HTTPS",
  "This list is out of date. Click into the field again.": "Esta lista está desatualizada. Clique no campo de novo.",
+ "This login already has a one-time code. Saving replaces it.": "Este login já tem um código de uso único. Salvar vai substituí-lo.",
  "This login has no one-time code to fill.": "Este login não tem código de uso único para preencher.",
  "This login has nothing to fill here.": "Este login não tem nada para preencher aqui.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

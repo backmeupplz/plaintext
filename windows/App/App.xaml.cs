@@ -96,7 +96,7 @@ public partial class App : Application
         if (LinkIn(AppInstance.GetCurrent().GetActivatedEventArgs()) is { } first) w.OpenLink(first);
     }
 
-    /// <summary>The item link the app was started with: Windows hands it to the MSIX as a link, and to the portable zip as an argument (<see cref="RegisterLinks"/>).</summary>
+    /// <summary>The item link or one-time code link the app was started with: Windows hands it to the MSIX as a link, and to the portable zip as an argument (<see cref="RegisterLinks"/>).</summary>
     static string? LinkIn(AppActivationArguments? a)
     {
         try
@@ -111,13 +111,44 @@ public partial class App : Application
         catch (Exception) { return "plaintext:"; } // not even an address: said like any other that isn't an item link
     }
 
-    /// <summary>plaintext:// links open this copy of the portable zip, for this Windows user. The MSIX's manifest says so itself.</summary>
+    /// <summary>
+    /// plaintext:// links open this copy of the portable zip, for this Windows user. For one-time codes' otpauth:// it's only
+    /// listed among the apps Windows offers, so another authenticator keeps its links (DESIGN "One-time code links"). The
+    /// MSIX's manifest says both itself.
+    /// </summary>
     static void RegisterLinks()
     {
         if (Passkeys.Packaged()) return;
         try
         {
-            using var scheme = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\plaintext");
+            Opens("plaintext");
+            Opens("Plaintext.otpauth");
+            using var app = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Plaintext\Capabilities");
+            app.SetValue("ApplicationName", "Plaintext");
+            app.SetValue("ApplicationDescription", "Plaintext password manager");
+            using var links = app.CreateSubKey("UrlAssociations");
+            using var apps = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications");
+            apps.SetValue("Plaintext", @"Software\Plaintext\Capabilities");
+            // An authenticator that put its command on the protocol itself isn't on Windows' list, and Windows would open the
+            // listed one instead of it, without asking.
+            using var other = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"otpauth\shell\open\command");
+            var listed = links.GetValue("otpauth") != null;
+            if (listed == (other == null)) return;
+            if (other != null) links.DeleteValue("otpauth");
+            else
+            {
+                links.SetValue("otpauth", "Plaintext.otpauth");
+                // Windows offers apps only for a protocol it knows. A command here would make this one the default.
+                using var scheme = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\otpauth");
+                scheme.SetValue("URL Protocol", "");
+            }
+            Native.SHChangeNotify(Native.SHCNE_ASSOCCHANGED, 0, 0, 0); // for the browsers already running
+        }
+        catch (Exception) { /* a policy-locked key: links then just don't open here */ }
+
+        static void Opens(string name)
+        {
+            using var scheme = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + name);
             using var open = scheme.CreateSubKey(@"shell\open\command");
             var command = $"\"{Environment.ProcessPath}\" \"%1\"";
             if (open.GetValue(null) as string == command) return;
@@ -125,6 +156,5 @@ public partial class App : Application
             scheme.SetValue("URL Protocol", "");
             open.SetValue(null, command);
         }
-        catch (Exception) { /* a policy-locked key: links then just don't open here */ }
     }
 }

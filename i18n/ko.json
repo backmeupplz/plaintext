@@ -267,6 +267,7 @@
  "Choose 6 to 12 digits. The PIN works on this computer only.": "6~12자리 숫자를 선택하세요. PIN은 이 컴퓨터에서만 쓸 수 있어요.",
  "Choose Application Support and click Connect, so Plaintext can tell Chrome, Firefox, Edge and Brave where it is.": "Application Support를 선택하고 연결을 클릭하세요. 그러면 Plaintext가 Chrome, Firefox, Edge, Brave에 자기 위치를 알려 줄 수 있어요.",
  "Choose Import from another app again.": "다른 앱에서 가져오기를 다시 선택하세요.",
+ "Choose a login to add it to, then save.": "추가할 로그인 정보를 고른 다음 저장하세요.",
  "Choose a setting to open it here.": "설정을 선택하면 여기에 열려요.",
  "Choose an image": "이미지 선택",
  "Choose an image of the code…": "코드 이미지 선택…",
@@ -2135,6 +2136,7 @@
  "This link may open only once, so copy what you need now. Once you reload or leave this page, it might not open again.": "이 링크는 한 번만 열릴 수 있으니 필요한 내용을 지금 복사하세요. 페이지를 새로 고치거나 벗어나면 다시 열리지 않을 수 있어요.",
  "This link's server doesn't use HTTPS": "이 링크의 서버는 HTTPS를 사용하지 않아요",
  "This list is out of date. Click into the field again.": "이 목록은 최신 상태가 아니에요. 필드를 다시 클릭하세요.",
+ "This login already has a one-time code. Saving replaces it.": "이 로그인 정보에는 이미 일회용 코드가 있어요. 저장하면 바뀌어요.",
  "This login has no one-time code to fill.": "이 로그인 정보에는 채울 일회용 코드가 없어요.",
  "This login has nothing to fill here.": "이 로그인 정보에는 여기에 채울 내용이 없어요.",
  "This looks like a copy of {n} other items in this vault. Watchtower can merge them.": {

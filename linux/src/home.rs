@@ -2346,6 +2346,70 @@ fn related_dialog(parent: &gtk::Widget, model: &Rc<Model>, r: &ItemRef, taken: &
     search.grab_focus();
 }
 
+/// `code_dialog`'s widget name, by which another link finds it.
+pub const CODE_DIALOG: &str = "code-link";
+
+/// A site's *Open in authenticator app* (DESIGN "One-time code links"): the login the code goes in, the likeliest first.
+/// The editor opens with it, and nothing is saved until Save.
+pub fn code_dialog(win: &adw::ApplicationWindow, model: &Rc<Model>, link: &str) {
+    let body = vbox(12);
+    let who: Vec<String> = plaintext_ffi::code_setup(link.into()).into_iter().flat_map(|c| [c.issuer, c.account]).filter(|s| !s.is_empty()).collect();
+    if !who.is_empty() {
+        body.append(&label(&who.join(" · "), &["title-4"]));
+    }
+    body.append(&label(t("Choose a login to add it to, then save."), &["muted"]));
+    let new = adw::ActionRow::new();
+    new.set_title(t("New login"));
+    new.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
+    new.set_activatable(true);
+    new.add_css_class("accent");
+    let first = boxed_list();
+    first.append(&new);
+    body.append(&first);
+    let search = ui::search_entry(t("Search logins"));
+    body.append(&search);
+    let list = boxed_list();
+    body.append(&list);
+    let none = label(t("No matches"), &["muted"]);
+    body.append(&none);
+    let d = ui::dialog(t("Add a one-time code"), 420, &body);
+    d.set_widget_name(CODE_DIALOG);
+    d.set_content_height(560);
+    let pick = {
+        let (m, w, dw, link) = (model.clone(), win.downgrade(), d.downgrade(), link.to_string());
+        Rc::new(move |login: Option<&ItemSummary>| {
+            if let Some(d) = dw.upgrade() {
+                d.close();
+            }
+            if let Some(w) = w.upgrade() {
+                editor::add_code(w.upcast_ref(), &m, &link, login);
+            }
+        })
+    };
+    let fill = {
+        let (m, link, pick) = (model.clone(), link.to_string(), pick.clone());
+        move |q: &str| {
+            list.remove_all();
+            let found = m.core.code_logins(link.clone(), q.to_string());
+            list.set_visible(!found.is_empty());
+            none.set_visible(found.is_empty() && !q.is_empty());
+            for s in found {
+                let mut shown = s.clone();
+                shown.subtitle = [s.subtitle.as_str(), vault_name(&s.vault_name)].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ");
+                let row = item_line(&m, &shown);
+                let pick = pick.clone();
+                row.connect_activated(move |_| pick(Some(&s)));
+                list.append(&row);
+            }
+        }
+    };
+    fill("");
+    search.connect_search_changed(move |s| fill(&s.text()));
+    new.connect_activated(move |_| pick(None));
+    d.present(Some(win));
+    search.grab_focus();
+}
+
 /// The item's passkeys, each with Delete where the item can be edited. Sites and
 /// user names come from websites and imports, so they're escaped.
 fn passkeys(model: &Rc<Model>, r: &ItemRef, can_edit: bool, body: &gtk::Box) {

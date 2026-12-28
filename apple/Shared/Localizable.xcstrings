@@ -9459,6 +9459,137 @@
         }
       }
     },
+    "Already saved in Plaintext": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محفوظ بالفعل في Plaintext"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits in Plaintext gespeichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está guardado en Plaintext"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà enregistré dans Plaintext"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext में पहले से सेव है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sudah tersimpan di Plaintext"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già salvata in Plaintext"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintextに保存済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext에 이미 저장됨"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al opgeslagen in Plaintext"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Już zapisane w Plaintext"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já está salvo no Plaintext"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já está guardado no Plaintext"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже сохранено в Plaintext"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redan sparad i Plaintext"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกไว้ใน Plaintext แล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext’te zaten kayıtlı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже збережено в Plaintext"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã được lưu trong Plaintext"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存在 Plaintext 中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已儲存在 Plaintext 中"
+          }
+        }
+      }
+    },
     "Also remove them from {vaults} (each gets a new key)": {
       "extractionState": "manual",
       "localizations": {
@@ -19830,6 +19961,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "請選擇 Application Support 並按一下「連接」，讓 Plaintext 能告訴 Chrome、Firefox、Edge 和 Brave 它在哪裡。"
+          }
+        }
+      }
+    },
+    "Choose a login to add it to, then save.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر بيانات تسجيل الدخول التي تريد إضافته إليها، ثم احفظ."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein Login, dem er hinzugefügt werden soll, und speichere dann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una credencial a la que añadirlo y guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez l’identifiant auquel l’ajouter, puis enregistrez."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वह लॉगिन चुनें जिसमें इसे जोड़ना है, फिर सेव करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih info masuk untuk menambahkannya, lalu simpan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un login a cui aggiungerlo, poi salva."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加先のログインを選んで、保存してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가할 로그인 정보를 고른 다음 저장하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een login om hem aan toe te voegen en sla daarna op."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz dane logowania, do których chcesz go dodać, a potem zapisz."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um login para adicioná-lo e salve."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma credencial à qual o adicionar e guarde."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите логин, в который его добавить, и сохраните."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj en inloggning att lägga till den i och spara sedan."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลือกข้อมูลเข้าสู่ระบบที่จะเพิ่มรหัสนี้ แล้วบันทึก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekleneceği giriş bilgisini seçin, ardından kaydedin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть логін, до якого його додати, і збережіть."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn thông tin đăng nhập để thêm mã vào, rồi lưu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择要添加到的登录信息，然后保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要新增到的登入資料，然後儲存。"
           }
         }
       }
@@ -155122,6 +155384,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這把安全金鑰需要它的 PIN 碼。請輸入後點一下「使用我的安全金鑰」。"
+          }
+        }
+      }
+    },
+    "This login already has a one-time code. Saving replaces it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي بيانات تسجيل الدخول هذه على رمز لمرة واحدة بالفعل. سيؤدي الحفظ إلى استبداله."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Login hat bereits einen Einmalcode. Beim Speichern wird er ersetzt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta credencial ya tiene un código de un solo uso. Al guardar, se reemplaza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet identifiant a déjà un code à usage unique. L’enregistrement le remplacera."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस लॉगिन में पहले से वन-टाइम कोड है। सेव करने पर वह बदल जाएगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info masuk ini sudah memiliki kode sekali pakai. Menyimpan akan menggantinya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo login ha già un codice monouso. Salvando verrà sostituito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このログインにはすでにワンタイムコードがあります。保存すると置き換えられます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 로그인 정보에는 이미 일회용 코드가 있어요. 저장하면 바뀌어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze login heeft al een eenmalige code. Bij het opslaan wordt die vervangen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te dane logowania mają już kod jednorazowy. Zapisanie go zastąpi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este login já tem um código de uso único. Salvar vai substituí-lo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta credencial já tem um código de utilização única. Ao guardar, será substituído."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом логине уже есть одноразовый код. При сохранении он будет заменён."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här inloggningen har redan en engångskod. Den ersätts när du sparar."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อมูลเข้าสู่ระบบนี้มีรหัสใช้ครั้งเดียวอยู่แล้ว การบันทึกจะแทนที่รหัสเดิม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu giriş bilgisinin zaten tek kullanımlık kodu var. Kaydederseniz değiştirilir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей логін уже має одноразовий код. Під час збереження його буде замінено."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông tin đăng nhập này đã có mã dùng một lần. Khi lưu, mã cũ sẽ bị thay thế."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此登录信息已有一次性验证码。保存后会将其替换。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這筆登入資料已有一次性驗證碼。儲存後會取代它。"
           }
         }
       }

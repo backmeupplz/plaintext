@@ -1044,6 +1044,134 @@ final class AutoFillTests: XCTestCase {
         shot("link-after-unlock")
     }
 
+    /// One-time code links (`otpauth://totp/…`): over the list, into a login; the very same one again; over an editor with
+    /// changes, into a login with another code; over a sheet and over its own; a new login; ones no code comes from; and
+    /// locked. iOS opens them in Apple's Passwords until the person picks Plaintext in Settings, as this does first.
+    func testCodeLinks() throws {
+        // Turned sideways, the phone unfolds into the columns (the iPad's and Mac's layout).
+        app.launchArguments += ["-foldOnTurn"]
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        try signIn(autoFill: false)
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        for label in ["General", "AutoFill & Passwords", "Set Up Codes In"] {
+            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")).firstMatch
+            for _ in 0..<5 where !(row.exists && row.isHittable) { settings.swipeUp() }
+            wait(row).tap()
+        }
+        shot("settings-codes-in") // Plaintext is offered, and Apple's stays the one picked
+        wait(settings.buttons["Plaintext"].firstMatch).tap()
+        shot("settings-codes")
+        app.activate()
+        func open(_ link: URL) { XCUIDevice.shared.system.open(link) }
+        func link(_ site: String, _ user: String, _ secret: String) -> URL {
+            URL(string: "otpauth://totp/\(site):\(user)%40example.com?secret=\(secret)&issuer=\(site)")!
+        }
+        let first = link("Local%20site", "alice", "JBSWY3DPEHPK3PXP"), other = link("Local%20site", "alice", "GEZDGNBVGY3TQOJQ"), new = link("ClearScore", "ann", "JBSWY3DPEHPK3PXP")
+        let asks = app.staticTexts["Choose a login to add it to, then save."].firstMatch, discard = app.staticTexts["Discard your changes?"].firstMatch
+        func row(_ title: String) -> XCUIElement? {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).allElementsBoundByIndex.last { $0.isHittable }
+        }
+        /// The question can be a popover, closed by a tap beside it (and beside an iPad's sheet).
+        func keepEditing() {
+            if app.buttons["Keep editing"].exists { app.buttons["Keep editing"].tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() }
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 5), "the question closed")
+        }
+        /// The editor has `link` for its code.
+        func has(_ link: URL) {
+            let field = app.textFields.matching(NSPredicate(format: "value == %@", link.absoluteString)).firstMatch
+            for _ in 0..<4 where !field.exists { app.swipeUp() }
+            XCTAssertTrue(field.exists, "the editor has the link as it came")
+        }
+
+        open(first)
+        _ = wait(asks)
+        XCTAssertTrue(app.staticTexts["Local site · alice@example.com"].exists)
+        shot("code-pick")
+        wait(app.textFields["Search logins"]).tap()
+        app.typeText("zzz")
+        _ = wait(app.staticTexts["No matches"])
+        shot("code-no-match")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(wait(app.staticTexts["No matches"], 5).exists, "unfolding keeps the sheet and what was typed")
+        shot("unfolded-code-pick")
+        XCUIDevice.shared.orientation = .portrait
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "alice")
+        XCTAssertNil(row("Visa"), "only logins")
+        try XCTUnwrap(row("Local site")).tap()
+        _ = wait(app.textFields["Title"])
+        has(first)
+        shot("code-editor")
+        wait(app.buttons["Cancel"].firstMatch).tap()
+        _ = wait(discard)
+        shot("code-asks")
+        keepEditing()
+        wait(app.buttons["Save"]).tap()
+        _ = wait(app.buttons["Copy one-time code"].firstMatch)
+        shot("code-saved")
+
+        open(first)
+        _ = wait(asks)
+        try XCTUnwrap(row("Local site")).tap()
+        XCTAssertTrue(app.staticTexts["Already saved in Plaintext"].waitForExistence(timeout: 20)) // a toast, gone too soon for `wait`
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 5))
+
+        wait(app.buttons["Edit"].firstMatch).tap()
+        let title = wait(app.textFields["Title"])
+        title.tap()
+        title.typeText(" 2")
+        open(other)
+        _ = wait(discard)
+        wait(app.buttons["Discard changes"]).tap()
+        _ = wait(asks)
+        try XCTUnwrap(row("Local site")).tap()
+        _ = wait(app.staticTexts["This login already has a one-time code. Saving replaces it."])
+        has(other)
+        shot("code-replaces")
+        wait(app.buttons["Save"]).tap()
+        _ = wait(app.buttons["Copy one-time code"].firstMatch)
+
+        // Over a sheet with nothing to lose it comes once that closes, and a second link takes the first one's place.
+        let add = app.buttons["Add related item"]
+        for _ in 0..<6 where !add.isHittable { app.swipeUp() }
+        wait(add).tap()
+        let pick = wait(app.staticTexts["Pick an item in the same vault. Each will show the other on its page."])
+        open(first)
+        if pick.waitForExistence(timeout: 3), pick.isHittable { wait(app.buttons["Cancel"].firstMatch).tap() }
+        _ = wait(asks)
+        open(new)
+        _ = wait(app.staticTexts["ClearScore · ann@example.com"])
+        shot("code-new")
+        wait(app.buttons["New login"]).tap()
+        XCTAssertEqual(wait(app.textFields["Title"]).value as? String, "ClearScore")
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == 'ann@example.com'")).firstMatch.exists)
+        shot("code-new-login")
+        has(new)
+        wait(app.buttons["Cancel"].firstMatch).tap()
+        _ = wait(discard)
+        keepEditing()
+        wait(app.buttons["Save"]).tap()
+        _ = wait(app.staticTexts["ann@example.com"].firstMatch)
+        shot("code-new-saved")
+
+        for bad in ["otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP", "otpauth://totp/x"] {
+            open(URL(string: bad)!)
+            let said = wait(app.staticTexts["That isn't a one-time code setup."])
+            XCTAssertFalse(asks.exists)
+            shot("code-bad")
+            app.buttons["Dismiss"].firstMatch.tap()
+            XCTAssertTrue(said.waitForNonExistence(timeout: 5))
+        }
+
+        app.terminate()
+        open(new)
+        _ = wait(asks, 60)
+        shot("code-after-unlock")
+        wait(app.buttons["Cancel"].firstMatch).tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 5), "nothing to ask about")
+    }
+
     /// An item's History (what each save changed, an earlier version read-only, Restore… asking first), deleting its
     /// passkey, merging two copies of a login, and dismissing the two-factor finding from Watchtower (Undo on the toast, Show again) and from the item.
     func testHistoryPasskeysAndDismiss() throws {

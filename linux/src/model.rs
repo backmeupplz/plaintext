@@ -140,6 +140,8 @@ pub struct Hooks {
     pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
     /// Show an item in the list that has it (an item link's, or one related to the item shown).
     pub show_item: Option<Rc<dyn Fn(&ItemSummary)>>,
+    /// A one-time code's link was opened: ask which login it goes in.
+    pub add_code: Option<Rc<dyn Fn(&str)>>,
     /// What quitting now would lose may have changed (`guard_exit` in main.rs).
     pub at_risk: Option<Box<dyn Fn()>>,
     /// An item's value was copied from the main window, and *Minimize after copying* is on.
@@ -175,7 +177,7 @@ pub struct Model {
     /// Edits being saved on this device, after their editor closed: quitting waits for them too (`busy`).
     pub saving: Cell<u32>,
     /// An item link opened from anywhere (DESIGN "Related items and item links"), until an unlock and a closed editor let
-    /// it show its item.
+    /// it show its item. Or a one-time code's (DESIGN "One-time code links"), which holds a secret: never logged.
     pub link: RefCell<Option<String>>,
     /// A sync is looking for `link`'s item.
     pub finding: Cell<bool>,
@@ -1097,26 +1099,41 @@ impl Model {
     }
 
     /// An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when
-    /// locked.
+    /// locked. Or a one-time code's, which asks for the login it goes in and is saved only by the editor.
     pub fn open_link(self: &Rc<Self>, link: String) {
-        if matches!(self.core.open_item_link(link.clone()), ItemLink::Invalid) {
+        let code = plaintext_ffi::code_setup(link.clone()).is_some();
+        // An authenticator's export (otpauth-migration:) too.
+        if !code && link.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("otpauth")) {
+            return self.say(t("That isn't a one-time code setup."));
+        }
+        if !code && matches!(self.core.open_item_link(link.clone()), ItemLink::Invalid) {
             return self.say(t("That isn’t a link to an item in Plaintext."));
         }
         *self.link.borrow_mut() = Some(link);
         self.follow_link();
     }
 
-    /// Show `link`'s item once the vaults are open. An open editor is asked to close first, once there's an item to show,
-    /// and calls this once it has.
+    /// Show `link`'s item, or the logins its code can go in, once the vaults are open. An open editor is asked to close
+    /// first, once there's something to show, and calls this once it has.
     pub fn follow_link(self: &Rc<Self>) {
         if self.screen() != Screen::Main || self.finding.get() {
             return;
         }
         let Some(link) = self.link.borrow().clone() else { return };
-        if let ItemLink::Found { item } = self.core.open_item_link(link.clone()) {
+        let closing = || {
             let editor = self.editor.borrow().upgrade();
-            if let Some(d) = editor {
-                adw::prelude::AdwDialogExt::close(&d);
+            editor.inspect(|d| _ = adw::prelude::AdwDialogExt::close(d)).is_some()
+        };
+        if plaintext_ffi::code_setup(link.clone()).is_some() {
+            if closing() {
+                return;
+            }
+            self.link.take();
+            let f = self.hooks.borrow().add_code.clone();
+            return f.into_iter().for_each(|f| f(&link));
+        }
+        if let ItemLink::Found { item } = self.core.open_item_link(link.clone()) {
+            if closing() {
                 return;
             }
             self.link.take();

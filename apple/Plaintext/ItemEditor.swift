@@ -305,6 +305,64 @@ struct ItemEditor: View {
     }
 }
 
+/// A site's *Open in authenticator app* (DESIGN "One-time code links"): the login the code goes in, the likeliest first.
+/// The editor takes this one's place in the sheet with it, and nothing is saved until Save.
+struct CodePicker: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let link: String
+    @State private var query = ""
+    @State private var editing: EditorRequest?
+
+    var body: some View {
+        if let editing { ItemEditor(request: editing) } else { picker }
+    }
+
+    private var picker: some View {
+        // Read again after each sync (the items come from Rust, which the model doesn't watch).
+        let _ = model.reloads
+        let setup = codeSetup(link: link)
+        let who = [setup?.issuer ?? "", setup?.account ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let found = model.core.codeLogins(link: link, query: query)
+        return NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !who.isEmpty { Text(verbatim: who).font(.headline).foregroundStyle(Palette.fg) }
+                        Text("Choose a login to add it to, then save.").foregroundStyle(Palette.muted)
+                    }
+                    Button { pick(nil) } label: { Label("New login", systemImage: "plus") }
+                }
+                Section {
+                    TextField("Search logins", text: $query).plainInput()
+                        #if os(macOS)
+                        .textFieldStyle(.roundedBorder) // bare, a list's field looks like a heading
+                        #endif
+                    if found.isEmpty && !query.isEmpty { Text("No matches").foregroundStyle(Palette.muted) }
+                    ForEach(found, id: \.key) { s in
+                        Button { pick(s) } label: { ItemRow(item: s, vault: true) }.buttonStyle(.plain)
+                    }
+                }
+            }
+            // As the editor that takes its place.
+            .scrollContentBackground(.hidden)
+            .background(Palette.bg)
+            .navigationTitle("Add a one-time code")
+            .inlineTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        // Another link was opened: nothing here to lose.
+        .onChanged(of: model.linkFound, initial: true) { _, found in if found { dismiss() } }
+    }
+
+    private func pick(_ s: ItemSummary?) {
+        guard var e = model.addCode(link, to: s) else { return }
+        // Still the sheet that's open: a refused Save tells it from another editor by this.
+        if let open = model.editor { e.id = open.id }
+        editing = e
+    }
+}
+
 /// Typing a title right away makes a login; otherwise pick a kind, or one of the vaults' own templates.
 struct KindPicker: View {
     @EnvironmentObject var model: AppModel

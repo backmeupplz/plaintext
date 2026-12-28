@@ -35,6 +35,7 @@
     <string name="t_f90866b8ce0e">डिवाइस जोड़ें</string>
     <string name="t_99d47266ec24">लॉगिन जोड़ें</string>
     <string name="t_0545db8a5834">एक संख्या जोड़ें</string>
+    <string name="t_0a1b2214bcce">वन-टाइम कोड जोड़ें</string>
     <string name="t_347e530ed156">सुरक्षा कुंजी जोड़ें</string>
     <string name="t_98b0ed858ae4">खाता जोड़ें</string>
     <string name="t_fa3b05b89fd9">किसी भी सर्वर पर खाता जोड़ें: आपके परिवार का, आपके दफ़्तर का या Plaintext Cloud।</string>
@@ -139,6 +140,7 @@
     <string name="t_820d6004b037">जांच हो रही है…</string>
     <string name="t_d705f4b42e28">चाइल्ड एजेंट</string>
     <string name="t_3886b658ce31">दूसरे ऐप से इंपोर्ट करें फिर से चुनें।</string>
+    <string name="t_3763d64f3b9f">वह लॉगिन चुनें जिसमें इसे जोड़ना है, फिर सेव करें।</string>
     <string name="t_c86b6742e78c">यहां खोलने के लिए कोई सेटिंग चुनें।</string>
     <string name="t_186e563ae46d">यहां देखने के लिए कोई आइटम चुनें।</string>
     <string name="t_3fd5588a2f04">फ़ाइल चुनें…</string>
@@ -1103,6 +1105,7 @@
     <string name="t_0276d74c3f5f">इस सुरक्षा कुंजी को अपना PIN चाहिए। उसे लिखें, फिर से कोशिश करें।</string>
     <string name="t_744bd49f6acf">यह सुरक्षा कुंजी अपना PIN मांग रही है। उसे लिखें, फिर सुरक्षा कुंजी को दोबारा फ़ोन से लगाएं, या मेरी सुरक्षा कुंजी इस्तेमाल करें पर टैप करके उसे छुएं।</string>
     <string name="t_3599e60bd8ac">बहुत ज़्यादा गलत कोशिशों के बाद इस सुरक्षा कुंजी का PIN ब्लॉक हो गया है। इसका FIDO2 ऐप रीसेट करने से (जैसे Yubico Authenticator से) यह अनब्लॉक हो जाता है, लेकिन इसके दूसरे FIDO2 लॉगिन मिट जाते हैं।</string>
+    <string name="t_9ab1e8bef8c2">इस लॉगिन में पहले से वन-टाइम कोड है। सेव करने पर वह बदल जाएगा।</string>
     <string name="t_4a145bea7e04">इस लॉगिन में भरने के लिए कोई वन-टाइम कोड नहीं है।</string>
     <string name="t_a182d3b55f62">इस लॉगिन में यहां भरने के लिए कुछ नहीं है।</string>
     <plurals name="t_fb27388eadc3">

@@ -24,6 +24,18 @@
 				<string>plaintext</string>
 			</array>
 		</dict>
+		<!-- A site's "Open in authenticator app" (DESIGN "One-time code links"). The scheme alone lists Plaintext in
+		     Settings → General → AutoFill & Passwords → Set Up Codes In (the Mac's too); Apple's Passwords stays the one picked. -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.borodutch.plaintext.code</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>otpauth</string>
+			</array>
+		</dict>
 	</array>
 	<!-- A security key over NFC on the iPhone (NfcKey.swift): the FIDO application's AID, as Yubico's YubiKit asks for it. -->
 	<key>NFCReaderUsageDescription</key>

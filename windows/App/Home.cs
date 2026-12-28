@@ -1010,12 +1010,15 @@ sealed class HomeScreen : IScreen
         }.Also(b => AutomationProperties.SetName(b, title));
     }
 
+    /// <summary>A row's secondary line, naming the vault where there's more than one.</summary>
+    string WithVault(ItemSummary s) => model.Accounts.Length > 1 || model.Vaults.Length > 1
+        ? string.Join(" · ", new[] { s.Subtitle, s.VaultName.Length > 0 ? Text.VaultName(s.VaultName) : "" }.Where(x => x.Length > 0)) : s.Subtitle;
+
     /// <summary>A row: its tile, title (in full in a tooltip when cut short), secondary line; right-click for the quick actions, a copy button on hover.</summary>
     ListViewItem ItemRow(ItemSummary s)
     {
         var r = new ItemRef(s.AccountId, s.VaultId, s.Id);
-        var multi = model.Accounts.Length > 1 || model.Vaults.Length > 1;
-        var secondary = model.Filter is Filter.Vault || !multi ? s.Subtitle : string.Join(" · ", new[] { s.Subtitle, s.VaultName.Length > 0 ? Text.VaultName(s.VaultName) : "" }.Where(x => x.Length > 0));
+        var secondary = model.Filter is Filter.Vault ? s.Subtitle : WithVault(s);
         if (model.Meters.TryGetValue(r.Key, out var meters)) secondary = string.Join(" · ", new[] { Text.Distance(meters), secondary }.Where(x => x.Length > 0));
         var titleText = T(Text.Untitled(s.Title), 14, semibold: true, wrap: false);
         titleText.IsTextTrimmedChanged += (t, _) => ToolTipService.SetToolTip(t, t.IsTextTrimmed ? t.Text : null);
@@ -1236,19 +1239,50 @@ sealed class HomeScreen : IScreen
     /// <summary>A new item of <paramref name="kind"/>; <paramref name="title"/>, a search that found nothing, is its title.</summary>
     public void NewItem(string kind, string? title = null) => NewItem(Ffi.ItemTemplate(kind), title);
 
-    /// <summary><paramref name="data"/>, from a kind's template or someone's own, as a new item.</summary>
-    void NewItem(ItemData data, string? title)
+    /// <summary><paramref name="data"/>, from a kind's template or someone's own, as a new item. With <paramref name="original"/>, it's an unsaved change of that already, and gets no password.</summary>
+    void NewItem(ItemData data, string? title, ItemData? original = null)
     {
         if (model.NewItemTarget() is not var (a, v)) { model.Say(L("There's no vault you can add items to yet.")); return; }
-        if (AskFirst(() => NewItem(data, title))) return;
-        if (data.Kind is "login" or "password") data = data with { Password = GenOptions.For(model.Store, GenScope.Item, prefill: true) };
+        if (AskFirst(() => NewItem(data, title, original))) return;
+        if (original == null && data.Kind is "login" or "password") data = data with { Password = GenOptions.For(model.Store, GenScope.Item, prefill: true) };
         if (!string.IsNullOrWhiteSpace(title)) data = data with { Title = title.Trim() };
-        editor = new Editor(model, this, a, v, null, data);
+        editor = new Editor(model, this, a, v, null, data, original);
         pane = Pane.Edit;
         auto = false;
         SelectRow(null);
         ShowPane();
         Layout(view.ActualWidth);
+    }
+
+    /// <summary>
+    /// A site's *Open in authenticator app* (DESIGN "One-time code links"): asks for the login <paramref name="link"/>'s code
+    /// goes in, the likeliest first, then opens the editor with it. Any page can open one, so nothing is saved until Save.
+    /// </summary>
+    public void AddCode(string link)
+    {
+        if (AskFirst(() => { EditorClosed(null); AddCode(link); })) return;
+        Dialogs.Run(model, async () =>
+        {
+            var setup = Ffi.CodeSetup(link)!;
+            var fresh = false;
+            var add = Secondary(L("New login"), () => { fresh = true; MainWindow.Instance.ClosePopups(); }, icon: Symbol.Add);
+            var who = string.Join(" · ", new[] { setup.Issuer, setup.Account }.Where(x => x.Length > 0));
+            var chosen = await ItemDetail.PickItem(model, view.XamlRoot, L("Add a one-time code"),
+                [Col(4, who.Length > 0 ? T(who, semibold: true) : null, Muted(L("Choose a login to add it to, then save."))), add], L("Search logins"), "", s => WithVault(s) is { Length: > 0 } x ? x : Text.KindName(s.Kind), query => model.Core.CodeLogins(link, query));
+            if (model.Locked) return;
+            if (fresh)
+            {
+                var blank = Ffi.ItemTemplate("login");
+                NewItem(blank with { Title = setup.Issuer, Username = setup.Account, Totp = link }, null, blank);
+            }
+            else if (chosen != null && model.Item(Ref(chosen)) is { } data)
+            {
+                Show(chosen); // what the save goes back to, with the code to type into the site
+                if (data.Totp == link) { model.Flash(L("Already saved in Plaintext")); return; }
+                Edit(Ref(chosen), data with { Totp = link });
+                if (data.Totp.Trim().Length > 0) editor?.Refused(L("This login already has a one-time code. Saving replaces it."));
+            }
+        });
     }
 
     /// <summary>Being deleted or moved: Edit doesn't open it meanwhile, or Gone would drop the changes without asking.</summary>
