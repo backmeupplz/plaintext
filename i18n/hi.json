@@ -810,6 +810,8 @@
  "Items people send you and your agents’ requests show up here.": "लोग आपको जो आइटम भेजते हैं और आपके एजेंटों के अनुरोध यहां दिखते हैं।",
  "Items show up here as Watchtower finds something to fix.": "जैसे-जैसे Watchtower को ठीक करने लायक कुछ मिलता है, आइटम यहां दिखते हैं।",
  "Items with a location within a kilometer of you show here.": "आपसे एक किलोमीटर के अंदर की लोकेशन वाले आइटम यहां दिखते हैं।",
+ "Items you already had weren't added a second time.": "जो आइटम आपके पास पहले से थे, वे दूसरी बार नहीं जोड़े गए।",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "जो आइटम आपके पास पहले से थे, वे दूसरी बार नहीं जोड़े गए। उनकी पासकी अब आपके पहले वाले आइटम में हैं।",
  "Its child agent goes too, with its copies.": "इसका चाइल्ड एजेंट भी अपनी कॉपियों के साथ हट जाएगा।",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "इसकी कुंजी हर जगह काम करना बंद कर देगी और इसकी कॉपियां मिटा दी जाएंगी। इसे पहले जैसा नहीं किया जा सकता।",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "इसकी कुंजी हर जगह काम करना बंद कर देगी, और इसका चाइल्ड एजेंट भी अपनी कॉपियों के साथ हट जाएगा। इसे पहले जैसा नहीं किया जा सकता; फिर ज़रूरत हो तो नया एजेंट बनाएं।",

@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Một số trang mã hóa dữ liệu của bạn bằng khóa truy cập, dùng một bí mật thứ hai mà khóa truy cập mang theo (phần mở rộng PRF). Plaintext mang theo cả bí mật đó khi ứng dụng kia chuyển giao, điều mà thiết bị Apple cho phép từ iOS 26.4 và macOS 26.4. Hãy giữ khóa truy cập cũ cho đến khi bạn đã mở được dữ liệu của mình trên một trang như vậy bằng khóa trong Plaintext.</p>
 <p>Tệp đính kèm, mật khẩu trước đây, liên kết giữa các mục và trạng thái lưu trữ của mục không được chuyển theo cách này. Nếu Plaintext không đọc được một phần nào đó của mục, ứng dụng cho bạn biết có bao nhiêu phần như vậy nhưng không cho biết đó là những phần nào, vì vậy hãy giữ ứng dụng cũ cho đến khi bạn đã so sánh xong các mục của mình.</p>
-<p>Nếu bạn đã nhập một tệp từ cùng ứng dụng đó, các mục của nó sẽ được nhập thêm lần thứ hai, vì vậy hãy gộp hoặc xóa các bản sao sau đó.</p>
+<p>Nếu bạn đã nhập một tệp từ cùng ứng dụng đó, Plaintext thêm khóa truy cập vào các thông tin đăng nhập bạn đang có. Với các ứng dụng đến hết phiên bản 0.1.27, các mục sẽ được nhập thêm lần thứ hai, vì vậy hãy gộp hoặc xóa các bản sao sau đó.</p>
 
 <h2 id="tested">Những gì chúng tôi đã kiểm thử</h2>
 <p>Chúng tôi đã chạy mọi tệp dưới đây, trừ ba tệp cuối, qua công cụ dòng lệnh của Plaintext v0.1.13 trên máy Mac và qua ứng dụng web tại thời điểm 2026-12-23, và cả hai đều nhập cùng số mục. Các tệp Bitwarden, trừ tệp .zip, đến từ công cụ dòng lệnh 2026.11.2 của chính Bitwarden và một kho thử nghiệm trên Vaultwarden. Những tệp còn lại do chúng tôi tự tạo theo định dạng xuất của từng ứng dụng, với thông tin đăng nhập mẫu bên trong.</p>

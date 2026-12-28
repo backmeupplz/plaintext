@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Items made from it stay as they are.</string>
     <string name="t_48ed1bb3eb9d">Items people send you and your agents’ requests show up here.</string>
     <string name="t_8375b584a50a">Items with a location within a kilometer of you show here.</string>
+    <string name="t_f5226a3173aa">Items you already had weren\'t added a second time.</string>
+    <string name="t_3fcbb67769c8">Items you already had weren\'t added a second time. Their passkeys are now in the ones you had.</string>
     <string name="t_2b9bbc858fe5">Its child agent goes too, with its copies.</string>
     <string name="t_b08f6a6847b7">Its key stops working everywhere and its copies are deleted. This can\'t be undone.</string>
     <string name="t_a7ed42eedd76">Its key stops working everywhere, and its child agent goes too, with its copies. This can\'t be undone; make a new agent if you need one again.</string>

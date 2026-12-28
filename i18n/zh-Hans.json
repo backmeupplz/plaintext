@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "别人发给你的项目和你的智能体的请求会显示在这里。",
  "Items show up here as Watchtower finds something to fix.": "Watchtower 发现需要修复的问题时，相关项目会显示在这里。",
  "Items with a location within a kilometer of you show here.": "位置在你周围一公里以内的项目会显示在这里。",
+ "Items you already had weren't added a second time.": "你已有的项目没有重复添加。",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "你已有的项目没有重复添加。它们的通行密钥现已存入你原有的项目。",
  "Its child agent goes too, with its copies.": "它的子智能体及其副本也会一并移除。",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "它的密钥将在所有地方失效，它的副本也会被删除。此操作无法撤销。",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "它的密钥将在所有地方失效，它的子智能体及其副本也会一并移除。此操作无法撤销；如果以后还需要，请新建一个智能体。",

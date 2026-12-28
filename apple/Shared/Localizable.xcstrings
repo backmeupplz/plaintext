@@ -60443,6 +60443,268 @@
         }
       }
     },
+    "Items you already had weren't added a second time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العناصر التي كانت لديك من قبل لم تُضف مرة ثانية."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge, die du schon hattest, wurden nicht ein zweites Mal hinzugefügt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los elementos que ya tenías no se añadieron por segunda vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments que vous aviez déjà n’ont pas été ajoutés une seconde fois."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जो आइटम आपके पास पहले से थे, वे दूसरी बार नहीं जोड़े गए।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli elementi che avevi già non sono stati aggiunti una seconda volta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにあったアイテムは、重複して追加されていません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 있던 항목은 다시 추가하지 않았어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items die je al had, zijn niet nog een keer toegevoegd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elementy, które już były, nie zostały dodane drugi raz."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os itens que você já tinha não foram adicionados pela segunda vez."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os itens que já tinha não foram adicionados uma segunda vez."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи, которые у вас уже были, не добавлены второй раз."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekt som du redan hade lades inte till en andra gång."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการที่คุณมีอยู่แล้วไม่ได้ถูกเพิ่มซ้ำ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaten sizde olan öğeler ikinci kez eklenmedi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи, які у вас уже були, не додано вдруге."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các mục bạn đã có không bị thêm lần thứ hai."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已有的项目没有重复添加。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已有的項目沒有重複新增。"
+          }
+        }
+      }
+    },
+    "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العناصر التي كانت لديك من قبل لم تُضف مرة ثانية. أصبحت مفاتيح مرورها الآن في العناصر التي كانت لديك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge, die du schon hattest, wurden nicht ein zweites Mal hinzugefügt. Ihre Passkeys sind jetzt in den vorhandenen Einträgen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los elementos que ya tenías no se añadieron por segunda vez. Sus llaves de acceso están ahora en los que ya tenías."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments que vous aviez déjà n’ont pas été ajoutés une seconde fois. Leurs clés d’accès sont maintenant dans ceux que vous aviez."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जो आइटम आपके पास पहले से थे, वे दूसरी बार नहीं जोड़े गए। उनकी पासकी अब आपके पहले वाले आइटम में हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya. Kunci sandinya kini ada di item yang sudah Anda miliki."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli elementi che avevi già non sono stati aggiunti una seconda volta. Le loro passkey ora sono in quelli che avevi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにあったアイテムは、重複して追加されていません。それらのパスキーは、元からあったアイテムに入りました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 있던 항목은 다시 추가하지 않았어요. 그 항목의 패스키는 이제 원래 있던 항목에 들어 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items die je al had, zijn niet nog een keer toegevoegd. Hun toegangssleutels zitten nu in de items die je al had."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elementy, które już były, nie zostały dodane drugi raz. Ich klucze dostępu są teraz w elementach, które już były."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os itens que você já tinha não foram adicionados pela segunda vez. As chaves de acesso deles agora estão nos que você já tinha."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os itens que já tinha não foram adicionados uma segunda vez. As respetivas chaves de acesso estão agora nos que já tinha."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи, которые у вас уже были, не добавлены второй раз. Их ключи доступа теперь в тех записях, что у вас были."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekt som du redan hade lades inte till en andra gång. Deras lösennycklar finns nu i de objekt du hade."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการที่คุณมีอยู่แล้วไม่ได้ถูกเพิ่มซ้ำ พาสคีย์ของรายการเหล่านั้นอยู่ในรายการเดิมที่คุณมีแล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaten sizde olan öğeler ikinci kez eklenmedi. Geçiş anahtarları artık sizde olan öğelerde."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи, які у вас уже були, не додано вдруге. Їхні ключі доступу тепер у тих записах, що у вас були."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các mục bạn đã có không bị thêm lần thứ hai. Khóa truy cập của chúng giờ nằm trong các mục bạn đã có."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已有的项目没有重复添加。它们的通行密钥现已存入你原有的项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已有的項目沒有重複新增。它們的密碼金鑰現已存入你原有的項目。"
+          }
+        }
+      }
+    },
     "Its child agent goes too, with its copies.": {
       "extractionState": "manual",
       "localizations": {

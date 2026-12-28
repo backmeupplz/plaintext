@@ -78,7 +78,12 @@ fn plain_link(u: &str) -> bool {
 /// What `Session::import` saved. Its items are on this device even when an error is set.
 #[derive(Debug, Default)]
 pub struct ImportReport {
+    /// The `joined` ones too.
     pub items: usize,
+    /// Those of a handover from another app (`import::Imported::handed`) that were already here (`import::joined`).
+    pub joined: usize,
+    /// Whether passkeys came with those.
+    pub joined_passkeys: bool,
     /// Attachments left out ("item title: file name") after `upload_error`.
     pub skipped: Vec<String>,
     pub upload_error: Option<Error>,
@@ -177,12 +182,17 @@ impl ImportReport {
         }
     }
 
+    /// What to say about the items that were already here, if any.
+    pub fn joined_note(&self) -> Option<&'static str> {
+        (self.joined > 0).then_some(if self.joined_passkeys { import::JOINED_PASSKEYS } else { import::JOINED })
+    }
+
     /// What to tell the person after an import, if anything: a push or an upload
     /// that failed (`say` words the error as the app does), and the credentials it
     /// couldn't read (`unread`, from `import::unread`) or link. `cxf`: the items came
     /// from another app (Credential Exchange), not a file.
     pub fn warning(self, unread: usize, cxf: bool, say: impl Fn(Error) -> String) -> Option<String> {
-        let (mut warning, unlinked) = (Vec::new(), self.unlinked_note());
+        let (mut warning, unlinked, joined) = (Vec::new(), self.unlinked_note(), self.joined_note());
         if let Some(e) = self.sync_error {
             warning.push(format!("{} The items are saved on this device and go to the server with the next sync.", say(e)));
         }
@@ -207,6 +217,7 @@ impl ImportReport {
             n => warning.push(format!("{n} items were left out: their data nests deeper than Plaintext keeps.")),
         }
         warning.extend(unlinked);
+        warning.extend(joined.map(String::from));
         (!warning.is_empty()).then(|| warning.join("\n"))
     }
 }
@@ -2982,7 +2993,8 @@ impl<T: AsyncTransport> Session<T> {
     /// fails, the remaining attachments are left out and listed. Refused before
     /// anything changes if we may only read an existing target (see `writable`).
     /// Related items stay linked where both go to the same vault; the report counts
-    /// the other links.
+    /// the other links. What another app hands over (`Imported::handed`) joins the
+    /// items already here instead of adding them twice.
     pub async fn import_async(&mut self, imported: Vec<import::Imported>, into: Option<Hex>) -> Result<ImportReport> {
         self.import_progress_async(imported, into, |_| true).await
     }
@@ -3013,15 +3025,16 @@ impl<T: AsyncTransport> Session<T> {
             let before = v.items.len();
             let items: Vec<_> = v.items.into_iter().filter(|(it, ..)| !plaintext_core::too_deep(it)).collect();
             deep += before - items.len();
-            targets.push((to, items));
+            targets.push((to, items, v.handed));
         }
         let mut tell = Throttle { progress, last: None, at: 0, stop: false };
         // The vaults first: if one can't be made, nothing is imported yet.
-        let new: Vec<String> = targets.iter().filter_map(|(to, _)| to.as_ref().err().cloned()).collect();
+        let new: Vec<String> = targets.iter().filter_map(|(to, ..)| to.as_ref().err().cloned()).collect();
         let mut step = ImportProgress { stage: ImportStage::Vaults, total: new.len(), ..Default::default() };
         tell.send(&step);
         let mut made = Vec::new();
-        for (to, items) in targets {
+        let mut handed = BTreeSet::new();
+        for (to, items, hand) in targets {
             let vid = match to {
                 Ok(id) => id,
                 Err(name) => {
@@ -3036,6 +3049,9 @@ impl<T: AsyncTransport> Session<T> {
                     id
                 }
             };
+            if hand {
+                handed.extend(items.iter().map(|(.., id)| *id));
+            }
             made.push((vid, items));
         }
         let mut r = ImportReport { too_deep: deep, ..Default::default() };
@@ -3078,11 +3094,39 @@ impl<T: AsyncTransport> Session<T> {
         let (attachments, bytes_total) = (files.clone().count(), files.map(|(_, b)| b.len() as u64).sum());
         tell.send(&step);
         let mut drawn = now_ms();
+        // What was here before, by title: two of the handed-over items never join each other. Only in vaults just
+        // pulled, so nothing joins an item that has changed since, or one somebody else can open by now.
+        let mut here = BTreeMap::<String, Vec<(Hex, Hex)>>::new();
+        if !handed.is_empty() {
+            let own: Vec<Hex> = self.vaults.values().filter(|v| vids.contains(&v.id) || (self.private_vault(&v.id) && !self.is_my_account_vault(v))).map(|v| v.id).collect();
+            let mut fresh = Vec::new();
+            for id in own {
+                if matches!(self.check_async(&id).await, Ok(Ok(()))) {
+                    fresh.push(id);
+                }
+            }
+            for (vid, id, it) in self.items(None, false).filter(|(vid, _, it)| !it.archived && fresh.contains(vid)) {
+                here.entry(it.title.trim().to_string()).or_default().push((vid, id));
+            }
+        }
         for (vid, (it, _, id)) in plain {
             if tell.stop {
                 break;
             }
-            put(self.vaults.get_mut(&vid), id, it)?;
+            let same = here.get(it.title.trim()).filter(|_| handed.contains(&id)).and_then(|at| self.already_here(&vid, at, &it, id));
+            match same {
+                None => put(self.vaults.get_mut(&vid), id, it)?,
+                Some((at, own, next)) => {
+                    r.joined += 1;
+                    if let Some(next) = next {
+                        r.joined_passkeys |= !it.passkeys.is_empty();
+                        self.vaults.get_mut(&at).ok_or(Error::NotFound("vault".into()))?.put(own, next);
+                        if !vids.contains(&at) {
+                            vids.push(at);
+                        }
+                    }
+                }
+            }
             r.items += 1;
             step.done += 1;
             tell.send(&step);
@@ -3130,6 +3174,31 @@ impl<T: AsyncTransport> Session<T> {
         step.vault.clear();
         tell.send(&step);
         Ok(r)
+    }
+
+    /// Which of the items `at` (vault, item) is `x`, which another app handed over for vault `into`, and what it
+    /// becomes (`import::joined`). In `into` itself, or, when nobody else can open that one, in another vault nobody
+    /// else can open either, where a new passkey may go too. Never for an agent that may not see and edit what it would
+    /// be compared with.
+    fn already_here(&self, into: &Hex, at: &[(Hex, Hex)], x: &Item, id: Hex) -> Option<(Hex, Hex, Option<Item>)> {
+        let alone = self.private_vault(into);
+        let mut found: Vec<_> = at
+            .iter()
+            .filter(|(vid, _)| vid == into || (alone && self.private_vault(vid)))
+            .filter(|(vid, _)| self.need(vid, Contents::See, Changes::Edit).is_ok())
+            .filter_map(|(vid, own)| {
+                let have = self.vaults.get(vid)?.get(own)?;
+                let next = import::joined(have, x, id, now_ms())?;
+                Some((*vid, *own, !have.username.is_empty() && have.username == x.username, next))
+            })
+            .collect();
+        // One that has it all first, then the one with the username, then the vault it was sent to.
+        found.sort_by_key(|(vid, _, user, next)| (next.is_some(), !user, vid != into));
+        // Without a username nothing says which of two it is.
+        if found.len() > 1 && found[0].3.is_some() && !found[0].2 {
+            return None;
+        }
+        found.into_iter().next().map(|(vid, own, _, next)| (vid, own, next))
     }
 
     /// See `upload_file`.

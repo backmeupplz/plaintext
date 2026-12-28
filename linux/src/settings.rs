@@ -2221,7 +2221,7 @@ fn import_run(d: &adw::Dialog, page: &gtk::Box, m: &Rc<Model>, account: String, 
         }
         let (Some(d), Some(page)) = (dd.upgrade(), pagew.upgrade()) else { return false };
         d.set_can_close(true);
-        import_report(&d, &page, r, &out);
+        import_report(&d, &page, r, format, &out);
         true
     });
 }
@@ -2241,7 +2241,7 @@ fn show_step(page: &gtk::Box, body: &gtk::Box) {
 }
 
 /// What an import did: what went where (unless it stopped), and what it left out.
-fn import_report(d: &adw::Dialog, page: &gtk::Box, r: Result<&ImportResult, String>, out: &Destinations) {
+fn import_report(d: &adw::Dialog, page: &gtk::Box, r: Result<&ImportResult, String>, format: ImportFormat, out: &Destinations) {
     let body = vbox(12);
     match &r {
         Ok(r) if r.stopped => {
@@ -2275,6 +2275,9 @@ fn import_report(d: &adw::Dialog, page: &gtk::Box, r: Result<&ImportResult, Stri
                 list.append(&row);
             }
             body.append(&list);
+            if matches!(format, ImportFormat::OnePux) {
+                body.append(&label(t("1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them."), &["muted", "caption"]));
+            }
         }
         Err(e) => {
             body.append(&label(t("Couldn't import"), &["title-3"]));

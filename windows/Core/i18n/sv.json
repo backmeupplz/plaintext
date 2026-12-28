@@ -1,6 +1,7 @@
 {
 "(you)": "(du)",
 "({count} asked for)": "({count} begärda)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Passwords exportfil innehåller inte lösennycklar. Plaintext-apparna för iPhone, iPad och Android kan hämta dem direkt från 1Password; annars skapar du nya på webbplatserna där du använde dem.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "En Bitwarden-JSON-fil, som de flesta lösenordshanterare kan importera. Den utelämnar bilagor, lösennycklar, taggar, lösenordshistorik, tidigare versioner och valvnamn. Arkiverade objekt exporteras som de övriga, och kort, identiteter och andra typer blir inloggningar som behåller sina fält men inte sina avsnittsrubriker.",
 "A built-in kind of item has that name.": "En inbyggd typ av objekt har redan det namnet.",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "En domän, en IP-adress eller ett Tailscale-namn, med port om det behövs.",

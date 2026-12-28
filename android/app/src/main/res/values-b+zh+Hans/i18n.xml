@@ -430,6 +430,8 @@
     <string name="t_550c10902847">用它创建的项目保持不变。</string>
     <string name="t_48ed1bb3eb9d">别人发给你的项目和你的智能体的请求会显示在这里。</string>
     <string name="t_8375b584a50a">位置在你周围一公里以内的项目会显示在这里。</string>
+    <string name="t_f5226a3173aa">你已有的项目没有重复添加。</string>
+    <string name="t_3fcbb67769c8">你已有的项目没有重复添加。它们的通行密钥现已存入你原有的项目。</string>
     <string name="t_2b9bbc858fe5">它的子智能体及其副本也会一并移除。</string>
     <string name="t_b08f6a6847b7">它的密钥将在所有地方失效，它的副本也会被删除。此操作无法撤销。</string>
     <string name="t_a7ed42eedd76">它的密钥将在所有地方失效，它的子智能体及其副本也会一并移除。此操作无法撤销；如果以后还需要，请新建一个智能体。</string>

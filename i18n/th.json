@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "รายการที่ผู้อื่นส่งให้คุณและคำขอจากเอเจนต์ของคุณจะแสดงที่นี่",
  "Items show up here as Watchtower finds something to fix.": "รายการจะแสดงที่นี่เมื่อ Watchtower พบสิ่งที่ต้องแก้",
  "Items with a location within a kilometer of you show here.": "รายการที่มีตำแหน่งภายในหนึ่งกิโลเมตรจากคุณจะแสดงที่นี่",
+ "Items you already had weren't added a second time.": "รายการที่คุณมีอยู่แล้วไม่ได้ถูกเพิ่มซ้ำ",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "รายการที่คุณมีอยู่แล้วไม่ได้ถูกเพิ่มซ้ำ พาสคีย์ของรายการเหล่านั้นอยู่ในรายการเดิมที่คุณมีแล้ว",
  "Its child agent goes too, with its copies.": "เอเจนต์ย่อยจะถูกนำออกไปด้วยพร้อมสำเนาของเอเจนต์ย่อย",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "คีย์ของเอเจนต์จะใช้ไม่ได้ทุกที่ และสำเนาของเอเจนต์จะถูกลบ การดำเนินการนี้ย้อนกลับไม่ได้",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "คีย์ของเอเจนต์จะใช้ไม่ได้ทุกที่ และเอเจนต์ย่อยจะถูกนำออกไปด้วยพร้อมสำเนาของเอเจนต์ย่อย การดำเนินการนี้ย้อนกลับไม่ได้ หากต้องการอีกครั้ง ให้สร้างเอเจนต์ใหม่",

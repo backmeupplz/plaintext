@@ -1,6 +1,7 @@
 {
 "(you)": "(bạn)",
 "({count} asked for)": "({count} chỗ được yêu cầu)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "Tệp xuất của 1Password không bao gồm khóa truy cập. Ứng dụng Plaintext trên iPhone, iPad và Android có thể lấy chúng trực tiếp từ 1Password; nếu không, hãy tạo khóa truy cập mới trên các trang web bạn đã dùng.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Một tệp JSON của Bitwarden, mà hầu hết trình quản lý mật khẩu đều nhập được. Tệp không gồm tệp đính kèm, khóa truy cập, thẻ, lịch sử mật khẩu, phiên bản trước và tên kho. Mục đã lưu trữ được xuất như các mục khác, còn thẻ thanh toán, danh tính và các loại khác trở thành thông tin đăng nhập, giữ lại các trường nhưng không giữ tiêu đề phần.",
 "A built-in kind of item has that name.": "Một loại mục có sẵn đã dùng tên đó.",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "Một tên miền, địa chỉ IP hoặc tên Tailscale, kèm cổng nếu cần.",

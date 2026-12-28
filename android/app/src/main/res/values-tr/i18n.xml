@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Bu şablondan oluşturulan öğeler olduğu gibi kalır.</string>
     <string name="t_48ed1bb3eb9d">Kişilerin size gönderdiği öğeler ve ajanlarınızın istekleri burada görünür.</string>
     <string name="t_8375b584a50a">Konumu size en fazla bir kilometre uzakta olan öğeler burada görünür.</string>
+    <string name="t_f5226a3173aa">Zaten sizde olan öğeler ikinci kez eklenmedi.</string>
+    <string name="t_3fcbb67769c8">Zaten sizde olan öğeler ikinci kez eklenmedi. Geçiş anahtarları artık sizde olan öğelerde.</string>
     <string name="t_2b9bbc858fe5">Alt ajanı da kopyalarıyla birlikte gider.</string>
     <string name="t_b08f6a6847b7">Anahtarı her yerde çalışmayı bırakır ve kopyaları silinir. Bu işlem geri alınamaz.</string>
     <string name="t_a7ed42eedd76">Anahtarı her yerde çalışmayı bırakır ve alt ajanı da kopyalarıyla birlikte gider. Bu işlem geri alınamaz; yeniden ihtiyacınız olursa yeni bir ajan oluşturun.</string>

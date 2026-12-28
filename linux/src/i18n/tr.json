@@ -2,6 +2,7 @@
 "(you)": "(siz)",
 "({count} asked for)": "({count} istendi)",
 "1Password (.1pux)": "1Password (.1pux)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password’ün dışa aktarma dosyası geçiş anahtarlarını içermez. iPhone, iPad ve Android’deki Plaintext uygulamaları onları doğrudan 1Password’den alabilir; aksi takdirde onları kullandığınız sitelerde yenilerini oluşturun.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Çoğu parola yöneticisinin içe aktarabildiği bir Bitwarden JSON dosyası. Ekler, geçiş anahtarları, etiketler, parola geçmişi, önceki sürümler ve kasa adları dahil edilmez. Arşivlenen öğeler diğerleri gibi çıkar; kartlar, kimlikler ve diğer türler ise alanlarını koruyan ancak bölüm başlıklarını korumayan giriş bilgilerine dönüşür.",
 "A PIN is 6 to 12 digits.": "PIN 6 ila 12 rakamdan oluşur.",
 "A built-in kind of item has that name.": "Yerleşik bir öğe türü bu adı taşıyor.",

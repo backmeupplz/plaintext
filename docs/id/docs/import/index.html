@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Beberapa situs mengenkripsi data Anda dengan kunci sandi, memakai rahasia kedua yang dibawa kunci sandi itu (ekstensi PRF). Plaintext ikut membawa rahasia itu jika aplikasi lain menyerahkannya, yang diizinkan perangkat Apple mulai iOS 26.4 dan macOS 26.4. Simpan kunci sandi lama sampai Anda membuka data Anda di situs seperti itu dengan yang ada di Plaintext.</p>
 <p>Lampiran, kata sandi sebelumnya, tautan antaritem, dan status arsip sebuah item tidak ikut pindah dengan cara ini. Jika Plaintext tidak dapat membaca suatu bagian dari sebuah item, Plaintext memberi tahu berapa banyak bagian itu, tetapi tidak menyebutkan bagian yang mana, jadi simpan aplikasi lama sampai Anda selesai membandingkan item Anda.</p>
-<p>Jika Anda sudah pernah mengimpor file dari aplikasi yang sama, itemnya akan masuk untuk kedua kalinya, jadi gabungkan atau hapus salinannya sesudah itu.</p>
+<p>Jika Anda sudah pernah mengimpor file dari aplikasi yang sama, Plaintext menambahkan kunci sandi ke login yang sudah Anda miliki. Di aplikasi hingga versi 0.1.27, itemnya masuk untuk kedua kalinya, jadi gabungkan atau hapus salinannya sesudah itu.</p>
 
 <h2 id="tested">Apa yang kami uji</h2>
 <p>Kami menjalankan setiap file di bawah ini, kecuali tiga yang terakhir, lewat baris perintah Plaintext v0.1.13 di Mac dan lewat aplikasi web sebagaimana adanya pada 2026-12-23, dan keduanya mengimpor jumlah item yang sama. File Bitwarden, kecuali yang .zip, berasal dari baris perintah milik Bitwarden sendiri versi 2026.11.2 dan sebuah brankas uji di Vaultwarden. File lainnya kami buat sendiri dalam format ekspor setiap aplikasi, dengan info masuk demo di dalamnya.</p>

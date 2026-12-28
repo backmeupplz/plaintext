@@ -448,6 +448,8 @@
     <string name="t_550c10902847">Utworzone z niego elementy pozostaną bez zmian.</string>
     <string name="t_48ed1bb3eb9d">Tutaj pojawiają się elementy, które inni Ci wysyłają, oraz prośby Twoich agentów.</string>
     <string name="t_8375b584a50a">Tutaj pojawiają się elementy z lokalizacją w promieniu kilometra od ciebie.</string>
+    <string name="t_f5226a3173aa">Elementy, które już były, nie zostały dodane drugi raz.</string>
+    <string name="t_3fcbb67769c8">Elementy, które już były, nie zostały dodane drugi raz. Ich klucze dostępu są teraz w elementach, które już były.</string>
     <string name="t_2b9bbc858fe5">Jego agent podrzędny też zniknie, razem ze swoimi kopiami.</string>
     <string name="t_b08f6a6847b7">Jego klucz przestanie działać wszędzie, a jego kopie zostaną usunięte. Tego nie można cofnąć.</string>
     <string name="t_a7ed42eedd76">Jego klucz przestanie działać wszędzie, a jego agent podrzędny zniknie razem ze swoimi kopiami. Tego nie można cofnąć; jeśli znów będzie potrzebny, utwórz nowego agenta.</string>

@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Items die ermee zijn gemaakt, blijven zoals ze zijn.</string>
     <string name="t_48ed1bb3eb9d">Items die anderen je sturen en verzoeken van je agents verschijnen hier.</string>
     <string name="t_8375b584a50a">Items met een locatie binnen een kilometer van jou verschijnen hier.</string>
+    <string name="t_f5226a3173aa">Items die je al had, zijn niet nog een keer toegevoegd.</string>
+    <string name="t_3fcbb67769c8">Items die je al had, zijn niet nog een keer toegevoegd. Hun toegangssleutels zitten nu in de items die je al had.</string>
     <string name="t_2b9bbc858fe5">De subagent verdwijnt ook, met zijn kopieën.</string>
     <string name="t_b08f6a6847b7">De sleutel werkt dan nergens meer en de kopieën worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="t_a7ed42eedd76">De sleutel werkt dan nergens meer, en de subagent verdwijnt ook, met zijn kopieën. Dit kan niet ongedaan worden gemaakt; maak een nieuwe agent als je er weer een nodig hebt.</string>

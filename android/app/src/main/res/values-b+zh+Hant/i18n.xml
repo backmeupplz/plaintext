@@ -430,6 +430,8 @@
     <string name="t_550c10902847">用它建立的項目會保持原樣。</string>
     <string name="t_48ed1bb3eb9d">別人傳給你的項目，以及你的代理程式提出的請求，都會顯示在這裡。</string>
     <string name="t_8375b584a50a">位置在你周圍一公里以內的項目會顯示在這裡。</string>
+    <string name="t_f5226a3173aa">你已有的項目沒有重複新增。</string>
+    <string name="t_3fcbb67769c8">你已有的項目沒有重複新增。它們的密碼金鑰現已存入你原有的項目。</string>
     <string name="t_2b9bbc858fe5">它的子代理程式也會連同副本一起移除。</string>
     <string name="t_b08f6a6847b7">它的金鑰會在所有地方失效，它的副本也會刪除。這個動作無法復原。</string>
     <string name="t_a7ed42eedd76">它的金鑰會在所有地方失效，它的子代理程式也會連同副本一起移除。這個動作無法復原；如果之後還需要，請建立新的代理程式。</string>

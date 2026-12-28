@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Bazı siteler verilerinizi bir geçiş anahtarıyla, onun taşıdığı ikinci bir gizli değeri kullanarak şifreler (PRF uzantısı). Diğer uygulama bu gizli değeri verdiğinde Plaintext onu da alır; Apple cihazları buna iOS 26.4 ve macOS 26.4’ten itibaren izin verir. Böyle bir sitede verilerinizi Plaintext’teki geçiş anahtarıyla açana kadar eskisini saklayın.</p>
 <p>Ekler, önceki parolalar, öğeler arasındaki bağlantılar ve bir öğenin arşivlenmiş olup olmadığı bu yolla gelmez. Plaintext bir öğenin bir parçasını okuyamazsa kaç parçayı okuyamadığını söyler, ancak bunların hangileri olduğunu söylemez; bu yüzden öğelerinizi karşılaştırana kadar eski uygulamayı tutun.</p>
-<p>Aynı uygulamadan daha önce bir dosya içe aktardıysanız öğeleri ikinci kez gelir; bu yüzden sonrasında kopyaları birleştirin ya da silin.</p>
+<p>Aynı uygulamadan daha önce bir dosya içe aktardıysanız Plaintext geçiş anahtarlarını sizde olan girişlere ekler. 0.1.27 sürümüne kadar olan uygulamalarda ise öğeler ikinci kez gelir; bu yüzden sonrasında kopyaları birleştirin ya da silin.</p>
 
 <h2 id="tested">Neleri test ettik</h2>
 <p>Son üçü dışında aşağıdaki her dosyayı hem bir Mac’te Plaintext v0.1.13 komut satırıyla hem de web uygulamasının 2026-12-23 tarihindeki hâliyle içe aktardık; ikisi de aynı sayıda öğe aktardı. .zip dışındaki Bitwarden dosyaları, Bitwarden’ın kendi komut satırının 2026.11.2 sürümünden ve Vaultwarden’daki bir test kasasından geldi. Diğerlerini, içlerinde deneme amaçlı giriş bilgileriyle, her uygulamanın dışa aktarma biçiminde kendimiz hazırladık.</p>

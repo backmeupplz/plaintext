@@ -1,6 +1,7 @@
 {
 "(you)": "(आप)",
 "({count} asked for)": "({count} मांगी गईं)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password की एक्सपोर्ट फ़ाइल में पासकी शामिल नहीं होतीं। iPhone, iPad और Android पर Plaintext ऐप उन्हें सीधे 1Password से ले सकते हैं; वरना जिन साइटों पर आपने उन्हें इस्तेमाल किया था, वहां नई पासकी बनाएं।",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Bitwarden JSON फ़ाइल, जिसे ज़्यादातर पासवर्ड मैनेजर इंपोर्ट कर सकते हैं। इसमें अटैचमेंट, पासकी, टैग, पासवर्ड इतिहास, पिछले वर्शन और वॉल्ट के नाम शामिल नहीं होते। आर्काइव किए गए आइटम बाकी आइटम की तरह ही आते हैं, और कार्ड, पहचान और दूसरे प्रकार ऐसे लॉगिन बन जाते हैं जिनमें उनकी फ़ील्ड रहती हैं, लेकिन सेक्शन के शीर्षक नहीं।",
 "A built-in kind of item has that name.": "आइटम के एक बिल्ट-इन प्रकार का यही नाम है।",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "डोमेन, IP पता या Tailscale नाम, ज़रूरत हो तो पोर्ट के साथ।",

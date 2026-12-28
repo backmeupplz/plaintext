@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Manche Websites verschlüsseln deine Daten mit einem Passkey und nutzen dafür ein zweites Geheimnis, das der Passkey enthält (die PRF-Erweiterung). Plaintext übernimmt dieses Geheimnis, wenn die andere App es übergibt, was Apple-Geräte ab iOS 26.4 und macOS 26.4 zulassen. Behalte den alten Passkey, bis du deine Daten auf einer solchen Website mit dem in Plaintext geöffnet hast.</p>
 <p>Anhänge, frühere Passwörter, Verknüpfungen zwischen Einträgen und die Angabe, ob ein Eintrag archiviert war, kommen auf diesem Weg nicht mit. Wenn Plaintext einen Teil eines Eintrags nicht lesen kann, sagt es, wie viele Teile das waren, aber nicht, welche. Behalte die alte App also, bis du deine Einträge verglichen hast.</p>
-<p>Wenn du schon eine Datei aus derselben App importiert hast, kommen ihre Einträge ein zweites Mal an. Führe die Kopien danach also zusammen oder lösche sie.</p>
+<p>Wenn du schon eine Datei aus derselben App importiert hast, fügt Plaintext die Passkeys zu deinen vorhandenen Logins hinzu. Bei den Apps bis Version 0.1.27 kommen die Einträge stattdessen ein zweites Mal an. Führe die Kopien danach also zusammen oder lösche sie.</p>
 
 <h2 id="tested">Was wir getestet haben</h2>
 <p>Wir haben jede der folgenden Dateien außer den letzten drei über die Kommandozeile von Plaintext v0.1.13 auf einem Mac und über die Web-App im Stand vom 2026-12-23 importiert, und beide haben dieselbe Anzahl von Einträgen übernommen. Die Bitwarden-Dateien, außer der .zip, stammen aus Bitwardens eigener Kommandozeile 2026.11.2 und einem Testtresor auf Vaultwarden. Die anderen haben wir selbst im Exportformat der jeweiligen App erstellt, mit Demo-Logins darin.</p>

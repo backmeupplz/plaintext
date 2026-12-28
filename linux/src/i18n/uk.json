@@ -2,6 +2,7 @@
 "(you)": "(ви)",
 "({count} asked for)": "(запитано: {count})",
 "1Password (.1pux)": "1Password (.1pux)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "Файл експорту 1Password не містить ключів доступу. Застосунки Plaintext на iPhone, iPad та Android можуть перенести їх безпосередньо з 1Password. Інакше створіть нові на сайтах, де ви ними користувалися.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Файл JSON у форматі Bitwarden, який можуть імпортувати більшість менеджерів паролів. До нього не потрапляють вкладення, ключі доступу, теги, історія паролів, попередні версії й назви сейфів. Архівовані записи експортуються як усі інші, а картки, особисті дані та інші типи стають логінами, які зберігають поля, але не заголовки розділів.",
 "A PIN is 6 to 12 digits.": "PIN-код складається з 6–12 цифр.",
 "A built-in kind of item has that name.": "Так уже називається вбудований тип записів.",

@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "Item yang dikirim orang kepada Anda dan permintaan dari agen Anda muncul di sini.",
  "Items show up here as Watchtower finds something to fix.": "Item muncul di sini saat Watchtower menemukan sesuatu yang perlu diperbaiki.",
  "Items with a location within a kilometer of you show here.": "Item dengan lokasi dalam jarak satu kilometer dari Anda muncul di sini.",
+ "Items you already had weren't added a second time.": "Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya. Kunci sandinya kini ada di item yang sudah Anda miliki.",
  "Its child agent goes too, with its copies.": "Agen turunannya ikut dihapus, beserta salinannya.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "Kuncinya berhenti berfungsi di mana pun dan salinannya dihapus. Ini tidak dapat diurungkan.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "Kuncinya berhenti berfungsi di mana pun, dan agen turunannya ikut dihapus, beserta salinannya. Ini tidak dapat diurungkan; buat agen baru jika Anda memerlukannya lagi.",

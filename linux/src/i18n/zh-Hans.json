@@ -2,6 +2,7 @@
 "(you)": "（你）",
 "({count} asked for)": "（申请了 {count} 个）",
 "1Password (.1pux)": "1Password (.1pux)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password 的导出文件不包含通行密钥。iPhone、iPad 和 Android 上的 Plaintext 应用可以直接从 1Password 导入通行密钥；否则请在使用它们的网站上创建新的通行密钥。",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "一个 Bitwarden JSON 文件，大多数密码管理器都能导入。它不包含附件、通行密钥、标签、密码历史、早期版本和保险库名称。已归档的项目会和其他项目一样导出；支付卡、身份信息和其他类型的项目会变成登录信息，保留其字段，但不保留各部分的标题。",
 "A PIN is 6 to 12 digits.": "PIN 码为 6 到 12 位数字。",
 "A built-in kind of item has that name.": "内置的项目类型已使用该名称。",

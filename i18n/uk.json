@@ -838,6 +838,8 @@
  "Items people send you and your agents’ requests show up here.": "Тут з’являються записи, які вам надсилають, і запити ваших агентів.",
  "Items show up here as Watchtower finds something to fix.": "Записи з’являтимуться тут, коли Watchtower знайде, що виправити.",
  "Items with a location within a kilometer of you show here.": "Тут показано записи, місце яких не далі ніж за кілометр від вас.",
+ "Items you already had weren't added a second time.": "Записи, які у вас уже були, не додано вдруге.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Записи, які у вас уже були, не додано вдруге. Їхні ключі доступу тепер у тих записах, що у вас були.",
  "Its child agent goes too, with its copies.": "Його дочірнього агента теж буде видалено разом із його копіями.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "Його ключ перестане працювати всюди, а його копії буде видалено. Цю дію не можна скасувати.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "Його ключ перестане працювати всюди, а його дочірнього агента теж буде видалено разом із його копіями. Цю дію не можна скасувати: якщо агент знову знадобиться, створіть новий.",

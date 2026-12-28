@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Gli elementi creati da questo modello restano come sono.</string>
     <string name="t_48ed1bb3eb9d">Qui compaiono gli elementi che le persone ti inviano e le richieste dei tuoi agenti.</string>
     <string name="t_8375b584a50a">Qui compaiono gli elementi con una posizione entro un chilometro da te.</string>
+    <string name="t_f5226a3173aa">Gli elementi che avevi già non sono stati aggiunti una seconda volta.</string>
+    <string name="t_3fcbb67769c8">Gli elementi che avevi già non sono stati aggiunti una seconda volta. Le loro passkey ora sono in quelli che avevi.</string>
     <string name="t_2b9bbc858fe5">Verrà rimosso anche il suo agente figlio, con le sue copie.</string>
     <string name="t_b08f6a6847b7">La sua chiave smetterà di funzionare ovunque e le sue copie verranno eliminate. Non si può annullare.</string>
     <string name="t_a7ed42eedd76">La sua chiave smetterà di funzionare ovunque, e verrà rimosso anche il suo agente figlio, con le sue copie. Non si può annullare; crea un nuovo agente se ti serve di nuovo.</string>

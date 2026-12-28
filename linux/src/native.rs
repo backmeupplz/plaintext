@@ -1317,8 +1317,7 @@ fn install_manifests() {
     let description = "Plaintext for Linux";
     let chrome = json!({ "name": HOST, "description": description, "path": host, "type": "stdio", "allowed_origins": CHROME_ORIGINS });
     let firefox = json!({ "name": HOST, "description": description, "path": host, "type": "stdio", "allowed_extensions": [FIREFOX_ID] });
-    // Firefox 147 and later may keep profiles in ~/.config/mozilla, but still read hosts from ~/.mozilla.
-    let firefox_here = home.join(".mozilla").is_dir() || config.join("mozilla").is_dir();
+    let firefox_here = firefox_ran(&home, &config);
     let mut targets = vec![(home.join(".mozilla"), "native-messaging-hosts", &firefox)];
     for b in ["google-chrome", "google-chrome-beta", "google-chrome-unstable", "chromium", "BraveSoftware/Brave-Browser", "microsoft-edge", "vivaldi"] {
         targets.push((config.join(b), "NativeMessagingHosts", &chrome));
@@ -1336,9 +1335,26 @@ fn install_manifests() {
     }
 }
 
+/// Whether Firefox, or a browser made from it, has run here. Each keeps profiles in a folder of its own (Firefox 147 and
+/// later may in ~/.config/mozilla), but reads hosts from ~/.mozilla, which Zen for one never makes.
+fn firefox_ran(home: &std::path::Path, config: &std::path::Path) -> bool {
+    ["mozilla", "zen", "librewolf", "waterfox", "floorp"].iter().any(|b| home.join(format!(".{b}")).is_dir() || config.join(b).is_dir())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zen_alone_gets_the_host_too() {
+        let home = std::env::temp_dir().join(format!("plaintext-zen-{}", std::process::id()));
+        let config = home.join(".config");
+        std::fs::create_dir_all(&config).unwrap();
+        assert!(!firefox_ran(&home, &config), "no browser made from Firefox");
+        std::fs::create_dir(home.join(".zen")).unwrap();
+        assert!(firefox_ran(&home, &config));
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     #[test]
     fn an_allow_list_with_an_unreadable_id_is_refused() {

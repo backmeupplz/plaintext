@@ -1,6 +1,7 @@
 {
 "(you)": "(eu)",
 "({count} asked for)": "({count} pedidos)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "O ficheiro exportado do 1Password não inclui chaves de acesso. As aplicações Plaintext para iPhone, iPad e Android conseguem obtê-las diretamente do 1Password; caso contrário, crie novas nos sites onde as usava.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Um ficheiro JSON do Bitwarden, que a maioria dos gestores de palavras-passe consegue importar. Deixa de fora anexos, chaves de acesso, etiquetas, histórico de palavras-passe, versões anteriores e nomes de cofres. Os itens arquivados saem como os restantes, e cartões, identidades e outros tipos passam a credenciais que mantêm os campos, mas não os títulos das secções.",
 "A built-in kind of item has that name.": "Um tipo de item integrado já tem esse nome.",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "Um domínio, um endereço IP ou um nome Tailscale, com a porta, se precisar de uma.",

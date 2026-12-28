@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "Các mục người khác gửi cho bạn và yêu cầu từ tác nhân của bạn sẽ hiện ở đây.",
  "Items show up here as Watchtower finds something to fix.": "Các mục sẽ hiện ở đây khi Watchtower tìm thấy điều cần sửa.",
  "Items with a location within a kilometer of you show here.": "Các mục có vị trí cách bạn không quá một kilômét sẽ hiện ở đây.",
+ "Items you already had weren't added a second time.": "Các mục bạn đã có không bị thêm lần thứ hai.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Các mục bạn đã có không bị thêm lần thứ hai. Khóa truy cập của chúng giờ nằm trong các mục bạn đã có.",
  "Its child agent goes too, with its copies.": "Tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi và các bản sao của nó sẽ bị xóa. Không thể hoàn tác việc này.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi, và tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con. Không thể hoàn tác việc này; hãy tạo tác nhân mới nếu bạn cần lại.",

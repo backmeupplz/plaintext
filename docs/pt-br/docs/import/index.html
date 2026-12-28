@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Alguns sites criptografam seus dados com uma chave de acesso, usando um segundo segredo que ela carrega (a extensão PRF). O Plaintext traz esse segredo junto quando o outro app o entrega, o que os aparelhos da Apple permitem a partir do iOS 26.4 e do macOS 26.4. Mantenha a chave de acesso antiga até abrir seus dados em um site desses com a que está no Plaintext.</p>
 <p>Anexos, senhas anteriores, vínculos entre itens e a informação de que um item estava arquivado não vêm por esse caminho. Se o Plaintext não conseguir ler uma parte de um item, ele informa quantas partes foram, mas não quais, então mantenha o app antigo até ter comparado seus itens.</p>
-<p>Se você já importou um arquivo do mesmo app, os itens dele entram uma segunda vez, então mescle ou apague as cópias depois.</p>
+<p>Se você já importou um arquivo do mesmo app, o Plaintext adiciona as chaves de acesso aos logins que você tem. Nos apps até a versão 0.1.27, os itens entram uma segunda vez, então mescle ou apague as cópias depois.</p>
 
 <h2 id="tested">O que testamos</h2>
 <p>Passamos cada arquivo abaixo, exceto os três últimos, pela linha de comando do Plaintext v0.1.13 em um Mac e pelo app web como ele estava em 2026-12-23, e os dois importaram o mesmo número de itens. Os arquivos do Bitwarden, exceto o .zip, vieram da própria linha de comando do Bitwarden 2026.11.2 e de um cofre de teste no Vaultwarden. Os outros nós mesmos criamos no formato de exportação de cada app, com logins de demonstração.</p>

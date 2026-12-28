@@ -191,7 +191,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Some sites encrypt your data with a passkey, using a second secret the passkey carries (the PRF extension). Plaintext takes that secret along when the other app hands it over, which Apple's devices allow from iOS 26.4 and macOS 26.4. Keep the old passkey until you've opened your data on such a site with the one in Plaintext.</p>
 <p>Attachments, earlier passwords, links between items and whether an item was archived don't come this way. If Plaintext can't read a part of an item, it tells you how many parts that was but not which ones, so keep the old app until you've compared your items.</p>
-<p>If you have already imported a file from the same app, its items come in a second time, so merge or delete the copies afterwards.</p>
+<p>If you have already imported a file from the same app, Plaintext adds the passkeys to the logins you have. The apps up to version 0.1.27 bring the items in a second time instead, so merge or delete the copies afterwards.</p>
 
 <h2 id="tested">What we tested</h2>
 <p>We ran every file below except the last three through the command line of Plaintext v0.1.13 on a Mac and through the web app as it was on 2026-12-23, and both imported the same number of items. The Bitwarden files, except the .zip, came from Bitwarden's own command line 2026.11.2 and a test vault on Vaultwarden. We made the others ourselves in each app's export format, with demo logins inside.</p>

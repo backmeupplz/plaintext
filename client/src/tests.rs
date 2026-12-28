@@ -2121,7 +2121,7 @@ fn storage_quota() {
     alice.delete_item(&personal, id).unwrap();
     // A change refused for lack of room doesn't stop that vault's collection.
     // An import refused for lack of room stays on the device.
-    let r = alice.import(vec![import::Imported { name: String::new(), items: vec![(item("Waiting", "w"), vec![], plaintext_core::new_item_id())] }], None).unwrap();
+    let r = alice.import(vec![import::Imported { name: String::new(), items: vec![(item("Waiting", "w"), vec![], plaintext_core::new_item_id())], handed: false }], None).unwrap();
     assert!(matches!(r.sync_error, Some(Error::Server(507, _))), "{r:?}");
     assert!(alice.vaults[&personal].has_changes());
     // An hour on, as far as `collect_files_due` goes.
@@ -3896,7 +3896,7 @@ fn a_reader_s_writes_are_refused_not_kept_on_the_device() {
     let mut meta = bob.vaults[&fam].meta.clone();
     meta.name = "Bob's now".into();
     assert!(read_only(bob.rename_vault(&fam, meta)));
-    let imp = |name: &str| import::Imported { name: name.into(), items: vec![(item("Imported", "i"), vec![], plaintext_core::new_item_id())] };
+    let imp = |name: &str| import::Imported { name: name.into(), items: vec![(item("Imported", "i"), vec![], plaintext_core::new_item_id())], handed: false };
     assert!(read_only(bob.import(vec![imp("")], Some(fam)).map(drop)));
     let v = &bob.vaults[&fam];
     assert!(!v.has_changes(), "nothing is left waiting on bob's device");
@@ -4329,6 +4329,112 @@ fn restored_session_saves_its_keyring_before_any_sync() {
     assert_eq!(login(&url, "pw", &sk).keyring.invites.len(), 3, "all three pins are on the server");
 }
 
+/// A 1Password file first, then its app's handover with the passkeys: they join the logins that are here, nothing comes
+/// in twice, and what differs stays apart.
+#[test]
+fn a_handover_joins_what_is_here() {
+    let (url, _path) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "phone");
+    join(Http::new(&url), "bob", "bob pw", None, "t");
+    alice.sync().unwrap();
+    let mine = alice.default_vault().unwrap();
+    let (work, fam) = (alice.create_vault("Work").unwrap(), alice.create_vault("Family").unwrap());
+    alice.grant_vault(&fam, "bob", Role::Reader, None, false).unwrap();
+    let login = |title: &str, user: &str, pw: &str, url: &str| Item { kind: "login".into(), title: title.into(), username: user.into(), password: pw.into(), urls: vec![url.into()], ..Default::default() };
+    let put = |s: &mut Session<Http>, v: &Hex, it: Item| {
+        let id = plaintext_core::new_item_id();
+        s.put_item(v, id, it).unwrap();
+        id
+    };
+    let mut google = login("Google", "al@x.example", "pw1", "https://accounts.google.com/signin");
+    google.totp = "otpauth://totp/Google:al?secret=JBSWY3DPEHPK3PXP&issuer=Google".into();
+    google.tags = vec!["mine".into()];
+    google.notes = "first\nsecond".into();
+    let google = put(&mut alice, &mine, google);
+    let gitlab = put(&mut alice, &work, login("GitLab", "", "", "gitlab.com"));
+    let bank = put(&mut alice, &mine, login("Bank", "al", "new-pw", "https://bank.example"));
+    let shared = put(&mut alice, &fam, login("Shop", "fam", "pw3", "https://shop.example"));
+    let mut card = Item { kind: "card".into(), title: "Visa".into(), ..Default::default() };
+    card.sections = vec![plaintext_core::item::Section { title: String::new(), fields: vec![plaintext_core::item::Field { label: "number".into(), kind: "card_number".into(), value: "4111111111111111".into(), ..Default::default() }] }];
+    put(&mut alice, &mine, card);
+    let basic = |u: &str, p: &str| format!(r#"{{"type":"basic-auth","username":{{"fieldType":"string","value":"{u}"}},"password":{{"fieldType":"concealed-string","value":"{p}"}}}}"#);
+    let passkey = |id: &str, rp: &str, u: &str| format!(r#"{{"type":"passkey","credentialId":"{id}","rpId":"{rp}","username":"{u}","userDisplayName":"","userHandle":"Ag","key":"Aw"}}"#);
+    let row = |t: &str, u: &str, c: &[String]| format!(r#"{{"id":"{t}","title":"{t}","tags":["Personal"],"scope":{{"urls":["{u}"],"androidApps":[]}},"credentials":[{}]}}"#, c.join(","));
+    let json = format!(
+        r#"{{"version":{{"major":1,"minor":0}},"accounts":[{{"id":"a","username":"","email":"","collections":[],"items":[{}]}}]}}"#,
+        [
+            row("Google", "https://accounts.google.com", &[basic("al@x.example", "pw1"), passkey("AQ", "google.com", "al@x.example"), r#"{"type":"totp","secret":"JBSWY3DPEHPK3PXP","period":30,"digits":6,"algorithm":"sha1"}"#.into(), r#"{"type":"note","content":{"fieldType":"string","value":"second"}}"#.into(), r#"{"type":"custom-fields","fields":[{"fieldType":"string","value":"blue","label":"color"}]}"#.into()]),
+            row("GitLab", "https://gitlab.com", &[passkey("Ag", "gitlab.com", "al")]),
+            row("GitLab", "https://gitlab.com", &[passkey("BA", "gitlab.com", "other")]),
+            row("Bank", "https://bank.example", &[basic("al", "old-pw"), passkey("Aw", "bank.example", "al")]),
+            row("Shop", "https://shop.example", &[basic("fam", "pw3"), passkey("BQ", "shop.example", "fam")]),
+            r#"{"id":"v","title":"Visa","credentials":[{"type":"credit-card","number":{"fieldType":"concealed-string","value":"4111111111111111"}}]}"#.into(),
+            row("New", "https://new.example", &[basic("n", "n")]),
+        ]
+        .join(",")
+    );
+    let cxf = || {
+        let mut v = import::cxf(json.as_bytes()).unwrap();
+        v[0].handed = true;
+        v
+    };
+    let before = alice.items(None, false).count();
+    let r = alice.import(cxf(), None).unwrap();
+    assert_eq!((r.items, r.joined, r.joined_passkeys), (7, 3, true));
+    assert_eq!(r.warning(0, true, |e| e.to_string()).as_deref(), Some(import::JOINED_PASSKEYS));
+    assert_eq!(alice.items(None, false).count(), before + 4, "the other GitLab account, Bank, Shop and New");
+    let g = alice.vaults[&mine].get(&google).unwrap();
+    assert_eq!((g.passkeys.len(), g.field("color"), g.notes.as_str(), &g.tags[..], g.urls.len()), (1, Some("blue"), "first\nsecond", &["mine".to_string()][..], 2));
+    assert!(g.totp.starts_with("otpauth://") && g.sections.iter().flat_map(|s| &s.fields).count() == 1, "the same code, written another way");
+    assert_eq!(g.history.len(), 1, "an edit, which can be undone");
+    let l = alice.vaults[&work].get(&gitlab).unwrap();
+    assert_eq!((l.passkeys.len(), l.username.as_str()), (1, "al"), "found in another vault nobody else can open");
+    assert!(alice.vaults[&mine].get(&bank).unwrap().passkeys.is_empty(), "another password: only the person knows which is current");
+    assert!(alice.vaults[&fam].get(&shared).unwrap().passkeys.is_empty(), "bob doesn't get the passkey");
+    assert!(!alice.vaults.values().any(|v| v.has_changes()), "the other vault's change went out too");
+
+    // Once more: everything is here, and nothing changes.
+    let r = alice.import(cxf(), None).unwrap();
+    assert_eq!((r.items, r.joined, r.joined_passkeys), (7, 7, false));
+    assert_eq!(r.joined_note(), Some(import::JOINED));
+    assert_eq!((alice.items(None, false).count(), alice.vaults[&mine].get(&google).unwrap().history.len()), (before + 4, 1));
+
+    // Into a vault others open, only what's in that one counts: picking it is asking for the items there.
+    let r = alice.import(cxf(), Some(fam)).unwrap();
+    assert_eq!((r.items, r.joined, alice.vaults[&fam].get(&shared).unwrap().passkeys.len()), (7, 1, 1));
+    // Another device shares Work and changes a login there, which this one hasn't heard of: it's pulled first.
+    let mail = put(&mut alice, &work, login("Mail", "al", "m1", "https://mail.example"));
+    let mut phone = Session::login(Http::new(&url), &derive("alice pw", &ask), "phone 2").unwrap();
+    phone.sync().unwrap();
+    phone.put_item(&work, mail, login("Mail", "al", "m2", "https://mail.example")).unwrap();
+    phone.grant_vault(&work, "bob", Role::Reader, None, false).unwrap();
+    let handed = |t: &str, u: &str, p: &str, id: &str| {
+        let mut v = import::cxf(format!(r#"{{"id":"a","items":[{}]}}"#, row(t, &format!("https://{}.example", t.to_lowercase()), &[basic(u, p), passkey(id, "r", u)])).as_bytes()).unwrap();
+        v[0].handed = true;
+        v
+    };
+    assert_eq!(alice.import(handed("Mail", "al", "m1", "Bg"), None).unwrap().joined, 0);
+    let m = alice.vaults[&work].get(&mail).unwrap();
+    assert_eq!((m.password.as_str(), m.passkeys.len()), ("m2", 0), "bob doesn't get it, and the new password stays");
+    assert!(!alice.vaults[&work].items().any(|(_, i)| i.title.contains("conflict")));
+    // Two logins nothing tells apart: it's neither.
+    for _ in 0..2 {
+        put(&mut alice, &mine, login("Twin", "", "", "https://twin.example"));
+    }
+    assert_eq!(alice.import(handed("Twin", "", "", "CA"), None).unwrap().joined, 0);
+    // Offline nothing joins: this device's copy may be old.
+    let account = Account { id: alice.account.id, account_key: alice.account.account_key.clone() };
+    let mut off = Session::restore(Http::new("http://127.0.0.1:9"), alice.token.clone(), account, &alice.keyring_snapshot()).unwrap();
+    off.vaults = std::mem::take(&mut alice.vaults);
+    let r = off.import(handed("New", "n", "n", "Bw"), None).unwrap();
+    assert_eq!((r.items, r.joined), (1, 0));
+    alice.vaults = std::mem::take(&mut off.vaults);
+    // A file still adds everything.
+    let n = alice.items(None, false).count();
+    let csv = "name,url,username,password\nNew,https://new.example,n,n\n";
+    assert_eq!((alice.import(import::csv(csv).unwrap(), None).unwrap().joined, alice.items(None, false).count()), (0, n + 1));
+}
+
 /// An import's plan (where each source vault goes) and progress: the stages come
 /// in order, each one's counts reach its totals, and a stop keeps what it saved.
 #[test]
@@ -4342,10 +4448,10 @@ fn import_plan_and_progress() {
     let file = |n: &str, len: usize| (n.to_string(), vec![7u8; len]);
     let parts = || {
         vec![
-            import::Imported { name: "Personal".into(), items: vec![(item("A", "a"), vec![], plaintext_core::new_item_id()), (item("B", "b"), vec![file("b.txt", 10), file("b2.txt", 20)], plaintext_core::new_item_id())] },
-            import::Imported { name: " Work ".into(), items: vec![(item("C", "c"), vec![file("c.txt", 5)], plaintext_core::new_item_id()), (item("D", "d"), vec![], plaintext_core::new_item_id())] },
-            import::Imported { name: "family".into(), items: vec![(item("E", "e"), vec![], plaintext_core::new_item_id())] },
-            import::Imported { name: String::new(), items: vec![(item("F", "f"), vec![], plaintext_core::new_item_id())] },
+            import::Imported { name: "Personal".into(), items: vec![(item("A", "a"), vec![], plaintext_core::new_item_id()), (item("B", "b"), vec![file("b.txt", 10), file("b2.txt", 20)], plaintext_core::new_item_id())], handed: false },
+            import::Imported { name: " Work ".into(), items: vec![(item("C", "c"), vec![file("c.txt", 5)], plaintext_core::new_item_id()), (item("D", "d"), vec![], plaintext_core::new_item_id())], handed: false },
+            import::Imported { name: "family".into(), items: vec![(item("E", "e"), vec![], plaintext_core::new_item_id())], handed: false },
+            import::Imported { name: String::new(), items: vec![(item("F", "f"), vec![], plaintext_core::new_item_id())], handed: false },
         ]
     };
     let plan = alice.import_plan(&parts());

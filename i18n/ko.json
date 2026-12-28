@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "다른 사람이 보낸 항목과 내 에이전트의 요청이 여기에 표시돼요.",
  "Items show up here as Watchtower finds something to fix.": "Watchtower가 고칠 것을 찾으면 항목이 여기에 표시돼요.",
  "Items with a location within a kilometer of you show here.": "현재 위치에서 1킬로미터 안에 있는 항목이 여기에 표시돼요.",
+ "Items you already had weren't added a second time.": "이미 있던 항목은 다시 추가하지 않았어요.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "이미 있던 항목은 다시 추가하지 않았어요. 그 항목의 패스키는 이제 원래 있던 항목에 들어 있어요.",
  "Its child agent goes too, with its copies.": "하위 에이전트도 사본과 함께 사라져요.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "키가 모든 곳에서 작동하지 않게 되고 사본이 삭제돼요. 되돌릴 수 없어요.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "키가 모든 곳에서 작동하지 않게 되고, 하위 에이전트도 사본과 함께 사라져요. 되돌릴 수 없으니, 다시 필요하면 새 에이전트를 만드세요.",

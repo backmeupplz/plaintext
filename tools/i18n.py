@@ -415,10 +415,11 @@ def keys():
     for f, s in [*rust_keys(), *apple_rust_keys()]:
         windows.setdefault(s, f)
     # Why a private key can't be used: Import key in every app, and the SSH agent in the desktop apps' Settings.
-    ssh = (root / "client/src/ssh.rs").read_text(encoding="utf-8").split("#[cfg(test)]")[0]
-    for m in RS_MARKED.finditer(ssh):
-        for surface in (js, apple, android, linux, windows):
-            surface.setdefault(rust_unquote(m[2]), "client/src/ssh.rs")
+    # And what a handover from another app says of items that were already here, where the system has one.
+    for f, into in (("client/src/ssh.rs", (js, apple, android, linux, windows)), ("client/src/import.rs", (apple, android))):
+        for m in RS_MARKED.finditer((root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]):
+            for surface in into:
+                surface.setdefault(rust_unquote(m[2]), f)
     # Why a PIN can't unlock, in the two that have one of their own.
     for m in RS_MARKED.finditer((root / "core/src/pin.rs").read_text(encoding="utf-8")):
         for surface in (js, linux):

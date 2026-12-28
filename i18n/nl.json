@@ -810,6 +810,8 @@
  "Items people send you and your agents’ requests show up here.": "Items die anderen je sturen en verzoeken van je agents verschijnen hier.",
  "Items show up here as Watchtower finds something to fix.": "Items verschijnen hier zodra Watchtower iets vindt om op te lossen.",
  "Items with a location within a kilometer of you show here.": "Items met een locatie binnen een kilometer van jou verschijnen hier.",
+ "Items you already had weren't added a second time.": "Items die je al had, zijn niet nog een keer toegevoegd.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Items die je al had, zijn niet nog een keer toegevoegd. Hun toegangssleutels zitten nu in de items die je al had.",
  "Its child agent goes too, with its copies.": "De subagent verdwijnt ook, met zijn kopieën.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "De sleutel werkt dan nergens meer en de kopieën worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "De sleutel werkt dan nergens meer, en de subagent verdwijnt ook, met zijn kopieën. Dit kan niet ongedaan worden gemaakt; maak een nieuwe agent als je er weer een nodig hebt.",

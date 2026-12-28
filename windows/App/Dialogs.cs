@@ -347,7 +347,7 @@ static class Dialogs
         // import goes on: its end shows as a toast, or on the banner.
         d.Closing += (_, e) => { if (step == 2 && !model.Locked && MainWindow.Instance.AppWindow.IsVisible) { e.Cancel = true; closing?.Invoke(); } };
 
-        void Report(ImportResult? r, string? err, List<ImportDestination> outs)
+        void Report(ImportResult? r, string? err, ImportFormat f, List<ImportDestination> outs)
         {
             step = 3;
             var body = Col(12);
@@ -366,6 +366,7 @@ static class Dialogs
                     var what = r.Skipped > 0 ? Lf("{n} items", ("n", o.Items)) : Imports.Counts(o.Items, o.Attachments, o.Bytes);
                     body.Children.Add(Col(0, T(o.Name), Muted(o.To == ImportTo.New ? $"{what} · {L10n.Lower(L("New vault"))}" : what, 12)));
                 }
+                if (f == ImportFormat.OnePux) body.Children.Add(Muted(L("1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them."), 12));
             }
             else
             {
@@ -422,7 +423,7 @@ static class Dialogs
                 closing = primary = null;
                 stopQuestion = null;
                 if (!open) return false;
-                Report(r, err, outs);
+                Report(r, err, f, outs);
                 return true;
             });
         }

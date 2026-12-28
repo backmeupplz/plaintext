@@ -1,6 +1,7 @@
 {
 "(you)": "（你）",
 "({count} asked for)": "（要求 {count} 個）",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password 的匯出檔案不包含密碼金鑰。iPhone、iPad 和 Android 上的 Plaintext 應用程式可以直接從 1Password 取得密碼金鑰；否則請在你使用過它們的網站上建立新的密碼金鑰。",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Bitwarden JSON 檔案，大多數密碼管理工具都能匯入。它不包含附件、密碼金鑰、標籤、密碼記錄、較早的版本和保險庫名稱。封存的項目會和其他項目一樣匯出；支付卡、身分資料和其他類型會變成登入資料，保留欄位，但不保留區段標題。",
 "A built-in kind of item has that name.": "內建的項目類型已使用該名稱。",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "網域、IP 位址或 Tailscale 名稱，需要時請加上連接埠。",

@@ -866,6 +866,8 @@
  "Items people send you and your agents’ requests show up here.": "تظهر هنا العناصر التي يرسلها إليك الآخرون وطلبات وكلائك.",
  "Items show up here as Watchtower finds something to fix.": "تظهر العناصر هنا كلما وجد Watchtower شيئًا يحتاج إلى إصلاح.",
  "Items with a location within a kilometer of you show here.": "تظهر هنا العناصر التي يقع موقعها ضمن كيلومتر واحد منك.",
+ "Items you already had weren't added a second time.": "العناصر التي كانت لديك من قبل لم تُضف مرة ثانية.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "العناصر التي كانت لديك من قبل لم تُضف مرة ثانية. أصبحت مفاتيح مرورها الآن في العناصر التي كانت لديك.",
  "Its child agent goes too, with its copies.": "ويُزال وكيله الفرعي أيضًا مع نسخه.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "سيتوقف مفتاحه عن العمل في كل مكان وتُحذف نسخه. لا يمكن التراجع عن ذلك.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "سيتوقف مفتاحه عن العمل في كل مكان، ويُزال وكيله الفرعي أيضًا مع نسخه. لا يمكن التراجع عن ذلك؛ أنشئ وكيلًا جديدًا إن احتجت إلى وكيل مرة أخرى.",

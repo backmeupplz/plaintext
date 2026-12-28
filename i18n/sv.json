@@ -810,6 +810,8 @@
  "Items people send you and your agents’ requests show up here.": "Objekt som andra skickar till dig och dina agenters förfrågningar visas här.",
  "Items show up here as Watchtower finds something to fix.": "Objekt visas här när Watchtower hittar något att åtgärda.",
  "Items with a location within a kilometer of you show here.": "Objekt med en plats inom en kilometer från dig visas här.",
+ "Items you already had weren't added a second time.": "Objekt som du redan hade lades inte till en andra gång.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Objekt som du redan hade lades inte till en andra gång. Deras lösennycklar finns nu i de objekt du hade.",
  "Its child agent goes too, with its copies.": "Dess underagent försvinner också, med sina kopior.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "Dess nyckel slutar fungera överallt och dess kopior raderas. Det går inte att ångra.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "Dess nyckel slutar fungera överallt, och dess underagent försvinner också, med sina kopior. Det går inte att ångra; skapa en ny agent om du behöver en igen.",

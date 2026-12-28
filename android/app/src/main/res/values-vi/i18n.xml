@@ -430,6 +430,8 @@
     <string name="t_550c10902847">Các mục tạo từ mẫu vẫn giữ nguyên.</string>
     <string name="t_48ed1bb3eb9d">Các mục người khác gửi cho bạn và yêu cầu từ tác nhân của bạn sẽ hiện ở đây.</string>
     <string name="t_8375b584a50a">Các mục có vị trí cách bạn không quá một kilômét sẽ hiện ở đây.</string>
+    <string name="t_f5226a3173aa">Các mục bạn đã có không bị thêm lần thứ hai.</string>
+    <string name="t_3fcbb67769c8">Các mục bạn đã có không bị thêm lần thứ hai. Khóa truy cập của chúng giờ nằm trong các mục bạn đã có.</string>
     <string name="t_2b9bbc858fe5">Tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con.</string>
     <string name="t_b08f6a6847b7">Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi và các bản sao của nó sẽ bị xóa. Không thể hoàn tác việc này.</string>
     <string name="t_a7ed42eedd76">Khóa của tác nhân sẽ ngừng hoạt động ở mọi nơi, và tác nhân con của nó cũng bị gỡ, cùng các bản sao của tác nhân con. Không thể hoàn tác việc này; hãy tạo tác nhân mới nếu bạn cần lại.</string>

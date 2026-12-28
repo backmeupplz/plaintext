@@ -413,6 +413,8 @@ internal val STRINGS: Map<String, Int> = hashMapOf(
     "Items made from it stay as they are." to R.string.t_550c10902847,
     "Items people send you and your agents’ requests show up here." to R.string.t_48ed1bb3eb9d,
     "Items with a location within a kilometer of you show here." to R.string.t_8375b584a50a,
+    "Items you already had weren't added a second time." to R.string.t_f5226a3173aa,
+    "Items you already had weren't added a second time. Their passkeys are now in the ones you had." to R.string.t_3fcbb67769c8,
     "Its child agent goes too, with its copies." to R.string.t_2b9bbc858fe5,
     "Its key stops working everywhere and its copies are deleted. This can't be undone." to R.string.t_b08f6a6847b7,
     "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again." to R.string.t_a7ed42eedd76,

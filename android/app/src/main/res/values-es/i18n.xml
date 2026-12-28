@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Los elementos creados con ella se quedan como están.</string>
     <string name="t_48ed1bb3eb9d">Aquí aparecen los elementos que te envían otras personas y las solicitudes de tus agentes.</string>
     <string name="t_8375b584a50a">Aquí se muestran los elementos con una ubicación a menos de un kilómetro de ti.</string>
+    <string name="t_f5226a3173aa">Los elementos que ya tenías no se añadieron por segunda vez.</string>
+    <string name="t_3fcbb67769c8">Los elementos que ya tenías no se añadieron por segunda vez. Sus llaves de acceso están ahora en los que ya tenías.</string>
     <string name="t_2b9bbc858fe5">Su agente hijo también desaparece, con sus copias.</string>
     <string name="t_b08f6a6847b7">Su clave deja de funcionar en todas partes y sus copias se eliminan. No se puede deshacer.</string>
     <string name="t_a7ed42eedd76">Su clave deja de funcionar en todas partes, y su agente hijo también desaparece, con sus copias. No se puede deshacer; crea un agente nuevo si vuelves a necesitarlo.</string>

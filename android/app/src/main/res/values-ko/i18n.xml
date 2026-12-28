@@ -430,6 +430,8 @@
     <string name="t_550c10902847">이 템플릿으로 만든 항목은 그대로 남아요.</string>
     <string name="t_48ed1bb3eb9d">다른 사람이 보낸 항목과 내 에이전트의 요청이 여기에 표시돼요.</string>
     <string name="t_8375b584a50a">현재 위치에서 1킬로미터 안에 있는 항목이 여기에 표시돼요.</string>
+    <string name="t_f5226a3173aa">이미 있던 항목은 다시 추가하지 않았어요.</string>
+    <string name="t_3fcbb67769c8">이미 있던 항목은 다시 추가하지 않았어요. 그 항목의 패스키는 이제 원래 있던 항목에 들어 있어요.</string>
     <string name="t_2b9bbc858fe5">하위 에이전트도 사본과 함께 사라져요.</string>
     <string name="t_b08f6a6847b7">키가 모든 곳에서 작동하지 않게 되고 사본이 삭제돼요. 되돌릴 수 없어요.</string>
     <string name="t_a7ed42eedd76">키가 모든 곳에서 작동하지 않게 되고, 하위 에이전트도 사본과 함께 사라져요. 되돌릴 수 없으니, 다시 필요하면 새 에이전트를 만드세요.</string>

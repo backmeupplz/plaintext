@@ -796,6 +796,8 @@
  "Items people send you and your agents’ requests show up here.": "ほかの人から送られたアイテムや、エージェントからのリクエストがここに表示されます。",
  "Items show up here as Watchtower finds something to fix.": "Watchtowerが修正すべき点を見つけると、アイテムがここに表示されます。",
  "Items with a location within a kilometer of you show here.": "現在地から1キロメートル以内の場所が付いたアイテムがここに表示されます。",
+ "Items you already had weren't added a second time.": "すでにあったアイテムは、重複して追加されていません。",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "すでにあったアイテムは、重複して追加されていません。それらのパスキーは、元からあったアイテムに入りました。",
  "Its child agent goes too, with its copies.": "子エージェントも、そのコピーとともに削除されます。",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "そのキーはどこでも使えなくなり、コピーは削除されます。この操作は取り消せません。",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "そのキーはどこでも使えなくなり、子エージェントもそのコピーとともに削除されます。この操作は取り消せません。再び必要になったら、新しいエージェントを作成してください。",

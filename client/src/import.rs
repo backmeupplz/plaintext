@@ -23,6 +23,85 @@ pub struct Imported {
     pub name: String,
     /// Each with the id it's saved under, which `Item::related` of the others names.
     pub items: Vec<(Item, Vec<Attachment>, Hex)>,
+    /// Another app handed these over (Credential Exchange), often after a file from the same app, which can't hold
+    /// passkeys: one that's already here joins the item it is (`joined`) and isn't added a second time. Not for a file.
+    pub handed: bool,
+}
+
+/// What an import says about the items that were already here (`joined`).
+pub const JOINED: &str = /* i18n */ "Items you already had weren't added a second time.";
+/// The same when passkeys came with them.
+pub const JOINED_PASSKEYS: &str = /* i18n */ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.";
+
+/// Whether `x`, handed over by another app, is the item `have`: `None` if it isn't, `Some(None)` if it is and brings
+/// nothing `have` lacks, else what `have` becomes with what it brings, as a merge adds it (`organize::merged`).
+///
+/// A login is when its title, username, password and a site are the same, and it has no passkey of another account for
+/// the same site. One without a username, which nothing then tells from another account's, also has to hold just what
+/// `x` does but for the passkey. Any other item is only when it has everything `x` holds, under whatever names (each app
+/// names a card's fields its own way). `x`'s tags, which are also the other app's vaults and folders, and whether it's
+/// a favorite stay as they are in `have`.
+pub fn joined(have: &Item, x: &Item, id: Hex, now_ms: u64) -> Option<Option<Item>> {
+    if have.title.trim() != x.title.trim() || have.password != x.password {
+        return None;
+    }
+    // The same address, whatever way it's written; another port or path is another.
+    let url = |u: &str| u.trim().trim_start_matches("https://").trim_end_matches('/').to_string();
+    let urls = |i: &Item| i.urls.iter().map(|u| url(u)).collect::<BTreeSet<_>>();
+    let mut new = x.clone();
+    new.tags.clear();
+    new.favorite = false;
+    new.urls.retain(|u| !urls(have).contains(&url(u)));
+    // The same one-time code, as an address in one export and as the bare secret in the other.
+    let code = |v: &str, t: u64| plaintext_core::tools::totp(v, t).map(|c| c.0);
+    if [59, 1_111_111_109, 2_000_000_000].iter().all(|t| code(&have.totp, *t).is_some_and(|c| code(&x.totp, *t) == Some(c))) {
+        new.totp.clear();
+    }
+    // Whole lines, so "1234" isn't found in "12345".
+    if new.notes.trim().is_empty() || format!("\n{}\n", have.notes.trim()).contains(&format!("\n{}\n", new.notes.trim())) {
+        new.notes.clear();
+    }
+    let all = |i: &Item| i.sections.iter().flat_map(|s| &s.fields).filter(|f| !f.value.is_empty()).map(|f| f.value.trim().to_string()).collect::<Vec<_>>();
+    let extra = x.extra.iter().all(|(k, v)| match (have.extra.get(k), v) {
+        (Some(Value::Array(h)), Value::Array(l)) => l.iter().all(|c| h.contains(c)),
+        (h, v) => h == Some(v),
+    });
+    if x.kind != "login" || !matches!(have.kind.as_str(), "login" | "password") {
+        // One for one, so a value that's there once doesn't stand for two.
+        let mut left = all(have);
+        let there = all(x).iter().all(|v| left.iter().position(|h| h == v).map(|at| left.swap_remove(at)).is_some());
+        let some = !(x.password.is_empty() && x.notes.trim().is_empty() && all(x).is_empty());
+        let same = have.kind == x.kind && have.username == x.username && some && there && new.urls.is_empty() && new.totp.is_empty() && new.notes.is_empty();
+        return (same && x.passkeys.is_empty() && extra).then_some(None);
+    }
+    let hosts = |i: &Item| i.urls.iter().filter_map(|u| plaintext_core::site::host(u)).collect::<BTreeSet<_>>();
+    let known = |p: &Passkey| have.passkeys.iter().any(|h| h.credential_id == p.credential_id);
+    let other = |p: &Passkey| !known(p) && have.passkeys.iter().any(|h| h.rp_id == p.rp_id && h.user_handle.0 != p.user_handle.0);
+    // With no site on either, the username and password say it.
+    let nowhere = have.urls.is_empty() && x.urls.is_empty() && !x.username.is_empty() && !x.password.is_empty();
+    if (hosts(have).is_disjoint(&hosts(x)) && !nowhere) || x.passkeys.iter().any(other) {
+        return None;
+    }
+    if have.username.is_empty() {
+        let fields = |i: &Item| {
+            let mut l: Vec<_> = i.sections.iter().flat_map(|s| &s.fields).filter(|f| !f.value.is_empty()).map(|f| (f.label.to_lowercase(), f.value.clone())).collect();
+            l.sort();
+            l
+        };
+        let there = urls(have) == urls(x) && new.totp.is_empty() && have.totp.is_empty() == x.totp.is_empty() && have.notes.trim() == x.notes.trim() && fields(have) == fields(x) && have.files.is_empty() && extra;
+        // A passkey's user name stands in for the username the other app has none for either (`cxf_item`).
+        if !there || !(x.username.is_empty() || x.passkeys.iter().any(|p| p.user_name == x.username)) {
+            return None;
+        }
+    } else if have.username != x.username {
+        return None;
+    }
+    let mut next = crate::organize::merged(have, &[(id, &new)], now_ms).0;
+    // It's still the item it was, with the same password since the same day.
+    (next.created, next.password_since) = (have.created, have.password_since);
+    let mut was = next.clone();
+    (was.history, was.updated) = (have.history.clone(), have.updated);
+    Some((was != *have).then_some(next))
 }
 
 /// How many credentials an import couldn't read: CXF's, Bitwarden's passkeys and its
@@ -320,7 +399,7 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                 let id = if !uuid.is_empty() && taken.insert(uuid.clone()) { *ids.entry(uuid).or_insert_with(new_item_id) } else { new_item_id() };
                 items.push((item, attached, id));
             }
-            out.push(Imported { name: s(&vault["attrs"], "name"), items });
+            out.push(Imported { name: s(&vault["attrs"], "name"), items, handed: false });
         }
     }
     if out.is_empty() {
@@ -549,7 +628,7 @@ fn bitwarden_json(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
             .unwrap_or_default();
         items.push((it, vec![], new_item_id()));
     }
-    Ok(vec![Imported { name: String::new(), items }])
+    Ok(vec![Imported { name: String::new(), items, handed: false }])
 }
 
 /// Bitwarden's base64url (it also reads standard base64, padded or not).
@@ -797,7 +876,7 @@ pub fn cxf(bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
             items.push((it, vec![], new_item_id()));
         }
     }
-    Ok(vec![Imported { name: String::new(), items }])
+    Ok(vec![Imported { name: String::new(), items, handed: false }])
 }
 
 fn cxf_item(x: &Value) -> Item {
@@ -1114,7 +1193,7 @@ fn keeper(rows: &[Vec<String>]) -> Vec<Imported> {
         }
         (it, vec![], new_item_id())
     });
-    vec![Imported { name: String::new(), items: items.collect() }]
+    vec![Imported { name: String::new(), items: items.collect(), handed: false }]
 }
 
 /// A CSV export from 1Password, Bitwarden, Chrome, Firefox, Safari, LastPass, Dashlane,
@@ -1239,7 +1318,7 @@ pub fn csv(text: &str) -> Result<Vec<Imported>, ImportError> {
         }
         items.push((it, vec![], new_item_id()));
     }
-    Ok(vec![Imported { name: String::new(), items }])
+    Ok(vec![Imported { name: String::new(), items, handed: false }])
 }
 
 #[cfg(test)]
@@ -1526,6 +1605,58 @@ pub(crate) mod tests {
         note.password = "pw".into();
         assert_eq!(to_bitwarden(&[&note])["items"][0]["login"]["password"], "pw", "a note's password isn't dropped");
         assert!(bitwarden(br#"{"encrypted":true}"#).is_err());
+    }
+
+    #[test]
+    fn a_handed_over_item_is_only_the_same_one() {
+        let pk = |id: u8, who: u8| Passkey { rp_id: "x.example".into(), credential_id: B64(vec![id]), user_handle: B64(vec![who]), user_name: format!("u{who}"), private_key: B64(vec![id]), counter: 0, created: 0, extra: Default::default() };
+        let base = Item { kind: "login".into(), title: "X".into(), username: "u1".into(), password: "p".into(), urls: vec!["https://x.example:5000/a".into()], notes: "Recovery 12345678".into(), created: 5, ..Default::default() };
+        let join = |have: &Item, x: &Item| joined(have, x, new_item_id(), 9);
+        let with = |f: &dyn Fn(&mut Item)| {
+            let mut i = base.clone();
+            f(&mut i);
+            i
+        };
+        assert_eq!(join(&base, &base), Some(None));
+        // It gains what it lacks, and keeps what it has: how old its password is too.
+        let have = with(&|i| i.password_history = vec![OldPassword { password: "old".into(), changed: 7 }]);
+        let x = with(&|i| {
+            (i.created, i.notes) = (1, "Recovery 1234".into());
+            i.passkeys = vec![pk(1, 1)];
+            i.urls = vec!["https://x.example:8443".into()];
+            i.sections = vec![Section { title: String::new(), fields: vec![field("maiden name", "text", "u1")] }];
+            i.extra.insert("cxf_subtitle".into(), "s".into());
+        });
+        let next = join(&have, &x).unwrap().unwrap();
+        assert_eq!((next.passkeys.len(), next.urls.len(), next.field("maiden name"), next.extra.len()), (1, 2, Some("u1"), 1));
+        assert!(next.notes.starts_with("Recovery 12345678\n") && next.notes.ends_with("\nRecovery 1234"));
+        assert_eq!((next.created, next.password_set(), &next.password_history), (5, have.password_set(), &have.password_history));
+        assert_eq!(join(&next, &x), Some(None), "twice changes nothing");
+        // Another account's.
+        for x in [with(&|i| i.password = "q".into()), with(&|i| i.username = "u2".into()), with(&|i| i.urls = vec!["https://y.example".into()]), with(&|i| i.title = "Y".into()), with(&|i| i.kind = "card".into())] {
+            assert_eq!(join(&base, &x), None);
+        }
+        assert_eq!(join(&with(&|i| i.passkeys = vec![pk(1, 1)]), &with(&|i| i.passkeys = vec![pk(2, 2)])), None);
+        // Without a username, only when nothing else differs.
+        let bare = with(&|i| (i.username, i.password) = (String::new(), String::new()));
+        let mut x = Item { username: "u1".into(), passkeys: vec![pk(1, 1)], ..bare.clone() };
+        assert_eq!(join(&bare, &x).unwrap().unwrap().username, "u1");
+        assert_eq!(join(&with(&|i| (i.username, i.password, i.totp) = (String::new(), String::new(), "JBSWY3DP".into())), &x), None, "it holds what the other doesn't");
+        x.notes = "the other account".into();
+        assert_eq!(join(&bare, &x), None);
+        // Without a site, the username and password say it. Two accounts' passkeys in one login are still that login.
+        let (have, x) = (with(&|i| i.urls = vec![]), with(&|i| (i.urls, i.passkeys) = (vec![], vec![pk(1, 1), pk(2, 2)])));
+        let next = join(&have, &x).unwrap().unwrap();
+        assert_eq!((next.passkeys.len(), join(&next, &x)), (2, Some(None)));
+        // A card: each app names its fields its own way.
+        let card = |fields: &[(&str, &str)]| Item { kind: "card".into(), title: "Chase".into(), urls: vec!["https://chase.com".into()], sections: vec![Section { title: String::new(), fields: fields.iter().map(|(l, v)| field(l, "text", *v)).collect() }], ..Default::default() };
+        let have = card(&[("number", "4111"), ("type", "visa"), ("on", "true")]);
+        assert_eq!(join(&have, &card(&[("card number", "4111"), ("on", "true")])), Some(None));
+        assert_eq!(join(&have, &card(&[("card number", "5555")])), None);
+        let mut x = have.clone();
+        x.extra.insert("cxf_credentials".into(), json!([{"type": "file"}]));
+        assert_eq!((join(&have, &x), join(&x, &x)), (None, Some(None)), "kept once");
+        assert_eq!(join(&have, &card(&[("on", "true"), ("2FA on", "true")])), None, "one value doesn't stand for two");
     }
 
     /// The fixture is a real Bitwarden export with passkeys from webauthn.io

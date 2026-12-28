@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Einträge, die daraus erstellt wurden, bleiben, wie sie sind.</string>
     <string name="t_48ed1bb3eb9d">Einträge, die andere dir senden, und Anfragen deiner Agenten erscheinen hier.</string>
     <string name="t_8375b584a50a">Hier erscheinen Einträge, deren Ort höchstens einen Kilometer von dir entfernt ist.</string>
+    <string name="t_f5226a3173aa">Einträge, die du schon hattest, wurden nicht ein zweites Mal hinzugefügt.</string>
+    <string name="t_3fcbb67769c8">Einträge, die du schon hattest, wurden nicht ein zweites Mal hinzugefügt. Ihre Passkeys sind jetzt in den vorhandenen Einträgen.</string>
     <string name="t_2b9bbc858fe5">Sein Unteragent verschwindet ebenfalls, mitsamt seinen Kopien.</string>
     <string name="t_b08f6a6847b7">Sein Schlüssel funktioniert dann nirgends mehr, und seine Kopien werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="t_a7ed42eedd76">Sein Schlüssel funktioniert dann nirgends mehr, und sein Unteragent verschwindet mitsamt seinen Kopien. Das lässt sich nicht rückgängig machen; erstelle einen neuen Agenten, wenn du wieder einen brauchst.</string>

@@ -810,6 +810,8 @@
  "Items people send you and your agents’ requests show up here.": "Aquí aparecen los elementos que te envían otras personas y las solicitudes de tus agentes.",
  "Items show up here as Watchtower finds something to fix.": "Los elementos aparecen aquí a medida que Watchtower encuentra algo que corregir.",
  "Items with a location within a kilometer of you show here.": "Aquí se muestran los elementos con una ubicación a menos de un kilómetro de ti.",
+ "Items you already had weren't added a second time.": "Los elementos que ya tenías no se añadieron por segunda vez.",
+ "Items you already had weren't added a second time. Their passkeys are now in the ones you had.": "Los elementos que ya tenías no se añadieron por segunda vez. Sus llaves de acceso están ahora en los que ya tenías.",
  "Its child agent goes too, with its copies.": "Su agente hijo también desaparece, con sus copias.",
  "Its key stops working everywhere and its copies are deleted. This can't be undone.": "Su clave deja de funcionar en todas partes y sus copias se eliminan. No se puede deshacer.",
  "Its key stops working everywhere, and its child agent goes too, with its copies. This can't be undone; make a new agent if you need one again.": "Su clave deja de funcionar en todas partes, y su agente hijo también desaparece, con sus copias. No se puede deshacer; crea un agente nuevo si vuelves a necesitarlo.",

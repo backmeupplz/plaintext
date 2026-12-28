@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Vissa webbplatser krypterar dina data med en lösennyckel och använder då en andra hemlighet som lösennyckeln bär på (PRF-tillägget). Plaintext tar med den hemligheten när den andra appen lämnar över den, vilket Apples enheter tillåter från iOS 26.4 och macOS 26.4. Behåll den gamla lösennyckeln tills du har öppnat dina data på en sådan webbplats med den i Plaintext.</p>
 <p>Bilagor, tidigare lösenord, länkar mellan objekt och uppgiften om ett objekt var arkiverat följer inte med den här vägen. Om Plaintext inte kan läsa en del av ett objekt talar det om hur många delar det gällde, men inte vilka, så behåll den gamla appen tills du har jämfört dina objekt.</p>
-<p>Om du redan har importerat en fil från samma app kommer dess objekt in en andra gång, så slå ihop eller radera kopiorna efteråt.</p>
+<p>Om du redan har importerat en fil från samma app lägger Plaintext till lösennycklarna i de inloggningar du har. I apparna till och med version 0.1.27 kommer objekten in en andra gång, så slå ihop eller radera kopiorna efteråt.</p>
 
 <h2 id="tested">Vad vi testade</h2>
 <p>Vi körde varje fil nedan utom de tre sista genom kommandoraden i Plaintext v0.1.13 på en Mac och genom webbappen som den var 2026-12-23, och båda importerade lika många objekt. Bitwarden-filerna, utom .zip-filen, kom från Bitwardens egen kommandorad 2026.11.2 och ett testvalv på Vaultwarden. De andra gjorde vi själva i varje apps exportformat, med demoinloggningar i.</p>

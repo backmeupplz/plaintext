@@ -1,6 +1,7 @@
 {
 "(you)": "(Anda)",
 "({count} asked for)": "({count} diminta)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "File ekspor 1Password tidak menyertakan kunci sandi. Aplikasi Plaintext di iPhone, iPad, dan Android dapat mengambilnya langsung dari 1Password; jika tidak, buat yang baru di situs tempat Anda memakainya.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "File JSON Bitwarden, yang dapat diimpor oleh sebagian besar pengelola kata sandi. File ini tidak menyertakan lampiran, kunci sandi, tag, riwayat kata sandi, versi sebelumnya, dan nama brankas. Item yang diarsipkan ikut diekspor seperti yang lain, dan kartu, identitas, serta jenis lainnya menjadi info masuk yang mempertahankan kolomnya tetapi tidak judul bagiannya.",
 "A built-in kind of item has that name.": "Jenis item bawaan sudah memakai nama itu.",
 "A domain, an IP address or a Tailscale name, with a port if it needs one.": "Domain, alamat IP, atau nama Tailscale, beserta port jika diperlukan.",

@@ -188,7 +188,7 @@ plaintext import 1pux export.1pux</code></pre>
 </ul>
 <p>Niektóre strony szyfrują Twoje dane kluczem dostępu, używając drugiego sekretu, który ten klucz zawiera (rozszerzenie PRF). Plaintext zabiera ten sekret, gdy druga aplikacja go przekaże, na co urządzenia Apple pozwalają od iOS 26.4 i macOS 26.4. Zachowaj stary klucz dostępu, dopóki nie otworzysz swoich danych na takiej stronie kluczem zapisanym w Plaintext.</p>
 <p>Załączniki, wcześniejsze hasła, powiązania między elementami i informacja, czy element był zarchiwizowany, nie są przenoszone w ten sposób. Jeśli Plaintext nie może odczytać jakiejś części elementu, podaje, ile było takich części, ale nie które, więc zachowaj starą aplikację, dopóki nie porównasz swoich elementów.</p>
-<p>Jeśli masz już zaimportowany plik z tej samej aplikacji, jej elementy dodadzą się drugi raz, więc potem scal lub usuń kopie.</p>
+<p>Jeśli masz już zaimportowany plik z tej samej aplikacji, Plaintext dodaje klucze dostępu do danych logowania, które już masz. W aplikacjach do wersji 0.1.27 elementy dodadzą się drugi raz, więc potem scal lub usuń kopie.</p>
 
 <h2 id="tested">Co przetestowaliśmy</h2>
 <p>Każdy plik z poniższej tabeli oprócz trzech ostatnich zaimportowaliśmy przez wiersz poleceń Plaintext v0.1.13 na Macu i przez aplikację webową w stanie z 2026-12-23, i w obu przypadkach liczba zaimportowanych elementów była taka sama. Pliki Bitwarden, oprócz .zip, pochodzą z własnego wiersza poleceń Bitwarden 2026.11.2 i z testowego sejfu na Vaultwarden. Pozostałe przygotowaliśmy sami w formacie eksportu każdej aplikacji, z przykładowymi danymi logowania w środku.</p>

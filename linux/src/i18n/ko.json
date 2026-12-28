@@ -2,6 +2,7 @@
 "(you)": "(나)",
 "({count} asked for)": "({count}개 요청됨)",
 "1Password (.1pux)": "1Password (.1pux)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "1Password의 내보내기 파일에는 패스키가 포함되지 않아요. iPhone, iPad, Android용 Plaintext 앱은 1Password에서 패스키를 바로 가져올 수 있어요. 그렇지 않으면 패스키를 사용하던 사이트에서 새로 만드세요.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "대부분의 비밀번호 관리자가 가져올 수 있는 Bitwarden JSON 파일이에요. 첨부 파일, 패스키, 태그, 비밀번호 기록, 이전 버전, 보관함 이름은 포함되지 않아요. 아카이브된 항목도 다른 항목처럼 내보내지며, 카드, 신원 정보 등 다른 종류는 필드는 유지하되 섹션 제목은 없는 로그인 정보로 바뀌어요.",
 "A PIN is 6 to 12 digits.": "PIN은 6~12자리 숫자예요.",
 "A built-in kind of item has that name.": "기본 제공 항목 종류에 같은 이름이 있어요.",

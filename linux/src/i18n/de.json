@@ -2,6 +2,7 @@
 "(you)": "(du)",
 "({count} asked for)": "({count} angefragt)",
 "1Password (.1pux)": "1Password (.1pux)",
+"1Password’s export file doesn’t include passkeys. The Plaintext apps on iPhone, iPad and Android can take them straight from 1Password; otherwise create new ones on the sites where you used them.": "Die Exportdatei von 1Password enthält keine Passkeys. Die Plaintext-Apps auf iPhone, iPad und Android können sie direkt aus 1Password übernehmen; ansonsten erstelle neue auf den Websites, auf denen du sie verwendet hast.",
 "A Bitwarden JSON file, which most password managers can import. It leaves out attachments, passkeys, tags, password history, earlier versions and vault names. Archived items come out like the rest, and cards, identities and other kinds become logins that keep their fields but not their section headings.": "Eine Bitwarden-JSON-Datei, die die meisten Passwortmanager importieren können. Anhänge, Passkeys, Tags, Passwortverlauf, frühere Versionen und Tresornamen sind nicht enthalten. Archivierte Einträge werden wie alle anderen exportiert, und Karten, Identitäten und andere Arten werden zu Logins, die ihre Felder behalten, aber nicht ihre Abschnittsüberschriften.",
 "A PIN is 6 to 12 digits.": "Eine PIN hat 6 bis 12 Ziffern.",
 "A built-in kind of item has that name.": "Eine integrierte Art von Einträgen heißt schon so.",

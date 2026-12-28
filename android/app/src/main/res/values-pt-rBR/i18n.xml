@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Os itens criados com ele ficam como estão.</string>
     <string name="t_48ed1bb3eb9d">Os itens que as pessoas enviam para você e os pedidos dos seus agentes aparecem aqui.</string>
     <string name="t_8375b584a50a">Os itens com uma localização a até um quilômetro de você aparecem aqui.</string>
+    <string name="t_f5226a3173aa">Os itens que você já tinha não foram adicionados pela segunda vez.</string>
+    <string name="t_3fcbb67769c8">Os itens que você já tinha não foram adicionados pela segunda vez. As chaves de acesso deles agora estão nos que você já tinha.</string>
     <string name="t_2b9bbc858fe5">O agente filho dele também é removido, com as cópias dele.</string>
     <string name="t_b08f6a6847b7">A chave dele deixa de funcionar em todos os lugares e as cópias dele são apagadas. Não é possível desfazer.</string>
     <string name="t_a7ed42eedd76">A chave dele deixa de funcionar em todos os lugares, e o agente filho dele também é removido, com as cópias dele. Não é possível desfazer; crie um agente novo se precisar de novo.</string>

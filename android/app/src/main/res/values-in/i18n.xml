@@ -430,6 +430,8 @@
     <string name="t_550c10902847">Item yang dibuat darinya tetap seperti semula.</string>
     <string name="t_48ed1bb3eb9d">Item yang dikirim orang kepada Anda dan permintaan dari agen Anda muncul di sini.</string>
     <string name="t_8375b584a50a">Item dengan lokasi dalam jarak satu kilometer dari Anda muncul di sini.</string>
+    <string name="t_f5226a3173aa">Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya.</string>
+    <string name="t_3fcbb67769c8">Item yang sudah Anda miliki tidak ditambahkan untuk kedua kalinya. Kunci sandinya kini ada di item yang sudah Anda miliki.</string>
     <string name="t_2b9bbc858fe5">Agen turunannya ikut dihapus, beserta salinannya.</string>
     <string name="t_b08f6a6847b7">Kuncinya berhenti berfungsi di mana pun dan salinannya dihapus. Ini tidak dapat diurungkan.</string>
     <string name="t_a7ed42eedd76">Kuncinya berhenti berfungsi di mana pun, dan agen turunannya ikut dihapus, beserta salinannya. Ini tidak dapat diurungkan; buat agen baru jika Anda memerlukannya lagi.</string>

@@ -436,6 +436,8 @@
     <string name="t_550c10902847">Les éléments créés à partir de ce modèle restent tels quels.</string>
     <string name="t_48ed1bb3eb9d">Les éléments que l’on vous envoie et les demandes de vos agents apparaissent ici.</string>
     <string name="t_8375b584a50a">Les éléments dont le lieu est à moins d’un kilomètre de vous s’affichent ici.</string>
+    <string name="t_f5226a3173aa">Les éléments que vous aviez déjà n’ont pas été ajoutés une seconde fois.</string>
+    <string name="t_3fcbb67769c8">Les éléments que vous aviez déjà n’ont pas été ajoutés une seconde fois. Leurs clés d’accès sont maintenant dans ceux que vous aviez.</string>
     <string name="t_2b9bbc858fe5">Son agent enfant disparaîtra aussi, avec ses copies.</string>
     <string name="t_b08f6a6847b7">Sa clé cessera de fonctionner partout et ses copies seront supprimées. Cette action est irréversible.</string>
     <string name="t_a7ed42eedd76">Sa clé cessera de fonctionner partout, et son agent enfant disparaîtra aussi, avec ses copies. Cette action est irréversible ; créez un nouvel agent si vous en avez de nouveau besoin.</string>

@@ -3321,14 +3321,15 @@ impl PlaintextApp {
     /// Parse and save imported data into one account. Source vaults land in its
     /// own vaults of the same name (made if needed) unless `vault` is given.
     /// Every item is saved on this device before anything is pushed, so a failed
-    /// push or upload comes back as a warning.
+    /// push or upload comes back as a warning. Credential Exchange JSON given here is what another app handed over (a
+    /// file goes through `import_items_with_progress`), so its items join the ones that are here (`import::joined`).
     pub fn import_items(&self, account: String, format: ImportFormat, data: Vec<u8>, vault: Option<String>) -> Res<ImportResult> {
-        self.import_inner(account, format, data, vault, |_| true)
+        self.import_inner(account, format, data, vault, true, |_| true)
     }
 
     /// `import_items`, telling `listener` how it goes (see `ImportListener`).
     pub fn import_items_with_progress(&self, account: String, format: ImportFormat, data: Vec<u8>, vault: Option<String>, listener: Box<dyn ImportListener>) -> Res<ImportResult> {
-        self.import_inner(account, format, data, vault, |p| {
+        self.import_inner(account, format, data, vault, false, |p| {
             let n = |x: usize| u32::try_from(x).unwrap_or(u32::MAX);
             let stage = match p.stage {
                 plaintext_client::ImportStage::Vaults => ImportStage::Vaults,
@@ -4842,11 +4843,12 @@ impl PlaintextApp {
         Ok(saved?)
     }
 
-    /// `import_items`, telling `progress` how it goes.
-    fn import_inner(&self, account: String, format: ImportFormat, data: Vec<u8>, vault: Option<String>, progress: impl FnMut(&plaintext_client::ImportProgress) -> bool) -> Res<ImportResult> {
+    /// `import_items`, telling `progress` how it goes. `handed`: another app handed them over, unless it's a file's format.
+    fn import_inner(&self, account: String, format: ImportFormat, data: Vec<u8>, vault: Option<String>, handed: bool, progress: impl FnMut(&plaintext_client::ImportProgress) -> bool) -> Res<ImportResult> {
         let data = Zeroizing::new(data);
         let cxf = matches!(format, ImportFormat::Cxf);
-        let imported = parse_import(format, &data)?;
+        let mut imported = parse_import(format, &data)?;
+        imported.iter_mut().for_each(|v| v.handed = handed && cxf);
         let unread = import::unread(&imported);
         let into = vault.as_deref().map(hex_id).transpose()?;
         self.with(&account, |s| {
