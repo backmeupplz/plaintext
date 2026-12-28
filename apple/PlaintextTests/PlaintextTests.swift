@@ -36,7 +36,47 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(Upgrade.move(mine: "0.1.18", its: "0.1.18", earlier: true), .forward)
         XCTAssertEqual(Upgrade.move(mine: "0.1.18", its: "0.1.18", earlier: false), .ignore, "or both would go")
     }
+
+    /// "Immediately": leaving locks, but the unlock's own prompt taking the front isn't leaving (#1940).
+    @MainActor func testLeavingLocks() throws {
+        let model = try XCTUnwrap(MacDelegate.model)
+        try XCTSkipIf(!model.locked || model.unlocking || model.external, "the test app has nobody signed in")
+        // In the launch arguments' place, which nothing keeps: the test app's defaults may be the installed app's.
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        func autoLock(_ minutes: Int) {
+            UserDefaults.standard.setVolatileDomain(arguments.merging([Prefs.autoLockMinutes: minutes]) { $1 }, forName: UserDefaults.argumentDomain)
+        }
+        defer {
+            model.unlocking = false
+            model.external = false
+            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
+        autoLock(5)
+        XCTAssertFalse(model.leavingLocks)
+        autoLock(0)
+        XCTAssertTrue(model.leavingLocks)
+        model.unlocking = true
+        XCTAssertFalse(model.leavingLocks, "the unlock's own prompt")
+        model.unlocking = false
+        XCTAssertTrue(model.leavingLocks, "it's over")
+        model.external = true
+        XCTAssertFalse(model.leavingLocks, "another prompt")
+    }
     #endif
+
+    /// Nothing runs inside the write that changed the defaults: UIKit makes one in its own once-only setup while it lays
+    /// out a text field, and laying out the privacy cover right there crashed the iPhone app at launch (#1940).
+    @MainActor func testDefaultsChangeWaitsItsTurn() async {
+        var ran = false
+        let later = expectation(description: "it runs, after the write")
+        later.assertForOverFulfill = false
+        let observer = Guard.onDefaultsChange { ran = true; later.fulfill() }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        UserDefaults.standard.register(defaults: ["testDefaultsChange": true])
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.standard)
+        XCTAssertFalse(ran)
+        await fulfillment(of: [later], timeout: 5)
+    }
 
     /// When the App Store's rating dialog may come up (UI.md "Rating"); Android's RatingPromptTest says the same.
     @MainActor func testRatingPrompt() {

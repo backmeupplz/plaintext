@@ -198,6 +198,15 @@ final class AppModel: ObservableObject {
             ownerGen = lockGen
             Activity.reset()
             RatingPrompt.used()
+            #if os(macOS)
+            // "Immediately": while the unlock's prompt is up, leaving isn't told from the prompt taking the front (Main's
+            // Guard), so an app that isn't in front a moment after it opened, however it did, was left. (Quick Access,
+            // over another app, locks as it goes, and after typing.)
+            Task { @MainActor [gen = lockGen] in
+                try? await Task.sleep(for: .seconds(1))
+                if !locked && lockGen == gen && !external && QuickAccess.shared?.open != true && QuickAccess.shared?.typing != true { lockIfLeft() }
+            }
+            #endif
         }
     }
     @Tracked var unlocking = false
@@ -657,21 +666,25 @@ final class AppModel: ObservableObject {
     /// Face ID, Touch ID or the passcode before the Secret Key leaves this device; one without a passcode can't ask.
     func confirmOwner(reason: String) async -> Bool {
         guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        #if os(macOS)
+        confirming = true
+        defer {
+            confirming = false
+            Task { try? await Task.sleep(for: .seconds(1)); if !external { lockIfLeft() } }
+        }
+        #endif
         return await throughPrompt { await authenticate(reason: reason) != nil }
     }
 
     /// A system prompt (Touch ID, a security key's) may take the Mac app out of the front: that isn't leaving it
-    /// ("Immediately" mustn't lock). Left for another app meanwhile, it locks once the prompt closes (`lockIfLeft`).
-    /// Each prompt goes through this on its own, since coming back to the front between two of them resets
-    /// `external`; a flow of several passes `lockAfter: false` and calls `lockIfLeft` once at its end, since the app
-    /// may not be back in front yet the moment a prompt answers. (On iOS the prompts never background the app.)
-    func throughPrompt<T>(lockAfter: Bool = true, _ work: () async throws -> T) async rethrows -> T {
+    /// ("Immediately" mustn't lock). Left for another app meanwhile, it locks once the caller is done: `lockIfLeft` a
+    /// second later, since the app may not be back in front yet the moment a prompt answers. Each prompt goes through
+    /// this on its own, since coming back to the front between two of them resets `external`. (On iOS the prompts never
+    /// background the app.)
+    func throughPrompt<T>(_ work: () async throws -> T) async rethrows -> T {
         #if os(macOS)
         external = true
-        defer {
-            external = false
-            if lockAfter { lockIfLeft() }
-        }
+        defer { external = false }
         #endif
         return try await work()
     }
@@ -683,10 +696,29 @@ final class AppModel: ObservableObject {
         #endif
     }
 
+    #if os(macOS)
+    /// Does leaving the app now lock it ("Immediately")? Not for a prompt's sake (`external`), nor for the unlock's own,
+    /// which takes the front too (`locked` sees to it once open); a sign-in the owner's check allowed ends, though.
+    var leavingLocks: Bool {
+        UserDefaults.standard.integer(forKey: Prefs.autoLockMinutes) == 0 && !external && !(locked && unlocking && !ownerCheckActive)
+    }
+
+    /// `confirmOwner`'s prompt is up, which ends `external` itself: the app coming to the front meanwhile doesn't.
+    private(set) var confirming = false
+    #endif
+
+    /// The system's prompt is up for `authenticate`.
+    private(set) var authenticating = false
+
     private func authenticate(reason: String) async -> LAContext? {
+        authenticating = true
+        defer { authenticating = false }
         let ctx = LAContext()
         #if os(iOS)
         ctx.localizedFallbackTitle = t("Use Passcode")
+        #else
+        let keyboard = Task { await Bridge.keyboardToPrompt() }
+        defer { keyboard.cancel() }
         #endif
         do {
             try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)

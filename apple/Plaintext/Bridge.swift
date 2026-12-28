@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Carbon.HIToolbox
 import CryptoKit
 import Darwin
 import LocalAuthentication
@@ -31,6 +32,8 @@ final class Bridge: ObservableObject {
     nonisolated static let maxReply = 1024 * 1024
     /// How long a question waits for the person to unlock the app or answer a prompt.
     nonisolated static let wait: TimeInterval = 120
+    /// How long after the person left the app without unlocking it a question stops waiting.
+    nonisolated static let leaves: TimeInterval = 3
 
     @Published private(set) var paired: [PairedClient] = []
     private weak var model: AppModel?
@@ -188,7 +191,7 @@ final class Bridge: ObservableObject {
         case "session" where p.cli: return try await session(p, server: str("server"), username: str("username"))
         // The popup's Open Plaintext.
         case "open":
-            Bridge.showApp()
+            await Bridge.showApp()
             return true
         case "generate": return Answers.generate(msg["recipe"] as? [String: Any] ?? [:])
         case "totp": return Answers.totp(str("spec"))
@@ -260,7 +263,10 @@ final class Bridge: ObservableObject {
         let nonce = Bridge.hexString(Data(n))
         let (gen, code, hash) = (lockGen, Bridge.code(secret, nonce: nonce), Bridge.hash(secret))
         pending[id] = Task {
-            defer { asking = false }
+            defer {
+                asking = false
+                if NSApp.isActive { model?.external = false } // kept while asking (Main's Guard)
+            }
             if await prompts.pair(name: name, code: code, valid: { [weak self] in self?.lockGen == gen }) {
                 paired.removeAll { $0.id == id }
                 paired.append(PairedClient(id: id, name: name, hash: hash, added: UInt64(Date().timeIntervalSince1970), cli: cli))
@@ -281,12 +287,24 @@ final class Bridge: ObservableObject {
         return ["native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": Upgrade.version, "newLogin": true, "newExact": AppGroup.newExact, "words": true, "usernames": true]
     }
 
-    /// The app unlocked, after bringing up its window if it's locked; the lock generation it's unlocked in.
+    /// The app unlocked, after asking the person to if it's locked; the lock generation it's unlocked in. Ends early once
+    /// they leave the app without unlocking it (the prompt cancelled, or back in the browser): the browser or terminal
+    /// isn't kept waiting for nothing. A security key's approval page takes them away for a while, though.
     func waitUnlocked() async throws -> Int {
-        if !appUnlocked {
-            Bridge.showApp()
+        if !appUnlocked, let model {
+            Task { await prompts.unlock(model) }
             let until = Date().addingTimeInterval(Bridge.wait)
-            while !appUnlocked && Date() < until { try? await Task.sleep(for: .milliseconds(100)) }
+            var (came, left) = (false, Date?.none)
+            while !appUnlocked && Date() < until {
+                if prompts.inFront || model.unlocking || model.authenticating || model.ownerCheckActive || model.external || model.keyPage != nil {
+                    (came, left) = (true, nil)
+                } else if came {
+                    // A few seconds: a password they typed may still be opening the vaults.
+                    if let left, Date().timeIntervalSince(left) > Bridge.leaves { break }
+                    left = left ?? Date()
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         guard appUnlocked else { throw Fail("locked", "Unlock Plaintext in its window, then try again.") }
         return lockGen
@@ -385,13 +403,56 @@ final class Bridge: ObservableObject {
         if let data = try? JSONEncoder().encode(paired) { Keychain.saveBridgePaired(data) }
     }
 
-    /// The app's window to the front; a reopen event makes one when none is open.
-    static func showApp() {
+    /// The app's window to the front; a reopen event makes one when none is open. Returns once it's there (two seconds
+    /// at most), so what asks next isn't covered by it. While another app's password field has the keyboard (secure input:
+    /// the very field a browser wants filled), macOS lets only an app that has secure input on come in front of it, and
+    /// would leave this one's window behind the browser's with nobody the wiser (#1940).
+    static func showApp() async {
+        let secure = !NSApp.isActive && IsSecureEventInputEnabled()
+        var opened = false
+        if secure { EnableSecureEventInput() }
+        defer { if secure { DisableSecureEventInput() } }
         NSApp.activate(ignoringOtherApps: true)
         if let w = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) {
             w.makeKeyAndOrderFront(nil)
-        } else {
+            w.orderFrontRegardless() // on top even if macOS still keeps the browser in front
+        } else if !MainWindow.fromDock() {
             Upgrade.openSelf()
+            opened = true
+        }
+        // The app or its prompt. (`isActive` alone comes too early: with its only window in the Dock, the app isn't in
+        // front before that's back.)
+        func up() -> Bool {
+            let front = NSWorkspace.shared.frontmostApplication
+            return (NSApp.isActive && front == .current || front?.bundleIdentifier == systemPrompt) && NSApp.windows.contains { $0.canBecomeMain && $0.isVisible }
+        }
+        let start = Date()
+        while !up() && Date().timeIntervalSince(start) < 2 {
+            try? await Task.sleep(for: .milliseconds(20))
+            // An app that was kept from the front as it was launched can't bring itself there; the system can.
+            if !opened && !up() && !NSApp.isActive && Date().timeIntervalSince(start) > 0.2 {
+                Upgrade.openSelf()
+                opened = true
+            }
+        }
+    }
+
+    /// What draws the system's Touch ID and password prompt.
+    private static let systemPrompt = "com.apple.LocalAuthentication.UIAgent"
+
+    /// The keyboard to the system's unlock prompt, for its first two seconds: macOS doesn't let the prompt take it from a
+    /// password field (the lock screen's, or the browser's this app just came in front of), and this app's window coming
+    /// up a moment later takes it back. What's typed for the prompt would go elsewhere.
+    static func keyboardToPrompt(while asking: () -> Bool = { true }) async {
+        let until = Date().addingTimeInterval(2)
+        while Date() < until {
+            try? await Task.sleep(for: .milliseconds(50))
+            if Task.isCancelled || !asking() { return }
+            // Not before it's on screen: an app without a window gives way to the browser again.
+            guard NSApp.isActive, let prompt = NSRunningApplication.runningApplications(withBundleIdentifier: systemPrompt).first,
+                  MainWindow.onScreen().contains(prompt.processIdentifier) else { continue }
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            prompt.activate(from: .current)
         }
     }
 
@@ -444,6 +505,10 @@ protocol BridgePrompts {
     func pair(name: String, code: String, valid: @escaping () -> Bool) async -> Bool
     /// The system's prompt (Touch ID, an Apple Watch or the Mac's password) to `reason`, with the app's window up first if `front`.
     func allow(reason: String, front: Bool, valid: @escaping () -> Bool) async -> Bool
+    /// The app's window up, and the system's prompt to unlock it with when it can; returns once that is answered.
+    func unlock(_ model: AppModel) async
+    /// The person is in the app.
+    var inFront: Bool { get }
 }
 
 @MainActor
@@ -455,15 +520,28 @@ struct SystemPrompts: BridgePrompts {
             ok: t("Pair"), cancel: t("Don't Pair"), valid: valid)
     }
 
+    var inFront: Bool { NSApp.isActive }
+
+    /// The lock screen asks only as it appears, and it may have been on screen, unanswered, for hours.
+    func unlock(_ model: AppModel) async {
+        await Bridge.showApp()
+        // Already asking (since the app started or locked, or the owner's check of the lock screen's sign-in): this window
+        // mustn't keep the keyboard from that prompt.
+        if model.unlocking || model.authenticating { return await Bridge.keyboardToPrompt { model.authenticating } }
+        // Not over the lock screen's own sign-in, which its owner's check allowed.
+        if !model.onboarding && !model.ownerCheckActive && model.keyPage == nil { await model.unlockWithBiometrics() }
+    }
+
     func allow(reason: String, front: Bool, valid: @escaping () -> Bool) async -> Bool {
-        if front { Bridge.showApp() }
+        if front { await Bridge.showApp() }
         let ctx = LAContext()
         let watch = Task { @MainActor in
             let until = Date().addingTimeInterval(Bridge.wait)
             while !Task.isCancelled, valid(), Date() < until { try? await Task.sleep(for: .milliseconds(250)) }
             if !Task.isCancelled { ctx.invalidate() }
         }
-        defer { watch.cancel() }
+        let keyboard = Task { await Bridge.keyboardToPrompt() }
+        defer { watch.cancel(); keyboard.cancel() }
         do {
             return try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
@@ -494,7 +572,7 @@ final class PromptWindow: NSObject {
         let w = alert.window
         w.level = .floating
         w.sharingType = .none
-        Bridge.showApp()
+        await Bridge.showApp()
         w.center()
         w.makeKeyAndOrderFront(nil)
         let watch = Task { @MainActor [weak self] in

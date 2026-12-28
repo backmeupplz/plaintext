@@ -228,6 +228,16 @@ enum Guard {
     private static var sleptAtLeaving = slept
     #endif
 
+    /// Runs `f` after any change to the defaults, in a turn of its own: the change is posted right where it's made, which
+    /// can be inside UIKit's own once-only setup while it lays out a text field. Laying anything out there needs that
+    /// same setup again, which crashed the app as it launched or opened a link (#1940).
+    @discardableResult
+    static func onDefaultsChange(_ f: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { f() }
+        }
+    }
+
     static func start(_ model: AppModel) {
         guard !started else { return }
         started = true
@@ -271,9 +281,7 @@ enum Guard {
             TouchWatcher.install() // a new iPad window too
         }
         on(UIScreen.capturedDidChangeNotification) { _ in PrivacyCover.refresh() }
-        // Not inside the notice: UIKit registers defaults of its own while it makes the first text field, and a window shown
-        // or hidden right there draws that field once more and crashes (opened by a link, on an iPhone Duo).
-        on(UserDefaults.didChangeNotification) { _ in Task { PrivacyCover.refresh() } }
+        onDefaultsChange { PrivacyCover.refresh() }
         #if DEBUG
         // UI tests fold an iPhone Duo by turning it (-foldOnTurn, AutoFillTests.testFoldKeepsThePlace): sideways the
         // window's size classes are the inner display's (regular both ways), upright the cover's. The simulator has no
@@ -308,11 +316,11 @@ enum Guard {
         }
         on(NSApplication.didResignActiveNotification) { _ in
             model.rateTurn = 0
-            if autoLock == 0 && !model.external { model.lock(keepClipboard: MainWindow.leavingToPaste) }
+            if model.leavingLocks { model.lock(keepClipboard: MainWindow.leavingToPaste) }
             MainWindow.leavingToPaste = false
         }
         on(NSApplication.didBecomeActiveNotification) { _ in
-            model.external = false
+            if !Bridge.shared.asking && !model.confirming { model.external = false } // a question brings the app up, then the system's prompt
             MainWindow.leavingToPaste = false
             Activity.check()
             model.refreshAutoFill(again: true)
@@ -322,7 +330,7 @@ enum Guard {
         on(NSApplication.willTerminateNotification) { _ in Clipboard.clear() }
         // Sheets and Settings are windows of their own: hide each one as it appears.
         on(NSWindow.didBecomeKeyNotification) { _ in NoCapture.apply() }
-        on(UserDefaults.didChangeNotification) { _ in NoCapture.apply() }
+        onDefaultsChange { NoCapture.apply() }
         #endif
     }
 }

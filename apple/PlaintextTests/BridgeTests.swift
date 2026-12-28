@@ -18,6 +18,47 @@ final class BridgeTests: XCTestCase {
             return pairs
         }
         func allow(reason: String, front: Bool, valid: @escaping () -> Bool) async -> Bool { allows }
+        /// What the person does with a locked app: nothing here, so a question ends as soon as they're seen to have left.
+        var unlocks: @MainActor (AppModel) async -> Void = { m in
+            m.unlocking = true
+            try? await Task.sleep(for: .milliseconds(200))
+            m.unlocking = false
+        }
+        func unlock(_ model: AppModel) async { await unlocks(model) }
+        var inFront = false
+    }
+
+    /// The browser's Unlock on a locked app asks the person at once, and Cancel ends it in seconds, not after the two
+    /// minutes a question may wait: the browser's button spun all that time (#1940).
+    func testUnlockAsksAndCancels() async throws {
+        let bridge = Bridge.shared
+        try XCTSkipIf(bridge.appUnlocked, "the test app has nobody signed in")
+        let oldPrompts = bridge.prompts
+        defer { bridge.prompts = oldPrompts }
+        var asked = 0
+        var prompts = Answering()
+        let cancel = prompts.unlocks
+        prompts.unlocks = { m in asked += 1; await cancel(m) }
+        bridge.prompts = prompts
+        let start = Date()
+        do {
+            _ = try await bridge.waitUnlocked()
+            XCTFail("it isn't unlocked")
+        } catch let f as Bridge.Fail {
+            XCTAssertEqual(f.name, "locked")
+        }
+        XCTAssertEqual(asked, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20)
+        // Still in the app (typing the password, say): it goes on waiting.
+        prompts.inFront = true
+        bridge.prompts = prompts
+        var ended = false
+        let wait = Task { _ = try? await bridge.waitUnlocked(); ended = true }
+        try await Task.sleep(for: .seconds(Bridge.leaves + 1.5))
+        XCTAssertFalse(ended)
+        prompts.inFront = false
+        bridge.prompts = prompts
+        await wait.value
     }
 
     func testSSHAgentAsks() {

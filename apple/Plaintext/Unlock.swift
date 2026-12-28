@@ -464,7 +464,7 @@ struct KeyStepView: View {
     /// Apple's API signs a clientDataJSON of its own, which the server gets as it is.
     private func viaApple(_ r: PendingKeyRequest) async throws -> (Data, Data, Data, Data?) {
         let challenge = try SecurityKey.challenge(in: r.clientData)
-        let a = try await model.throughPrompt(lockAfter: false) { try await SecurityKey.assert(rpId: r.rpId, challenge: challenge, allowed: r.credentialIds) }
+        let a = try await model.throughPrompt { try await SecurityKey.assert(rpId: r.rpId, challenge: challenge, allowed: r.credentialIds) }
         return (a.credentialId, a.authData, a.signature, a.clientData)
     }
 

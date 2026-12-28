@@ -283,11 +283,11 @@ private struct AddSigninKey: View {
 
     /// Apple's API makes the credential and proves it, signing a clientDataJSON of its own, which goes in the proof.
     private func viaApple(account: String, req: SigninKeyRequest, exclude: [Data]) async throws -> (SigninKeyProof, SigninKeyAnswer) {
-        let att = try await model.throughPrompt(lockAfter: false) { try await SecurityKey.register(rpId: req.rpId, userId: req.userId, userName: req.userName, exclude: exclude) }
+        let att = try await model.throughPrompt { try await SecurityKey.register(rpId: req.rpId, userId: req.userId, userName: req.userName, exclude: exclude) }
         var proof = try await model.call { try $0.signinKeyProof(account: account, registration: attestationAuthData(attestationObject: att)) }
         step = t("Use your key once more (2 of 2).")
         let challenge = try SecurityKey.challenge(in: proof.clientData)
-        let a = try await model.throughPrompt(lockAfter: false) { try await SecurityKey.assert(rpId: req.rpId, challenge: challenge, allowed: [proof.credentialId]) }
+        let a = try await model.throughPrompt { try await SecurityKey.assert(rpId: req.rpId, challenge: challenge, allowed: [proof.credentialId]) }
         proof.clientData = a.clientData
         return (proof, SigninKeyAnswer(authData: a.authData, signature: a.signature))
     }

@@ -5,6 +5,7 @@ import SwiftUI
 import UIKit
 #else
 import AppKit
+import Carbon.HIToolbox
 #endif
 
 // Import as the Linux, Windows and Android apps have it (UI.md "Import on Linux, Windows, Android, the Mac, iPhone, iPad
@@ -565,6 +566,17 @@ private struct ImportRunView: View {
 /// it again may find a newer version in its place.
 final class MacDelegate: NSObject, NSApplicationDelegate {
     @MainActor static weak var model: AppModel?
+
+    /// Started while another app's password field has the keyboard (by the browser's Unlock, say): macOS wouldn't let it
+    /// come in front (`Bridge.showApp`), and the lock screen's prompt would come up without the keyboard.
+    func applicationDidFinishLaunching(_ n: Notification) {
+        guard !NSApp.isActive, !NSApp.isHidden, IsSecureEventInputEnabled() else { return }
+        Task { @MainActor in
+            let until = Date().addingTimeInterval(2)
+            while !NSApp.windows.contains(where: { $0.canBecomeMain && $0.isVisible }) && Date() < until { try? await Task.sleep(for: .milliseconds(20)) }
+            await Bridge.showApp()
+        }
+    }
 
     /// Opened again while it runs: SwiftUI brings a window forward, and a newer version now in this one's place offers
     /// to restart into it.

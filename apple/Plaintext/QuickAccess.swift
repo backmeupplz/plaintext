@@ -29,7 +29,9 @@ final class QuickAccess: NSObject, ObservableObject, NSWindowDelegate {
     private var targetWindows: Set<Int> = []
     /// Counts the times it opened: a type waiting for the keys to be let go is dropped once it opens again.
     @Published private(set) var opened = 0
-    private var open = false
+    private(set) var open = false
+    /// Auto-Type is at it, over the app below: `done` locks after it, not halfway through a password.
+    private(set) var typing = false
     /// A Touch ID prompt is up: losing the focus to it isn't leaving.
     private var prompting = false
 
@@ -268,6 +270,8 @@ final class QuickAccess: NSObject, ObservableObject, NSWindowDelegate {
             guard open, self.opened == opened, usable else { return }
             if AutoType.held() { return note = t("A key was still held, so Plaintext typed nothing. Let go of it and try again.") }
             if app.isTerminated { return note = name.isEmpty ? t("Plaintext typed nothing, because the app you were in has closed.") : t("Plaintext typed nothing, because {name} has closed.", ["name": name]) }
+            typing = true
+            defer { typing = false }
             hide()
             // Asked the first time it would type; after that the switch is in System Settings.
             guard AutoType.allowed else { AutoType.ask(); return done() }
@@ -414,11 +418,23 @@ enum MainWindow {
         leavingToPaste = app.activate(from: .current)
     }
 
+    /// A minimized window back out of the Dock; false when there is none.
+    static func fromDock() -> Bool {
+        guard let w = windows.allObjects.first(where: \.isMiniaturized) else { return false }
+        w.deminiaturize(nil)
+        w.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    /// Whose windows are on screen, from the front; only those at an app's own level with `apps`.
+    static func onScreen(apps: Bool = false) -> [pid_t] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.filter { !apps || $0[kCGWindowLayer as String] as? Int == 0 }.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+    }
+
     /// The app whose window is next on screen: Plaintext was just opened, so nothing else has been in front since.
     private static func behind() -> NSRunningApplication? {
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.lazy.filter { $0[kCGWindowLayer as String] as? Int == 0 }
-            .compactMap { ($0[kCGWindowOwnerPID as String] as? pid_t).flatMap(NSRunningApplication.init(processIdentifier:)) }
+        onScreen(apps: true).lazy.compactMap(NSRunningApplication.init(processIdentifier:))
             .first { $0 != .current && $0.activationPolicy == .regular }
     }
 
