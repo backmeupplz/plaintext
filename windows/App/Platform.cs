@@ -60,12 +60,12 @@ sealed class WindowsHello(Func<IntPtr> window, Action<bool> external) : IHello
         finally { external(false); }
     }
 
-    public async Task<bool> Confirm(string message)
+    public async Task<bool> Confirm(string message, CancellationToken ct = default)
     {
         external(true);
         try
         {
-            var r = await Raise(UserConsentVerifierInterop.RequestVerificationForWindowAsync(window(), message).AsTask());
+            var r = await Raise(UserConsentVerifierInterop.RequestVerificationForWindowAsync(window(), message).AsTask(ct)).WaitAsync(ct);
             return r == UserConsentVerificationResult.Verified;
         }
         catch (Exception) { return false; }

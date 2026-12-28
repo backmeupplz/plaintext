@@ -151,6 +151,12 @@ sealed class SettingsPage
             else if (Passkeys.State == true)
                 col.Children.Add(Muted(L("Edge, Chrome and other apps save new passkeys to your vaults and sign in with them."), 12));
         }
+        // Windows takes only installed packages as passkey managers, so for the portable zip the browser extension asks.
+        else if (!Native.StoreBuild)
+        {
+            col.Children.Add(Switch(L("Save and use passkeys with Plaintext"), s.BrowserPasskeys, on => s.BrowserPasskeys = on));
+            col.Children.Add(Muted(L("Works in the browsers paired with this app. Plaintext asks you each time."), 12));
+        }
         col.Children.Add(Muted(
             L("Plaintext also locks when Windows locks and when the PC sleeps or hibernates. Copied passwords and codes stay out of clipboard history and aren't synced to your other devices.") +
             (model.HelloAvailable ? "" : " " + L("Set up Windows Hello (a face, a fingerprint or a PIN) in Windows Settings to unlock with it.")), 12));

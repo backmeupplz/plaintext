@@ -79,7 +79,7 @@ async function appSection() {
   // the app can't be found.
   $('app').hidden = !paired && !['win', 'linux', 'mac'].includes((await chrome.runtime.getPlatformInfo()).os)
   for (const s of ownSections()) s.hidden = paired
-  // Paired, passkeys stay in the app (on Linux it answers the page, elsewhere as the system's provider). Firefox for
+  // Paired, passkeys stay in the app (on Linux, and on Windows as the portable zip, it answers the page, elsewhere as the system's provider). Firefox for
   // Android has no windows to ask in.
   $('passkeys-row').hidden = paired || !chrome.windows || (await chrome.runtime.getPlatformInfo()).os === 'android'
   $('app-text').textContent = paired

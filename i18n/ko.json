@@ -2477,6 +2477,7 @@
  "Without a vault": "보관함 없음",
  "Without https, anyone on your network can see which server you use.": "https가 없으면 네트워크에 있는 누구나 내가 어떤 서버를 사용하는지 볼 수 있어요.",
  "Words": "단어",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "이 앱과 페어링된 브라우저에서 작동해요. Plaintext가 매번 확인을 요청해요.",
  "Write to {email}.": "{email}(으)로 보내 주세요.",
  "Wrong security key PIN.": "보안 키 PIN이 틀렸어요.",
  "You already have a security key with that name.": "같은 이름의 보안 키가 이미 있어요.",

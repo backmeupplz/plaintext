@@ -2477,6 +2477,7 @@
  "Without a vault": "Không thuộc kho nào",
  "Without https, anyone on your network can see which server you use.": "Nếu không có https, bất kỳ ai trên mạng của bạn đều thấy được bạn dùng máy chủ nào.",
  "Words": "Từ ngữ",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "Hoạt động trong các trình duyệt đã ghép nối với ứng dụng này. Plaintext hỏi bạn mỗi lần.",
  "Write to {email}.": "Viết thư đến {email}.",
  "Wrong security key PIN.": "Sai mã PIN của khóa bảo mật.",
  "You already have a security key with that name.": "Bạn đã có khóa bảo mật mang tên đó.",

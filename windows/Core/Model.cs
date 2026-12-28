@@ -18,7 +18,8 @@ internal interface IHello
     /// </summary>
     Task<byte[]?> Key(bool create);
     /// <summary>A yes/no check that the person at the PC is its owner (face, fingerprint or PIN), opening nothing.</summary>
-    Task<bool> Confirm(string message);
+    /// <summary>Asks; a no once <paramref name="ct"/> is cancelled, also where Windows leaves its prompt up.</summary>
+    Task<bool> Confirm(string message, CancellationToken ct = default);
     /// <summary>Remove the Hello key, so nothing sealed under it opens again.</summary>
     Task Delete();
 }
@@ -349,7 +350,7 @@ internal sealed partial class Model
     public bool MayAdd => Known.Count == 0 || Onboarding || !Locked || OwnerChecked;
 
     /// <summary>Windows Hello's yes/no check that the PC's owner is there, showing <paramref name="message"/>.</summary>
-    public Task<bool> Verify(string message) => hello.Confirm(message);
+    public Task<bool> Verify(string message, CancellationToken ct = default) => hello.Confirm(message, ct);
 
     /// <summary>The lock screen's "Sign in with your Emergency Kit": Windows Hello confirms the PC's owner first.</summary>
     public async Task<bool> ConfirmOwner()

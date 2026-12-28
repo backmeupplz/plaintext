@@ -1,0 +1,3 @@
+Passkeys brought over from another password manager now join the logins you already have. Before, you got a second copy of each login.
+
+An item that brings nothing new isn't added again.

@@ -2520,6 +2520,7 @@
  "Without a vault": "Utan valv",
  "Without https, anyone on your network can see which server you use.": "Utan https kan alla i ditt nätverk se vilken server du använder.",
  "Words": "Ord",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "Fungerar i de webbläsare som är parkopplade med den här appen. Plaintext frågar dig varje gång.",
  "Write to {email}.": "Skriv till {email}.",
  "Wrong security key PIN.": "Fel PIN-kod för säkerhetsnyckeln.",
  "You already have a security key with that name.": "Du har redan en säkerhetsnyckel med det namnet.",

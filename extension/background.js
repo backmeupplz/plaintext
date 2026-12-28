@@ -1293,7 +1293,7 @@ async function toApp(action, args = {}) {
   if (!client) throw fail('unpaired', /* i18n */ 'Plaintext is no longer paired with the app.')
   let r
   try {
-    r = await native({ ...args, action, client, ...(LAUNCH.has(action) && { launch: true }) })
+    r = await native({ ...args, action, client, ...(LAUNCH.has(action) && args.launch !== false && { launch: true }) })
   } catch {
     // No host registered (the app isn't installed for this user), or the permission is gone.
     throw fail('no_app', /* i18n */ "Plaintext can't reach the Plaintext app on this computer. Open the app, or stop using it in Plaintext's settings.")
@@ -1303,9 +1303,23 @@ async function toApp(action, args = {}) {
     if ((await local('app'))?.id === client.id) await chrome.storage.local.remove('app')
     throw fail('unpaired', /* i18n */ "The Plaintext app no longer knows this browser. Pair them again in Plaintext's settings.")
   }
+  // Turned off in the app's settings since it last said.
+  if (r?.error?.name === 'passkeys_off') await chrome.storage.local.set({ appPasskeys: false })
   if (r?.error) throw fail(r.error.name, r.error.message)
+  if (action === 'status') askedPasskeys = true
+  else if (!askedPasskeys) appPasskeys()
   if (action === 'status' && r?.ok?.version && r.ok.version !== (await local('appVersion'))) await chrome.storage.local.set({ appVersion: r.ok.version })
+  if (action === 'status' && Boolean(r?.ok?.passkeys) !== Boolean(await local('appPasskeys'))) await chrome.storage.local.set({ appPasskeys: Boolean(r?.ok?.passkeys) })
   return r?.ok
+}
+
+let askedPasskeys = false
+/** Whether the Windows app answers passkeys (an update or its settings change it), asked without starting it: as the browser
+ *  starts, and with this worker's first question that it answers, since the popup may never open. */
+async function appPasskeys() {
+  askedPasskeys = true
+  if ((await chrome.runtime.getPlatformInfo()).os !== 'win') return
+  toApp('status', { launch: false }).catch(() => (askedPasskeys = false))
 }
 
 const viaApp = appMode(toApp, async () => {
@@ -1349,6 +1363,8 @@ async function pairing(msg) {
       // This browser's own accounts lock: from now on the app's vaults fill.
       await serial(lock)
       await chrome.storage.local.set({ app: client })
+      // Whether it answers passkeys, before the popup next asks.
+      await toApp('status').catch(() => {})
       return true
     }
     case 'unpairApp':
@@ -1361,7 +1377,8 @@ async function pairing(msg) {
 const PAIRING = new Set(['appState', 'pairCode', 'pairApp', 'unpairApp'])
 
 // ---------- Passkeys (DESIGN "Passkeys in the browser") ----------
-// Paired with the app on Linux, the app answers. Unpaired, this browser's own accounts do, only once the person turned
+// Paired with the app on Linux, or with one on Windows that says so (Windows can't call the portable zip for passkeys),
+// the app answers. Unpaired, this browser's own accounts do, only once the person turned
 // that on in Settings. Otherwise no page is wrapped: the browser or the system's passkey provider answers, and no page
 // can tell the extension is here.
 
@@ -1381,15 +1398,15 @@ function passkeyScripts() {
 async function syncPasskeyScripts() {
   const { os } = await chrome.runtime.getPlatformInfo()
   // Firefox for Android has no windows to ask in.
-  const want = (await local('app')) ? os === 'linux' : os !== 'android' && (await settings()).passkeys
+  const want = (await local('app')) ? os === 'linux' || (os === 'win' && Boolean(await local('appPasskeys'))) : os !== 'android' && (await settings()).passkeys
   const have = (await chrome.scripting.getRegisteredContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })).length > 0
   if (want && !have) await chrome.scripting.registerContentScripts(PASSKEY_SCRIPTS)
   if (!want && have) await chrome.scripting.unregisterContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })
 }
 passkeyScripts()
 // Also wakes Firefox's background at startup, so the scripts are there even if they didn't persist.
-chrome.runtime.onStartup.addListener(passkeyScripts)
-chrome.storage.onChanged.addListener((changes, area) => area === 'local' && ('app' in changes || 'settings' in changes) && passkeyScripts())
+chrome.runtime.onStartup.addListener(() => (passkeyScripts(), appPasskeys()))
+chrome.storage.onChanged.addListener((changes, area) => area === 'local' && ['app', 'appPasskeys', 'settings'].some((k) => k in changes) && passkeyScripts())
 
 /** Tab → the request the app is asking about for it: one at a time, as the browser allows. */
 const passkeyAsking = new Map()
@@ -1456,7 +1473,10 @@ async function passkey(msg, sender) {
         ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow), prf }
         : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude), prf }
     if (!app) return await ownPasskey(request, msg, pick, sender)
-    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...pick, page: sender.url, request }) }
+    // Right after a click or a key on the page, the Windows app also comes up when it's locked or not running.
+    const active = msg.active === true
+    const launch = active && Boolean(await local('appPasskeys'))
+    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...pick, page: sender.url, request, active, ...(launch && { launch }) }) }
   } catch (e) {
     // Fixed words: the app's own may name a contact or quote the server, which the page mustn't read.
     if (e.name === 'not_allowed') return { error: 'NotAllowedError' }

@@ -2477,6 +2477,7 @@
  "Without a vault": "ไม่มีตู้นิรภัย",
  "Without https, anyone on your network can see which server you use.": "หากไม่มี https ทุกคนในเครือข่ายของคุณจะเห็นได้ว่าคุณใช้เซิร์ฟเวอร์ใด",
  "Words": "คำ",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "ใช้ได้ในเบราว์เซอร์ที่จับคู่กับแอปนี้ Plaintext จะถามคุณทุกครั้ง",
  "Write to {email}.": "เขียนถึง {email}",
  "Wrong security key PIN.": "PIN ของคีย์ความปลอดภัยไม่ถูกต้อง",
  "You already have a security key with that name.": "คุณมีคีย์ความปลอดภัยชื่อนั้นอยู่แล้ว",

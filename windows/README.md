@@ -18,7 +18,8 @@ For an app that connects to your browsers, install the portable zip with Scoop o
 
     choco install plaintext-desktop
 
-It can't be a passkey provider, which takes the Store version or the MSIX below ([Passkeys](#passkeys)).
+It saves and uses passkeys in the browsers paired with it, through the extension. Windows' own list of passkey managers
+takes only the Store version or the MSIX below ([Passkeys](#passkeys)).
 
 ## Install a test build
 
@@ -126,7 +127,9 @@ aren't branches here, so the mirror doesn't carry them and they get no app build
 On Windows 11 24H2 or 25H2 (build .6725 or later), Plaintext can be a passkey manager: Edge, Chrome and other apps save
 passkeys to your vaults and sign in with them. Turn it on in Plaintext's Settings → Security, then in Windows Settings
 → Accounts → Passkeys → Advanced options. Windows calls the COM class `AppxManifest.xml` declares (`App/Passkeys.cs`),
-which needs package identity, so the portable zip doesn't offer it. A PC in developer mode registers a built folder as
+which needs package identity. The portable zip has none, so there the paired browser extension hands the page's passkey
+calls to the app (`Core/ClientPasskeys.cs`), unless that's turned off in Settings → Security; other apps on the PC can't
+use its passkeys. A PC in developer mode registers a built folder as
 it is: `Add-AppxPackage -Register windows\dist\Plaintext\AppxManifest.xml`. Sites get PRF outputs (DESIGN "PRF") from
 Windows' October 2026 update on; https://webauthn.io's advanced settings and Corbado's PRF demo ask for them.
 

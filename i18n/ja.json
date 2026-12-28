@@ -2477,6 +2477,7 @@
  "Without a vault": "保管庫なし",
  "Without https, anyone on your network can see which server you use.": "httpsを使わないと、同じネットワーク上の誰でも、どのサーバーを使っているかを見ることができます。",
  "Words": "単語",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "このアプリとペアリングしたブラウザで使えます。Plaintextが毎回確認します。",
  "Write to {email}.": "{email}までご連絡ください。",
  "Wrong security key PIN.": "セキュリティキーのPINが違います。",
  "You already have a security key with that name.": "その名前のセキュリティキーはすでにあります。",

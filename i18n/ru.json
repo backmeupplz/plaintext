@@ -2606,6 +2606,7 @@
  "Without a vault": "Без сейфа",
  "Without https, anyone on your network can see which server you use.": "Без https любой в вашей сети может видеть, каким сервером вы пользуетесь.",
  "Words": "Слова",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "Работает в браузерах, связанных с этим приложением. Plaintext спрашивает вас каждый раз.",
  "Write to {email}.": "Напишите на {email}.",
  "Wrong security key PIN.": "Неверный PIN-код ключа безопасности.",
  "You already have a security key with that name.": "У вас уже есть ключ безопасности с таким названием.",

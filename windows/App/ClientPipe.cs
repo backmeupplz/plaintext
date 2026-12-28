@@ -241,8 +241,10 @@ sealed class ClientPipe : IClientPrompts
     }
 
     /// <summary>The dialog's answer; one left open goes away after <see cref="Clients.Wait"/>, as a no, so other requests don't wait forever.</summary>
-    static async Task<bool> Answered(ContentDialog d)
+    async Task<bool> Answered(ContentDialog d, CancellationToken ct = default)
     {
+        // Not `TryEnqueue(d.Hide)`: CsWinRT takes a delegate on a WinRT object for that object, and the call fails.
+        using var stop = ct.Register(() => window.DispatcherQueue.TryEnqueue(() => d.Hide()));
         // Another dialog is open: one can't open over it.
         Task<ContentDialogResult> shown;
         try { shown = d.ShowAsync().AsTask(); }
@@ -273,6 +275,63 @@ sealed class ClientPipe : IClientPrompts
             CloseButtonText = L("Don't allow"),
             DefaultButton = ContentDialogButton.Close,
         }.Localized());
+    }
+
+    // ----- Passkeys (Core/ClientPasskeys.cs) -----
+
+    public bool InSight => !window.OutOfSight;
+    public bool AnswersPasskeys => !Passkeys.Supported && !Native.StoreBuild && window.Model.Store.BrowserPasskeys;
+    public void Notify(string text) => window.Notify(text);
+
+    /// <summary>The window up, with nothing over it: only one dialog can be open, and one the person left there is in front of them now, to close first.</summary>
+    public async Task Ready(CancellationToken ct)
+    {
+        Up();
+        for (var i = 0; i < 100 && Root == null; i++) await Task.Delay(50, ct); // a window just shown
+        while (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root).Any(p => p.Child is ContentDialog)) await Task.Delay(200, ct);
+        if (window.Model.Locked) throw new OperationCanceledException();
+    }
+
+    public async Task<int> PickPasskey(string message, string detail, IReadOnlyList<uniffi.plaintext_ffi.PasskeyInfo> found, bool verify, CancellationToken ct)
+    {
+        await Ready(ct);
+        var hello = verify && window.Model.HelloAvailable;
+        var pick = 0;
+        if (found.Count > 1 || !hello)
+        {
+            var list = found.Count > 1 ? Passkeys.List(found) : null;
+            var d = new ContentDialog
+            {
+                XamlRoot = Root,
+                Title = message,
+                Content = list == null ? T(detail) : Col(12, T(detail), list),
+                PrimaryButtonText = L("Sign in"),
+                CloseButtonText = L("Cancel"),
+                // Without Windows Hello next, an Enter meant for the page is no yes.
+                DefaultButton = hello ? ContentDialogButton.Primary : ContentDialogButton.Close,
+            }.Localized();
+            if (!await Answered(d, ct)) return -1;
+            pick = list?.SelectedIndex ?? 0;
+        }
+        ct.ThrowIfCancellationRequested();
+        return !hello || await window.Model.Verify($"{message}\n\n{detail}", ct) ? pick : -1;
+    }
+
+    public async Task<uniffi.plaintext_ffi.PasskeyPlace?> PlacePasskey(uniffi.plaintext_ffi.WebauthnRequest r, string detail, bool verify, CancellationToken ct)
+    {
+        await Ready(ct);
+        var hello = verify && window.Model.HelloAvailable;
+        var (d, place) = Passkeys.PlaceDialog(window, r.RpId, r.RpName, r.UserName, r.UserHandle, detail);
+        if (!hello) d.DefaultButton = ContentDialogButton.Close;
+        if (!await Answered(d, ct) || place() is not { } pick) return null;
+        ct.ThrowIfCancellationRequested();
+        return !hello || await window.Model.Verify((string)d.Title, ct) ? pick : null;
+    }
+
+    public async Task<bool> PasskeyExists(string message, string detail, CancellationToken ct)
+    {
+        await Ready(ct);
+        return await Answered(new ContentDialog { XamlRoot = Root, Title = message, Content = T(detail), PrimaryButtonText = L("OK"), DefaultButton = ContentDialogButton.Primary }.Localized(), ct);
     }
 
     // ----- Registration -----

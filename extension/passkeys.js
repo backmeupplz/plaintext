@@ -1,5 +1,5 @@
 // Runs in the page's own world (top frames only, registered only while paired
-// with the Linux app, or where the person turned passkeys on for this
+// with an app that answers them (Linux's, Windows' portable one), or where the person turned passkeys on for this
 // browser's own accounts), before the page's scripts, and wraps
 // navigator.credentials so Plaintext can answer passkey sign-ins and new
 // passkeys (DESIGN "Passkeys in the browser"). It only carries the request to

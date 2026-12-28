@@ -951,6 +951,107 @@ gaReply.ReadEndMap();
 Check(replyId.SequenceEqual(made.CredentialId) && type == "public-key" && Encoding.UTF8.GetString(handle) == "uh-1" && name == "alice", "the getAssertion reply names the credential and the user");
 Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence), "and its signature verifies with the key the site saved");
 
+// A paired browser's passkeys, where Windows can't call Plaintext for them (ClientPasskeys.cs).
+{
+    static string B64(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    static byte[] Un(JsonNode? s) => Convert.FromBase64String(s!.GetValue<string>().Replace('-', '+').Replace('_', '/') + new string('=', (4 - s!.GetValue<string>().Length % 4) % 4));
+    var edge = new { id = new string('9', 32), secret = new string('e', 64) };
+    Pair("Edge", edge);
+    Clients.Wait = TimeSpan.FromSeconds(2);
+    var turn = 0;
+    var challenge = B64("a challenge"u8.ToArray());
+    Task<JsonObject> Get(string page = "https://webauthn.io/", string? rp = null, string[]? allow = null, bool active = false, string? request = null, object? prf = null) =>
+        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyGet", client = edge, page, rpId = rp ?? "webauthn.io", challenge, allow = allow ?? [], active, request = request ?? $"g{++turn}", prf }));
+    Task<JsonObject> Create(string user, string[]? exclude = null, int alg = -7, string? attachment = null, string? request = null) =>
+        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCreate", client = edge, page = "https://webauthn.io/", rp = new { id = "webauthn.io", name = "WebAuthn.io" }, user = new { id = B64(Encoding.UTF8.GetBytes("h-" + user)), name = user, displayName = user }, challenge, algs = new[] { alg }, attachment, exclude = exclude ?? [], active = false, request = request ?? $"c{++turn}", prf = new { eval = new { first = B64("salt"u8.ToArray()) } } }));
+
+    Check(Ask(new { action = "status", client = edge })["ok"]!["passkeys"]!.GetValue<bool>() == false && Err(await Get()) == "passkeys_off" && !Ask(new { action = "passkeyAvailable", client = edge })["ok"]!.GetValue<bool>(), "where Windows calls Plaintext for passkeys itself, a paired browser's aren't answered");
+    prompts.AnswersPasskeys = true;
+    Check(Ask(new { action = "status", client = edge })["ok"]!["passkeys"]!.GetValue<bool>() && Ask(new { action = "passkeyAvailable", client = edge })["ok"]!.GetValue<bool>(), "the portable app tells the extension it answers passkeys");
+
+    var askedThen = prompts.Asked.Count;
+    Check(Err(await Get("https://example.com/", "example.com")) == "none" && prompts.Asked.Count == askedThen, "a site without one here goes to the browser's own prompt, unasked");
+    Check(Err(await Get("https://evil.example/")) == "refused" && Err(await Get("http://webauthn.io/")) == "refused", "another site, or one without https, can't use them");
+    Check(Err(await Get(allow: [B64([1, 2, 3])])) == "none" && Err(await Get(allow: ["!"])) == "refused" && prompts.Asked.Count == askedThen, "nor does an allow list naming others match, or one that doesn't read allow any");
+
+    var got = (await Get(allow: [B64(pk.CredentialId)], prf: new { eval = new { first = B64("salt"u8.ToArray()) } }))["ok"]!;
+    var client = Un(got["clientDataJSON"]);
+    Check(prompts.Asked[^1].Contains("webauthn.io") && prompts.Asked[^1].Contains("alice") && prompts.Asked[^1].Contains("Edge") && prompts.Verified[^1], "a sign-in asks, naming the site, the user and the browser, with Windows Hello");
+    Check(Encoding.UTF8.GetString(client) == $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challenge}\",\"origin\":\"https://webauthn.io\",\"crossOrigin\":false}}" && Un(got["credentialId"]).SequenceEqual(pk.CredentialId) && Un(got["userHandle"]).SequenceEqual("uh-1"u8.ToArray()) && Un(got["prf"]!["results"]!["first"]).Length == 32, "and answers as the browser would");
+
+    // Made, then used: the site checks the signature with the key it was given.
+    prompts.Place = r => m.Core.PasskeyPlaces(r.RpId, r.RpName, r.UserName, r.UserHandle, "").First(x => x.Item.Length == 0);
+    var fresh = (await Create("bob"))["ok"]!;
+    Check(prompts.Asked[^1].StartsWith("bob on webauthn.io") && fresh["publicKeyAlgorithm"]!.GetValue<int>() == -7 && fresh["prf"]!["enabled"]!.GetValue<bool>() && Un(fresh["attestationObject"]).Length > 100, "a new passkey asks where it goes and is saved");
+    using (var theirs = ECDsa.Create())
+    {
+        theirs.ImportSubjectPublicKeyInfo(Un(fresh["publicKey"]), out _);
+        var use = (await Get(allow: [fresh["credentialId"]!.GetValue<string>()]))["ok"]!;
+        Check(theirs.VerifyData((byte[])[.. Un(use["authenticatorData"]), .. SHA256.HashData(Un(use["clientDataJSON"]))], Un(use["signature"]), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence), "and signs in to the site that has its public key");
+    }
+    askedThen = prompts.Asked.Count;
+    Check(Err(await Create("bob", alg: -257)) == "none" && Err(await Create("bob", attachment: "cross-platform")) == "none" && prompts.Asked.Count == askedThen, "one Plaintext can't make, or that must be on a security key, goes to the browser");
+    Check(Err(await Create("bob", exclude: [fresh["credentialId"]!.GetValue<string>()])) == "exists" && prompts.Asked.Count == askedThen + 1, "one the site has already is said to exist once the person saw it");
+    prompts.Yes = false;
+    Check(Err(await Get()) == "not_allowed" && Err(await Create("carol")) == "not_allowed" && Err(await Create("bob", exclude: [fresh["credentialId"]!.GetValue<string>()])) == "not_allowed" && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "carol"), "a no tells the page no, and saves nothing");
+    prompts.Yes = true;
+
+    // The page gives up: before it was asked, and while the prompt is up. A retry waits for the first to close.
+    askedThen = prompts.Asked.Count;
+    Ask(new { action = "passkeyCancel", request = "early", client = edge });
+    Check(Err(await Get(request: "early")) == "not_allowed" && prompts.Asked.Count == askedThen, "a request whose cancel came first asks nothing");
+    prompts.Hold = true;
+    var open = Create("dave", request: "held");
+    Check(Err(await Get()) == "not_allowed", "one request at a time");
+    _ = clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCancel", request = "held", client = edge }));
+    Check(Err(await open) == "not_allowed" && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "dave"), "given up on, its prompt closes and nothing is saved");
+    prompts.Hold = false;
+    Check((await Get())["ok"] != null, "and the next one is answered");
+
+    // Locked: only a click on the page brings the window up.
+    m.Lock();
+    var up = prompts.Shown;
+    Check(Err(await Get()) == "locked" && prompts.Shown == up && !Ask(new { action = "passkeyAvailable", client = edge })["ok"]!.GetValue<bool>(), "locked, a page that asks as it loads doesn't bring the window up");
+    var waiting = Get(active: true);
+    await m.UnlockWithHello();
+    Check((await waiting)["ok"] != null && prompts.Shown == up + 1 && !prompts.Verified[^1], "a click does; unlocked there, it asks without Windows Hello a second time");
+    m.Lock();
+    waiting = Get(active: true);
+    await Task.Delay(300);
+    prompts.InSight = false;
+    Check(Err(await waiting) == "locked", "with the window closed or minimized instead, the browser's own prompt answers");
+    prompts.InSight = true;
+    Check(Err(await Get(active: true)) == "locked", "and so it does when nobody unlocks it");
+    var (keptThen, leftThen) = (prompts.Kept, prompts.Left);
+    waiting = Get(active: true, request: "typing");
+    await Task.Delay(300);
+    Ask(new { action = "passkeyCancel", request = "typing", client = edge });
+    Check(Err(await waiting) == "locked" && prompts.Kept == keptThen + 1 && prompts.Left == leftThen, "the page giving up meanwhile leaves the window up: the rest of a password being typed doesn't go to the page");
+    Clients.Wait = TimeSpan.FromSeconds(30);
+    var aside = prompts.Aside;
+    unlocking = clients.Answer(JsonSerializer.SerializeToNode(new { action = "unlock", client = edge }));
+    prompts.Hold = true;
+    waiting = Get(active: true, request: "both");
+    await m.UnlockWithHello();
+    Check((await unlocking)["ok"] != null && prompts.Aside == aside, "the browser's Unlock leaves the window to a passkey that waits for it too");
+    await Task.Delay(300);
+    prompts.Hold = false;
+    Ask(new { action = "passkeyCancel", request = "both", client = edge });
+    Check(Err(await waiting) == "not_allowed" && prompts.Aside == aside + 1, "which steps aside once it's over");
+    Clients.Wait = TimeSpan.FromSeconds(2);
+    m.Lock();
+    await m.UnlockWithHello();
+    prompts.During = m.Lock;
+    Check(Err(await Get()) == "not_allowed", "locking while the prompt is up hands nothing over");
+    prompts.During = null;
+    await m.UnlockWithHello();
+    prompts.During = () => clients.Remove(edge.id);
+    Check(Err(await Get()) == "unpaired", "nor does removing the browser meanwhile");
+    prompts.During = null;
+    prompts.AnswersPasskeys = false;
+    Clients.Wait = TimeSpan.FromSeconds(1);
+}
+
 // Passkeys on the item: listed, and deleted from every device.
 var itemKeys = m.Core.ItemPasskeys(pk.AccountId, pk.VaultId, pk.ItemId);
 Check(itemKeys.Passkeys.Any(p => p.RpId == "webauthn.io" && p.UserName == "alice" && p.CredentialId.SequenceEqual(pk.CredentialId)) && itemKeys.Unreadable == 0, "the item lists its passkey");
@@ -1380,7 +1481,7 @@ sealed class FakeHello : IHello
         return Fail ? throw new InvalidOperationException("Windows Hello broke.") : Task.FromResult(Refuse ? null : (byte[]?)key.Clone());
     }
     public bool Refuse;
-    public Task<bool> Confirm(string message) => Task.FromResult(!Refuse);
+    public Task<bool> Confirm(string message, CancellationToken ct = default) => Task.FromResult(!Refuse);
     public Task Delete() { Deleted = true; return Task.CompletedTask; }
     public void Reset() => key = RandomNumberGenerator.GetBytes(32);
     public byte[] Current => (byte[])key.Clone();
@@ -1455,6 +1556,18 @@ sealed class FakePrompts : IClientPrompts
     public int Kept;
     public void StepAside() => Aside++;
     public int Aside;
+    public bool InSight { get; set; } = true;
+    public bool AnswersPasskeys { get; set; }
+    public List<bool> Verified = [];
+    public List<string> Notes = [];
+    /// <summary>A prompt left open until the page gives up.</summary>
+    public bool Hold;
+    async Task Held(CancellationToken ct) { if (Hold) try { await Task.Delay(-1, ct); } catch (OperationCanceledException) { } }
+    public async Task<int> PickPasskey(string message, string detail, IReadOnlyList<PasskeyInfo> found, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); return await Allow($"{message} {detail}") ? found.Count - 1 : -1; }
+    public async Task<PasskeyPlace?> PlacePasskey(WebauthnRequest r, string detail, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); return await Allow($"{r.UserName} on {r.RpId}: {detail}") ? Place!(r) : null; }
+    public Func<WebauthnRequest, PasskeyPlace>? Place;
+    public Task<bool> PasskeyExists(string message, string detail, CancellationToken ct) => Allow($"{message}. {detail}");
+    public void Notify(string text) => Notes.Add(text);
 }
 
 sealed class FakeClipboard : IClipboard

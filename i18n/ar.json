@@ -2692,6 +2692,7 @@
  "Without a vault": "بلا خزنة",
  "Without https, anyone on your network can see which server you use.": "بدون https، يستطيع أي شخص على شبكتك رؤية الخادم الذي تستخدمه.",
  "Words": "كلمات",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "يعمل في المتصفحات المقترنة بهذا التطبيق. يسألك Plaintext في كل مرة.",
  "Write to {email}.": "راسل {email}.",
  "Wrong security key PIN.": "رمز PIN لمفتاح الأمان خاطئ.",
  "You already have a security key with that name.": "لديك بالفعل مفتاح أمان بهذا الاسم.",

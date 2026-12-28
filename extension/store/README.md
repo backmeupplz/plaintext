@@ -88,7 +88,8 @@ end-to-end encrypted Plaintext password vaults.
 - `unlimitedStorage`: the encrypted vault copies of a large vault can outgrow the default storage quota.
 - `scripting`: puts the extension's own content script into a tab that was already open before the extension was
   installed or updated, when the person fills a login there, and registers the extension's packaged passkey
-  scripts, on Linux while it is paired with the Plaintext desktop app, elsewhere only once the person turns on *Save
+  scripts while it is paired with a Plaintext desktop app that answers passkeys through it (the Linux app, and
+  the portable Windows app), otherwise only once the person turns on *Save
   and use passkeys with Plaintext* in its settings. It never runs code from anywhere else.
 - `alarms`: locks the extension after the idle time the person chose, and clears a copied password from the
   clipboard after the time they chose (90 seconds unless they change it).

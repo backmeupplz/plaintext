@@ -2520,6 +2520,7 @@
  "Without a vault": "बिना वॉल्ट के",
  "Without https, anyone on your network can see which server you use.": "https के बिना, आपके नेटवर्क पर कोई भी देख सकता है कि आप कौन-सा सर्वर इस्तेमाल करते हैं।",
  "Words": "शब्द",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "इस ऐप से पेयर किए गए ब्राउज़र में काम करता है। Plaintext हर बार आपसे पूछता है।",
  "Write to {email}.": "{email} पर लिखें।",
  "Wrong security key PIN.": "सुरक्षा कुंजी का PIN गलत है।",
  "You already have a security key with that name.": "उस नाम की सुरक्षा कुंजी आपके पास पहले से है।",

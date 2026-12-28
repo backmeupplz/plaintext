@@ -2477,6 +2477,7 @@
  "Without a vault": "无保险库",
  "Without https, anyone on your network can see which server you use.": "如果不使用 https，你网络中的任何人都能看到你使用的是哪个服务器。",
  "Words": "单词",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "适用于已与此应用配对的浏览器。Plaintext 每次都会询问你。",
  "Write to {email}.": "写信至 {email}。",
  "Wrong security key PIN.": "安全密钥 PIN 码错误。",
  "You already have a security key with that name.": "你已有同名的安全密钥。",

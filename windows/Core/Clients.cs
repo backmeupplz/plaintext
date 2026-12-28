@@ -23,6 +23,18 @@ internal interface IClientPrompts
     void KeepShown();
     /// <summary>Unlocked for the browser: the window goes back to the notification area, or minimizes, and the person to the browser.</summary>
     void StepAside();
+    /// <summary>The window is on screen: not in the notification area, nor minimized.</summary>
+    bool InSight { get; }
+    /// <summary>The paired browsers' passkeys are answered here (ClientPasskeys.cs): Windows can't call this copy of Plaintext for them, and the person didn't turn it off.</summary>
+    bool AnswersPasskeys { get; }
+    /// <summary>Which of <paramref name="found"/> signs in, or -1 for a no; <paramref name="verify"/>: with Windows Hello, where it's set up. The window stays up until <see cref="Done"/>, as for the next two.</summary>
+    Task<int> PickPasskey(string message, string detail, IReadOnlyList<PasskeyInfo> found, bool verify, CancellationToken ct);
+    /// <summary>Where the new passkey <paramref name="r"/> asks for goes; null for a no.</summary>
+    Task<PasskeyPlace?> PlacePasskey(WebauthnRequest r, string detail, bool verify, CancellationToken ct);
+    /// <summary>Says there's one already; true once the person read it.</summary>
+    Task<bool> PasskeyExists(string message, string detail, CancellationToken ct);
+    /// <summary>A note from the notification area.</summary>
+    void Notify(string text);
 }
 
 /// <summary>
@@ -42,7 +54,7 @@ internal sealed record Paired(string Id, string Name, string Hash, long Added, b
 /// extension only asks questions (the shapes of Safari's handler: status, list, fill, item, totp), so no key or token
 /// reaches the browser; the CLI asks for the app's session of one account, with a prompt every time.
 /// </summary>
-internal sealed class Clients(Model model, IClientPrompts prompts)
+internal sealed partial class Clients(Model model, IClientPrompts prompts)
 {
     /// <summary>Browsers take at most 1 MB from a host in one message.</summary>
     public const int MaxReply = 1024 * 1024;
@@ -227,6 +239,12 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
             // The browser copies and clears what it copied after this time: another app's clipboard isn't the app's to clear.
             case "copied": return new JsonObject { ["count"] = 0, ["seconds"] = model.Store.ClipboardSeconds };
             case "clearClipboard": return false;
+            // Every sign-in and every new passkey asks the person, naming the browser and the site.
+            case "passkeyGet" when !p.Cli: return await Passkey(p, msg!, false);
+            case "passkeyCreate" when !p.Cli: return await Passkey(p, msg!, true);
+            case "passkeyCancel" when !p.Cli: PasskeyCancel(Str(msg, "request")); return true;
+            // Whether the page should offer passkeys.
+            case "passkeyAvailable" when !p.Cli: return prompts.AnswersPasskeys && !model.Locked;
         }
         // Everything below reads the vaults. None of it counts as activity: a program could otherwise keep the app
         // from locking itself.
@@ -386,6 +404,8 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
             // This app adds logins, and makes passphrases and usernames (whose history it keeps) for the popup (an older
             // one doesn't). `newExact`: how its New login starts "Fill only on this subdomain".
             ["newLogin"] = true, ["newExact"] = model.Store.NewExact, ["words"] = true, ["usernames"] = true,
+            // The extension answers pages' passkey calls through this app. Elsewhere on Windows the system does, or nobody.
+            ["passkeys"] = prompts.AnswersPasskeys,
         };
     }
 
@@ -503,7 +523,11 @@ internal sealed class Clients(Model model, IClientPrompts prompts)
         // it steps aside, so they're back in the browser.
         if (!Open(p))
         {
-            await Unlocked(model.Store.StepAside ? prompts.StepAside : prompts.KeepShown);
+            await Unlocked(() =>
+            {
+                if (asking.CurrentCount == 0) return; // a passkey waits for the same unlock, and asks in the window next
+                if (model.Store.StepAside) prompts.StepAside(); else prompts.KeepShown();
+            });
             await Admit(p);
             if (!Open(p)) throw new Refusal("locked", "Plaintext locked meanwhile. Try again.");
         }

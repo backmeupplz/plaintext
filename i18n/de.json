@@ -2520,6 +2520,7 @@
  "Without a vault": "Ohne Tresor",
  "Without https, anyone on your network can see which server you use.": "Ohne https kann jeder in deinem Netzwerk sehen, welchen Server du verwendest.",
  "Words": "Wörter",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "Funktioniert in den mit dieser App gekoppelten Browsern. Plaintext fragt dich jedes Mal.",
  "Write to {email}.": "Schreib an {email}.",
  "Wrong security key PIN.": "Falsche PIN des Sicherheitsschlüssels.",
  "You already have a security key with that name.": "Du hast bereits einen Sicherheitsschlüssel mit diesem Namen.",

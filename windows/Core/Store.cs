@@ -139,6 +139,8 @@ internal sealed class Store
     public bool MinimizeAfterCopy { get => Get("minimizeAfterCopy", false); set => Set("minimizeAfterCopy", value); }
     /// <summary>Unlocked because a paired browser asked, the window goes back to where it was (<see cref="IClientPrompts.StepAside"/>).</summary>
     public bool StepAside { get => Get("stepAside", true); set => Set("stepAside", value); }
+    /// <summary>The paired browsers' passkeys, where Plaintext can't be Windows' passkey manager (<see cref="IClientPrompts.AnswersPasskeys"/>).</summary>
+    public bool BrowserPasskeys { get => Get("browserPasskeys", true); set => Set("browserPasskeys", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
     /// <summary>The sidebar's Categories are open, listing each kind of item.</summary>

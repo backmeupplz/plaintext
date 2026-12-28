@@ -2520,6 +2520,7 @@
  "Without a vault": "Kasasız",
  "Without https, anyone on your network can see which server you use.": "https olmadan ağınızdaki herkes hangi sunucuyu kullandığınızı görebilir.",
  "Words": "Kelimeler",
+ "Works in the browsers paired with this app. Plaintext asks you each time.": "Bu uygulamayla eşlenen tarayıcılarda çalışır. Plaintext her seferinde size sorar.",
  "Write to {email}.": "{email} adresine yazın.",
  "Wrong security key PIN.": "Güvenlik anahtarı PIN’i yanlış.",
  "You already have a security key with that name.": "Bu ada sahip bir güvenlik anahtarınız zaten var.",

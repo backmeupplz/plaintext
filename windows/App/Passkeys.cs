@@ -15,7 +15,7 @@ namespace Plaintext;
 /// Once turned on in Settings and then in Windows Settings → Accounts → Passkeys → Advanced options, Edge, Chrome and
 /// other WebAuthn clients save passkeys to Plaintext's vaults and sign in with them: Windows calls the COM class the
 /// package declares (AppxManifest.xml), starting Plaintext with -PluginActivated when it isn't running. That needs
-/// package identity, so an unpackaged Plaintext (the portable zip) doesn't offer it.
+/// package identity, so with an unpackaged Plaintext (the portable zip) the browser extension asks instead (Core/ClientPasskeys.cs).
 ///
 /// Every operation checks the person: the unlock it needed, or else Windows Hello through the plugin API, since the
 /// passkeys Rust makes always say the user was verified. Windows keeps a list of the passkeys (sites and usernames, no
@@ -382,9 +382,7 @@ static class Passkeys
         window.Raise();
         raised = true;
         for (var i = 0; i < 100 && window.Content.XamlRoot == null; i++) await Task.Delay(50, ct); // a window just shown
-        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
-        foreach (var p in found) list.Items.Add(Col(0, T(p.UserName.Length > 0 ? p.UserName : p.Title, 15), Muted(p.Title, 12)));
-        list.SelectedIndex = 0;
+        var list = List(found);
         var d = new ContentDialog
         {
             XamlRoot = window.Content.XamlRoot,
@@ -395,11 +393,26 @@ static class Passkeys
 
             DefaultButton = ContentDialogButton.Primary,
         }.Localized();
-        using (ct.Register(() => window.DispatcherQueue.TryEnqueue(d.Hide)))
+        using (ct.Register(() => window.DispatcherQueue.TryEnqueue(() => d.Hide())))
         {
             if (await d.ShowAsync() != ContentDialogResult.Primary || list.SelectedIndex < 0 || ct.IsCancellationRequested) throw new OperationCanceledException();
         }
         return found[list.SelectedIndex];
+    }
+
+    /// <summary>The site's passkeys to pick from, the first one picked.</summary>
+    public static ListView List(IReadOnlyList<PasskeyInfo> found)
+    {
+        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
+        foreach (var p in found)
+        {
+            var who = p.UserName.Length > 0 ? p.UserName : p.Title;
+            var row = new ListViewItem { Content = Col(0, T(who, 15), Muted(p.Title, 12)) };
+            AutomationProperties.SetName(row, $"{who}, {p.Title}");
+            list.Items.Add(row);
+        }
+        list.SelectedIndex = 0;
+        return list;
     }
 
     /// <summary>
@@ -409,77 +422,83 @@ static class Passkeys
     static async Task<PasskeyPlace> Place(Ctap.MakeCredential r, CancellationToken ct)
     {
         unseen = hidden;
-        window.Pipe.ShowUnlock();
         raised = true;
         var picked = false;
         try
         {
-            for (var i = 0; i < 100 && window.Content.XamlRoot == null; i++) await Task.Delay(50, ct); // a window just shown
-            // Only one dialog can be open: one the person left there is in front of them now, to close first.
-            while (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Any(p => p.Child is ContentDialog)) await Task.Delay(200, ct);
-            if (model.Locked) throw new OperationCanceledException();
-            var d = new ContentDialog();
-            var search = new TextBox { PlaceholderText = L("Search logins"), CornerRadius = new CornerRadius(8) };
-            AutomationProperties.SetName(search, L("Search logins"));
-            // Enter is for the list, not a yes.
-            search.KeyDown += (_, e) => e.Handled = e.Key == Windows.System.VirtualKey.Enter;
-            var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 300, MinWidth = 320 };
-            AutomationProperties.SetName(list, L("Where to save it"));
-            var shared = T("", 13, P.Warn);
-            AutomationProperties.SetLiveSetting(shared, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-            PasskeyPlace? pick = null;
-            var filling = false;
-            static bool Same(PasskeyPlace a, PasskeyPlace b) => a.Account == b.Account && a.Vault == b.Vault && a.Item == b.Item;
-            void Tell()
+            await window.Pipe.Ready(ct);
+            var (d, place) = PlaceDialog(window, r.RpId, r.RpName, r.UserName, r.UserId);
+            using (ct.Register(() => window.DispatcherQueue.TryEnqueue(() => d.Hide())))
             {
-                shared.Text = pick is { Others.Length: > 0 } p ? Lf("Everyone in {vault} will be able to use this passkey too: {names}.", ("vault", Text.VaultName(p.VaultName)), ("names", string.Join(", ", p.Others))) : "";
-                shared.Visibility = shared.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                d.IsPrimaryButtonEnabled = pick != null;
+                if (await d.ShowAsync() != ContentDialogResult.Primary || place() is not { } pick || ct.IsCancellationRequested) throw new OperationCanceledException();
+                picked = true;
+                return pick;
             }
-            ListViewItem Line(PasskeyPlace p)
-            {
-                var title = p.Item.Length == 0 ? L("New login") : Text.Untitled(p.Title);
-                var account = model.Accounts.Length > 1 ? model.Accounts.FirstOrDefault(a => a.Id == p.Account) : null;
-                var under = string.Join(" · ", new[] { p.Username, Text.VaultName(p.VaultName), account == null ? "" : Text.AccountLabel(account.Server, account.Username) }.Where(s => s.Length > 0));
-                var with = p.Others.Length > 0 ? Lf("Shared with {names}", ("names", string.Join(", ", p.Others))) : null;
-                var row = new ListViewItem { Tag = p, Padding = new Thickness(12, 8, 12, 8), Content = Col(0, T(title, 15), Muted(under, 12), with == null ? null : T(with, 12, P.Warn)) };
-                AutomationProperties.SetName(row, string.Join(", ", new[] { title, under, with }.Where(s => s != null)));
-                return row;
-            }
-            void Fill()
-            {
-                var places = model.Core.PasskeyPlaces(r.RpId, r.RpName, r.UserName, r.UserId, search.Text).ToList();
-                pick ??= places.Find(p => p.Picked);
-                // Picked, then searched past: it stays in sight, since Save passkey goes there.
-                if (pick != null) { if (places.Find(p => Same(p, pick)) is { } listed) pick = listed; else places.Insert(0, pick); }
-                filling = true;
-                list.Items.Clear();
-                foreach (var p in places) list.Items.Add(Line(p));
-                list.SelectedIndex = pick == null ? -1 : places.FindIndex(p => Same(p, pick));
-                filling = false;
-                Tell();
-            }
-            list.SelectionChanged += (_, _) =>
-            {
-                if (filling) return;
-                pick = (list.SelectedItem as ListViewItem)?.Tag as PasskeyPlace; // none after a Ctrl+click on the picked one: no Save
-                Tell();
-            };
-            Fill();
-            search.TextChanged += (_, _) => Fill();
-            d.XamlRoot = window.Content.XamlRoot;
-            d.Title = r.UserName.Length > 0 ? Lf("Save a passkey for {user} on {site}?", ("user", r.UserName), ("site", r.RpId)) : Lf("Save a passkey for {site}?", ("site", r.RpId));
-            d.Content = Col(12, Label(L("Where to save it")), search, list, shared);
-            (d.PrimaryButtonText, d.CloseButtonText, d.DefaultButton) = (L("Save passkey"), L("Cancel"), ContentDialogButton.Primary);
-            d.Localized();
-            using (ct.Register(() => window.DispatcherQueue.TryEnqueue(d.Hide)))
-            {
-                if (await d.ShowAsync() != ContentDialogResult.Primary || pick == null || ct.IsCancellationRequested) throw new OperationCanceledException();
-            }
-            picked = true;
-            return pick;
         }
         finally { if (!picked) Back(); }
+    }
+
+    /// <summary>The dialog <see cref="Place"/> shows, and what's picked in it.</summary>
+    public static (ContentDialog Dialog, Func<PasskeyPlace?> Pick) PlaceDialog(MainWindow window, string rpId, string rpName, string userName, byte[] userId, string? detail = null)
+    {
+        var model = window.Model;
+        var d = new ContentDialog();
+        var search = new TextBox { PlaceholderText = L("Search logins"), CornerRadius = new CornerRadius(8) };
+        AutomationProperties.SetName(search, L("Search logins"));
+        // Enter is for the list, not a yes.
+        search.KeyDown += (_, e) => e.Handled = e.Key == Windows.System.VirtualKey.Enter;
+        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 300, MinWidth = 320 };
+        AutomationProperties.SetName(list, L("Where to save it"));
+        var shared = T("", 13, P.Warn);
+        AutomationProperties.SetLiveSetting(shared, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        PasskeyPlace? pick = null;
+        var filling = false;
+        static bool Same(PasskeyPlace a, PasskeyPlace b) => a.Account == b.Account && a.Vault == b.Vault && a.Item == b.Item;
+        void Tell()
+        {
+            shared.Text = pick is { Others.Length: > 0 } p ? Lf("Everyone in {vault} will be able to use this passkey too: {names}.", ("vault", Text.VaultName(p.VaultName)), ("names", string.Join(", ", p.Others))) : "";
+            shared.Visibility = shared.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            d.IsPrimaryButtonEnabled = pick != null;
+        }
+        ListViewItem Line(PasskeyPlace p)
+        {
+            var title = p.Item.Length == 0 ? L("New login") : Text.Untitled(p.Title);
+            var account = model.Accounts.Length > 1 ? model.Accounts.FirstOrDefault(a => a.Id == p.Account) : null;
+            var under = string.Join(" · ", new[] { p.Username, Text.VaultName(p.VaultName), account == null ? "" : Text.AccountLabel(account.Server, account.Username) }.Where(s => s.Length > 0));
+            var with = p.Others.Length > 0 ? Lf("Shared with {names}", ("names", string.Join(", ", p.Others))) : null;
+            var row = new ListViewItem { Tag = p, Padding = new Thickness(12, 8, 12, 8), Content = Col(0, T(title, 15), Muted(under, 12), with == null ? null : T(with, 12, P.Warn)) };
+            AutomationProperties.SetName(row, string.Join(", ", new[] { title, under, with }.Where(s => s != null)));
+            return row;
+        }
+        void Fill()
+        {
+            var places = model.Core.PasskeyPlaces(rpId, rpName, userName, userId, search.Text).ToList();
+            pick ??= places.Find(p => p.Picked);
+            // Picked, then searched past: it stays in sight, since Save passkey goes there.
+            if (pick != null) { if (places.Find(p => Same(p, pick)) is { } listed) pick = listed; else places.Insert(0, pick); }
+            filling = true;
+            list.Items.Clear();
+            foreach (var p in places) list.Items.Add(Line(p));
+            list.SelectedIndex = pick == null ? -1 : places.FindIndex(p => Same(p, pick));
+            filling = false;
+            Tell();
+        }
+        list.SelectionChanged += (_, _) =>
+        {
+            if (filling) return;
+            pick = (list.SelectedItem as ListViewItem)?.Tag as PasskeyPlace; // none after a Ctrl+click on the picked one: no Save
+            Tell();
+        };
+        Fill();
+        search.TextChanged += (_, _) => Fill();
+        d.XamlRoot = window.Content.XamlRoot;
+        d.Title = userName.Length > 0 ? Lf("Save a passkey for {user} on {site}?", ("user", userName), ("site", rpId)) : Lf("Save a passkey for {site}?", ("site", rpId));
+        var asks = T(detail ?? "");
+        asks.Visibility = detail == null ? Visibility.Collapsed : Visibility.Visible;
+        d.Content = Col(12, asks, Label(L("Where to save it")), search, list, shared);
+        (d.PrimaryButtonText, d.CloseButtonText, d.DefaultButton) = (L("Save passkey"), L("Cancel"), ContentDialogButton.Primary);
+        d.Localized();
+        return (d, () => pick);
     }
 
     /// <summary>The window goes back where it was before <see cref="Place"/>.</summary>
