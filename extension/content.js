@@ -164,9 +164,35 @@
     const texty = before.filter((i) => i !== pw)
     // (Apple's sign-in says only `account_name_text_field`.)
     const named = texty.find((i) => /username|email/.test(i.autocomplete)) ?? texty.find((i) => /user|mail|login|account_name_text_field/i.test(`${i.name} ${i.id}`))
-    // Without a password field (a username-first page), only a field that says what it is.
-    return named ?? (pw ? (texty[0] ?? null) : null)
+    if (named || pw) return named ?? texty[0] ?? null
+    // Without a password field (a username-first page), only a field that says what it is, in its label where its name
+    // doesn't (AWS's is `awsui-input-0`, labelled "Username"), or the only one on a page that signs in ("Deutsche Bank ID").
+    const labelled = texty.find((i) => FIELDS.saysUsername(reads(i)))
+    if (labelled) return labelled
+    const [only, more] = texty.filter((i) => !FIELDS.saysNotUsername(`${words(i.name)} ${words(i.id)} ${reads(i)}`))
+    const b = only && !more && !saysOther(only) && submitFor(only, true)
+    return b && signsInHere(b) && !signsUpHere(b) ? only : null
   }
+  /** What the person reads at a field: its label and its placeholder. */
+  const reads = (el) => {
+    const { label, placeholder } = describe(el)
+    return `${label} ${placeholder}`
+  }
+
+  /** What the page says it's for: its title, its headings and the button `b` that moves it on. */
+  const pageSays = (b) => [document.title, ...all('h1, h2').map((h) => h.textContent), label(b)]
+  /** It says it signs in, there or in its address (/Account/Login). */
+  const signsInHere = (b) => [...pageSays(b), words(location.pathname)].some(FIELDS.signsIn)
+  /** It says it signs up or subscribes, and not that the same step signs in ("Sign in or create an account"). */
+  const signsUpHere = (b) => FIELDS.signingUp(label(b)) || (pageSays(b).some(FIELDS.signingUp) && !pageSays(b).some(FIELDS.signsInOrUp))
+  /** A login's password though it's marked as a new one, as sites do to keep browsers' own autofill out (TikTok): the
+   *  only one of its form, on a page that signs in, with nothing about signing up or choosing a password. */
+  function loginAnyway(p) {
+    if (passwords(formOf(p) ?? document).length !== 1) return false
+    const b = submitFor(p, true)
+    return Boolean(b) && signsInHere(b) && !signsUpHere(b) && ![...pageSays(b), words(location.pathname), reads(p)].some(FIELDS.newPassword)
+  }
+  const forNew = (p) => /new-password/.test(p.autocomplete) && !loginAnyway(p)
 
   // Each field's value as the person last made it, typing or pasting text in (or as Plaintext filled its password),
   // so a password a page's script put there is never offered as an update of a saved login. The page's own listeners
@@ -262,7 +288,7 @@
    *  code, which goes with the login's own form, or alone on a code step (where
    *  a username field elsewhere, say a newsletter's, isn't the login's). */
   function loginFields() {
-    const pw = passwords().find((p) => !/new-password/.test(p.autocomplete)) ?? null
+    const pw = passwords().find((p) => !/new-password/.test(p.autocomplete)) ?? passwords().find((p) => !forNew(p)) ?? null
     const code = codeField()
     let user = usernameFor(pw)
     // On a code step, a username field in another form is the login's only if
@@ -311,8 +337,17 @@
 
   /** A component's button shows the text put in the component. */
   const slotted = (b) => (b.querySelector?.('slot') && (componentOf(b)?.innerText ?? '').slice(0, 60)) || ''
+  /** What its aria-labelledby points to: Amazon's Continue is a see-through input over a piece of text. */
+  const named = (b) => labelsOf(b).map((l) => l.textContent).join(' ')
+  /** That text shows where the button is and says it moves on, whatever a hidden value says. */
+  const drawnUnder = (b) =>
+    FIELDS.movesOn(named(b).trim()) &&
+    labelsOf(b).some((l) => {
+      const r = l.getBoundingClientRect()
+      return shown(l) && stackAt(rootOf(l), r.left + r.width / 2, r.top + r.height / 2)[0] === b
+    })
   /** What a button says: its text, its value, or its label. */
-  const label = (b) => (b?.innerText || (b && slotted(b)) || b?.value || b?.getAttribute?.('aria-label') || b?.alt || b?.title || '').trim().replace(/\s+/g, ' ')
+  const label = (b) => (b?.innerText || (b && slotted(b)) || b?.value || b?.getAttribute?.('aria-label') || b?.alt || b?.title || (b && named(b)) || '').trim().replace(/\s+/g, ' ')
   // Only buttons that say they move a sign-in on are pressed (lib/fields.js `movesOn`, its words in ten languages), in
   // a form too: a form whose button deletes, pays, saves or changes something (a password asked again before a
   // deletion, say) is filled at most, never sent.
@@ -323,7 +358,7 @@
    *  with `waiting` (is there one at all?) one that's disabled counts too, as Apple's Continue is until the field has
    *  something in it: laid out is enough there, since clicks go through it, which `seen` takes for covered. */
   function submitFor(field, waiting = false) {
-    const ok = (b) => (b.disabled || b.getAttribute('aria-disabled') === 'true' ? waiting && shown(b) : seen(b))
+    const ok = (b) => (b.disabled || b.getAttribute('aria-disabled') === 'true' ? waiting && shown(b) : seen(b) || drawnUnder(b))
     const form = formOf(field)
     if (form) {
       const own = controls(form).filter((b) => (b instanceof HTMLButtonElement ? b.type === 'submit' : b instanceof HTMLInputElement && /^(submit|image)$/.test(b.type)))
@@ -371,7 +406,7 @@
    *  new + confirm pair (not a change-password form's current one). */
   function signupField(f) {
     if (!(f instanceof HTMLInputElement) || f.type !== 'password' || !usable(f)) return false
-    if (/new-password/.test(f.autocomplete)) return true
+    if (/new-password/.test(f.autocomplete)) return forNew(f)
     const form = formOf(f)
     const inForm = form ? passwords(form) : []
     return inForm.length === 2 && !inForm.some((p) => /current-password/.test(p.autocomplete))
@@ -1070,8 +1105,9 @@
   /** The page's login step, if the person can see it: `{ kind, field, typed }`, where `field` is where the picker
    *  goes and `typed` what's already in the username field. Never a sign-up or change-password form. */
   function loginStep() {
-    if (passwords().some((p) => /new-password/.test(p.autocomplete))) return null
     const { pw, user, otp } = loginFields()
+    // Only new passwords. (A sign-up form beside the login's own, as Hacker News has, doesn't matter.)
+    if (!pw && passwords().length) return null
     if (pw) {
       // A form with two passwords is a sign-up or a password change.
       if (passwords(formOf(pw) ?? document).length > 1 || !seen(pw)) return null
@@ -1090,9 +1126,7 @@
     if (!b) return false
     // (Apple's says only the app's name.)
     if (FRAMED) return true
-    const says = `${document.title} ${all('h1, h2').map((h) => h.textContent).join(' ')} ${label(b)}`
-    if (FIELDS.signingUp(says)) return false
-    return /\busername\b/.test(user.autocomplete) || FIELDS.signsIn(says)
+    return !signsUpHere(b) && (/\busername\b/.test(user.autocomplete) || signsInHere(b))
   }
 
   /** Without a login step: Google's list of ways to prove it's you (its Authenticator is type 6, in every language),

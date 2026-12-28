@@ -172,7 +172,7 @@ check((await picker()) && site.url().endsWith('/login'), 'after Sign out: no sig
 
 // What it leaves alone, with Sign in automatically on: a password asked again before a deletion (its button deletes),
 // a password field the page covers, a form that posts to another site. Nothing is sent, nothing goes into hidden fields.
-for (const [path, what] of [['/reauth', 'a re-auth form whose button deletes the account'], ['/covered-login', 'a covered password field'], ['/offsite', 'a form posting to another site']]) {
+for (const [path, what] of [['/reauth', 'a re-auth form whose button deletes the account'], ['/covered-login', 'a covered password field'], ['/offsite', 'a form posting to another site'], ['/login/reset', 'a password being reset'], ['/login/new', 'a password for a new account'], ['/login/workspace', 'a box for a workspace, not a username']]) {
   await fresh()
   await site.goto(`${SITE}${path}`)
   await sleep(2500)
@@ -262,6 +262,16 @@ f = await picker()
 check(f && (await titles(f)).includes('Demo shop'), 'the picker on a username-first page')
 if (f) await pickRow(f, 'Demo shop')
 check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()) && (await got()).startsWith('alice@example.com'), `one pick: username, Next, password, Next, code, Next (${await got()})`)
+
+// Sign-in pages as real sites make them (site.mjs): each offers the picker, and a pick signs in.
+for (const [path, what] of [['/platform/login', "a username known only by its label (AWS's)"], ['/bank/login', 'the only field of a page that signs in'], ['/in-or-up', 'one step that signs in or up'], ['/Account/Login', "a login's password marked as a new one (confused.com's)"], ['/see-through', "a button drawn by the text under it (Amazon's)"], ['/two-forms', 'a login beside a sign-up form']]) {
+  await forget()
+  await site.goto(`${SITE}${path}`)
+  f = await picker()
+  if (f) await pickRow(f, 'Demo shop')
+  const done = f && (await waitUrl(/\/(welcome|steps\/done)/, 15000))
+  check(done && (await got()).startsWith('alice@example.com'), `${what}: the picker, and a pick signs in (${f ? site.url() : 'no picker'})`)
+}
 
 // A code step on its own (Google's 2-Step Verification): the login the page names by its email.
 await forget()

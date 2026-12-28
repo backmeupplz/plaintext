@@ -340,6 +340,16 @@ test('a button that moves a sign-in on, in ten languages, and never one that goe
   assert.ok(signingUp('Регистрация') && signingUp('Créer un compte') && signingUp('Sign up') && !signingUp('Sign in'))
 })
 
+test('one line that signs in or up, a password being chosen, and a field that says it takes a username', () => {
+  const { signsInOrUp, newPassword, saysUsername } = globalThis.plaintextFields
+  for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up']) assert.ok(signsInOrUp(s), s)
+  for (const s of ['Create your account. Have one? Sign in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
+  for (const s of ['Reset your password', 'Choose a password', 'Create your new password', 'Passwort zurücksetzen', 'Nouveau mot de passe']) assert.ok(newPassword(s), s)
+  for (const s of ['Password', 'Enter your password', 'Welcome back', 'Login']) assert.ok(!newPassword(s), s)
+  for (const s of ['Username', 'User ID', 'Login ID', 'Email or phone', 'Email address', 'Benutzername', 'Identifiant', 'Usuario', 'Логин']) assert.ok(saysUsername(s), s)
+  for (const s of ['Search users', 'Workspace URL', 'Email for our newsletter', 'Password', 'First name', 'Phone number']) assert.ok(!saysUsername(s), s)
+})
+
 test('the networks have the spellings core/src/card.rs has', () => {
   const read = (path, from, to) => {
     const text = readFileSync(new URL(path, import.meta.url), 'utf8')

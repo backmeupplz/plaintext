@@ -498,9 +498,25 @@ globalThis.plaintextFields = (() => {
   /** The button moves a sign-in on: Plaintext may press it. */
   const movesOn = (says) => NEXT.test(says) && !NOT_NEXT.test(says)
   /** The page says it signs up or subscribes, not in. */
-  const signingUp = (says) => /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис/iu.test(says)
+  const UP = /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис/iu
+  const signingUp = (says) => UP.test(says)
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
-  const signsIn = (says) => /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu.test(says)
+  const IN = /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})/iu
+  const signsIn = (says) => IN.test(says)
+  /** One line that offers both, signing in first ("Sign in or create an account"): the same step does either. */
+  const signsInOrUp = (says) => IN.test(says) && says.search(IN) < says.search(UP)
+  /** Words for choosing a new password: a password field there is for a new one, on whatever page. */
+  const newPassword = (says) =>
+    /reset|recover|forgot|(new|choose|create|set|change|update) (a |your )*(new )?password|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль/iu.test(says)
 
-  return { PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn }
+  // ---------- A username field known only by what the person reads (content.js `usernameFor`) ----------
+  const USERNAME =
+    /user ?(name|id)|\be-?mail|\blog ?[io]n\b|benutzer(name|kennung)|nutzername|anmeldename|identifiant|nom d.utilisateur|usuario|usuário|nome utente|gebruikersnaam|użytkownik|логин|имя пользователя|логін|ім.я користувача|ユーザー|メールアドレス|用户名|邮箱|아이디|이메일/iu
+  const NOT_USERNAME = /search|filter|captcha|domain|work ?space|company|organi[sz]ation|tenant|coupon|promo|voucher|invite|newsletter|subscri|phone number|first ?name|last ?name|surname|full ?name|birth|post ?code|\bzip\b|street|amount|\bcity\b|\bsuche|recherch|busca|cerca|zoek|szuk|поиск|пошук|検索|搜索/iu
+  /** Words that say a field takes a username or an email address. */
+  const saysUsername = (says) => USERNAME.test(says) && !NOT_USERNAME.test(says)
+  /** Words that say it takes something else. */
+  const saysNotUsername = (says) => NOT_USERNAME.test(says)
+
+  return { PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, saysUsername, saysNotUsername }
 })()
