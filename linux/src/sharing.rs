@@ -234,7 +234,7 @@ impl State {
             let (w, id) = (Rc::downgrade(self), a.id.clone());
             people.connect_clicked(move |_| {
                 let Some(st) = w.upgrade() else { return };
-                let (page, view) = people::page(&st.model, &id);
+                let (page, view) = people::page(&st.model, &id, None);
                 *st.people.borrow_mut() = Rc::downgrade(&view);
                 st.nav.push(&page);
             });

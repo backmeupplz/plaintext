@@ -29,6 +29,7 @@
 # a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With SHARE=1 it shares an empty vault from the bar over its list with bob, offered by name, changes his role where he's
 # listed and removes him.
+# With ACCOUNTS=1 it goes through what's under each account in the vault menu or the sidebar, one of them locked.
 # With PEOPLE=1 it makes a team, adds people by username, with a seat and vaults, and with a link, takes the unused link
 # back, changes what one of them may open, disables and enables him, takes him out of the team and its vault, and
 # deletes his account, all on the People page (UI.md "People").
@@ -60,6 +61,7 @@ tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
 [ "${STORE:-}" = 1 ] && export PLAINTEXT_TRIAL_DAYS=14 PLAINTEXT_TRIAL_QUOTA_MB=1024 PLAINTEXT_APPLE_BUNDLE_ID=com.borodutch.plaintext \
   PLAINTEXT_APPLE_PRODUCTS=com.borodutch.plaintext.cloud.monthly,com.borodutch.plaintext.cloud.yearly
+[ "${ACCOUNTS:-}" = 1 ] && export PLAINTEXT_TRIAL_DAYS=14
 [ "${PEOPLE:-}" = 1 ] && export PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open PLAINTEXT_SETUP_CODE=first-run-code
 PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
 server=$!
@@ -206,6 +208,12 @@ else
     env PT_PW="$pw" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username bob --invite "$invite" >/dev/null
     pt vault create Family >/dev/null
   fi
+  if [ "${ACCOUNTS:-}" = 1 ]; then # bob's password is his own; he joined on an invite, so he's on the trial
+    export TEST_RUNNER_PT_OTHER_PASSWORD="another long password"
+    invite=$(pt user invite | grep -o -- '--invite [^ ]*' | cut -d' ' -f2 | tr -d '\r')
+    TEST_RUNNER_PT_OTHER_KEY=$(env PT_PW="$TEST_RUNNER_PT_OTHER_PASSWORD" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username bob --invite "$invite" | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+    export TEST_RUNNER_PT_OTHER_KEY
+  fi
   # carol signs up by herself, so nobody has verified her.
   [ "${PEOPLE:-}" = 1 ] && env PT_PW="$pw" PLAINTEXT_HOME="$tmp/carol" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username carol >/dev/null
   if [ "${SELECT:-}" = 1 ]; then
@@ -242,6 +250,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SELECT:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSelectMany
 [ "${SHARE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSharesAVault
 [ "${PEOPLE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPeople
+[ "${ACCOUNTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testAccounts
 [ "${LINK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testShareLinkFields
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${RATE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRatingDialog

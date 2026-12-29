@@ -109,7 +109,6 @@ fun Avatars(names: List<String>) {
 fun VaultsScreen() {
     val model = LocalContext.current.model
     var creating by remember { mutableStateOf<String?>(null) }
-    var name by remember { mutableStateOf("") }
     Screen(t("Vaults and sharing"), onBack = { model.pop() }) { m ->
         LazyColumn(m) {
             model.accounts.forEach { a ->
@@ -142,28 +141,38 @@ fun VaultsScreen() {
                 }
                 item {
                     FlowRow(Modifier.padding(horizontal = 8.dp)) {
-                        TextButton(onClick = { creating = a.id; name = "" }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("New vault")) }
+                        TextButton(onClick = { creating = a.id }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("New vault")) }
                         TextButton(onClick = { model.push(Route.People(a.id)) }) { Icon(Icons.Rounded.Group, null); Spacer(Modifier.size(6.dp)); Text(t("People")) }
                     }
                 }
             }
         }
     }
-    creating?.let { acct ->
-        AlertDialog(
-            onDismissRequest = { creating = null },
-            title = { Text(t("New vault")) },
-            text = { Field(t("Name"), name, { name = it }) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    creating = null
-                    val n = name
-                    model.act("new-vault/$acct") { model.call { it.createVault(acct, n) }; model.reload() }
-                }) { Text(t("Create")) }
-            },
-            dismissButton = { TextButton(onClick = { creating = null }) { Text(t("Cancel")) } },
-        )
-    }
+    creating?.let { NewVaultDialog(it, { creating = null }) }
+}
+
+/** *New vault* in [account]: asks its name, makes it, then runs [made] with its id. */
+@Composable
+fun NewVaultDialog(account: String, onDismiss: () -> Unit, made: (String) -> Unit = {}) {
+    val model = LocalContext.current.model
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("New vault")) },
+        text = { Field(t("Name"), name, { name = it }) },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = {
+                onDismiss()
+                val n = name
+                model.act("new-vault/$account") {
+                    val id = model.call { it.createVault(account, n) }
+                    model.reload()
+                    made(id)
+                }
+            }) { Text(t("Create")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
+    )
 }
 
 /** A vault's activity, newest first, as the server keeps it (the last 1000); only its owners may read it. */

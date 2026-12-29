@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">来自 {server} 的通知</string>
     <string name="t_f10f7761d746">占用你存储空间的共享保险库，如果其他成员都没有足够空间，会对所有人删除；但如果它是你创建的、你仍是所有者且此设备能打开它，那么在其中某位成员有足够空间或你移除他们之前，你的账户无法删除。</string>
     <string name="t_780ac747cad2">有一个签名未通过验证，因此服务器可能篡改了某些内容。</string>
+    <string name="t_770837fcc3ad">标签只能有一行，且不能为空。</string>
     <string name="t_8240969a1688">一个模板最多可有 100 个字段。</string>
     <string name="t_1351db22bc4a">模板需要名称。</string>
     <string name="t_37ce845ade0b">保险库需要名称。</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">{vault} 的权限</string>
     <string name="t_85dfa32c97d8">账户</string>
     <string name="t_25d74dd58e6d">账号</string>
+    <string name="t_82cf8a5fc7ac">账户设置</string>
     <string name="t_36bae31694f8">账户</string>
     <string name="t_81c0d915fa6d">活动</string>
     <string name="t_520ea5397560">活动已清除</string>
@@ -1001,6 +1003,7 @@
     <string name="t_e0f881d77847">PIN 码不正确。请检查后重试。</string>
     <string name="t_0749866c9029">该秘密密钥属于 {name}，而该账户已在此手机上。请先解锁 Plaintext，然后从“设置”中重新添加。</string>
     <string name="t_fc908595ab32">该秘密密钥输入有误。它以 A1 开头，印在你的紧急工具包上。</string>
+    <string name="t_12d10cb7f6bf">该码已过期或已被使用：请在新设备上显示一个新码。</string>
     <string name="t_7d06eabcf4bd">此码包含你的秘密密钥，所以只向你自己的设备出示。</string>
     <string name="t_6b3ed591cc7d">该文件超过 1 GB，太大了，不可能是导出文件。请检查你选的文件是否正确。</string>
     <string name="t_80e5378beebd">该邀请码输入有误。请索要一个新的。</string>
@@ -1050,6 +1053,7 @@
     <string name="t_3f1d841a5e51">用于打开共享链接的页面。如果你自行托管一份副本，请在这里填写它的地址；切勿将它托管在你的保险库服务器上。</string>
     <string name="t_bcacec5209ea">你现有的恢复码将失效，新的恢复码只显示一次。</string>
     <string name="t_90ebec4e1c6f">安全密钥的响应格式有误。</string>
+    <string name="t_898f1162e340">服务器更改了该码所请求的内容，因此未使用它。</string>
     <string name="t_c15d55a484de">服务器没有接受此密码。如果你在另一台设备上更改过密码，请打开“设置”，用新密码和你的秘密密钥重新添加该账户，无需先退出登录，这样此设备上的更改会被保留。否则，请检查这台电脑的时钟是否准确。</string>
     <string name="t_780ed5c72c61">服务器没有接受此密码：可能密码已在这里或另一台设备上更改过，或者这台电脑的时钟不准。请锁定 Plaintext，然后用最新的密码解锁。</string>
     <string name="t_37f3873a0a04">服务器指定的团队所有者不是用户名。</string>
@@ -1086,6 +1090,7 @@
     <string name="t_fbb677cc1e39">在方案续订之前，此账户为只读。你仍可以查看、导出和永久删除项目，新的更改会先保存在此设备上，等到续订后再同步。如果账户保持只读 12 个月且无人登录，它可能会被删除，连同没有其他人使用的保险库。</string>
     <string name="t_cbbc671779cd">此账户需要你的安全密钥才能在此设备上登录。</string>
     <string name="t_6e8bff3be1c8">此账户拒绝在你的服务器页面上批准的登录，所以只能用你的安全密钥或某个恢复码在这里登录。</string>
+    <string name="t_487a64abad34">此期间该账户已退出登录。</string>
     <string name="t_fd3aea962b92">此智能体未经验证，因此不能为它授予保险库。</string>
     <string name="t_3c19109060eb">这也会终止对方拥有的团队和 Stripe 订阅，并关闭对方的智能体。重新启用不会恢复这些内容。</string>
     <string name="t_74c8a373b050">其中的字段也会一并移除。</string>
@@ -1134,6 +1139,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">这可以确保你的服务器无法把对方的密钥换成它自己的。请当面或通话时核对数字，或互相扫描对方的码。</string>
     <string name="t_e40477f3a1ec">此页面没有可保存的网址。</string>
+    <string name="t_c47940873d6b">无法读取此通行密钥。</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="other">此密码出现在 {n} 次数据泄露中。请更改它。</item>
     </plurals>
@@ -1150,6 +1156,7 @@
     <string name="t_89984ebce380">此服务器还无法列出共享链接：需要由它的运营者更新服务器。</string>
     <string name="t_0de6dfa13dcd">此服务器还无法显示登录码：需要由它的运营者更新服务器。</string>
     <string name="t_6034682431a9">此次登录已完成。</string>
+    <string name="t_5b435de8961f">此次登录耗时太久。请重新开始。</string>
     <string name="t_938f109bdb8a">此次登录耗时太久。请重新解锁以重新开始。</string>
     <string name="t_95faa76ae3d2">此次登录保存的状态已损坏；请重新登录。</string>
     <string name="t_b9aeca2d5897">此网站支持双重验证。请添加一次性验证码。</string>

@@ -104,19 +104,16 @@ static class Dialogs
 
     static string AccountName(AccountInfo a) => Text.AccountLabel(a.Server, a.Username);
 
-    /// <summary>New vault: its name, and its account when there are several.</summary>
-    public static async Task NewVault(Model model, XamlRoot root)
+    /// <summary>New vault in <paramref name="account"/>: its name. <paramref name="open"/> shows its list.</summary>
+    public static async Task NewVault(Model model, XamlRoot root, string account, Action<Filter> open)
     {
-        var accounts = model.Accounts;
-        if (accounts.Length == 0) return;
         var content = Col(12);
         var d = Make(root, L("New vault"), content, L("Create"));
         var name = NameBox(d, "");
         content.Children.Add(name);
-        var account = accounts.Length > 1 ? Choice(L("Account"), accounts.Select(AccountName), Array.FindIndex(accounts, a => a.Id == (model.Filter as Filter.Vault)?.Account)) : null;
-        if (account != null) content.Children.Add(account);
+        if (model.Accounts.Length > 1 && model.Account(account) is { } a) content.Children.Add(Muted(AccountName(a), 12));
         if (await d.ShowAsync() != ContentDialogResult.Primary || name.Text.Trim().Length == 0) return;
-        model.CreateVault(accounts[account?.SelectedIndex ?? 0].Id, name.Text);
+        model.CreateVault(account, name.Text, open);
     }
 
     /// <summary>A name for something new (the editor's Add section); null when cancelled.</summary>

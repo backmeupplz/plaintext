@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -72,6 +73,7 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StickyNote2
@@ -115,6 +117,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -397,12 +400,13 @@ private fun TagMenu(tag: String) {
 
 private val TRASH_NOTE get() = t("Deleted items stay here for 30 days, then they're deleted for good.")
 
-/** The vault picker: All items, Favorites, each kind, each account's vaults, the tags, Archive, Recently Deleted. Kinds
+/** The vault picker: All items, Favorites, each kind, each account over its vaults, *New vault* and *People*, the tags, Archive, Recently Deleted. Kinds
  *  and tags count what's outside Archive. */
 @Composable
 private fun VaultMenu(modifier: Modifier = Modifier) {
     val model = LocalContext.current.model
     var open by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf<String?>(null) }
     val title = when (val f = model.filter) {
         Filter.All -> t("All items")
         Filter.Favorites -> t("Favorites")
@@ -435,9 +439,27 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             if (categories) model.kinds.forEach { (k, n) ->
                 DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, Modifier.padding(start = 16.dp), leadingIcon = { Icon(kindIcon(k, model.ownIcons[k].orEmpty()), null) }, trailingIcon = { Text("$n", color = P.muted) })
             }
-            model.accounts.forEach { a ->
+            model.known.forEach { a ->
+                val locked = model.account(a.id) == null
+                fun go(r: Route) { model.open(r); open = false }
+                // What reads the same under each account names it to TalkBack when there are several.
+                fun named(label: String) = if (model.known.size > 1) Modifier.semantics { contentDescription = "$label, ${a.name}" } else Modifier
                 HorizontalDivider()
-                if (model.accounts.size > 1) Text(accountLabel(a.server, a.username), color = P.muted, style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.ContentOrLtr), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                // The account opens its settings, where a locked one unlocks.
+                DropdownMenuItem(
+                    {
+                        Column {
+                            Text(a.username, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (locked) "${a.host} · ${t("Locked")}" else a.host, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    },
+                    { go(Route.Account(a.id)) },
+                    trailingIcon = { Icon(Icons.Rounded.Settings, t("Account settings"), tint = P.muted) },
+                )
+                if (locked) {
+                    DropdownMenuItem({ Text(t("Unlock")) }, { go(Route.Account(a.id)) }, named(t("Unlock")), leadingIcon = { Icon(Icons.Rounded.LockOpen, null) })
+                    return@forEach
+                }
                 model.vaults.filter { it.accountId == a.id }.forEach { v ->
                     DropdownMenuItem(
                         { Text(vaultName(v.name)) }, { pick(Filter.Vault(v.accountId, v.id)) },
@@ -445,6 +467,8 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
                         trailingIcon = { Text("${v.itemCount}", color = P.muted) },
                     )
                 }
+                DropdownMenuItem({ Text(t("New vault")) }, { creating = a.id; open = false }, named(t("New vault")), leadingIcon = { Icon(Icons.Rounded.Add, null) })
+                DropdownMenuItem({ Text(t("People")) }, { go(Route.People(a.id)) }, named(t("People")), leadingIcon = { Icon(Icons.Rounded.People, null) })
             }
             if (model.tags.isNotEmpty()) {
                 HorizontalDivider()
@@ -461,6 +485,7 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             DropdownMenuItem({ Text(t("Recently Deleted")) }, { pick(Filter.Trash) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) })
         }
     }
+    creating?.let { a -> NewVaultDialog(a, { creating = null }) { model.choose(Filter.Vault(a, it)) } }
 }
 
 @Composable

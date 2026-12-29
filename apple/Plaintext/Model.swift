@@ -38,6 +38,8 @@ extension VaultInfo {
 enum Nav: Hashable {
     case all, favorites, nearby, archive, trash, watchtower, inbox, agents, vaults
     case vault(account: String, id: String)
+    /// An account's settings, from its heading over its vaults, and its People.
+    case account(String), people(String)
     /// One kind of item (`login`), or the items with one tag.
     case kind(String)
     case tag(String)
@@ -299,6 +301,8 @@ final class AppModel: ObservableObject {
     @Tracked var sitesKnown = false
 
     @Tracked var nav: Nav? = .all { didSet { searchHeld = false; if nav != oldValue { endSelection(keepOne: false); dragging = nil; rateTurn = 0; if nav == .nearby { findNearby() } else { forgetPosition() } }; reload() } }
+    /// An account's settings or People, opened from the phone's vault menu: its Settings tab shows them.
+    @Tracked var accountPage: Nav? = nil
     /// Nearby's position, only while that list is open.
     let locator = Locator()
     /// Another of the iPhone's tabs is over the list, so Nearby neither looks nor holds a position.
@@ -461,7 +465,13 @@ final class AppModel: ObservableObject {
         AppGroup.accounts = known
         // An account gone: its suggestions go now, even while another account is
         // locked and the list can't be replaced. Unlocking them all fills it again.
-        if old.contains(where: { o in !known.contains { $0.id == o.id } }) { AutoFillStore.clear() }
+        let gone = old.filter { o in !known.contains { $0.id == o.id } }
+        if !gone.isEmpty { AutoFillStore.clear() }
+        // So do its page and its People.
+        for k in gone {
+            if nav == .account(k.id) || nav == .people(k.id) { nav = .all }
+            if accountPage == .account(k.id) || accountPage == .people(k.id) { accountPage = nil }
+        }
     }
 
     /// Run a blocking Rust call off the main thread.
@@ -807,6 +817,8 @@ final class AppModel: ObservableObject {
             banner = t("That sign-in was for another account. Unlock again.")
             return
         }
+        // Signed out of just as it opened: nothing of it is kept.
+        guard known(k.id) != nil else { return }
         saveSession(r.unlock, for: k)
         if lockedSince(gen) { return }
         reload()
@@ -825,6 +837,7 @@ final class AppModel: ObservableObject {
             addAborted += 1
         }
         lockGen += 1
+        accountPage = nil
         reviewing = nil
         // A finished import's report goes with its sheet; one still running says how it went after the unlock.
         if importRun?.finished == true { importRun = nil }
@@ -971,11 +984,17 @@ final class AppModel: ObservableObject {
         (watch, dismissed, duplicates, sitesKnown) = (found.items, found.dismissed, found.duplicates, found.sitesKnown)
         allItems = core.items(account: nil, vault: nil, query: "", archived: false)
         (kinds, tagCounts) = AppModel.kindsAndTags(allItems, order: itemKinds().map(\.id))
-        // The last item of a kind or with a tag gone: back to every item (which reloads).
-        switch nav {
+        // The last item of a kind or with a tag gone: back to every item (which reloads). Not while every account is
+        // locked: the list is there again after the unlock.
+        switch accounts.isEmpty ? nil : nav {
         case .kind(let k)? where !kinds.contains(where: { $0.name == k }): nav = .all; return
         case .tag(let t)? where !tagCounts.contains(where: { $0.name == t }): nav = .all; return
         case .nearby? where !hasPlaces: nav = .all; return
+        // A vault left, or its account signed out of.
+        case .vault(let a, let v)? where vault(account: a, id: v) == nil: nav = .all; return
+        // Signed out, or its session ended under its People.
+        case .account(let a)? where known(a) == nil: nav = .all; return
+        case .people(let a)? where account(a) == nil: nav = .all; return
         // Unlocked again with it open.
         case .nearby? where locator.state == .off: findNearby()
         default: break
@@ -1239,6 +1258,9 @@ final class AppModel: ObservableObject {
     func problemText(_ p: String) -> String { t(capitalized(p.components(separatedBy: " (plaintext ").first ?? p)) }
 
     private func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    /// What reads the same under each account names it to VoiceOver when there are several.
+    func named(_ label: String, _ k: KnownAccount) -> String { known.count > 1 ? label + ", " + k.name : label }
 
     var navTitle: String {
         switch nav ?? .all {
@@ -1660,7 +1682,7 @@ final class AppModel: ObservableObject {
     /// The sidebar shows an item list that selects many (not Recently Deleted, Watchtower or a page).
     var navIsList: Bool {
         switch nav ?? .all {
-        case .trash, .watchtower, .inbox, .agents, .vaults: return false
+        case .trash, .watchtower, .inbox, .agents, .vaults, .account, .people: return false
         default: return true
         }
     }

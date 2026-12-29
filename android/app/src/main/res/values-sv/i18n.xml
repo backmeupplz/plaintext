@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Ett meddelande från {server}</string>
     <string name="t_f10f7761d746">Ett delat valv som räknas mot ditt lagringsutrymme raderas för alla om ingen av de andra har plats för det, utom om du skapade det, fortfarande äger det och den här enheten kan öppna det: då kan ditt konto inte raderas förrän någon av dem har plats eller du tar bort dem.</string>
     <string name="t_780ac747cad2">En signatur stämde inte, så servern kan ha ändrat något.</string>
+    <string name="t_770837fcc3ad">En tagg är en rad och kan inte vara tom.</string>
     <string name="t_8240969a1688">En mall kan ha upp till 100 fält.</string>
     <string name="t_1351db22bc4a">En mall behöver ett namn.</string>
     <string name="t_37ce845ade0b">Ett valv behöver ett namn.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Åtkomst till {vault}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Kontonummer</string>
+    <string name="t_82cf8a5fc7ac">Kontoinställningar</string>
     <string name="t_36bae31694f8">Konton</string>
     <string name="t_81c0d915fa6d">Aktivitet</string>
     <string name="t_520ea5397560">Aktiviteten har rensats</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">PIN-koden är fel. Kontrollera den och försök sedan igen.</string>
     <string name="t_0749866c9029">Den hemliga nyckeln tillhör {name}, och det kontot finns redan på den här telefonen. Lås upp Plaintext först och lägg sedan till det igen från Inställningar.</string>
     <string name="t_fc908595ab32">Den hemliga nyckeln är felskriven. Den börjar med A1 och finns på ditt nödkit.</string>
+    <string name="t_12d10cb7f6bf">Koden har gått ut eller redan använts: visa en ny på den nya enheten.</string>
     <string name="t_7d06eabcf4bd">Koden innehåller din hemliga nyckel, så visa den bara för dina egna enheter.</string>
     <string name="t_6b3ed591cc7d">Filen är större än 1 GB, för stor för att vara en export. Kontrollera att du valde rätt fil.</string>
     <string name="t_80e5378beebd">Inbjudningskoden är felskriven. Be om en ny.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">Sidan som öppnar delade länkar. Om du hostar en egen kopia anger du dess adress här; hosta den aldrig på din valvserver.</string>
     <string name="t_bcacec5209ea">De återställningskoder du har nu slutar fungera, och de nya visas en gång.</string>
     <string name="t_90ebec4e1c6f">Säkerhetsnyckelns svar har fel format.</string>
+    <string name="t_898f1162e340">Servern ändrade vad koden begär, så den användes inte.</string>
     <string name="t_c15d55a484de">Servern godtog inte lösenordet. Om du har bytt det på en annan enhet öppnar du Inställningar och lägger till kontot igen med det nya lösenordet och din hemliga nyckel, utan att logga ut först, så att ändringar på den här enheten behålls. Annars kontrollerar du att datorns klocka går rätt.</string>
     <string name="t_780ed5c72c61">Servern godtog inte lösenordet: det kan redan ha bytts, här eller på en annan enhet, eller så går datorns klocka fel. Lås Plaintext och lås sedan upp det med det senaste lösenordet.</string>
     <string name="t_37f3873a0a04">Servern angav en teamägare som inte är ett användarnamn.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Kontot är skrivskyddat tills abonnemanget förnyas. Du kan fortfarande läsa och exportera objekt och radera dem för gott, och nya ändringar väntar på den här enheten tills dess. Om det förblir skrivskyddat i 12 månader utan inloggning kan det raderas, tillsammans med de valv som ingen annan använder.</string>
     <string name="t_cbbc671779cd">Det här kontot behöver din säkerhetsnyckel för att logga in på den här enheten.</string>
     <string name="t_6e8bff3be1c8">Det här kontot nekar inloggningar som godkänts på din servers sida, så bara din säkerhetsnyckel eller en av dina återställningskoder kan logga in här.</string>
+    <string name="t_487a64abad34">Kontot loggades ut under tiden.</string>
     <string name="t_fd3aea962b92">Agenten är inte verifierad, så den kan inte få något valv.</string>
     <string name="t_3c19109060eb">Detta avslutar även ett team som personen äger och personens Stripe-prenumeration, och stänger av personens agenter. Att aktivera personen igen återställer inte det.</string>
     <string name="t_74c8a373b050">Fälten i avsnittet tas också bort.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Det ser till att din server inte kan byta ut personens nyckel mot sin egen. Jämför siffrorna på plats eller under ett samtal, eller skanna varandras koder.</string>
     <string name="t_e40477f3a1ec">Sidan har ingen webbadress att spara.</string>
+    <string name="t_c47940873d6b">Det går inte att läsa den här lösennyckeln.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Lösenordet har förekommit i {n} dataläcka. Byt det.</item>
         <item quantity="other">Lösenordet har förekommit i {n} dataläckor. Byt det.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Den här servern kan inte lista delningslänkar än: den som driver den behöver uppdatera den.</string>
     <string name="t_0de6dfa13dcd">Den här servern kan inte visa en inloggningskod än: den som driver den behöver uppdatera den.</string>
     <string name="t_6034682431a9">Den här inloggningsprocessen är redan klar.</string>
+    <string name="t_5b435de8961f">Inloggningen tog för lång tid. Börja om.</string>
     <string name="t_938f109bdb8a">Inloggningen tog för lång tid. Lås upp igen för att börja om.</string>
     <string name="t_95faa76ae3d2">Inloggningens sparade tillstånd är skadat; logga in igen.</string>
     <string name="t_b9aeca2d5897">Den här webbplatsen erbjuder tvåstegsverifiering. Lägg till en engångskod.</string>

@@ -28,9 +28,7 @@ struct Avatars: View {
 struct VaultsView: View {
     @EnvironmentObject var model: AppModel
     @State private var creating: String?
-    @State private var name = ""
     @State private var leaving: AppModel.LeaveRequest?
-    @State private var busy = false
 
     var body: some View {
         List {
@@ -65,7 +63,6 @@ struct VaultsView: View {
                         .listRowBackground(Palette.surface)
                     }
                     Button { creating = a.id } label: { Label("New vault", systemImage: "plus") }
-                        .disabled(busy)
                         .listRowBackground(Palette.surface)
                     // Its own for each account: in the iPad's and Mac's columns one takes another's place.
                     // Its own colour: the Mac turns a picked row's text white, over this list's light background.
@@ -79,26 +76,41 @@ struct VaultsView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         .navigationTitle("Vaults")
-        // Making a vault.
-        .overlay { if busy { Pending() } }
         .leaveDialog($leaving)
-        .alert("New vault", isPresented: Binding(get: { creating != nil }, set: { if !$0 { creating = nil } })) {
-            TextField("Name", text: $name)
-            Button("Create") { create() }
-            Button("Cancel", role: .cancel) { name = "" }
-        }
+        .modifier(NewVaultDialog(account: $creating))
+    }
+}
+
+/// *New vault* in `account`, while it's set: asks its name, makes it and runs `made` with its id.
+struct NewVaultDialog: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @Binding var account: String?
+    var made: (_ account: String, _ id: String) -> Void = { _, _ in }
+    @State private var name = ""
+    @State private var busy = false
+
+    func body(content: Content) -> some View {
+        content
+            // Making it.
+            .overlay { if busy { Pending() } }
+            .alert("New vault", isPresented: Binding(get: { account != nil }, set: { if !$0 { account = nil } })) {
+                TextField("Name", text: $name)
+                Button("Create") { create() }
+                Button("Cancel", role: .cancel) { name = "" }
+            }
     }
 
     private func create() {
-        guard let a = creating, !name.isEmpty, !busy else { return }
+        guard let a = account, !name.isEmpty, !busy else { return }
         let n = name
         name = ""
         busy = true
         Task {
             defer { busy = false }
             do {
-                _ = try await model.call { try $0.createVault(account: a, name: n) }
+                let id = try await model.call { try $0.createVault(account: a, name: n) }
                 model.reload()
+                made(a, id)
             } catch { model.show(error) }
         }
     }

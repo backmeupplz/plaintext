@@ -14,11 +14,25 @@ sealed class SettingsPage
     OnboardingScreen? adding;
     AccountPage? account;
 
-    public SettingsPage(Model model, HomeScreen home)
+    /// <param name="on">The account it opens on (its page, or its People).</param>
+    public SettingsPage(Model model, HomeScreen home, HomeScreen.AccountRow? on = null)
     {
         this.model = model;
         this.home = home;
+        if (on != null && model.KnownAccount(on.Account) is { } k) Open(k, on.Part == HomeScreen.AccountPart.People);
+        else Build();
+    }
+
+    /// <summary>The sidebar row of the account page (or its People) shown, or null.</summary>
+    public HomeScreen.AccountRow? At => account == null ? null : new(account.Id, account.OnPeople ? HomeScreen.AccountPart.People : HomeScreen.AccountPart.Settings);
+
+    void Open(KnownAccount k, bool people = false)
+    {
+        AccountPage? page = null;
+        // A page that's gone (its account signed out, a timer of its own) never closes the one open now.
+        page = account = new AccountPage(model, k, () => { if (account == page) { account = null; Build(); home.SelectSidebar(); } }, home.SelectSidebar, people);
         Build();
+        home.SelectSidebar();
     }
 
     public UIElement View => host;
@@ -112,13 +126,7 @@ sealed class SettingsPage
                 Padding = new Thickness(12, 10, 12, 10),
             };
             AutomationProperties.SetName(open, k.Name + status);
-            open.Click += (_, _) =>
-            {
-                AccountPage? page = null;
-                // A page that's gone (its account signed out, a timer of its own) never closes the one open now.
-                page = account = new AccountPage(model, k, () => { if (account == page) { account = null; Build(); } });
-                Build();
-            };
+            open.Click += (_, _) => Open(k);
             col.Children.Add(open);
         }
         col.Children.Add(Secondary(L("Add account"), () =>

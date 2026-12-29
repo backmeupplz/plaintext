@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">來自 {server} 的通知</string>
     <string name="t_f10f7761d746">占用你儲存空間的共用保險庫，如果其他成員都沒有空間容納，就會對所有人刪除。但如果它是你建立的、你仍是擁有者，而且這台裝置能開啟它，那麼在其中有人有空間或你移除他們之前，你的帳號無法刪除。</string>
     <string name="t_780ac747cad2">有一個簽章未通過驗證，因此伺服器可能竄改了某些內容。</string>
+    <string name="t_770837fcc3ad">標籤只能有一行，且不能空白。</string>
     <string name="t_8240969a1688">一個範本最多可有 100 個欄位。</string>
     <string name="t_1351db22bc4a">範本需要名稱。</string>
     <string name="t_37ce845ade0b">保險庫需要名稱。</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">{vault} 的權限</string>
     <string name="t_85dfa32c97d8">帳號</string>
     <string name="t_25d74dd58e6d">帳戶號碼</string>
+    <string name="t_82cf8a5fc7ac">帳號設定</string>
     <string name="t_36bae31694f8">帳號</string>
     <string name="t_81c0d915fa6d">活動</string>
     <string name="t_520ea5397560">已清除活動</string>
@@ -1001,6 +1003,7 @@
     <string name="t_e0f881d77847">PIN 碼不正確。請檢查後再試一次。</string>
     <string name="t_0749866c9029">這個秘密金鑰屬於 {name}，而這個帳號已經在這支手機上。請先解鎖 Plaintext，再從「設定」重新新增。</string>
     <string name="t_fc908595ab32">這個秘密金鑰輸入有誤。它以 A1 開頭，印在你的緊急工具包上。</string>
+    <string name="t_12d10cb7f6bf">該代碼已過期或已使用過：請在新裝置上顯示新的代碼。</string>
     <string name="t_7d06eabcf4bd">這個代碼含有你的秘密金鑰，所以只能給你自己的裝置看。</string>
     <string name="t_6b3ed591cc7d">這個檔案超過 1 GB，太大了，不可能是匯出檔案。請確認你選對了檔案。</string>
     <string name="t_80e5378beebd">這個邀請碼輸入有誤。請索取新的邀請碼。</string>
@@ -1050,6 +1053,7 @@
     <string name="t_3f1d841a5e51">用來開啟分享連結的頁面。如果你自行架設一份副本，請在這裡填入它的位址；絕不要把它架設在你的保險庫伺服器上。</string>
     <string name="t_bcacec5209ea">你現有的復原碼會失效，新的復原碼只會顯示一次。</string>
     <string name="t_90ebec4e1c6f">安全金鑰的回應格式有誤。</string>
+    <string name="t_898f1162e340">伺服器變更了該代碼要求的內容，所以沒有使用它。</string>
     <string name="t_c15d55a484de">伺服器不接受這組密碼。如果你在另一台裝置上變更過密碼，請開啟「設定」，用新密碼和你的秘密金鑰重新新增這個帳號，不必先登出，這樣這台裝置上的變更就會保留。否則，請確認這台電腦的時鐘是否正確。</string>
     <string name="t_780ed5c72c61">伺服器不接受這組密碼：可能密碼已經在這裡或另一台裝置上變更過，或這台電腦的時鐘不準。請鎖定 Plaintext，然後用最新的密碼解鎖。</string>
     <string name="t_37f3873a0a04">伺服器指定的團隊擁有者不是使用者名稱。</string>
@@ -1086,6 +1090,7 @@
     <string name="t_fbb677cc1e39">在方案續訂之前，這個帳號是唯讀的。你仍然可以讀取、匯出和永久刪除項目，新的變更會先留在這台裝置上，直到續訂為止。如果帳號維持唯讀 12 個月且都沒有登入，它可能會被刪除，連同沒有其他人使用的保險庫。</string>
     <string name="t_cbbc671779cd">這個帳號需要你的安全金鑰才能在這台裝置上登入。</string>
     <string name="t_6e8bff3be1c8">這個帳號拒絕在你伺服器頁面上核准的登入，所以只有你的安全金鑰或其中一個復原碼能在這裡登入。</string>
+    <string name="t_487a64abad34">這段期間這個帳號已登出。</string>
     <string name="t_fd3aea962b92">這個代理程式尚未驗證，所以無法授予它保險庫。</string>
     <string name="t_3c19109060eb">這也會終止對方擁有的團隊和 Stripe 訂閱，並關閉對方的代理程式。重新啟用不會恢復這些內容。</string>
     <string name="t_74c8a373b050">其中的欄位也會一併移除。</string>
@@ -1134,6 +1139,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">這能確保你的伺服器無法把對方的金鑰換成它自己的。請當面或在通話中核對數字，或互相掃描對方的代碼。</string>
     <string name="t_e40477f3a1ec">這個頁面沒有可以儲存的網址。</string>
+    <string name="t_c47940873d6b">無法讀取這組密碼金鑰。</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="other">這組密碼曾出現在 {n} 起資料外洩中。請變更它。</item>
     </plurals>
@@ -1150,6 +1156,7 @@
     <string name="t_89984ebce380">這台伺服器還無法列出分享連結：需要由它的管理者更新伺服器。</string>
     <string name="t_0de6dfa13dcd">這台伺服器還無法顯示登入碼：需要由它的管理者更新伺服器。</string>
     <string name="t_6034682431a9">這次登入已經完成了。</string>
+    <string name="t_5b435de8961f">這次登入花了太久時間。請重新開始。</string>
     <string name="t_938f109bdb8a">這次登入花了太久時間。請重新解鎖以重新開始。</string>
     <string name="t_95faa76ae3d2">這次登入儲存的狀態已損毀；請重新登入。</string>
     <string name="t_b9aeca2d5897">這個網站提供雙重驗證。請新增一次性驗證碼。</string>

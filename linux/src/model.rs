@@ -93,6 +93,8 @@ pub struct Near {
 pub enum Page {
     Inbox,
     Sharing,
+    /// The People of `Model::people_account`.
+    People,
     Agents,
 }
 
@@ -242,10 +244,12 @@ pub struct Model {
     pub selected: RefCell<Option<ItemRef>>,
     /// Two or more items selected in the list (Ctrl+click, Shift+click, Ctrl+A), in list order; `selected` is None then.
     pub picked: RefCell<Vec<ItemRef>>,
-    /// The Inbox, Vaults and sharing or Agents in place of the item list, or None.
+    /// The Inbox, Vaults and sharing, an account's People or Agents in place of the item list, or None.
     pub page: Cell<Option<Page>>,
     /// The vault (account, id) whose people Vaults and sharing opens on next.
     pub people_of: RefCell<Option<(String, String)>>,
+    /// Whose People the sidebar opened (`Page::People`).
+    pub people_account: RefCell<String>,
     /// Each unlocked account's Inbox, newest first, as the last sync read it.
     pub inbox: RefCell<HashMap<String, Vec<InboxEntry>>>,
     /// Each unlocked account's agents' sessions waiting to be let into a vault (DESIGN "Agents"), oldest first.
@@ -367,6 +371,7 @@ impl Model {
             picked: RefCell::default(),
             page: Cell::new(None),
             people_of: RefCell::default(),
+            people_account: RefCell::default(),
             inbox: RefCell::default(),
             approvals: RefCell::default(),
             approvals_read: Cell::new(None),

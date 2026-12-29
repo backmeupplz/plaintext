@@ -586,7 +586,7 @@ fn tags_and_watchtower_at_every_level() {
         assert!(err && text.contains("may not change items"), "{text}");
     }
     let (text, err) = m.tool("rename_tag", json!({"from": "Work", "to": " ", "vault": "Imported"}));
-    assert!(err && text.contains("can't be empty"), "{text}");
+    assert!(err && text.contains("can’t be empty"), "{text}");
     let (text, err) = m.tool("rename_tag", json!({"from": "Work", "to": "Work "}));
     assert!(err && text.contains("already called"), "{text}");
     let (text, err) = m.tool("remove_tag", json!({"tag": "Nope", "vault": "Imported"}));

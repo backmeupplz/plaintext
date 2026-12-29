@@ -2232,7 +2232,8 @@ pub struct PlaintextApp {
     rows: RwLock<Vec<Row>>,
     vaults: RwLock<Vec<VaultInfo>>,
     /// A sign-in waiting for its security key (`KeyNeeded`), with its server.
-    pending: Mutex<Option<(String, Pending<Http>)>>,
+    /// With how often its account had been signed out of when it started (`outs`).
+    pending: Mutex<Option<(String, Pending<Http>, u64)>>,
     /// Moved (under `pending`'s lock) by each new or cancelled sign-in, so a
     /// failed finish puts back only a sign-in nothing replaced or cancelled.
     pending_gen: std::sync::atomic::AtomicU64,
@@ -2279,11 +2280,18 @@ struct Sites {
 struct LockedOut {
     /// Account ids being unlocked from this device's copies, how many times at once (`Opening`).
     opening: BTreeMap<String, usize>,
-    /// Sign-outs (and deletions) per account id: a Save asked for before one isn't kept.
+    /// Sign-outs (and deletions) per account id (`outs`): a Save asked for before one isn't kept, and an unlock or
+    /// sign-in started before one opens nothing (`start_with`).
     signed_out: BTreeMap<String, u64>,
     /// The last Save asked for of each item (`saves` counts them): an older one doesn't undo it.
     last_save: BTreeMap<Hex, u64>,
     saves: u64,
+}
+
+impl LockedOut {
+    fn outs(&self, id: &str) -> u64 {
+        self.signed_out.get(id).copied().unwrap_or(0)
+    }
 }
 
 /// An unlock reading this device's copies of an account (`copies`), until it's open or failed: a Save a lock came in
@@ -2292,6 +2300,8 @@ struct Opening<'a> {
     app: &'a PlaintextApp,
     id: String,
     dir: PathBuf,
+    /// `outs` when it started.
+    outs: u64,
 }
 
 impl Drop for Opening<'_> {
@@ -2487,7 +2497,8 @@ impl PlaintextApp {
         let _ = s.sync();
         let unlock = unlock_of(&s);
         let id = hex::encode(s.account.id);
-        let account = self.start(s, server).or_else(|_| Ok::<_, PlaintextError>(self.acct(&id)?.info.read().expect("lock").clone()))?;
+        let outs = self.outs(&id);
+        let account = self.start(s, server, outs).or_else(|_| Ok::<_, PlaintextError>(self.acct(&id)?.info.read().expect("lock").clone()))?;
         Ok(SignupResult { account, secret_key: sk.encode(), unlock: Some(unlock), warning })
     }
 
@@ -2499,13 +2510,15 @@ impl PlaintextApp {
         let server = normalize_server(&server)?;
         let sk = SecretKey::parse(&secret_key)?;
         let password = Zeroizing::new(password);
+        // Before the derivation, which is slow: a sign-out during it counts too.
+        let outs = self.outs(&hex::encode(core::crypto::account_id(&sk)));
         let d = derive(&password, &sk);
         let trust = std::fs::read_to_string(self.trust_file(&server, &d.account_id)).ok();
         match Session::sign_in(Http::new(&server), &d, &self.device, trust.as_deref()).map_err(password_error)? {
-            SignIn::Done(s) => self.logged_in(s, server),
+            SignIn::Done(s) => self.logged_in(s, server, outs),
             SignIn::Key(p) => {
                 let mut pending = self.pending.lock().expect("lock");
-                *pending = Some((server, p));
+                *pending = Some((server, p, outs));
                 self.pending_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Err(PlaintextError::KeyNeeded)
             }
@@ -2517,7 +2530,7 @@ impl PlaintextApp {
     /// when none of the account's keys was added for this server's address.
     pub fn pending_key_request(&self) -> Res<PendingKeyRequest> {
         let pending = self.pending.lock().expect("lock");
-        let (server, p) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+        let (server, p, _) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long. Start over".into() })?;
         let (rp_id, credential_ids) = (p.rp_id(), p.key_creds());
         if credential_ids.is_empty() {
             return Err(PlaintextError::Invalid { message: format!("none of this account's security keys was added for {rp_id}, the address this device signs in at, so a key can't answer here") });
@@ -2537,7 +2550,7 @@ impl PlaintextApp {
         use core::api::{Assertion, B64};
         let client_data = {
             let pending = self.pending.lock().expect("lock");
-            let (server, p) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+            let (server, p, _) = pending.as_ref().ok_or(PlaintextError::Invalid { message: "this sign-in took too long. Start over".into() })?;
             client_data.unwrap_or_else(|| p.key_client_data(server))
         };
         self.finish(Some(Assertion { id: B64(credential_id), client_data: B64(client_data), auth_data: B64(auth_data), signature: B64(signature) }), None)
@@ -2547,13 +2560,13 @@ impl PlaintextApp {
     /// which asks the security key (over NFC or USB) and tells the server. For
     /// when this device can't ask the key itself.
     pub fn pending_key_page(&self) -> Option<String> {
-        self.pending.lock().expect("lock").as_ref().map(|(server, p)| format!("{server}{}", p.page()))
+        self.pending.lock().expect("lock").as_ref().map(|(server, p, _)| format!("{server}{}", p.page()))
     }
 
     /// The waiting sign-in's account refuses the approval page: only a recovery
     /// code finishes it here.
     pub fn pending_direct_only(&self) -> bool {
-        self.pending.lock().expect("lock").as_ref().is_some_and(|(_, p)| p.needed.direct_only)
+        self.pending.lock().expect("lock").as_ref().is_some_and(|(_, p, _)| p.needed.direct_only)
     }
 
     /// Finish a sign-in that needed the security key, once the approval page
@@ -2574,41 +2587,8 @@ impl PlaintextApp {
     /// Unlock an account with what the keychain released. Works offline from
     /// this device's sealed copies; `SignedOut` means the password is needed.
     pub fn resume(&self, server: String, unlock: UnlockData) -> Res<AccountInfo> {
-        let server = normalize_server(&server)?;
-        let account = account_of(&unlock)?;
-        let copies = self.copies(&account);
-        let (s, online) = match Session::resume(Http::new(&server), unlock.token.clone(), account) {
-            Ok(mut s) => {
-                let loaded = s.load_local(&copies.dir);
-                let synced = s.sync_opened();
-                local_warning(&mut s, loaded);
-                match synced {
-                    // Out of storage (507) isn't down: it opens with a warning, below.
-                    Ok(()) => (s, true),
-                    Err(ClientError::Network(_) | ClientError::Server(500..=506 | 508.., _)) => (s, false),
-                    // Signed out: stays locked until the password signs in again.
-                    Err(ClientError::Server(401, _)) => return Err(PlaintextError::SignedOut),
-                    // Anything else (a rollback, a changed key) opens with a warning.
-                    Err(e) => {
-                        self.start(s, server)?;
-                        return Err(e.into());
-                    }
-                }
-            }
-            // Down (also behind a proxy answering 502/503): open from this device's copies.
-            Err(ClientError::Network(_) | ClientError::Server(500.., _)) => {
-                let account = account_of(&unlock)?;
-                (Session::offline(Http::new(&server), unlock.token, account, &copies.dir)?, false)
-            }
-            Err(e) => return Err(e.into()),
-        };
-        let info = self.start(s, server)?;
-        drop(copies);
-        // Offline, an unlock doesn't wait on the server: the next sync finishes them.
-        if online {
-            self.finish_moves(&info.id);
-        }
-        Ok(info)
+        let outs = self.outs(&hex::encode(&unlock.account_id));
+        self.resume_since(server, unlock, outs)
     }
 
     /// `resume` without waiting on the server, for a biometric unlock: opens from
@@ -2621,8 +2601,8 @@ impl PlaintextApp {
         let account = account_of(&unlock)?;
         let copies = self.copies(&account);
         match Session::offline(Http::new(&url), unlock.token.clone(), account, &copies.dir) {
-            Ok(s) => self.start(s, url),
-            Err(_) => self.resume(server, unlock),
+            Ok(s) => self.start(s, url, copies.outs),
+            Err(_) => self.resume_since(server, unlock, copies.outs),
         }
     }
 
@@ -2738,23 +2718,16 @@ impl PlaintextApp {
     /// (the apps' `endReplaced`), ended with the same token before it goes.
     pub fn sign_out(&self, account: String, server: String, stored: Option<UnlockData>, replaced: Vec<String>) {
         // Every local copy goes first, so a sign-out cut short while the server is slow leaves none.
+        let open = self.signed_out(&account);
         let trust = hex::decode(&account).ok().and_then(|id| {
             let file = self.trust_file(&server, &id);
             let t = std::fs::read_to_string(&file).ok();
             let _ = std::fs::remove_file(file);
             t
         });
-        let token = match self.acct(&account) {
-            Ok(a) => {
-                self.drop_account(&account);
-                let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
-                self.signed_out(&account, Some(self.dir_for(&s.account)));
-                Some(s.token.clone())
-            }
-            Err(_) => {
-                self.signed_out(&account, (account.len() == 32 && hex::decode(&account).is_ok()).then(|| self.dir.join("vaults").join(&account[..16])));
-                stored.map(|u| u.token)
-            }
+        let token = match open {
+            Some(a) => Some(a.session.lock().unwrap_or_else(|e| e.into_inner()).token.clone()),
+            None => stored.map(|u| u.token),
         };
         let h = Http::new(&server);
         // The session goes along for servers from before the revoke needed none.
@@ -2895,8 +2868,7 @@ impl PlaintextApp {
             });
         }
         // Not through `with`: a deleted account's copies aren't saved again.
-        self.drop_account(&account);
-        self.signed_out(&account, Some(self.dir_for(&s.account)));
+        self.signed_out(&account);
         let _ = std::fs::remove_file(self.trust_file(&a.server, &s.account.id));
         Ok(())
     }
@@ -3105,7 +3077,7 @@ impl PlaintextApp {
         // Refused before any vault changes, rather than once per vault.
         if let Some(t) = to.as_deref().map(str::trim) {
             if t.is_empty() || t.chars().any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')) {
-                return Err(PlaintextError::Invalid { message: "a tag is one line, and can't be empty".into() });
+                return Err(PlaintextError::Invalid { message: "a tag is one line, and can’t be empty".into() });
             }
             if t == from {
                 return Err(PlaintextError::Invalid { message: format!("the tag is already called {from:?}") });
@@ -4162,7 +4134,7 @@ impl PlaintextApp {
         let copies = self.copies(&account);
         let mut s = Session::offline(Http::new(&server), unlock.token, account, &copies.dir)?;
         s.keeps_nothing = true;
-        self.start_with(s, server, false)
+        self.start_with(s, server, false, copies.outs)
     }
 
     /// Every login with a password, every passkey and every one-time code saved
@@ -4222,7 +4194,9 @@ impl PlaintextApp {
     /// or the first one, as the extension picks on its own.
     pub fn save_offer(&self, page: String, username: String, password: String) -> Option<SaveOffer> {
         let mut pick: Option<SaveOffer> = None;
-        for a in self.accounts.read().expect("lock").clone() {
+        // Let go of before waiting on a session, whose call may need it to finish.
+        let accounts = self.accounts.read().expect("lock").clone();
+        for a in accounts {
             let s = a.lock();
             match s.save_offer(&page, &username, &password) {
                 "known" => return None,
@@ -4296,7 +4270,7 @@ impl PlaintextApp {
         let find = |it: &Item| it.passkeys.iter().position(|p| p.credential_id.0 == credential_id && p.rp_id == rp_id).ok_or_else(|| not_found("that passkey"));
         let sign = |it: &mut Item| {
             let i = find(it)?;
-            let (ad, sig) = core::passkey::assert(&mut it.passkeys[i], &client_data_hash).map_err(|_| PlaintextError::Invalid { message: "this passkey's key can't be read".into() })?;
+            let (ad, sig) = core::passkey::assert(&mut it.passkeys[i], &client_data_hash).map_err(|_| PlaintextError::Invalid { message: "this passkey can't be read".into() })?;
             Ok::<_, PlaintextError>(PasskeyAssertion { authenticator_data: ad, signature: sig, user_handle: it.passkeys[i].user_handle.0.clone(), prf: prf(&it.passkeys[i], &prf_salts) })
         };
         let mut it = {
@@ -4351,7 +4325,7 @@ impl PlaintextApp {
         if !rp_name.is_empty() {
             p.extra.insert("rp_name".into(), rp_name.clone().into());
         }
-        let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "couldn't make a passkey".into() })?;
+        let attestation_object = core::passkey::attestation(&p).map_err(|_| PlaintextError::Invalid { message: "Plaintext couldn't make a passkey".into() })?;
         let mut sent = false;
         let r = self.with(&place.account, |s| {
             let new = NewPasskey { rp_id: &rp_id, rp_name: &rp_name, user_handle: &user_handle, user_name: &user_name };
@@ -4516,7 +4490,8 @@ impl PlaintextApp {
             let (r, l) = s.put_new_many(&to, copies);
             landed.extend(l);
             // The new copies are on the server. Best effort: without its record, a lock
-            // from here on leaves both copies of an item, as before.
+            // from here on leaves both copies of an item, as before. Held so a sign-out meanwhile removes them whole.
+            let _kept = self.lockout();
             for m in moving.iter().filter(|m| landed.contains(&m.nid)) {
                 // Not `create_dir_all`: an account folder `sign_out` removed stays gone.
                 let _ = std::fs::create_dir(m.mark.parent().expect("in a folder"));
@@ -4608,7 +4583,7 @@ impl PlaintextApp {
         })
     }
 
-    fn logged_in(&self, mut s: S, server: String) -> Res<LoginResult> {
+    fn logged_in(&self, mut s: S, server: String, outs: u64) -> Res<LoginResult> {
         let copies = self.copies(&s.account);
         let loaded = s.load_local(&copies.dir);
         // Signed in either way: what this sync couldn't do (a full account, a
@@ -4616,7 +4591,7 @@ impl PlaintextApp {
         let _ = s.sync_opened();
         local_warning(&mut s, loaded);
         let unlock = unlock_of(&s);
-        let account = self.start(s, server)?;
+        let account = self.start(s, server, outs)?;
         Ok(LoginResult { account, unlock })
     }
 
@@ -4626,7 +4601,7 @@ impl PlaintextApp {
             let mut pending = self.pending.lock().expect("lock");
             (self.pending_gen.load(std::sync::atomic::Ordering::SeqCst), pending.take())
         };
-        let (server, mut p) = taken.ok_or(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() })?;
+        let (server, mut p, outs) = taken.ok_or(PlaintextError::Invalid { message: "this sign-in took too long. Start over".into() })?;
         let r = match p.finish(assertion, code.as_deref()) {
             // The server finished but the account didn't load (the network): once more, without spending anything again.
             Err(ClientError::Network(_)) if p.signed_in() => p.finish(None, None),
@@ -4637,17 +4612,24 @@ impl PlaintextApp {
                 // Best effort: without it, the next sign-in here asks for the key again. A page approval earns none.
                 let f = self.trust_file(&server, &s.account.id);
                 if !trust.is_empty() {
+                    // Not for an account signed out of meanwhile: under the lock signing out counts itself in, before
+                    // it removes this file.
+                    let l = self.lockout();
+                    if l.outs(&hex::encode(s.account.id)) != outs {
+                        drop(l);
+                        return self.logged_in(s, server, outs);
+                    }
                     let _ = std::fs::create_dir_all(f.parent().expect("in a folder")).and_then(|_| std::fs::write(&f, trust));
                 }
-                self.logged_in(s, server)
+                self.logged_in(s, server, outs)
             }
             Err(e) => {
                 let err = match &e {
                     ClientError::Server(409, _) => {
-                        PlaintextError::Invalid { message: "your security key hasn't approved this sign-in yet: open the approval page, touch your key there, then continue".into() }
+                        PlaintextError::Invalid { message: "your security key hasn't approved this sign-in yet. Open the approval page, touch your key there, then continue".into() }
                     }
                     ClientError::Server(401, m) if m.contains("recovery code") => PlaintextError::Invalid { message: "that recovery code is wrong or already used".into() },
-                    ClientError::Server(401, m) if m.contains("too long") => return Err(PlaintextError::Invalid { message: "this sign-in took too long; sign in again".into() }),
+                    ClientError::Server(401, m) if m.contains("too long") => return Err(PlaintextError::Invalid { message: "this sign-in took too long. Start over".into() }),
                     // The key's answer refused: in the server's words, not "signed out".
                     ClientError::Server(401, m) if !p.signed_in() => PlaintextError::Invalid { message: server_message(m) },
                     _ => e.into(),
@@ -4655,7 +4637,7 @@ impl PlaintextApp {
                 // Waiting again, unless it was cancelled or a newer sign-in started meanwhile.
                 let mut pending = self.pending.lock().expect("lock");
                 if self.pending_gen.load(std::sync::atomic::Ordering::SeqCst) == started {
-                    *pending = Some((server, p));
+                    *pending = Some((server, p, outs));
                 }
                 Err(err)
             }
@@ -4826,22 +4808,35 @@ impl PlaintextApp {
     /// a Save a lock came in on waits meanwhile (`keep_locked`), so it isn't written where this unlock already read.
     fn copies(&self, account: &Account) -> Opening<'_> {
         let id = hex::encode(account.id);
-        *self.lockout().opening.entry(id.clone()).or_default() += 1;
-        Opening { app: self, id, dir: self.dir_for(account) }
+        let mut l = self.lockout();
+        *l.opening.entry(id.clone()).or_default() += 1;
+        Opening { app: self, outs: l.outs(&id), id, dir: self.dir_for(account) }
     }
 
     fn lockout(&self) -> std::sync::MutexGuard<'_, LockedOut> {
         self.locked.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Account `id` was signed out or deleted: its copies (`dir`) go, and a Save asked for before this isn't kept
-    /// (`keep_locked`). After one being written, which can't bring them back then.
-    fn signed_out(&self, id: &str, dir: Option<PathBuf>) {
+    /// Account `id` is signed out of or deleted: closed here, its copies gone. Returns it if it was open. A Save asked for
+    /// before this isn't kept (`keep_locked`), nor can one being written bring the copies back, and an unlock or sign-in
+    /// still running opens nothing (`start_with`).
+    fn signed_out(&self, id: &str) -> Option<Arc<Acct>> {
         let mut l = self.lockout();
         *l.signed_out.entry(id.into()).or_default() += 1;
-        if let Some(dir) = dir {
-            let _ = std::fs::remove_dir_all(dir);
+        let open = self.acct(id).ok();
+        if open.is_some() {
+            self.drop_account(id);
         }
+        // `dir_for`, for a locked one too.
+        if id.len() == 32 && hex::decode(id).is_ok() {
+            let _ = std::fs::remove_dir_all(self.dir.join("vaults").join(&id[..16]));
+        }
+        open
+    }
+
+    /// How often account `id` has been signed out of, for an unlock or sign-in to read before it asks the server.
+    fn outs(&self, id: &str) -> u64 {
+        self.lockout().outs(id)
     }
 
     /// A Save of item `iid` asked for now: its number (`keep_locked`).
@@ -4871,7 +4866,7 @@ impl PlaintextApp {
     /// on this device (then it's done).
     fn keep_locked(&self, a: &Acct, iid: Hex, asked: (u64, u64), keys: (String, Account), mut edit: impl FnMut(&mut S, bool) -> Res<()>) -> Res<()> {
         let gone = |l: &LockedOut| {
-            if l.signed_out.get(&a.id).copied().unwrap_or(0) != asked.0 {
+            if l.outs(&a.id) != asked.0 {
                 Some(Err(PlaintextError::Locked))
             } else if l.last_save.get(&iid) != Some(&asked.1) {
                 Some(Ok(()))
@@ -4911,11 +4906,52 @@ impl PlaintextApp {
         }
     }
 
-    fn start(&self, s: S, server: String) -> Res<AccountInfo> {
-        self.start_with(s, server, true)
+    /// `resume`, for an unlock that began when the account's `outs` was `outs`.
+    fn resume_since(&self, server: String, unlock: UnlockData, outs: u64) -> Res<AccountInfo> {
+        let server = normalize_server(&server)?;
+        let account = account_of(&unlock)?;
+        let copies = self.copies(&account);
+        let (s, online) = match Session::resume(Http::new(&server), unlock.token.clone(), account) {
+            Ok(mut s) => {
+                let loaded = s.load_local(&copies.dir);
+                let synced = s.sync_opened();
+                local_warning(&mut s, loaded);
+                match synced {
+                    // Out of storage (507) isn't down: it opens with a warning, below.
+                    Ok(()) => (s, true),
+                    Err(ClientError::Network(_) | ClientError::Server(500..=506 | 508.., _)) => (s, false),
+                    // Signed out: stays locked until the password signs in again.
+                    Err(ClientError::Server(401, _)) => return Err(PlaintextError::SignedOut),
+                    // Anything else (a rollback, a changed key) opens with a warning.
+                    Err(e) => {
+                        self.start(s, server, outs)?;
+                        return Err(e.into());
+                    }
+                }
+            }
+            // Down (also behind a proxy answering 502/503): open from this device's copies.
+            Err(ClientError::Network(_) | ClientError::Server(500.., _)) => {
+                let account = account_of(&unlock)?;
+                (Session::offline(Http::new(&server), unlock.token, account, &copies.dir)?, false)
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let info = self.start(s, server, outs)?;
+        drop(copies);
+        // Offline, an unlock doesn't wait on the server: the next sync finishes them.
+        if online {
+            self.finish_moves(&info.id);
+        }
+        Ok(info)
     }
 
-    fn start_with(&self, s: S, server: String, saves: bool) -> Res<AccountInfo> {
+    fn start(&self, s: S, server: String, outs: u64) -> Res<AccountInfo> {
+        self.start_with(s, server, true, outs)
+    }
+
+    /// Open the account `s` signed in to. `outs`: its `outs` from before that sign-in. Signed out of since, it stays
+    /// closed and this session ends.
+    fn start_with(&self, s: S, server: String, saves: bool, outs: u64) -> Res<AccountInfo> {
         let id = hex::encode(s.account.id);
         let info = AccountInfo { id: id.clone(), server: server.clone(), username: s.username().into(), admin: s.admin, fingerprint: s.me().fingerprint(), pending: false, problems: vec![], problem_vaults: vec![], problem_unsent: vec![], plan: None, notice: None };
         let icons = Mutex::new(site_icons::Icons::new(&s.account, self.dir_for(&s.account)));
@@ -4927,6 +4963,17 @@ impl PlaintextApp {
         }
         let a = Arc::new(Acct { id: id.clone(), server, saves, info: RwLock::new(info), access: Default::default(), session: Mutex::new(s), waiting: Default::default(), icons, keys });
         {
+            // The lock signing out takes too: it comes first and is seen here, or finds the account open.
+            let l = self.lockout();
+            if l.outs(&id) != outs {
+                drop(l);
+                // As `sign_out` ends one, with the trust it came with. Not waited for.
+                std::thread::spawn(move || {
+                    let s = a.session.lock().unwrap_or_else(|e| e.into_inner());
+                    let _ = s.end_session(&session_id(s.token.clone()));
+                });
+                return Err(PlaintextError::Invalid { message: "this account was signed out meanwhile".into() });
+            }
             let mut accounts = self.accounts.write().expect("lock");
             accounts.retain(|x| x.id != id);
             accounts.push(a.clone());
@@ -5072,7 +5119,7 @@ impl PlaintextApp {
     fn save_item(&self, account: &str, vault: &str, iid: Hex, new: bool, item: ItemData, here: bool) -> Res<()> {
         let vid = hex_id(vault)?;
         // Read before it's found open, so a sign-out after that counts (`keep_locked`).
-        let out = self.lockout().signed_out.get(account).copied().unwrap_or(0);
+        let out = self.outs(account);
         let a = self.acct(account)?;
         // Only once it's found open: one refused at once (locked) doesn't count as newer.
         let asked = (out, self.asked(iid));

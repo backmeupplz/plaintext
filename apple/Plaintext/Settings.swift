@@ -303,6 +303,8 @@ struct AccountSettings: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let known: KnownAccount
+    /// Opened from Settings' list, which it goes back to once the account is gone. Elsewhere the model takes it away.
+    var pushed = true
     @State private var sessions: [SessionData] = []
     @State private var deviceCode: String?
     @State private var kit: Data?
@@ -312,6 +314,7 @@ struct AccountSettings: View {
     @State private var changing = false
     @State private var confirmSignOut = false
     @State private var deleting = false
+    @FocusState private var typing: Bool
     @State private var password = ""
     @State private var busy = false
     /// An unlock waiting for the account's security key, since this lock generation.
@@ -327,17 +330,7 @@ struct AccountSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent("Username", value: known.username)
-                LabeledContent("Server") { Text(known.server).font(.callout.monospaced()).textSelection(.enabled) }
-                if let info {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Your fingerprint").font(.caption).foregroundStyle(Palette.muted)
-                        Text(info.fingerprint).font(.callout.monospaced()).textSelection(.enabled)
-                    }
-                    if info.admin { Label("Server admin", systemImage: "person.badge.shield.checkmark").foregroundStyle(Palette.muted) }
-                }
-            }
+            // The plan and paying for it come first (UI.md "Settings"), then People, with a team's payment.
             if let plan = info?.plan {
                 Section {
                     LabeledContent("Plan", value: planText(plan))
@@ -374,14 +367,26 @@ struct AccountSettings: View {
                             Task { await load() }
                         }
                     } else {
-                        SecureField("Password", text: $password).onSubmit(unlock)
+                        SecureField("Password", text: $password).onSubmit(unlock).focused($typing).onAppear { typing = true }
                         Button(action: unlock) {
                             Busy(busy, t("Unlocking"), small: true) { Text("Unlock") }
                         }
                         .disabled(password.isEmpty || busy)
                     }
                 }
-            } else {
+            }
+            Section {
+                LabeledContent("Username", value: known.username)
+                LabeledContent("Server") { Text(known.server).font(.callout.monospaced()).textSelection(.enabled) }
+                if let info {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your fingerprint").font(.caption).foregroundStyle(Palette.muted)
+                        Text(info.fingerprint).font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    if info.admin { Label("Server admin", systemImage: "person.badge.shield.checkmark").foregroundStyle(Palette.muted) }
+                }
+            }
+            if info != nil {
                 Section {
                     // Each shows the Secret Key, so each asks for the owner first, as an unlocked device may not be with them.
                     Button {
@@ -452,13 +457,13 @@ struct AccountSettings: View {
         .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(known: known, code: deviceCode ?? "") }
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         // Deleted: this screen has nothing left to show.
-        .sheet(isPresented: $deleting, onDismiss: { if model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
+        .sheet(isPresented: $deleting, onDismiss: { if pushed, model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
         .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog(t("Sign out of {name}?", ["name": known.name]), isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 model.signOut(known.id)
-                dismiss()
+                if pushed { dismiss() }
             }
         } message: {
             Text("This device forgets the account and its copies. You'll need your Emergency Kit to sign in again.")
@@ -530,6 +535,20 @@ struct AccountSettings: View {
         Task {
             defer { busy = false }
             do { try await work() } catch { model.show(error) }
+        }
+    }
+}
+
+/// What the sidebar's account heading and its People open (`Nav.account`, `Nav.people`), each account's its own.
+struct AccountPage: View {
+    @EnvironmentObject var model: AppModel
+    let nav: Nav?
+
+    var body: some View {
+        switch nav {
+        case .account(let id)?: if let k = model.known(id) { AccountSettings(known: k, pushed: false).id(nav) }
+        case .people(let id)?: PeopleView(account: id).id(nav)
+        default: EmptyView()
         }
     }
 }

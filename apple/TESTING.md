@@ -62,7 +62,8 @@ Each search is typed a letter at a time and taken back, three times, then the li
 - **Unlock and lock:** Face ID or Touch ID, the password fallback, and auto-lock.
 - **Items:** search, favorites, reveal, copy, one-time codes, attachments, and adding and editing every kind of item with the generator. Under *New item*'s kinds: *New template*, an item from it, then *Edit* and *Delete* in the template's menu (the item stays). *Save as template* in an item's menu has its fields without their values.
 - **Sharing, Inbox, Agents, Watchtower and Import**, plus more than one account.
-- **People** (Settings → your account → People, or People beside the account's vaults under Vaults and sharing, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the team part is hidden on a server without teams). `PEOPLE=1 apple/autofill.sh <simulator> <dir>` drives most of it; by hand:
+- **Accounts** (each over its vaults in the sidebar or the vault menu, with *New vault* and *People*, a locked one with *Unlock*): `ACCOUNTS=1 apple/autofill.sh <simulator> <dir>`, on an iPhone and an iPad.
+- **People** (under the account in the sidebar or the vault menu, Settings → your account → People, or People beside the account's vaults under Vaults and sharing, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the team part is hidden on a server without teams). `PEOPLE=1 apple/autofill.sh <simulator> <dir>` drives most of it; by hand:
   - make a team;
   - fake its payment with `UPDATE teams SET until=<now+30 days>, seats=3; UPDATE team_members SET covered_since=<now>;` in the server's database;
   - invite a second account: the invite shows in its Inbox and counts in the badge. Decline it there, invite again and join, then leave;

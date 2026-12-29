@@ -897,6 +897,8 @@ m.Leave(acct, work.Id, check!.Name, true);
 await Until(() => m.Vault(acct, work.Id) == null, "leaving the vault");
 // The toast comes after the reload that drops the vault, so wait for it rather than check it once.
 await Until(() => m.Filter is Filter.All && m.Toast?.Message == "Deleted Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
+m.SetFilter(new Filter.Vault(acct, work.Id));
+Check(m.Filter is Filter.All, "and so does a list whose vault is gone, as after signing out of its account");
 
 // ----- Passkeys (the Windows provider's CTAP2 messages) -----
 // Requests as Windows 11 25H2 sent them to the plugin on a test PC.
@@ -1020,11 +1022,13 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     Ask(new { action = "passkeyCancel", request = "early", client = edge });
     Check(Err(await Get(request: "early")) == "not_allowed" && prompts.Asked.Count == askedThen, "a request whose cancel came first asks nothing");
     prompts.Hold = true;
+    Clients.Wait = TimeSpan.FromSeconds(30); // the held one outlasts the checks here, on a busy machine too
     var open = Create("dave", request: "held");
     Check(Err(await Get()) == "not_allowed", "one request at a time");
     _ = clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCancel", request = "held", client = edge }));
     Check(Err(await open) == "not_allowed" && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "dave"), "given up on, its prompt closes and nothing is saved");
     prompts.Hold = false;
+    Clients.Wait = TimeSpan.FromSeconds(2);
     Check((await Get())["ok"] != null, "and the next one is answered");
 
     // Locked: only a click on the page brings the window up.

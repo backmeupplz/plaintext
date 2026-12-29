@@ -6,13 +6,14 @@ use crate::l10n::{lookup, t, tf};
 use crate::location::Fix;
 use crate::model::{Filter, ItemRef, Model, Page, account_label, date_text, day_text};
 use crate::sharing::vault_name;
+use crate::store::Known;
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
 use plaintext_ffi::{DuplicateGroup, Finding, ItemData, ItemSummary, Role, WatchItem};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// The widgets the window's actions reach (find, copy, edit).
 pub struct Home {
@@ -60,6 +61,10 @@ enum Nav {
     Page(Page),
     /// Shows or hides the kinds under it.
     Categories,
+    /// An account over its vaults, or its *Unlock*: opens its page in Settings.
+    Account(String),
+    NewVault(String),
+    People(String),
     Heading,
 }
 
@@ -310,7 +315,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     outer.bind_property("show-sidebar", &show_sidebar, "active").bidirectional().sync_create().build();
     outer.bind_property("collapsed", &show_sidebar, "visible").sync_create().build();
 
-    // Pages (the Inbox, Vaults and sharing, Agents) take the list and detail panes' place, a page at a time.
+    // Pages (the Inbox, Vaults and sharing, People, Agents) take the list and detail panes' place, a page at a time.
     let content = gtk::Stack::new();
     content.add_named(&panes, Some("items"));
     // A list with nothing in it, and no search, takes the list's and the item's place, with what to do first.
@@ -366,7 +371,7 @@ pub fn home(model: &Rc<Model>) -> Home {
         let drawn = RefCell::new(String::new());
         move || {
             filling.set(true);
-            let accounts = m.accounts.borrow().clone();
+            let accounts: Vec<(Known, bool)> = m.known().into_iter().map(|k| { let open = m.account(&k.id).is_some(); (k, open) }).collect();
             let vaults = m.vaults.borrow().clone();
             let unread = m.inbox_count();
             let watch = m.watch_count();
@@ -375,7 +380,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
             let sig = format!(
                 "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{unread}|{watch}|{}",
-                accounts.iter().map(|a| (&a.id, &a.server, &a.username)).collect::<Vec<_>>(),
+                accounts,
                 vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>(),
                 m.has_places.get()
             );
@@ -446,14 +451,55 @@ pub fn home(model: &Rc<Model>) -> Home {
                     sidebar_list.append(&r);
                     fs.push(Nav::Items(Filter::Kind(k.clone())));
                 }
-                for a in &accounts {
-                    sidebar_list.append(&heading(&if accounts.len() > 1 { account_label(&a.server, &a.username) } else { t("Vaults").into() }));
-                    fs.push(Nav::Heading);
+                for (a, open) in &accounts {
+                    // The account over its vaults, *New vault* and *People*; it opens its page in Settings. A locked one has *Unlock*.
+                    let who = tf("{name} on {host}", &[("name", &a.username), ("host", &a.host())]);
+                    let names = vbox(0);
+                    names.set_hexpand(true);
+                    let host = if *open { a.host().to_string() } else { format!("{} · {}", a.host(), t("Locked")) };
+                    for l in [label(&a.username, &["heading"]), label(&host, &["muted", "caption"])] {
+                        l.set_ellipsize(pango::EllipsizeMode::End);
+                        names.append(&l);
+                    }
+                    let h = hbox(10);
+                    h.set_margin_top(4);
+                    h.set_margin_bottom(4);
+                    h.append(&names);
+                    let gear = gtk::Image::from_icon_name("applications-system-symbolic");
+                    gear.add_css_class("muted");
+                    h.append(&gear);
+                    let r = gtk::ListBoxRow::new();
+                    r.add_css_class("sidebar-account");
+                    r.set_child(Some(&h));
+                    r.set_selectable(false);
+                    r.set_tooltip_text(Some(t("Account settings")));
+                    r.update_property(&[gtk::accessible::Property::Label(&who)]);
+                    sidebar_list.append(&r);
+                    fs.push(Nav::Account(a.id.clone()));
+                    // The rows that say the same under each account name it to a screen reader.
+                    let its = |icon: &str, text: &str| {
+                        let r = row(icon, text, None);
+                        r.update_property(&[gtk::accessible::Property::Label(&format!("{text}, {who}"))]);
+                        r
+                    };
+                    if !open {
+                        let r = its("changes-allow-symbolic", t("Unlock"));
+                        r.set_selectable(false);
+                        sidebar_list.append(&r);
+                        fs.push(Nav::Account(a.id.clone()));
+                        continue;
+                    }
                     for v in vaults.iter().filter(|v| v.account_id == a.id) {
                         let name = vault_name(&v.name);
                         sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
                         fs.push(Nav::Items(Filter::Vault(v.account_id.clone(), v.id.clone())));
                     }
+                    let r = its("list-add-symbolic", t("New vault"));
+                    r.set_selectable(false);
+                    sidebar_list.append(&r);
+                    fs.push(Nav::NewVault(a.id.clone()));
+                    sidebar_list.append(&its("system-users-symbolic", t("People")));
+                    fs.push(Nav::People(a.id.clone()));
                 }
                 if !tags.is_empty() {
                     sidebar_list.append(&heading(t("Tags")));
@@ -489,6 +535,7 @@ pub fn home(model: &Rc<Model>) -> Home {
                 *filters.borrow_mut() = fs;
             }
             let current = match m.page.get() {
+                Some(Page::People) => Nav::People(m.people_account.borrow().clone()),
                 Some(p) => Nav::Page(p),
                 None => Nav::Items(m.filter.borrow().clone()),
             };
@@ -849,9 +896,19 @@ pub fn home(model: &Rc<Model>) -> Home {
         }
     };
 
+    // `open`, below, for a page whose account is gone.
+    let leave: Rc<RefCell<Option<Weak<dyn Fn(Option<Page>)>>>> = Rc::default();
     let refresh: Rc<dyn Fn()> = {
         let (fs, fl, fd, pane) = (fill_sidebar.clone(), fill_list.clone(), fill_detail.clone(), pane.clone());
+        let (m, leave) = (model.clone(), leave.clone());
         Rc::new(move || {
+            // Signed out in Settings, over its People: the items again, which draws all this.
+            if m.page.get() == Some(Page::People)
+                && m.account(&m.people_account.borrow()).is_none()
+                && let Some(open) = leave.borrow().as_ref().and_then(Weak::upgrade)
+            {
+                return open(None);
+            }
             fs();
             fl();
             fd();
@@ -897,6 +954,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             let built = match p {
                 Page::Inbox => crate::inbox::pane(&m, toggle.upcast()),
                 Page::Sharing => crate::sharing::pane(&m, toggle.upcast()),
+                Page::People => crate::people::pane(&m, toggle.upcast()),
                 Page::Agents => crate::agents::pane(&m, toggle.upcast()),
             };
             page_host.set_child(Some(&built.root));
@@ -908,6 +966,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.reload();
         })
     };
+    *leave.borrow_mut() = Some(Rc::downgrade(&open));
 
     for (_, _, b) in &people_bars {
         let (m, open) = (model.clone(), open.clone());
@@ -979,18 +1038,46 @@ pub fn home(model: &Rc<Model>) -> Home {
         let (m, filters, filling, outer, inner, open) = (model.clone(), filters.clone(), filling.clone(), outer.downgrade(), inner.downgrade(), Rc::downgrade(&open));
         // Return on a page's row goes into the page (Tab walks the sidebar's rows).
         let (filters2, page_host2) = (filters.clone(), page_host.downgrade());
-        let m2 = model.clone();
+        let (m2, open2, outer2, inner2) = (model.clone(), open.clone(), outer.clone(), inner.clone());
         sidebar_list.connect_row_activated(move |_, row| {
-            if matches!(filters2.borrow().get(row.index() as usize), Some(Nav::Categories)) {
-                // After the press is over: it draws the rows again, this one too.
-                let m = m2.clone();
-                glib::idle_add_local_once(move || m.toggle_categories());
-                return;
-            }
-            if matches!(filters2.borrow().get(row.index() as usize), Some(Nav::Page(_)))
-                && let Some(p) = page_host2.upgrade()
-            {
-                p.child_focus(gtk::DirectionType::TabForward);
+            let nav = filters2.borrow().get(row.index() as usize).cloned();
+            match nav {
+                Some(Nav::Categories) => {
+                    // After the press is over: it draws the rows again, this one too.
+                    let m = m2.clone();
+                    glib::idle_add_local_once(move || m.toggle_categories());
+                }
+                Some(Nav::Account(id)) => {
+                    if let Some(k) = m2.known_one(&id) {
+                        crate::settings::settings(row, &m2, Some(&k));
+                    }
+                }
+                Some(Nav::NewVault(id)) => {
+                    let (m, open, outer, inner) = (m2.clone(), open2.clone(), outer2.clone(), inner2.clone());
+                    crate::settings::name_dialog(row, t("New vault"), t("Create"), "", Some(vec![(id, String::new())]), move |a, name| {
+                        let (open, outer, inner) = (open.clone(), outer.clone(), inner.clone());
+                        // Made: its list, not the page that was open, nor the sidebar over it in a narrow window.
+                        m.create_vault(&a, &name, move |m, _| {
+                            if m.page.get().is_some()
+                                && let Some(open) = open.upgrade()
+                            {
+                                open(None);
+                            }
+                            if let Some(outer) = outer.upgrade().filter(|o| o.is_collapsed()) {
+                                outer.set_show_sidebar(false);
+                            }
+                            if let Some(inner) = inner.upgrade() {
+                                inner.set_show_content(false);
+                            }
+                        });
+                    });
+                }
+                Some(Nav::Page(_) | Nav::People(_)) => {
+                    if let Some(p) = page_host2.upgrade() {
+                        p.child_focus(gtk::DirectionType::TabForward);
+                    }
+                }
+                _ => {}
             }
         });
         sidebar_list.connect_row_selected(move |_, row| {
@@ -1006,6 +1093,13 @@ pub fn home(model: &Rc<Model>) -> Home {
                 Some(Nav::Page(p)) => {
                     if m.page.get() != Some(p) {
                         open(Some(p));
+                    }
+                    return;
+                }
+                Some(Nav::People(a)) => {
+                    if m.page.get() != Some(Page::People) || *m.people_account.borrow() != a {
+                        *m.people_account.borrow_mut() = a;
+                        open(Some(Page::People));
                     }
                     return;
                 }

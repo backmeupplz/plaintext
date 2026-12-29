@@ -649,10 +649,16 @@ try {
   await page.getByRole('button', { name: 'All items' }).click()
   await page.getByRole('searchbox').fill('')
 
-  // The admin's account has no plan, so Settings says nothing about plans.
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  // The account is the heading over its vaults, New vault and People, and opens its settings.
+  const group = page.getByRole('group', { name: `alice on ${HOST}` })
+  check((await group.getByRole('button').allTextContents()).map((x) => x.replace(/\d+$/, '')).join('|') === `alice ${HOST.replace(/\d+$/, '')}|Personal|Account|New vault|People`, 'the sidebar has the account over its vaults, New vault and People')
+  await group.getByRole('button', { name: `alice ${HOST}` }).click()
+  await group.locator('.account[aria-current=page]').waitFor()
+  check((await group.locator('[aria-current=page]').count()) === 1 && (await page.getByRole('button', { name: 'Settings', exact: true }).getAttribute('aria-current')) === null, 'its heading is the page that’s open')
+  // The admin's account has no plan, so its page says nothing about plans.
   await page.locator('.settings[data-plans]').waitFor()
   check(!(await page.getByText('Plan:').count()) && !(await page.getByRole('link', { name: /Subscribe/ }).count()), 'an account without a plan shows nothing about plans')
+  await page.getByRole('button', { name: 'Back to Settings' }).click()
   check((await page.locator('.detail').evaluate((d) => d.getBoundingClientRect().width)) > 900, 'Settings takes the width beside the side menu')
   await shot(page, '05-settings')
   await page.getByRole('button', { name: 'All items' }).click()
@@ -1064,6 +1070,19 @@ try {
     await phone.locator('.settings[data-plans]').waitFor()
     await phone.waitForTimeout(400) // a phone's side menu slides shut
   }
+  /** The account's page, from its heading: its plan is the first thing there. */
+  const account = async () => {
+    await side()
+    await phone.locator('.side .account').click()
+    await phone.getByRole('button', { name: 'Back to Settings' }).waitFor()
+    await phone.locator('.settings[data-plans]').waitFor()
+    await phone.waitForTimeout(400)
+  }
+  const leaveAccount = async () => {
+    await phone.getByRole('button', { name: 'Back to Settings' }).click()
+    await phone.getByRole('button', { name: 'Back', exact: true }).click()
+    await phone.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' })
+  }
   const plan = phone.locator('.plan')
   /** Seconds since the epoch at a local time `days` days from today (the app counts local calendar days). */
   const localDay = (days, h, m = 0, s = 0) => {
@@ -1073,8 +1092,9 @@ try {
   // A trial with two weeks left: its end, the days left and where to pay, naming the account.
   sql(`INSERT INTO plans(account_id, name, quota, until) SELECT id, 'trial', NULL, ${localDay(14, 12)} FROM accounts WHERE username = 'alice'`)
   await relock()
-  await settings()
+  await account()
   await plan.getByText('Trial, until').waitFor()
+  check(await phone.locator('.settings > :nth-child(2)').evaluate((x) => x.matches('.plan')), 'the plan is the first thing on the account’s page')
   check(await plan.getByText('14 days left').isVisible(), 'a trial says how many days are left')
   const subscribe = plan.getByRole('link', { name: 'Subscribe at buy.stripe.com' })
   const href = await subscribe.getAttribute('href')
@@ -1084,10 +1104,9 @@ try {
   /** The plan line once the trial ends at `until` (null: no end), after the next sync. */
   const trialLine = async (until) => {
     sql(`UPDATE plans SET until = ${until}`)
-    await phone.getByRole('button', { name: 'Back', exact: true }).click()
-    await phone.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' })
+    await leaveAccount()
     await relock()
-    await settings()
+    await account()
     return (await plan.locator('p').first().textContent()).trim()
   }
   check((await trialLine(localDay(1, 12))).endsWith('· 1 day left'), 'a trial ending tomorrow has 1 day left')
@@ -1096,11 +1115,10 @@ try {
   check((await trialLine('NULL')) === 'Plan: Trial', 'a trial without an end shows just its name')
   // Lapsed by the server's clock: read-only on the banner and in Settings, and still offered the checkout.
   sql(`UPDATE plans SET until = CAST(strftime('%s', 'now') AS INTEGER) - 86400`)
-  await phone.getByRole('button', { name: 'Back', exact: true }).click()
-  await phone.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' })
+  await leaveAccount()
   await relock()
   check(await phone.locator('.banner').getByText('read-only until the plan is renewed').isVisible(), 'sync says the account is read-only on the banner')
-  await settings()
+  await account()
   await plan.getByText('This account is read-only until its plan is renewed').waitFor()
   check(await plan.getByText('Trial, ended').isVisible() && !(await plan.getByText('left').count()), 'a lapsed plan says when it ended')
   check(await plan.getByRole('link', { name: 'Subscribe at buy.stripe.com' }).isVisible(), 'a lapsed plan still offers the checkout')
@@ -1111,6 +1129,7 @@ try {
   await shot(phone, '11-plan-lapsed-light')
   // A tablet: Settings covers the list and its menu button, so it keeps Back, and Esc leaves it too.
   await phone.setViewportSize({ width: 900, height: 820 })
+  await phone.getByRole('button', { name: 'Back to Settings' }).click()
   check(await phone.getByRole('button', { name: 'Back', exact: true }).isVisible(), 'on a tablet, Settings has a way back')
   await phone.keyboard.press('Escape')
   await phone.locator('.row', { hasText: 'Visa' }).waitFor()
@@ -1119,17 +1138,18 @@ try {
   sql(`UPDATE plans SET name = 'personal', until = ${localDay(30, 12)}`)
   sql(`INSERT INTO billing(customer, account_id, until) SELECT 'cus_webapp', id, ${localDay(30, 12)} FROM accounts WHERE username = 'alice'`)
   await relock()
-  await settings()
+  await account()
   const manage = plan.getByRole('link', { name: 'Manage subscription at billing.stripe.com' })
   await manage.waitFor()
   check((await manage.getAttribute('href')) === PORTAL && (await manage.getAttribute('target')) === '_blank' && !(await plan.getByText('Subscribe at').count()), 'a plan paid through Stripe offers Manage subscription, at Stripe’s portal')
-  await phone.getByRole('button', { name: 'Back', exact: true }).click()
+  await leaveAccount()
   // Gone again, so the flows below can write: nothing about plans after the next sync.
   sql(`DELETE FROM billing`)
   sql(`DELETE FROM plans`)
   await relock()
-  await settings()
+  await account()
   check(!(await phone.getByText('Plan:').count()) && !(await phone.locator('.banner').getByText('read-only').count()), 'without a plan, nothing about plans is left')
+  await phone.getByRole('button', { name: 'Back to Settings' }).click()
 
   // ---------- Import and export (UI.md "Import / Export") ----------
   await phone.emulateMedia({ colorScheme: 'dark' })
@@ -1412,6 +1432,13 @@ try {
   await cross.locator('.item').getByText('B12').waitFor()
   await cross.getByRole('button', { name: 'New item', exact: true }).click()
   await ced.locator('select').first().getByRole('option', { name: 'Corporate card' }).waitFor({ state: 'attached' })
+  // An editor lists what's here as it opens: on a slow machine the sync brings the deletion only after that.
+  for (let i = 0; i < 20 && (await ced.locator('select').first().getByRole('option', { name: '<b>Passes</b>' }).count()); i++) {
+    await cross.getByRole('button', { name: 'Cancel' }).click()
+    await cross.waitForTimeout(500)
+    await cross.getByRole('button', { name: 'New item', exact: true }).click()
+    await ced.locator('select').first().getByRole('option', { name: 'Corporate card' }).waitFor({ state: 'attached' })
+  }
   check(!(await ced.locator('select').first().getByRole('option', { name: '<b>Passes</b>' }).count()), 'deleted here too, and the item made from it stays')
   await cross.getByRole('button', { name: 'Cancel' }).click()
   await dev2.close()
@@ -1715,7 +1742,7 @@ try {
   await ap.keyboard.press('Escape')
   await ap.waitForFunction(() => document.querySelectorAll('.list .row[aria-selected=true]').length === 1)
   check(true, 'Shift+↓ and ⌘A (Ctrl+A) select more, and Escape goes back to one')
-  const danaVault = ap.locator('.side .group', { hasText: `dana on ${new URL(elsewhere).host}` }).locator('.nav', { hasText: 'Personal' })
+  const danaVault = ap.getByRole('group', { name: `dana on ${new URL(elsewhere).host}` }).locator('.nav', { hasText: 'Personal' })
   await two()
   // Playwright drives HTML drag and drop reliably in Chrome; the others move through the same batch with Move to vault….
   if (CHROME) await ap.locator('.row', { hasText: 'Shop' }).dragTo(danaVault)
@@ -1792,9 +1819,68 @@ try {
   check(true, 'the other is in Recently Deleted')
   await ap.getByRole('button', { name: 'All items' }).click()
 
-  // Deleting dana: the password and the username typed out.
+  // Only alice has the new password: unlocked with it, dana is a heading with Unlock, which opens her alone, on her page.
+  // The 5-minute sync, to run by hand below (a fake clock would keep what the lock drops alive).
+  await ap.evaluate(() => {
+    const every = window.setInterval
+    window.setInterval = (f, ms, ...a) => (ms === 5 * 60_000 && (window.sync5 = f), every(f, ms, ...a))
+  })
+  await ap.getByRole('button', { name: 'Lock', exact: true }).click()
+  await ap.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD)
+  await ap.getByRole('button', { name: 'Unlock' }).click()
+  await ap.locator('.row').first().waitFor()
+  const dana = ap.getByRole('group', { name: /^dana on/ })
+  check((await dana.getByRole('button').count()) === 2 && (await dana.getByText('Locked').isVisible()) && (await ap.getByRole('group', { name: /^alice on/ }).getByRole('button', { name: 'New vault for alice' }).isVisible()), 'a locked account shows in the sidebar with only Unlock, beside the open one')
+  await dana.getByRole('button', { name: /^Unlock/ }).click()
+  check(await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).evaluate((x) => x === document.activeElement), 'Unlock goes to the password on the account’s page')
+  await shot(ap, '13b-locked-account')
+  await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).fill(NEW_PASSWORD)
+  await ap.locator('.unlock-one').getByRole('button', { name: 'Unlock' }).click()
+  await ap.locator('.unlock-one .error:not(:empty)').waitFor()
+  check((await ap.getByRole('group', { name: /^alice on/ }).getByRole('button', { name: /^Personal/ }).count()) === 1, 'a wrong password there leaves the open account open')
+  // A sync meanwhile leaves the half-typed password alone.
+  await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).fill('half')
+  const pulled = ap.waitForResponse((r) => r.url().includes('/v1/'))
+  await ap.evaluate(() => void window.sync5())
+  await pulled
+  await ap.waitForTimeout(1500)
+  check((await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).inputValue()) === 'half', 'a sync keeps the password being typed there')
+  await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await ap.locator('.unlock-one').getByRole('button', { name: 'Unlock' }).click()
+
+  await dana.getByRole('button', { name: /^Personal/ }).waitFor()
+  check(true, 'the right one opens it, with its vaults in the sidebar')
+
+  // Signed out of while its unlock waits for the server: it stays closed, and the session that made ends.
+  await ap.getByRole('button', { name: 'Lock', exact: true }).click()
+  await ap.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD)
+  await ap.getByRole('button', { name: 'Unlock' }).click()
+  await dana.getByRole('button', { name: /^Unlock/ }).click()
+  const answer = Promise.withResolvers()
+  await ap.route(`${elsewhere}/v1/login`, async (r) => (await answer.promise, r.continue()))
+  const asking = ap.waitForRequest(`${elsewhere}/v1/login`)
+  await ap.locator('.unlock-one').getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await ap.locator('.unlock-one').getByRole('button', { name: 'Unlock' }).click()
+  await asking
+  await ap.getByRole('button', { name: 'Sign out of this account' }).click()
+  await dana.waitFor({ state: 'detached' })
+  const over = ap.waitForResponse((r) => r.url() === `${elsewhere}/v1/logout` && r.request().method() === 'POST')
+  answer.resolve()
+  check((await over).ok(), 'an unlock still running when its account is signed out of ends the session it made')
+  await ap.unroute(`${elsewhere}/v1/login`)
+  await ap.getByRole('button', { name: 'All items' }).click()
+  await ap.locator('.row').first().waitFor()
+  check(!(await dana.count()) && (await ap.locator('.row', { hasText: 'Visa' }).count()) === 0, 'and the account stays closed')
   await ap.getByRole('button', { name: 'Settings' }).click()
-  await ap.getByRole('button', { name: /^dana on/ }).click()
+  await ap.getByRole('button', { name: 'Add account' }).click()
+  await ap.getByRole('button', { name: 'Sign in' }).click()
+  await ap.getByRole('button', { name: 'Continue' }).click()
+  await ap.getByLabel('Secret Key').fill(danaKey)
+  await ap.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await ap.getByRole('button', { name: 'Sign in' }).click()
+  await dana.locator('.account').click()
+
+  // Deleting dana: the password and the username typed out.
   await ap.getByRole('button', { name: 'Delete account' }).click()
   const del = ap.locator('dialog[open]')
   await del.getByLabel('Password', { exact: true }).fill(PASSWORD)
@@ -1990,8 +2076,7 @@ try {
   await al.getByRole('button', { name: 'Sign in' }).click()
   await al.locator('.row').first().waitFor()
   const peopleOf = async (p) => {
-    await p.getByRole('button', { name: 'Vaults and sharing', exact: true }).click()
-    await p.locator('.sharing').getByRole('button', { name: 'People', exact: true }).click()
+    await p.locator('.side').getByRole('button', { name: 'People', exact: true }).click()
     await p.getByRole('heading', { name: 'People', exact: true }).waitFor()
   }
   /** Add people → With a link, `vaults` picked: gives the link. */
@@ -2051,11 +2136,16 @@ try {
   await bp.keyboard.press('Escape')
   await bp.locator('.row').first().waitFor()
 
-  // A new vault, shared with bob once he's verified by his scanned code.
-  await al.getByRole('button', { name: 'Vaults and sharing' }).click()
-  await al.getByRole('button', { name: 'New vault' }).click()
+  // A new vault, shared with bob once he's verified by his scanned code. Made while a new item is being typed, it leaves that open.
+  await al.locator('.side').getByRole('button', { name: 'All items' }).click()
+  await al.getByRole('button', { name: 'New item', exact: true }).first().click()
+  await al.locator('.detail').getByLabel('Title').fill('Half typed')
+  await al.locator('.side').getByRole('button', { name: 'New vault' }).click()
   await al.locator('dialog[open]').getByLabel('Name').fill('Family')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
+  await al.locator('.side').getByRole('button', { name: /^Family/ }).waitFor()
+  check((await al.locator('.detail').getByLabel('Title').inputValue()) === 'Half typed', 'a vault made beside an open editor keeps what’s typed there')
+  await al.locator('.side').getByRole('button', { name: /^Family/ }).click() // and discards it, asked
   await al.locator('.vault-bar', { hasText: 'Family' }).waitFor()
   check(await al.locator('.vault-bar').getByText('Can manage · 1 member').isVisible(), 'a new vault is yours to manage, with just you in it')
   await al.locator('.vault-bar').getByRole('button', { name: 'Share' }).click()
@@ -2370,7 +2460,7 @@ try {
   check(!(await al.locator('.vault-bar').getByRole('button', { name: 'Share' }).count()) && !/false|null/.test(await al.locator('.vault-bar').textContent()), 'Account can’t be shared, and says nothing stray')
   // Leaving a vault of your own deletes it when nobody else is in it.
   await al.getByRole('button', { name: 'Vaults and sharing' }).click()
-  await al.getByRole('button', { name: 'New vault' }).click()
+  await al.locator('.sharing').getByRole('button', { name: 'New vault' }).click()
   await al.locator('dialog[open]').getByLabel('Name').fill('Scratch')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
   await al.locator('.vault-bar', { hasText: 'Scratch' }).waitFor()
@@ -2389,8 +2479,7 @@ try {
 
   // ---------- People and a team (UI.md "People") ----------
   // Alice makes one; once it's paid for (behind the server's back, as Stripe's webhook would) she invites bob, who joins.
-  await al.getByRole('button', { name: 'New vault', exact: true }).or(al.getByRole('button', { name: 'Vaults and sharing', exact: true })).first().click()
-  await al.locator('.sharing').getByRole('button', { name: 'New vault' }).click()
+  await al.locator('.side').getByRole('button', { name: 'New vault' }).click()
   await al.locator('dialog[open]').getByLabel('Name').fill('Fam vault')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
   await al.getByText('Made Fam vault.').waitFor()

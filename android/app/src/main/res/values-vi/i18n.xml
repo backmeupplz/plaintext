@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Thông báo từ {server}</string>
     <string name="t_f10f7761d746">Kho được chia sẻ đang tính vào dung lượng của bạn sẽ bị xóa với mọi người nếu không ai trong số những người còn lại có đủ chỗ cho nó, trừ khi bạn đã tạo kho đó, vẫn sở hữu nó và thiết bị này mở được nó: khi đó tài khoản của bạn không thể bị xóa cho đến khi một người trong số họ có đủ chỗ hoặc bạn gỡ họ.</string>
     <string name="t_780ac747cad2">Một chữ ký không hợp lệ, nên máy chủ có thể đã sửa đổi gì đó.</string>
+    <string name="t_770837fcc3ad">Thẻ chỉ được có một dòng và không được để trống.</string>
     <string name="t_8240969a1688">Một mẫu có thể có tối đa 100 trường.</string>
     <string name="t_1351db22bc4a">Mẫu cần có tên.</string>
     <string name="t_37ce845ade0b">Kho cần có tên.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Quyền truy cập vào {vault}</string>
     <string name="t_85dfa32c97d8">Tài khoản</string>
     <string name="t_25d74dd58e6d">Số tài khoản</string>
+    <string name="t_82cf8a5fc7ac">Cài đặt tài khoản</string>
     <string name="t_36bae31694f8">Tài khoản</string>
     <string name="t_81c0d915fa6d">Hoạt động</string>
     <string name="t_520ea5397560">Đã xóa hoạt động</string>
@@ -1001,6 +1003,7 @@
     <string name="t_e0f881d77847">Mã PIN đó sai. Hãy kiểm tra lại, rồi thử lại.</string>
     <string name="t_0749866c9029">Khóa bí mật đó thuộc về {name}, tài khoản đã có trên điện thoại này. Hãy mở khóa Plaintext trước, rồi thêm lại từ Cài đặt.</string>
     <string name="t_fc908595ab32">Khóa bí mật đó bị nhập sai. Khóa bí mật bắt đầu bằng A1 và nằm trên bộ khẩn cấp.</string>
+    <string name="t_12d10cb7f6bf">Mã đó đã hết hạn hoặc đã được dùng: hãy hiện mã mới trên thiết bị mới.</string>
     <string name="t_7d06eabcf4bd">Mã này chứa khóa bí mật của bạn, nên chỉ hiện cho thiết bị của chính bạn.</string>
     <string name="t_6b3ed591cc7d">Tệp đó lớn hơn 1 GB, quá lớn để là một bản xuất. Hãy kiểm tra xem bạn đã chọn đúng tệp chưa.</string>
     <string name="t_80e5378beebd">Mã mời đó bị nhập sai. Hãy xin mã mới.</string>
@@ -1050,6 +1053,7 @@
     <string name="t_3f1d841a5e51">Trang mở các liên kết được chia sẻ. Nếu bạn tự lưu trữ bản sao riêng, hãy nhập địa chỉ của nó ở đây; đừng bao giờ lưu trữ nó trên máy chủ kho của bạn.</string>
     <string name="t_bcacec5209ea">Các mã khôi phục bạn đang có sẽ ngừng hoạt động, và mã mới chỉ hiện một lần.</string>
     <string name="t_90ebec4e1c6f">Phản hồi của khóa bảo mật không đúng định dạng.</string>
+    <string name="t_898f1162e340">Máy chủ đã thay đổi những gì mã đó yêu cầu, nên mã không được dùng.</string>
     <string name="t_c15d55a484de">Máy chủ không chấp nhận mật khẩu này. Nếu bạn đã đổi mật khẩu trên thiết bị khác, hãy mở Cài đặt và thêm lại tài khoản bằng mật khẩu mới và khóa bí mật, mà không đăng xuất trước, để các thay đổi trên thiết bị này được giữ lại. Nếu không, hãy kiểm tra xem đồng hồ của máy tính này có đúng không.</string>
     <string name="t_780ed5c72c61">Máy chủ không chấp nhận mật khẩu này: có thể mật khẩu đã được đổi, ở đây hoặc trên thiết bị khác, hoặc đồng hồ của máy tính này bị lệch. Hãy khóa Plaintext, rồi mở khóa bằng mật khẩu mới nhất.</string>
     <string name="t_37f3873a0a04">Máy chủ đưa ra một chủ sở hữu nhóm không phải là tên người dùng.</string>
@@ -1086,6 +1090,7 @@
     <string name="t_fbb677cc1e39">Tài khoản này chỉ đọc cho đến khi gói được gia hạn. Bạn vẫn có thể đọc, xuất và xóa vĩnh viễn các mục, và những thay đổi mới sẽ chờ trên thiết bị này cho đến lúc đó. Nếu tài khoản ở trạng thái chỉ đọc 12 tháng mà không có lần đăng nhập nào, tài khoản có thể bị xóa, cùng các kho không ai khác dùng.</string>
     <string name="t_cbbc671779cd">Tài khoản này cần khóa bảo mật để đăng nhập trên thiết bị này.</string>
     <string name="t_6e8bff3be1c8">Tài khoản này từ chối các lần đăng nhập được phê duyệt trên trang của máy chủ, nên chỉ khóa bảo mật hoặc một trong các mã khôi phục của bạn mới đăng nhập được ở đây.</string>
+    <string name="t_487a64abad34">Tài khoản này đã được đăng xuất trong lúc đó.</string>
     <string name="t_fd3aea962b92">Tác nhân này chưa được xác minh, nên không thể được cấp kho.</string>
     <string name="t_3c19109060eb">Thao tác này cũng chấm dứt nhóm họ sở hữu và gói đăng ký Stripe của họ, đồng thời tắt các tác nhân của họ. Kích hoạt lại không khôi phục những thứ đó.</string>
     <string name="t_74c8a373b050">Các trường trong phần này cũng sẽ bị gỡ.</string>
@@ -1134,6 +1139,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Việc này đảm bảo máy chủ không thể đánh tráo khóa của họ bằng khóa của chính máy chủ. Hãy so sánh các con số khi gặp trực tiếp hoặc qua cuộc gọi, hoặc quét mã của nhau.</string>
     <string name="t_e40477f3a1ec">Trang này không có địa chỉ web để lưu.</string>
+    <string name="t_c47940873d6b">Không thể đọc khóa truy cập này.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="other">Mật khẩu này đã xuất hiện trong {n} vụ rò rỉ dữ liệu. Hãy đổi mật khẩu.</item>
     </plurals>
@@ -1150,6 +1156,7 @@
     <string name="t_89984ebce380">Máy chủ này chưa thể liệt kê liên kết chia sẻ: người vận hành cần cập nhật máy chủ.</string>
     <string name="t_0de6dfa13dcd">Máy chủ này chưa thể hiện mã đăng nhập: người vận hành cần cập nhật máy chủ.</string>
     <string name="t_6034682431a9">Lần đăng nhập này đã hoàn tất.</string>
+    <string name="t_5b435de8961f">Lần đăng nhập này mất quá nhiều thời gian. Hãy bắt đầu lại.</string>
     <string name="t_938f109bdb8a">Lần đăng nhập này mất quá nhiều thời gian. Hãy mở khóa lại để bắt đầu lại.</string>
     <string name="t_95faa76ae3d2">Trạng thái đã lưu của lần đăng nhập này bị hỏng; hãy đăng nhập lại.</string>
     <string name="t_b9aeca2d5897">Trang web này hỗ trợ xác thực hai bước. Hãy thêm mã dùng một lần.</string>

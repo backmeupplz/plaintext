@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">A notice from {server}</string>
     <string name="t_f10f7761d746">A shared vault that counts against your storage is deleted for everyone if none of the others has room for it, unless you created it, still own it and this device can open it: then your account can\'t be deleted until one of them has room or you remove them.</string>
     <string name="t_780ac747cad2">A signature didn\'t check out, so the server may have altered something.</string>
+    <string name="t_770837fcc3ad">A tag is one line, and can’t be empty.</string>
     <string name="t_8240969a1688">A template can have up to 100 fields.</string>
     <string name="t_1351db22bc4a">A template needs a name.</string>
     <string name="t_37ce845ade0b">A vault needs a name.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Access to {vault}</string>
     <string name="t_85dfa32c97d8">Account</string>
     <string name="t_25d74dd58e6d">Account number</string>
+    <string name="t_82cf8a5fc7ac">Account settings</string>
     <string name="t_36bae31694f8">Accounts</string>
     <string name="t_81c0d915fa6d">Activity</string>
     <string name="t_520ea5397560">Activity cleared</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">That PIN is wrong. Check it, then try again.</string>
     <string name="t_0749866c9029">That Secret Key belongs to {name}, which is already on this phone. Unlock Plaintext first, then add it again from Settings.</string>
     <string name="t_fc908595ab32">That Secret Key is mistyped. It starts with A1 and is on your Emergency Kit.</string>
+    <string name="t_12d10cb7f6bf">That code expired or was already used: show a new one on the new device.</string>
     <string name="t_7d06eabcf4bd">That code holds your Secret Key, so only show it to your own devices.</string>
     <string name="t_6b3ed591cc7d">That file is over 1 GB, too big to be an export. Check that you picked the right one.</string>
     <string name="t_80e5378beebd">That invite code is mistyped. Ask for a new one.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">The page that opens shared links. If you host your own copy, put its address here; never host it on your vault server.</string>
     <string name="t_bcacec5209ea">The recovery codes you have now stop working, and the new ones show once.</string>
     <string name="t_90ebec4e1c6f">The security key\'s answer is malformed.</string>
+    <string name="t_898f1162e340">The server changed what that code asks for, so it wasn\'t used.</string>
     <string name="t_c15d55a484de">The server didn\'t accept this password. If you changed it on another device, open Settings and add the account again with the new password and your Secret Key, without signing out first, so changes on this device are kept. Otherwise check that this computer\'s clock is right.</string>
     <string name="t_780ed5c72c61">The server didn\'t take this password: it may have been changed already, here or on another device, or this computer\'s clock is off. Lock Plaintext, then unlock it with the newest password.</string>
     <string name="t_37f3873a0a04">The server named a team owner that isn\'t a username.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">This account is read-only until its plan is renewed. You can still read and export items and delete them for good, and new changes wait on this device until then. If it stays read-only for 12 months with no sign-in, it may be deleted, along with the vaults nobody else uses.</string>
     <string name="t_cbbc671779cd">This account needs your security key to sign in on this device.</string>
     <string name="t_6e8bff3be1c8">This account refuses sign-ins approved on your server\'s page, so only your key or one of your recovery codes signs in here.</string>
+    <string name="t_487a64abad34">This account was signed out meanwhile.</string>
     <string name="t_fd3aea962b92">This agent isn\'t verified, so it can\'t be given a vault.</string>
     <string name="t_3c19109060eb">This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.</string>
     <string name="t_74c8a373b050">This also removes the fields in it.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">This makes sure your server can’t swap their key for its own. Compare the numbers in person or on a call, or scan each other’s code.</string>
     <string name="t_e40477f3a1ec">This page has no web address to save.</string>
+    <string name="t_c47940873d6b">This passkey can\'t be read.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">This password appeared in {n} data breach. Change it.</item>
         <item quantity="other">This password appeared in {n} data breaches. Change it.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">This server can\'t list share links yet: its operator needs to update it.</string>
     <string name="t_0de6dfa13dcd">This server can\'t show a sign-in code yet: its operator needs to update it.</string>
     <string name="t_6034682431a9">This sign-in is finished already.</string>
+    <string name="t_5b435de8961f">This sign-in took too long. Start over.</string>
     <string name="t_938f109bdb8a">This sign-in took too long. Unlock again to start over.</string>
     <string name="t_95faa76ae3d2">This sign-in\'s saved state is damaged; sign in again.</string>
     <string name="t_b9aeca2d5897">This site offers two-factor authentication. Add a one-time code.</string>

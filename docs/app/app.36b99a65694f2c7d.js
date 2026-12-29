@@ -711,12 +711,14 @@ function signedIn(r) {
   route()
 }
 
-function unlockPage() {
+/** What unlocks with a password, a passkey or security key, or the extension's PIN: every account, on the unlock page, or
+ *  `one` that's locked while others are open, on its own page. `focus()` puts the keyboard in its first field. */
+function unlockForm(one) {
   const pw = passwordField({ autocomplete: 'current-password' })
   const err = el('p', { class: 'error', role: 'alert' })
   const go = el('button', { class: 'primary', type: 'submit' }, t('Unlock'))
   // In the extension the PIN comes first, while it opens something (DESIGN "Unlocking with a PIN").
-  const pin = ui.pin && el('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 12 })
+  const pin = !one && ui.pin && el('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 12 })
   const [pinField, pwField] = [pin && field(t('PIN'), pin), field(t('Password'), pw.box)]
   pwField.hidden = !!pin
   const toPassword = () => {
@@ -725,13 +727,21 @@ function unlockPage() {
     pw.input.focus()
   }
   const usePw = pin && el('button', { type: 'button', class: 'link', onclick: () => ((err.textContent = ''), toPassword()) }, t('Use your password instead'))
-  // Whose vaults these are (UI.md "Unlock" → "The look"): "alex on vault.example.com", or "alex and sam".
-  // The same username on two servers is said with each one's server.
-  const on = (a) => t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
-  const names = ui.accounts.map((a) => a.username)
-  const whose = ui.accounts.length === 1 ? on(ui.accounts[0]) : new Intl.ListFormat(LOCALE, { type: 'conjunction' }).format(new Set(names).size < names.length ? ui.accounts.map(on) : names)
+  // The others' problems stay beside those of the one that opened.
+  const opened = (problems = [], stepped = false) => {
+    ui.problems = [...problems, ...(one ? ui.problems.filter((p) => p.key !== one.key) : [])]
+    // Moved on while it opened: what's open now stays (an editor, a new account's Emergency Kit).
+    if (one && !stepped && !form.isConnected) {
+      if (!shell?.isConnected) return
+      for (const a of ui.accounts) if (a.key === one.key) a.unlocked = true
+      renderSide()
+      if (ui.which === 'agents') renderDetail() // it said this account is locked, and no sync draws it again
+      return void syncNow()
+    }
+    route()
+  }
   // The locked accounts' passkeys and security keys (DESIGN "The web app"): one ask opens whichever answered.
-  const kinds = [...new Set(ui.accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys.map((k) => k.kind)))]
+  const kinds = [...new Set((one ? [one] : ui.accounts.filter((a) => !a.unlocked)).flatMap((a) => a.keys.map((k) => k.kind)))]
   const use = useKeys(kinds)
   // The key's answer, kept only for the password a renewal needs: kept after anything else, it would let a later click unlock without the PIN.
   let got = null
@@ -762,14 +772,13 @@ function unlockPage() {
           const renew = !!got
           try {
             if (!got) {
-              const req = await ask('keyUnlocking')
+              const req = await ask('keyUnlocking', { key: one?.key })
               if (!req.allow.length) throw named('none', t('No locked account here unlocks with a security key or passkey.'))
               got = await keySecret(req.rpId, req.allow)
             }
             const r = await ask('unlockKey', { ...got, password: pw.input.value, renew })
             forget()
-            ui.problems = r.problems ?? []
-            route()
+            opened(r.problems)
           } catch (x) {
             err.textContent = keyError(x, kinds)
             // (Unless the 2 minutes ran out meanwhile.)
@@ -804,8 +813,7 @@ function unlockPage() {
         busy(go, true, t('Unlocking'))
         if (pwField.hidden) {
           try {
-            ui.problems = await ask('unlockPin', { pin: pin.value })
-            return route()
+            return opened(await ask('unlockPin', { pin: pin.value }))
           } catch (x) {
             err.textContent = explain(x)
             if (x.name === 'pin_gone') return toPassword()
@@ -816,24 +824,25 @@ function unlockPage() {
           return
         }
         try {
-          const results = await ask('unlock', { password: pw.input.value })
-          const opened = results.filter((r) => r.ok)
-          ui.problems = opened.flatMap((r) => r.problems ?? [])
+          const results = await ask('unlock', { password: pw.input.value, key: one?.key })
+          const ok = results.filter((r) => r.ok)
+          const problems = ok.flatMap((r) => r.problems ?? [])
           const keys = results.filter((r) => r.error === 'key_needed')
           // Each account that needs its security key in turn; one you skip stays locked.
           let shown = null
           const next = (done, from = shown) => {
             // Once per prompt: "Not now" and a finish that was already running both end it.
             if (from !== shown) return
-            if (done) ui.problems.push(...(done.problems ?? []))
+            if (done) problems.push(...(done.problems ?? []))
             const k = (shown = keys.shift())
-            if (!k) return route()
+            if (!k) return opened(problems, !!from)
+            if (one && !form.isConnected) return void ask('dropKey', { key: k.key }).catch(() => {})
             const skip = () => ask('dropKey', { key: k.key }).finally(() => next(null, k))
             show(step(t('Use your security key'), null, keyStep(k, (r) => next(r, k)), el('button', { type: 'button', class: 'link', onclick: skip }, t('Not now'))))
           }
           if (keys.length) return next()
           // Through route(), so Settings knows which accounts opened.
-          if (opened.length) return route()
+          if (ok.length) return opened(problems)
           err.textContent = explain(Object.assign(new Error(results[0]?.message), { name: results[0]?.error }))
         } catch (x) {
           err.textContent = explain(x)
@@ -851,6 +860,16 @@ function unlockPage() {
     usePw,
     keyBtn && back,
   )
+  return { form, focus: () => (pin || pw.input).focus() }
+}
+
+function unlockPage() {
+  // Whose vaults these are (UI.md "Unlock" → "The look"): "alex on vault.example.com", or "alex and sam".
+  // The same username on two servers is said with each one's server.
+  const on = (a) => t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
+  const names = ui.accounts.map((a) => a.username)
+  const whose = ui.accounts.length === 1 ? on(ui.accounts[0]) : new Intl.ListFormat(LOCALE, { type: 'conjunction' }).format(new Set(names).size < names.length ? ui.accounts.map(on) : names)
+  const { form, focus } = unlockForm()
   // One calm column a little above the middle, the wordmark large; *Sign in with your Emergency Kit* small at the bottom.
   show(
     el(
@@ -866,7 +885,7 @@ function unlockPage() {
       ),
     ),
   )
-  ;(pin || pw.input).focus()
+  focus()
 }
 
 // ---------- Passwords and the generator ----------
@@ -1377,13 +1396,17 @@ function categoriesButton() {
   return b
 }
 
-/** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, Categories with a row per kind the vaults hold, each account's vaults,
+/** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, Categories with a row per kind the vaults hold, each account
+ *  over its vaults,
  *  Tags, then Watchtower, Inbox, Vaults and sharing, Agents, Archive and Recently Deleted. Kinds and tags count what's
  *  outside Archive; when the last item of a kind or with a tag goes, the list goes back to All items. */
 function renderSide() {
-  Promise.all([ask('vaults'), ask('items', { which: 'all' })]).then(([list, rows]) => {
+  Promise.all([ask('vaults'), ask('items', { which: 'all' })]).then(async ([list, rows]) => {
+    // One added in another tab (the extension's).
+    if (list.some((x) => !ui.accounts.some((a) => a.key === x.key))) ui.accounts = (await ask('state')).accounts
     if (!side) return
     ui.vaults = list
+    for (const x of ui.accounts) x.unlocked = list.some((y) => y.key === x.key)
     const kinds = new Map()
     const tags = new Map()
     const icons = new Map() // the picture of someone's own kind, from an item that has one
@@ -1400,9 +1423,34 @@ function renderSide() {
     }
     // Vaults and sharing shows the vaults as they are now (a share, a rename), redrawn only when they changed.
     if (ui.which === 'sharing' && JSON.stringify(list) !== sharingDrawn) renderDetail()
-    const several = list.length > 1
+    const several = ui.accounts.length > 1
+    const selected = (sel) => ['which', 'key', 'vault', 'kind', 'tag', 'account'].every((k) => (ui[k] ?? null) === (sel[k] ?? (k === 'which' ? 'all' : null)))
+    /** An account over its vaults, *New vault* and *People*: its heading opens its settings. A locked one has *Unlock*. */
+    const account = (a) => {
+      const its = list.find((x) => x.key === a.key)
+      const who = t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
+      const sel = { which: 'settings', account: a.key }
+      const on = selected(sel)
+      return el(
+        'div',
+        { class: 'group', role: 'group', 'aria-label': who },
+        el(
+          'button',
+          { type: 'button', class: `nav account${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, title: t('Account settings'), onclick: () => go(sel) },
+          el('span', {}, el('strong', {}, a.username), ' ', el('small', {}, its ? hostOf(a.server) : `${hostOf(a.server)} · ${t('Locked')}`)),
+          icon('settings'),
+        ),
+        its
+          ? [
+              ...its.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(its, v))),
+              el('button', { type: 'button', class: 'nav add', 'aria-label': several ? t('New vault for {name}', { name: a.username }) : null, onclick: () => newVault(its) }, icon('folder-plus'), el('span', {}, t('New vault'))),
+              entry(t('People'), 'users', { which: 'people', account: a.key }, null, 'count', several ? `${t('People')}, ${who}` : null),
+            ]
+          : el('button', { type: 'button', class: 'nav', 'aria-label': several ? `${t('Unlock')}, ${who}` : null, onclick: () => unlockOne(a.key) }, icon('lock-open'), el('span', {}, t('Unlock'))),
+      )
+    }
     const entry = (label, ico, sel, extra, cls = 'count', aria = null, drop = {}) => {
-      const on = ['which', 'key', 'vault', 'kind', 'tag'].every((k) => (ui[k] ?? null) === (sel[k] ?? (k === 'which' ? 'all' : null)))
+      const on = selected(sel)
       return el(
         'button',
         { type: 'button', class: `nav${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, 'aria-label': aria, title: label, ...drop, onclick: () => go(sel) },
@@ -1422,7 +1470,7 @@ function renderSide() {
       placed && entry(t('Nearby'), 'map-pin', { which: 'nearby' }),
       kinds.size > 0 && categoriesButton(),
       el('div', { class: 'kinds', hidden: !local.get('categories') }, [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n))),
-      list.map((a) => el('div', { class: 'group' }, el('p', { class: 'group-label' }, several ? t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) : t('Vaults')), a.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(a, v))))),
+      ui.accounts.map(account),
       tags.size > 0 && el('div', { class: 'group' }, el('p', { class: 'group-label' }, t('Tags')), [...tags].sort(([a], [b]) => a.localeCompare(b, LOCALE)).map(([g, n]) => entry(g, 'tag', { which: 'tag', tag: g }, n))),
       el(
         'div',
@@ -1503,6 +1551,8 @@ async function renderList(top = false) {
     // Watchtower is drawn again only if what it shows changed (a sync calls this), keeping your place. Agents is
     // drawn by whoever opened it, never again by a sync: that would ask the server for everything once more. So is People.
     if (ui.which === 'agents' || ui.which === 'people') return
+    // Nor is a locked account's page, with the password being typed there. Whoever opens a page draws it.
+    if (detail.querySelector('.unlock-one') && ui.accounts.some((a) => a.key === ui.account && !a.unlocked)) return
     return ui.which === 'watchtower' ? renderWatch(true) : renderDetail()
   }
   shell.classList.remove('wide-detail')
@@ -2642,7 +2692,7 @@ function newItem(title = '') {
   // Its id now, so saving again after a save that was kept here edits it instead of adding another.
   ui.editing = { item: it, key: into.key, vault: into.id, id: newItemId(), fresh: true, dirty: false }
   ui.selected = null
-  if (page()) ui.which = 'all'
+  if (page()) Object.assign(ui, { which: 'all', account: null })
   shell.classList.add('detail-open')
   refresh()
 }
@@ -2880,7 +2930,7 @@ function editor(e) {
       ui.editing = e
       ui.selected = e.fresh ? null : at
       e.error = x.name === 'changed' ? '' : explain(x)
-      if (page()) (ui.which = 'all'), renderSide(), renderList()
+      if (page()) Object.assign(ui, { which: 'all', account: null }), renderSide(), renderList()
       // On a phone too, where Back or a page took the item off the screen meanwhile.
       shell.classList.add('detail-open')
       return renderDetail()
@@ -3402,11 +3452,21 @@ function sharingPage() {
 /** The way to an account's People page. */
 const peopleLink = (a) => el('button', { type: 'button', onclick: () => go({ which: 'people', account: a.key }) }, icon('users'), t('People'))
 
+/** A locked account's page, with the keyboard in its password. */
+function unlockOne(key) {
+  go({ which: 'settings', account: key })
+  detail?.querySelector('.unlock-one input')?.focus()
+}
+
+/** In place of what a locked account would show on a page of every account's. */
+const lockedNote = (a) => [el('p', { class: 'note' }, t('This account is locked.')), el('button', { type: 'button', onclick: () => unlockOne(a.key) }, icon('lock-open'), t('Unlock'))]
+
 function newVault(a) {
   nameSheet(ui.vaults?.length > 1 ? t('New vault for {name}', { name: a.username }) : t('New vault'), '', t('Create'), async (name) => {
     const id = await ask('createVault', { key: a.key, name })
-    Object.assign(ui, { which: 'all', kind: null, tag: null, key: a.key, vault: id, selected: null, editing: null })
-    refresh()
+    // Its list opens, unless that would lose what's being edited beside it.
+    if (ui.editing?.dirty) renderSide()
+    else go({ which: 'all', key: a.key, vault: id })
     say(t('Made {name}.', { name }))
   })
 }
@@ -4488,7 +4548,7 @@ async function mergeSheet(refs, after) {
 
 /** An item from Watchtower, a link or another item's page, in the list it's in. */
 function openFrom(w, which = 'all') {
-  Object.assign(ui, { which, kind: null, tag: null, key: null, vault: null, query: '' })
+  Object.assign(ui, { which, kind: null, tag: null, key: null, vault: null, account: null, query: '' })
   search.value = ''
   renderSide()
   select(w)
@@ -4653,12 +4713,10 @@ function settingsPage() {
           {},
           el(
             'button',
-            { type: 'button', class: 'nav', onclick: () => ((ui.account = a.key), renderDetail()) },
+            { type: 'button', class: 'nav', onclick: () => go({ which: 'settings', account: a.key }) },
             icon('user'),
             el('span', {}, el('strong', {}, a.username), el('span', { class: 'muted' }, ` ${t('on {server}', { server: hostOf(a.server) })}`), !a.unlocked && el('span', { class: 'muted' }, ` · ${t('Locked')}`)),
           ),
-          // Filled by renderPlans: only an unlocked account's plan is known.
-          el('div', { class: 'plan', 'data-plan': a.key, hidden: true }),
         ),
       ),
     ),
@@ -4745,13 +4803,13 @@ function settingsPage() {
   )
 }
 
-/** An account's page (UI.md "Settings"): Add a device, the Emergency Kit, the password, devices, signing out and deleting. */
+/** An account's page (UI.md "Settings"): its plan and paying for it, People, Add a device, the Emergency Kit, the password, devices, signing out and deleting. */
 function accountPage(key) {
   const a = ui.accounts.find((x) => x.key === key)
   if (!a) return (ui.account = null), settingsPage()
   const who = t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
   const parts = []
-  if (!a.unlocked) parts.push(el('p', { class: 'note' }, t('This account is locked. Lock Plaintext, then unlock it with this account’s password to change its settings.')))
+  if (!a.unlocked) parts.push(el('h3', {}, t('Locked')), el('div', { class: 'unlock-one' }, unlockForm(a).form))
   else {
     const code = el('div', { class: 'device-code' })
     const showCode = el('button', { type: 'button' }, icon('qr-code'), t('Show the code'))
@@ -4814,6 +4872,11 @@ function accountPage(key) {
     drawSigninKeys(signinKeys, a)
     const mine = el('div', {}, el('p', { class: 'note' }, t('Looking it up…')))
     parts.push(
+      // The plan and paying for it come first (renderPlans fills it in), then People, with a team's payment.
+      el('div', { class: 'plan', 'data-plan': a.key, hidden: true }),
+      el('h3', {}, t('People')),
+      el('p', { class: 'note' }, t('Your team and its payment, your invites, and who’s in your vaults')),
+      peopleLink(a),
       el('h3', {}, t('Add a device')),
       el('p', { class: 'note' }, t('On the new device, choose Sign in, then Show a code to scan, and scan it here.')),
       scanNew,
@@ -4840,9 +4903,6 @@ function accountPage(key) {
       el('h3', {}, t('Share links')),
       el('p', { class: 'note' }, t('See the ones you made, and delete them')),
       el('button', { type: 'button', onclick: () => linksSheet(a.key) }, icon('link'), t('Your share links')),
-      el('h3', {}, t('People')),
-      el('p', { class: 'note' }, t('Your team and its payment, your invites, and who’s in your vaults')),
-      peopleLink(a),
       el('h3', {}, t('Your fingerprint')),
       mine,
     )
@@ -4851,7 +4911,7 @@ function accountPage(key) {
   return el(
     'article',
     { class: 'item settings' },
-    el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to Settings'), () => ((ui.account = null), renderDetail())), el('div', {}, el('h2', {}, a.username), el('p', { class: 'muted' }, t('on {server}', { server: hostOf(a.server) })))),
+    el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to Settings'), () => go({ which: 'settings' })), el('div', {}, el('h2', {}, a.username), el('p', { class: 'muted' }, t('on {server}', { server: hostOf(a.server) })))),
     parts,
     el('h3', {}, t('Sign out')),
     el(
@@ -5913,7 +5973,7 @@ function deleteAccount(a) {
   )
 }
 
-/** Each account's plan under Settings (UI.md "Plan"), as of its last sync. Accounts without one show nothing about plans. */
+/** The plan at the top of an account's page (UI.md "Plan"), as of its last sync. Accounts without one show nothing about plans. */
 async function renderPlans() {
   const plans = await ask('plans').catch(() => ({}))
   const page = detail?.querySelector('.settings')
@@ -6113,7 +6173,7 @@ function agentsPage() {
     ui.accounts.map((a) => {
       const box = el('div', { class: 'agents-box', 'data-key': a.key })
       if (a.unlocked) drawAgents(box, a, synced)
-      else box.append(el('p', { class: 'note' }, t('This account is locked. Lock Plaintext, then unlock it with this account’s password to see its agents.')))
+      else box.append(...lockedNote(a))
       const heading = several ? t('{name} on {server}', { name: a.username, server: hostOf(a.server) }) : t('Your agents')
       return el('section', { 'aria-label': heading }, el('h3', {}, heading), box)
     }),
@@ -6214,7 +6274,7 @@ function agentPage(open, synced) {
   const a = ui.accounts.find((x) => x.key === open.key && x.unlocked)
   const box = el('div', { class: 'agents-box' })
   if (a) drawAgent(box, a, open, synced)
-  else box.append(el('p', { class: 'note' }, t('This account is locked. Lock Plaintext, then unlock it with this account’s password to see its agents.')))
+  else box.append(...lockedNote(open))
   return el(
     'article',
     { class: 'item settings agents agent-page' },
@@ -7059,7 +7119,7 @@ function layers() {
   if (shell?.isConnected) {
     const item = !sideBySide() && ui.selected && !page() && shell.classList.contains('detail-open')
     if (ui.which !== 'all' || ui.vault) out.push(() => go({ which: 'all' }))
-    if (ui.which === 'settings' && ui.account) out.push(() => ((ui.account = null), renderDetail()))
+    if (ui.which === 'settings' && ui.account) out.push(() => go({ which: 'settings' }))
     if (ui.which === 'agents' && ui.agent) out.push(closeAgent)
     if (ui.which === 'people' && ui.person) out.push(closePerson)
     if (item) out.push(back)

@@ -798,7 +798,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn retag_async(&mut self, vault: Option<&Hex>, from: &str, to: Option<&str>) -> Result<Retagged> {
         let to = to.map(str::trim);
         if to.is_some_and(|t| t.is_empty() || t.chars().any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))) {
-            return Err(Error::Refused("a tag is one line, and can't be empty".into()));
+            return Err(Error::Refused("a tag is one line, and can’t be empty".into()));
         }
         if to == Some(from) {
             return Err(Error::Refused(format!("the tag is already called {from:?}")));

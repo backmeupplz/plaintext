@@ -3,6 +3,7 @@
 //! do about them. *Add people* shares vaults, gives a seat in the team and makes invite links. Paying always shows: Linux
 //! has no app store between us and paying.
 
+use crate::home::Pane;
 use crate::l10n::{self, t, tf};
 use crate::model::{Model, account_label, day_text, error_text};
 use crate::settings::{PasswordRun, day, link_row, password_dialog};
@@ -72,13 +73,26 @@ pub struct View {
     reads: Cell<u32>,
 }
 
+/// The People of the account the sidebar opened them for; `start` is the sidebar button.
+pub fn pane(m: &Rc<Model>, start: gtk::Widget) -> Pane {
+    let account = m.people_account.borrow().clone();
+    let (page, view) = page(m, &account, Some(start));
+    let nav = adw::NavigationView::new();
+    nav.add(&page);
+    Pane { root: nav.upcast(), refresh: Box::new(move || view.refresh()) }
+}
+
 /// `account`'s People page, for the caller to push where its window has its pages: the rest opens on top of it there.
-pub fn page(m: &Rc<Model>, account: &str) -> (adw::NavigationPage, Rc<View>) {
+/// `start` goes first in its header bar.
+pub fn page(m: &Rc<Model>, account: &str, start: Option<gtk::Widget>) -> (adw::NavigationPage, Rc<View>) {
     let everyone = vbox(12);
     let tv = adw::ToolbarView::new();
     let header = adw::HeaderBar::new();
     if let Some(a) = m.account(account).filter(|_| m.accounts.borrow().len() > 1) {
         header.set_title_widget(Some(&adw::WindowTitle::new(t("People"), &account_label(&a.server, &a.username))));
+    }
+    if let Some(w) = start {
+        header.pack_start(&w);
     }
     tv.add_top_bar(&header);
     tv.set_content(Some(&ui::page_body(&everyone, 680)));

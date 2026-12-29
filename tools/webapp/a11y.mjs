@@ -120,7 +120,7 @@ try {
   await audit('Settings')
   await page.getByRole('button', { name: /^alice on/ }).click()
   await audit('the account')
-  await page.getByRole('button', { name: 'People', exact: true }).click()
+  await page.locator('.side').getByRole('button', { name: 'People', exact: true }).click()
   await page.getByText('Nobody here yet.').waitFor()
   await audit('People')
   await page.getByRole('button', { name: 'Add people' }).click()

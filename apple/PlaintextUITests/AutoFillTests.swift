@@ -43,26 +43,34 @@ final class AutoFillTests: XCTestCase {
         if hidden { app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.97)).tap() }
     }
 
-    /// Signs alice in, turns on Face ID and (with `autoFill`) AutoFill.
-    func signIn(onlyPlaintext: Bool = false, autoFill: Bool = true) throws {
-        app.launch()
-        wait(app.buttons["Sign in"]).tap()
+    /// Alice in Settings (on an iPad her heading in the sidebar says the same).
+    var accountRow: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'alice, '")).firstMatch }
+
+    /// Onboarding's server, username, Secret Key and password steps.
+    func signInForm(_ name: String, _ key: String, _ password: String) throws {
         wait(app.textFields["vault.example.com"]).tap()
         app.typeText(try XCTUnwrap(env["PT_SERVER"]))
         wait(app.buttons["Continue"]).tap()
         if !app.textFields["alex"].waitForExistence(timeout: 10) { app.buttons["Continue"].tap() }
         wait(app.textFields["alex"]).tap()
-        app.typeText("alice")
+        app.typeText(name)
         wait(app.buttons["Enter Secret Key"]).tap()
         wait(app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch).tap()
-        app.typeText(try XCTUnwrap(env["PT_SECRET_KEY"]))
+        app.typeText(key)
         wait(app.buttons["Continue"]).tap()
         let pw = wait(app.secureTextFields["Password"])
         pw.tap()
-        UIPasteboard.general.string = try XCTUnwrap(env["PT_PASSWORD"])
+        UIPasteboard.general.string = password
         pw.doubleTap()
-        if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
+        if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(password) }
         app.typeText("\n")
+    }
+
+    /// Signs alice in, turns on Face ID and (with `autoFill`) AutoFill.
+    func signIn(onlyPlaintext: Bool = false, autoFill: Bool = true) throws {
+        app.launch()
+        wait(app.buttons["Sign in"]).tap()
+        try signInForm("alice", XCTUnwrap(env["PT_SECRET_KEY"]), XCTUnwrap(env["PT_PASSWORD"]))
         // Face ID, Touch ID (an iPhone Duo, an iPad with a top button) or the passcode (a simulator without either).
         wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turn on '")).firstMatch, 60).tap()
         guard autoFill else { _ = wait(app.buttons["New item"], 30); return } // on iPhone and iPad alike (iPad has no tab bar)
@@ -191,7 +199,7 @@ final class AutoFillTests: XCTestCase {
         wait(app.buttons["Discard changes"]).tap()
 
         wait(app.tabBars.buttons["Settings"]).tap()
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         let change = app.buttons["Change password"]
         for _ in 0..<6 where !change.isHittable { app.swipeUp() }
         change.tap()
@@ -321,7 +329,7 @@ final class AutoFillTests: XCTestCase {
         try signIn(autoFill: false)
         let tab = app.tabBars.buttons["Settings"]
         if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         tap(button("People"))
         _ = wait(button("bob"))
         XCTAssertTrue(button("carol").label.contains("Not verified yet"))
@@ -470,6 +478,95 @@ final class AutoFillTests: XCTestCase {
         tap(app.buttons["People"].firstMatch)
         _ = wait(button("carol"))
         shot("from-vaults")
+    }
+
+    /// Each account over its vaults (ACCOUNTS=1), on iPhone (the vault menu) and iPad (the sidebar): alice's *New vault* and
+    /// *People*, her page from her heading, then bob, added with a password of his own: after a restart only alice's
+    /// opens, he's *Locked* there, and *Unlock* opens his page, which has his plan first once he's in.
+    func testAccounts() throws {
+        app.launch()
+        wait(app.buttons["Sign in"]).tap()
+        try signInForm("alice", XCTUnwrap(env["PT_SECRET_KEY"]), XCTUnwrap(env["PT_PASSWORD"]))
+        let bio = wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turn on '")).firstMatch, 60)
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(bio.waitForNonExistence(timeout: 20))
+        let phone = app.tabBars.buttons["Settings"].waitForExistence(timeout: 15)
+        /// A row of the vault menu or the sidebar, the `n`th that starts so.
+        func row(_ start: String, _ n: Int = 0) -> XCUIElement {
+            let p = NSPredicate(format: "label BEGINSWITH %@", start)
+            return phone ? app.collectionViews.buttons.matching(p).element(boundBy: n) : app.collectionViews["Sidebar"].cells.containing(p).element(boundBy: n)
+        }
+        func open() {
+            if phone { wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vault: '")).firstMatch).tap() } else if app.buttons["Show Sidebar"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+            sleep(1)
+        }
+        open()
+        shot("accounts")
+        row("New vault").tap()
+        wait(app.textFields["Name"]).tap()
+        app.typeText("Trips")
+        app.buttons["Create"].tap()
+        _ = wait(phone ? app.buttons["Vault: Trips"] : app.navigationBars["Trips"])
+        shot("made")
+        open()
+        row("People").tap()
+        _ = wait(app.buttons["Add people"])
+        shot("people")
+        if phone { app.tabBars.buttons["Items"].tap() }
+        open()
+        row("alice").tap()
+        _ = wait(app.staticTexts["Your fingerprint"])
+        shot("account")
+
+        if phone {
+            // With her page open in Settings from its own list, the menu's People still opens, and Back goes to Settings.
+            app.navigationBars.buttons.firstMatch.tap()
+            wait(accountRow).tap()
+            _ = wait(app.staticTexts["Your fingerprint"])
+            app.tabBars.buttons["Items"].tap()
+            open()
+            row("People").tap()
+            _ = wait(app.buttons["Add people"])
+            shot("people-over-settings")
+            for _ in 0..<3 where !(app.buttons["Add account"].exists && app.buttons["Add account"].isHittable) { app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+        } else { open(); wait(app.buttons["Settings"].firstMatch).tap() }
+        wait(app.buttons["Add account"]).tap()
+        if app.buttons["Sign in"].waitForExistence(timeout: 3) { app.buttons["Sign in"].tap() }
+        try signInForm("bob", XCTUnwrap(env["PT_OTHER_KEY"]), XCTUnwrap(env["PT_OTHER_PASSWORD"]))
+        sleep(8)
+        shot("added")
+        app.terminate()
+        app.launch()
+        let pw = wait(app.secureTextFields.firstMatch, 30)
+        pw.tap()
+        pw.typeText(try XCTUnwrap(env["PT_PASSWORD"]) + "\n")
+        XCTAssertTrue(pw.waitForNonExistence(timeout: 60))
+        sleep(2)
+        open()
+        shot("locked")
+        wait(row("Unlock")).tap()
+        let his = wait(app.secureTextFields.firstMatch)
+        shot("unlock")
+        his.tap()
+        his.typeText(try XCTUnwrap(env["PT_OTHER_PASSWORD"]) + "\n")
+        let plan = wait(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Trial, until' OR value CONTAINS 'Trial, until'")).element(boundBy: 0), 60)
+        XCTAssertLessThan(plan.frame.minY, wait(app.staticTexts["Your fingerprint"]).frame.minY)
+        shot("unlocked")
+        if phone { app.tabBars.buttons["Items"].tap() }
+        open()
+        _ = wait(row("People", 1))
+        shot("both")
+        // Signed out on his page: it's gone with him.
+        row("bob").tap()
+        let out = app.buttons["Sign out of this account"]
+        for _ in 0..<5 where !(out.exists && out.isHittable) { app.swipeUp() }
+        wait(out).tap()
+        sleep(1)
+        // The question's, over the devices' own.
+        try XCTUnwrap(app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last { $0.isHittable }).tap()
+        XCTAssertTrue(out.waitForNonExistence(timeout: 10))
+        if phone { _ = wait(app.buttons["Add account"]) } else { _ = wait(app.buttons["New item"]) }
+        shot("signed-out")
     }
 
     /// Selecting many, kinds and tags (SELECT=1), on iPhone and iPad: *Select* two items, delete them with one Undo,
@@ -675,7 +772,7 @@ final class AutoFillTests: XCTestCase {
             fold(false)
         }
         if tabs { app.buttons["Settings"].firstMatch.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() }
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         let restore = app.buttons["Restore Purchases"]
         for _ in 0..<4 where !(restore.exists && restore.isHittable) { app.swipeUp() }
         sleep(3)
@@ -751,7 +848,7 @@ final class AutoFillTests: XCTestCase {
         shot("settings-more")
         app.swipeDown()
         app.swipeDown()
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         sleep(2)
         shot("account")
     }
@@ -1504,7 +1601,7 @@ final class AutoFillTests: XCTestCase {
         try signIn(autoFill: false)
         let tab = app.tabBars.buttons["Settings"]
         if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         let delete = app.buttons["Delete account"]
         for _ in 0..<6 where !(delete.exists && delete.isHittable) { app.swipeUp() }
         shot("account")
@@ -1534,7 +1631,7 @@ final class AutoFillTests: XCTestCase {
         try signIn(autoFill: false)
         let tab = app.tabBars.buttons["Settings"]
         if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
-        wait(app.staticTexts["alice"]).tap()
+        wait(accountRow).tap()
         let add = app.buttons["Add a device"]
         for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
         wait(add).tap()
@@ -1603,7 +1700,6 @@ final class AutoFillTests: XCTestCase {
         sleep(1)
         field.tap()
         shot("field-menu")
-        dump()
         let got = safari.webViews.staticTexts["Got 4242424242424242"]
         // The field's menu (menu items), the provider, then the card and its field in Plaintext's sheet (labels start with them).
         let end = Date().addingTimeInterval(90)
@@ -1636,7 +1732,6 @@ final class AutoFillTests: XCTestCase {
         safari.webViews.buttons["Sign up"].tap()
         sleep(3)
         shot("offer")
-        dump()
         // The system's offer, then Plaintext's own question.
         let end = Date().addingTimeInterval(60)
         while Date() < end, find("label == %@", "Save the login you just used on localhost?", timeout: 1) == nil {
@@ -1651,7 +1746,6 @@ final class AutoFillTests: XCTestCase {
         let gone = Date().addingTimeInterval(30)
         while Date() < gone, find("label == %@", "Save the login you just used on localhost?", timeout: 0.5) != nil { sleep(1) }
         shot("saved")
-        dump()
         XCTAssertNil(find("label == %@", "Save the login you just used on localhost?", timeout: 0.5))
     }
 
@@ -1671,7 +1765,6 @@ final class AutoFillTests: XCTestCase {
         wait(safari.webViews.buttons["Register"], 30).tap()
         sleep(3)
         shot("register-sheet")
-        dump()
         let registered = safari.webViews.staticTexts["Registered a passkey"]
         // Where it goes: alice's own login is picked; the same one in a vault an agent is in is listed, and says so when picked.
         for _ in 0..<20 where find("label ==[c] 'Where to save it'", timeout: 1) == nil {
@@ -1685,7 +1778,6 @@ final class AutoFillTests: XCTestCase {
         shared.tap()
         XCTAssertNotNil(find("label == 'Everyone in Team will be able to use this passkey too: deploy-bot.'"))
         shot("where-shared")
-        dump()
         // One without a website, by a search.
         try XCTUnwrap(find("elementType == %d", XCUIElement.ElementType.searchField.rawValue)).tap()
         try XCTUnwrap(find("elementType == %d", XCUIElement.ElementType.searchField.rawValue)).typeText("old")
@@ -1701,7 +1793,6 @@ final class AutoFillTests: XCTestCase {
         safari.webViews.buttons["Sign in"].tap()
         sleep(3)
         shot("sign-in-sheet")
-        dump()
         let signedIn = safari.webViews.staticTexts["Signed in with a passkey: signature verified"]
         // Offered straight away when the system knows the passkey; else through "More from Plaintext…".
         if let more = find("label == %@", "More from Plaintext…", timeout: 3) {
@@ -1821,7 +1912,6 @@ final class AutoFillTests: XCTestCase {
         wait(button("Create"), 60).tap()
         sleep(3)
         shot("create-sheet")
-        dump()
         let created = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Passkey created'")).firstMatch
         through(created, labels: ["Continue", "Add Passkey", "Create Passkey", "Save"])
         XCTAssertTrue(created.exists)

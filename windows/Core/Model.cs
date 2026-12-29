@@ -1034,8 +1034,8 @@ internal sealed partial class Model
         (Kinds, Tags) = KindsAndTags(every, KindOrder);
         Total = every.Length;
         HasPlaces = every.Any(i => i.Placed);
-        // The last item of a kind or with a tag gone: back to every item.
-        if ((Filter is Filter.Kind fk && !Kinds.Any(k => k.Kind == fk.Id)) || (Filter is Filter.Tag ft && !Tags.Any(t => t.Tag == ft.Name)) || (Filter is Filter.Nearby && !HasPlaces)) Filter = new Filter.All();
+        // The last item of a kind or with a tag gone, a vault left or its account signed out of: back to every item.
+        if ((Filter is Filter.Vault fv && Vault(fv.Account, fv.Id) == null) || (Filter is Filter.Kind fk && !Kinds.Any(k => k.Kind == fk.Id)) || (Filter is Filter.Tag ft && !Tags.Any(t => t.Tag == ft.Name)) || (Filter is Filter.Nearby && !HasPlaces)) Filter = new Filter.All();
         // Not in Requery: a search key changes no item, so the open one isn't drawn again.
         Version++;
         Requery();
@@ -1593,13 +1593,13 @@ internal sealed partial class Model
 
     // ----- Vaults -----
 
-    /// <summary>A new vault in <paramref name="account"/>, shown once it's made.</summary>
-    public void CreateVault(string account, string name) => Act("vault/new/" + account, async () =>
+    /// <summary>A new vault in <paramref name="account"/>, shown once it's made: by <paramref name="open"/> where a page may be in the list's place.</summary>
+    public void CreateVault(string account, string name, Action<Filter>? open = null) => Act("vault/new/" + account, async () =>
     {
         var e = epoch;
         var id = await Call(c => c.CreateVault(account, name));
         if (epoch != e) return;
-        SetFilter(new Filter.Vault(account, id));
+        (open ?? SetFilter)(new Filter.Vault(account, id));
         Flash(Lf("Created {name}", ("name", Text.VaultName(name.Trim()))));
     });
 

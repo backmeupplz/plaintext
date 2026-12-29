@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Un avviso da {server}</string>
     <string name="t_f10f7761d746">Una cassaforte condivisa che occupa il tuo spazio di archiviazione viene eliminata per tutti se nessuno degli altri ha spazio per ospitarla, a meno che tu non l’abbia creata, ne sia ancora proprietario e questo dispositivo possa aprirla: in quel caso il tuo account non può essere eliminato finché uno di loro non ha spazio o finché non li rimuovi.</string>
     <string name="t_780ac747cad2">La verifica di una firma non è riuscita, quindi il server potrebbe aver alterato qualcosa.</string>
+    <string name="t_770837fcc3ad">Un tag è una sola riga e non può essere vuoto.</string>
     <string name="t_8240969a1688">Un modello può avere fino a 100 campi.</string>
     <string name="t_1351db22bc4a">Un modello ha bisogno di un nome.</string>
     <string name="t_37ce845ade0b">Una cassaforte ha bisogno di un nome.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Accesso a {vault}</string>
     <string name="t_85dfa32c97d8">Account</string>
     <string name="t_25d74dd58e6d">Numero di conto</string>
+    <string name="t_82cf8a5fc7ac">Impostazioni dell’account</string>
     <string name="t_36bae31694f8">Account</string>
     <string name="t_81c0d915fa6d">Attività</string>
     <string name="t_520ea5397560">Attività cancellata</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Il PIN è errato. Controllalo, poi riprova.</string>
     <string name="t_0749866c9029">Quella chiave segreta appartiene a {name}, che è già su questo telefono. Prima sblocca Plaintext, poi aggiungilo di nuovo da Impostazioni.</string>
     <string name="t_fc908595ab32">Quella chiave segreta è digitata male. Inizia con A1 e si trova sul tuo kit di emergenza.</string>
+    <string name="t_12d10cb7f6bf">Quel codice è scaduto o è già stato usato: mostrane uno nuovo sul nuovo dispositivo.</string>
     <string name="t_7d06eabcf4bd">Questo codice contiene la tua chiave segreta, quindi mostralo solo ai tuoi dispositivi.</string>
     <string name="t_6b3ed591cc7d">Quel file supera 1 GB, troppo grande per essere un’esportazione. Controlla di aver scelto quello giusto.</string>
     <string name="t_80e5378beebd">Quel codice di invito è digitato male. Chiedine uno nuovo.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">La pagina che apre i link condivisi. Se ospiti una tua copia, inserisci qui il suo indirizzo; non ospitarla mai sul server delle tue casseforti.</string>
     <string name="t_bcacec5209ea">I codici di recupero che hai ora smetteranno di funzionare e quelli nuovi verranno mostrati una sola volta.</string>
     <string name="t_90ebec4e1c6f">La risposta della chiave di sicurezza non è valida.</string>
+    <string name="t_898f1162e340">Il server ha cambiato ciò che quel codice richiede, quindi non è stato usato.</string>
     <string name="t_c15d55a484de">Il server non ha accettato questa password. Se l’hai cambiata su un altro dispositivo, apri Impostazioni e aggiungi di nuovo l’account con la nuova password e la tua chiave segreta, senza prima uscire, così le modifiche su questo dispositivo vengono conservate. Altrimenti verifica che l’orologio di questo computer sia corretto.</string>
     <string name="t_780ed5c72c61">Il server non ha accettato questa password: potrebbe essere già stata cambiata, qui o su un altro dispositivo, oppure l’orologio di questo computer non è preciso. Blocca Plaintext, poi sbloccalo con la password più recente.</string>
     <string name="t_37f3873a0a04">Il server ha indicato come proprietario del team qualcosa che non è un nome utente.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Questo account è in sola lettura finché il suo piano non viene rinnovato. Puoi comunque leggere ed esportare gli elementi ed eliminarli per sempre, e le nuove modifiche restano in attesa su questo dispositivo fino ad allora. Se rimane in sola lettura per 12 mesi senza alcun accesso, potrebbe essere eliminato, insieme alle casseforti che nessun altro usa.</string>
     <string name="t_cbbc671779cd">Questo account ha bisogno della tua chiave di sicurezza per accedere su questo dispositivo.</string>
     <string name="t_6e8bff3be1c8">Questo account rifiuta gli accessi approvati sulla pagina del tuo server, quindi qui consentono l’accesso solo la tua chiave di sicurezza o uno dei tuoi codici di recupero.</string>
+    <string name="t_487a64abad34">Nel frattempo è stata effettuata l’uscita da questo account.</string>
     <string name="t_fd3aea962b92">Questo agente non è verificato, quindi non gli si può dare una cassaforte.</string>
     <string name="t_3c19109060eb">Questo mette fine anche a un team di sua proprietà e al suo abbonamento Stripe, e disattiva i suoi agenti. Riattivarla non li ripristina.</string>
     <string name="t_74c8a373b050">Verranno rimossi anche i campi che contiene.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Così il tuo server non può sostituire la sua chiave con una propria. Confrontate i numeri di persona o durante una chiamata, oppure scansionate a vicenda i vostri codici.</string>
     <string name="t_e40477f3a1ec">Questa pagina non ha un indirizzo web da salvare.</string>
+    <string name="t_c47940873d6b">Impossibile leggere questa passkey.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Questa password è comparsa in {n} violazione di dati. Cambiala.</item>
         <item quantity="other">Questa password è comparsa in {n} violazioni di dati. Cambiala.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Questo server non può ancora elencare i link di condivisione: chi lo gestisce deve aggiornarlo.</string>
     <string name="t_0de6dfa13dcd">Questo server non può ancora mostrare un codice di accesso: chi lo gestisce deve aggiornarlo.</string>
     <string name="t_6034682431a9">Questo accesso è già concluso.</string>
+    <string name="t_5b435de8961f">Questo accesso ha richiesto troppo tempo. Ricomincia.</string>
     <string name="t_938f109bdb8a">Questo accesso ha richiesto troppo tempo. Sblocca di nuovo per ricominciare.</string>
     <string name="t_95faa76ae3d2">Lo stato salvato di questo accesso è danneggiato; accedi di nuovo.</string>
     <string name="t_b9aeca2d5897">Questo sito offre l’autenticazione a due fattori. Aggiungi un codice monouso.</string>

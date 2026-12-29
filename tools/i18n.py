@@ -337,19 +337,19 @@ CORE_INVALID = r'Error::(?!BadSecretKey|BadInvite|BadUsername|Tampered|Rollback|
 def apple_rust_keys():
     """The core's errors as the Apple apps get them, through the ffi's PlaintextError."""
     out = []
-    ffi = (root / "ffi/src/lib.rs").read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+    ffi = (root / "ffi/src/lib.rs").read_text(encoding="utf-8").split("\n#[cfg(test)]")[0]
     shown = ffi[ffi.index("impl std::fmt::Display for PlaintextError"):]
     for m in re.finditer(r'f\.write_str\("((?:[^"\\]|\\.)*)"\)', shown[:shown.index("\n}\n")]):
         out.append(("ffi/src/lib.rs", m[1].replace('\\"', '"')))
     # Refusals and the core's own errors, which reach the app as PlaintextError::Invalid (capitalized, with a period).
     for f, rx in (("ffi/src/lib.rs", r'Invalid \{ message: "((?:[^"\\]|\\.)*)"'), ("client/src/lib.rs", r'Refused\("((?:[^"\\]|\\.)*)"'), (MERGE, r'CHANGED: &str = "([^"]*)"'),
                   ("core/src/lib.rs", CORE_INVALID), ("client/src/import.rs", r'(?<![\w.])err\("((?:[^"\\]|\\.)*)"\)')):
-        src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+        src = (root / f).read_text(encoding="utf-8").split("\n#[cfg(test)]")[0]
         out += [(f, sentence(("couldn't import: " if f.endswith("import.rs") else "") + m[1].replace('\\"', '"'))) for m in re.finditer(rx, src) if "{" not in m[1]]
     out += template_icons() + [(TEMPLATE, sentence(s)) for s in template_refusals()]
     # Sync problems with no value in them, as problemText() shows them (capitalized, no period added).
     for f in ("ffi/src/lib.rs", "client/src/lib.rs"):
-        src = (root / f).read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+        src = (root / f).read_text(encoding="utf-8").split("\n#[cfg(test)]")[0]
         out += [(f, m[1][:1].upper() + m[1][1:]) for m in re.finditer(r'problems\.push\("((?:[^"\\]|\\.)*)"', src) if "{" not in m[1]]
     return out
 

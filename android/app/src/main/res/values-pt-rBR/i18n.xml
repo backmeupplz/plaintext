@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Um aviso de {server}</string>
     <string name="t_f10f7761d746">Um cofre compartilhado que conta no seu armazenamento é apagado para todos se nenhum dos outros tiver espaço para ele, a menos que você o tenha criado, ainda seja proprietário dele e este dispositivo consiga abri-lo: nesse caso, sua conta não pode ser apagada até um deles ter espaço ou você removê-los.</string>
     <string name="t_780ac747cad2">A verificação de uma assinatura falhou, então o servidor pode ter alterado algo.</string>
+    <string name="t_770837fcc3ad">Uma tag é uma só linha e não pode ficar vazia.</string>
     <string name="t_8240969a1688">Um modelo pode ter até 100 campos.</string>
     <string name="t_1351db22bc4a">Um modelo precisa de um nome.</string>
     <string name="t_37ce845ade0b">Um cofre precisa de um nome.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Acesso a {vault}</string>
     <string name="t_85dfa32c97d8">Conta</string>
     <string name="t_25d74dd58e6d">Número da conta</string>
+    <string name="t_82cf8a5fc7ac">Configurações da conta</string>
     <string name="t_36bae31694f8">Contas</string>
     <string name="t_81c0d915fa6d">Atividade</string>
     <string name="t_520ea5397560">Atividade limpa</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Esse PIN está errado. Verifique e tente de novo.</string>
     <string name="t_0749866c9029">Essa chave secreta pertence a {name}, que já está neste celular. Desbloqueie o Plaintext primeiro e depois adicione-a de novo em Configurações.</string>
     <string name="t_fc908595ab32">Essa chave secreta foi digitada errado. Ela começa com A1 e está no seu kit de emergência.</string>
+    <string name="t_12d10cb7f6bf">Esse código expirou ou já foi usado: mostre um novo no dispositivo novo.</string>
     <string name="t_7d06eabcf4bd">Este código contém sua chave secreta, então mostre-o só para os seus próprios dispositivos.</string>
     <string name="t_6b3ed591cc7d">Esse arquivo tem mais de 1 GB, grande demais para ser uma exportação. Confira se você escolheu o arquivo certo.</string>
     <string name="t_80e5378beebd">Esse código de convite foi digitado errado. Peça um novo.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">A página que abre os links compartilhados. Se você hospeda sua própria cópia, coloque o endereço dela aqui; nunca a hospede no servidor dos seus cofres.</string>
     <string name="t_bcacec5209ea">Os códigos de recuperação que você tem agora param de funcionar, e os novos aparecem uma única vez.</string>
     <string name="t_90ebec4e1c6f">A resposta da chave de segurança está malformada.</string>
+    <string name="t_898f1162e340">O servidor mudou o que esse código pede, então ele não foi usado.</string>
     <string name="t_c15d55a484de">O servidor não aceitou esta senha. Se você a trocou em outro dispositivo, abra Configurações e adicione a conta de novo com a nova senha e sua chave secreta, sem sair antes, para que as alterações neste dispositivo sejam mantidas. Caso contrário, confira se o relógio deste computador está certo.</string>
     <string name="t_780ed5c72c61">O servidor não aceitou esta senha: talvez ela já tenha sido trocada, aqui ou em outro dispositivo, ou o relógio deste computador esteja errado. Bloqueie o Plaintext e depois desbloqueie com a senha mais recente.</string>
     <string name="t_37f3873a0a04">O servidor indicou um proprietário de equipe que não é um nome de usuário.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Esta conta fica somente leitura até o plano ser renovado. Você ainda pode ler e exportar itens e apagá-los de vez, e as novas alterações esperam neste dispositivo até lá. Se ela ficar somente leitura por 12 meses sem nenhuma entrada, poderá ser apagada, junto com os cofres que mais ninguém usa.</string>
     <string name="t_cbbc671779cd">Esta conta precisa da sua chave de segurança para entrar neste dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta conta recusa entradas aprovadas na página do seu servidor, então só sua chave de segurança ou um dos seus códigos de recuperação permite entrar aqui.</string>
+    <string name="t_487a64abad34">Esta conta foi desconectada nesse meio-tempo.</string>
     <string name="t_fd3aea962b92">Este agente não está verificado, então não pode receber um cofre.</string>
     <string name="t_3c19109060eb">Isso também encerra uma equipe que ela possui e a assinatura dela no Stripe, e desativa os agentes dela. Ativá-la de novo não traz nada disso de volta.</string>
     <string name="t_74c8a373b050">Os campos dentro dela também serão removidos.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Isso garante que seu servidor não consiga trocar a chave da pessoa por uma própria. Comparem os números pessoalmente ou em uma chamada, ou escaneiem o código um do outro.</string>
     <string name="t_e40477f3a1ec">Esta página não tem endereço web para salvar.</string>
+    <string name="t_c47940873d6b">Não foi possível ler esta chave de acesso.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Esta senha apareceu em {n} vazamento de dados. Troque-a.</item>
         <item quantity="other">Esta senha apareceu em {n} vazamentos de dados. Troque-a.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Este servidor ainda não consegue listar links de compartilhamento: quem o mantém precisa atualizá-lo.</string>
     <string name="t_0de6dfa13dcd">Este servidor ainda não consegue mostrar um código de entrada: quem o mantém precisa atualizá-lo.</string>
     <string name="t_6034682431a9">Esta entrada já foi concluída.</string>
+    <string name="t_5b435de8961f">Esta entrada demorou demais. Comece de novo.</string>
     <string name="t_938f109bdb8a">Esta entrada demorou demais. Desbloqueie de novo para recomeçar.</string>
     <string name="t_95faa76ae3d2">O estado salvo desta entrada está corrompido; entre de novo.</string>
     <string name="t_b9aeca2d5897">Este site oferece verificação em duas etapas. Adicione um código de uso único.</string>

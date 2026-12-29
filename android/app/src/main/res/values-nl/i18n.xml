@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Een melding van {server}</string>
     <string name="t_f10f7761d746">Een gedeelde kluis die meetelt voor jouw opslag wordt voor iedereen verwijderd als geen van de anderen er ruimte voor heeft, tenzij jij hem hebt gemaakt, hij nog steeds van jou is en dit apparaat hem kan openen: dan kan je account niet worden verwijderd tot een van hen ruimte heeft of jij hen verwijdert.</string>
     <string name="t_780ac747cad2">Een handtekening klopte niet, dus de server heeft mogelijk iets gewijzigd.</string>
+    <string name="t_770837fcc3ad">Een tag is één regel en mag niet leeg zijn.</string>
     <string name="t_8240969a1688">Een sjabloon kan maximaal 100 velden hebben.</string>
     <string name="t_1351db22bc4a">Een sjabloon heeft een naam nodig.</string>
     <string name="t_37ce845ade0b">Een kluis heeft een naam nodig.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Toegang tot {vault}</string>
     <string name="t_85dfa32c97d8">Account</string>
     <string name="t_25d74dd58e6d">Rekeningnummer</string>
+    <string name="t_82cf8a5fc7ac">Accountinstellingen</string>
     <string name="t_36bae31694f8">Accounts</string>
     <string name="t_81c0d915fa6d">Activiteit</string>
     <string name="t_520ea5397560">Activiteit gewist</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Die pincode is onjuist. Controleer hem en probeer het opnieuw.</string>
     <string name="t_0749866c9029">Die geheime sleutel hoort bij {name}, en dat account staat al op deze telefoon. Ontgrendel eerst Plaintext en voeg het daarna opnieuw toe via Instellingen.</string>
     <string name="t_fc908595ab32">Die geheime sleutel is verkeerd getypt. Hij begint met A1 en staat op je noodkit.</string>
+    <string name="t_12d10cb7f6bf">Die code is verlopen of al gebruikt: toon een nieuwe op het nieuwe apparaat.</string>
     <string name="t_7d06eabcf4bd">In deze code zit je geheime sleutel, dus toon hem alleen aan je eigen apparaten.</string>
     <string name="t_6b3ed591cc7d">Dat bestand is groter dan 1 GB, te groot voor een export. Controleer of je het juiste bestand hebt gekozen.</string>
     <string name="t_80e5378beebd">Die uitnodigingscode is verkeerd getypt. Vraag om een nieuwe.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">De pagina die gedeelde links opent. Host je je eigen kopie, vul dan hier het adres ervan in; host hem nooit op je kluisserver.</string>
     <string name="t_bcacec5209ea">De herstelcodes die je nu hebt, werken dan niet meer, en de nieuwe worden één keer getoond.</string>
     <string name="t_90ebec4e1c6f">Het antwoord van de beveiligingssleutel is ongeldig.</string>
+    <string name="t_898f1162e340">De server heeft gewijzigd waar die code om vraagt, dus de code is niet gebruikt.</string>
     <string name="t_c15d55a484de">De server heeft dit wachtwoord niet geaccepteerd. Heb je het op een ander apparaat gewijzigd, open dan Instellingen en voeg het account opnieuw toe met het nieuwe wachtwoord en je geheime sleutel, zonder eerst uit te loggen, zodat wijzigingen op dit apparaat bewaard blijven. Controleer anders of de klok van deze computer gelijk loopt.</string>
     <string name="t_780ed5c72c61">De server nam dit wachtwoord niet aan: misschien is het al gewijzigd, hier of op een ander apparaat, of de klok van deze computer loopt niet gelijk. Vergrendel Plaintext en ontgrendel het daarna met het nieuwste wachtwoord.</string>
     <string name="t_37f3873a0a04">De server noemde een teameigenaar die geen gebruikersnaam is.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Dit account is alleen-lezen tot het plan wordt verlengd. Je kunt items nog steeds lezen, exporteren en definitief verwijderen, en nieuwe wijzigingen wachten tot dan op dit apparaat. Blijft het 12 maanden alleen-lezen zonder dat er wordt ingelogd, dan kan het worden verwijderd, samen met de kluizen die niemand anders gebruikt.</string>
     <string name="t_cbbc671779cd">Dit account heeft je beveiligingssleutel nodig om op dit apparaat in te loggen.</string>
     <string name="t_6e8bff3be1c8">Dit account weigert inlogpogingen die zijn goedgekeurd op de pagina van je server, dus alleen met je beveiligingssleutel of een van je herstelcodes kun je hier inloggen.</string>
+    <string name="t_487a64abad34">Dit account is intussen uitgelogd.</string>
     <string name="t_fd3aea962b92">Deze agent is niet geverifieerd, dus hij kan geen kluis krijgen.</string>
     <string name="t_3c19109060eb">Hiermee eindigen ook een eigen team en het Stripe-abonnement van diegene, en worden de agents uitgeschakeld. Weer inschakelen brengt die niet terug.</string>
     <string name="t_74c8a373b050">De velden erin worden ook verwijderd.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Zo weet je zeker dat je server diens sleutel niet kan verwisselen voor een eigen sleutel. Vergelijk de cijfers in persoon of tijdens een gesprek, of scan elkaars code.</string>
     <string name="t_e40477f3a1ec">Deze pagina heeft geen webadres om op te slaan.</string>
+    <string name="t_c47940873d6b">Deze toegangssleutel kan niet worden gelezen.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Dit wachtwoord kwam voor in {n} datalek. Wijzig het.</item>
         <item quantity="other">Dit wachtwoord kwam voor in {n} datalekken. Wijzig het.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Deze server kan nog geen lijst met deellinks tonen: de beheerder moet hem bijwerken.</string>
     <string name="t_0de6dfa13dcd">Deze server kan nog geen inlogcode tonen: de beheerder moet hem bijwerken.</string>
     <string name="t_6034682431a9">Dit inloggen is al afgerond.</string>
+    <string name="t_5b435de8961f">Dit inloggen duurde te lang. Begin opnieuw.</string>
     <string name="t_938f109bdb8a">Dit inloggen duurde te lang. Ontgrendel opnieuw om opnieuw te beginnen.</string>
     <string name="t_95faa76ae3d2">De opgeslagen status van deze inlogpoging is beschadigd; log opnieuw in.</string>
     <string name="t_b9aeca2d5897">Deze site biedt tweestapsverificatie. Voeg een eenmalige code toe.</string>

@@ -830,7 +830,7 @@ fn add_actions(app: &adw::Application, window: &adw::ApplicationWindow, model: &
     f5.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string("F5"), Some(gtk::NamedAction::new("win.sync"))));
     window.add_controller(f5);
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
-    action("settings", &["<Control>comma"], Box::new(move || if u() { settings::settings(&w, &m) }));
+    action("settings", &["<Control>comma"], Box::new(move || if u() { settings::settings(&w, &m, None) }));
     let (m, w, u) = (model.clone(), window.clone(), unlocked.clone());
     action("import", &[], Box::new(move || if u() { settings::import_dialog(w.upcast_ref(), &m) }));
     let (m, w) = (model.clone(), window.clone());

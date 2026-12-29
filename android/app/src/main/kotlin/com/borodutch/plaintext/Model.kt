@@ -479,8 +479,9 @@ class Model(val context: Context) {
 
     fun push(r: Route) = stack.add(r)
     /** A screen opened from the list or Settings: on a wide screen they stay beside it, so it replaces what the
-     *  other pane shows rather than piling up (on a phone the stack is empty whenever the list shows). */
-    fun open(r: Route) { stack.clear(); stack.add(r) }
+     *  other pane shows rather than piling up (on a phone the stack is empty whenever the list shows). The one it shows
+     *  already stays: an equal [Route.People] would be a new one that nothing reads. */
+    fun open(r: Route) { if (stack.lastOrNull() == r) return; stack.clear(); stack.add(r) }
     fun select(t: Tab) {
         // Nearby holds no position under another tab, and looks again on the way back; after a no, only when asked to.
         if (t != Tab.Items && filter == Filter.Nearby && fix != Fix.Denied) { leaveNearby(); requery() }
@@ -1279,8 +1280,9 @@ class Model(val context: Context) {
         kinds = k
         tags = tg
         hasPlaces = every.any { it.placed }
-        // The last item of a kind or with a tag gone: back to every item.
+        // The last item of a kind or with a tag gone, a vault left or its account signed out of: back to every item.
         when (val f = filter) {
+            is Filter.Vault -> if (vault(f.account, f.id) == null) filter = Filter.All
             is Filter.Kind -> if (k.none { it.first == f.id }) filter = Filter.All
             is Filter.Tag -> if (tg.none { it.first == f.name }) filter = Filter.All
             Filter.Nearby -> if (!hasPlaces) filter = Filter.All

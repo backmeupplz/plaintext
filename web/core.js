@@ -290,6 +290,12 @@ async function settle(key, acct, at, server) {
     })
   // Once it's in `open`, a lock signs it out like any other.
   stillOurs(at, server, acct)
+  // Signed out of here meanwhile (`remove`): it stays closed, and this session ends, a key's own too.
+  if (!accountsCache.some((x) => x.key === key)) {
+    endSession(server, acct.token(), true)
+    acct.free()
+    throw fail('signed_out', GONE)
+  }
   open.set(key, acct)
   histories.set(key, acct.generated())
   tokens.set(key, acct.token())
@@ -934,13 +940,14 @@ const handlers = {
     pending.delete(key)
   },
 
-  /** Unlock every account this password opens. */
-  async unlock({ password }) {
+  /** Unlock every account this password opens, or the one `key` names. */
+  async unlock({ password, key }) {
     await ready
     const at = locks
     const results = []
     for (const a of await accounts()) {
       if (locks !== at || !held) break
+      if (key && a.key !== key) continue
       if (open.has(a.key)) {
         results.push({ key: a.key, ok: true })
         continue
@@ -962,6 +969,8 @@ const handlers = {
       for (const r of results) if (r.error === 'key_needed') handlers.dropKey(r)
       throw fail('signed_out', /* i18n */ 'Plaintext locked meanwhile. Unlock it again.')
     }
+    // Signed out of in another tab (the extension's), which this page still showed.
+    if (key && !results.length) throw fail('refused', GONE)
     if (results.some((r) => r.ok)) lastActive = Date.now()
     return results
   },
@@ -1724,11 +1733,12 @@ const handlers = {
     return { name }
   },
 
-  /** What the page asks the key to unlock: every locked account's credentials, each with its account's salt. */
-  async keyUnlocking() {
+  /** What the page asks the key to unlock: every locked account's credentials (or only those of the one `key` names), each
+   *  with its account's salt. */
+  async keyUnlocking({ key }) {
     const allow = []
     for (const a of await accounts()) {
-      if (!a.seckeys?.account_id || open.has(a.key)) continue
+      if (!a.seckeys?.account_id || open.has(a.key) || (key && a.key !== key)) continue
       for (const k of a.seckeys.keys) allow.push({ cred: k.cred, salt: a.seckeys.salt, kind: kind(k), ...(k.transports && { transports: k.transports }) })
     }
     return { rpId: KEY_RP, allow }
@@ -1788,7 +1798,8 @@ const handlers = {
       const now = await accounts()
       const n = now.find((x) => x.key === a.key)?.seckeys?.keys.find((x) => x.cred === cred)
       try {
-        if (!n) throw fail('refused', GONE)
+        // (One being signed out of may still be in the storage, not in `accountsCache`.)
+        if (!n || !accountsCache.some((x) => x.key === a.key)) throw fail('refused', GONE)
         Object.assign(n, { session: s.session, sealed: s.sealed, trust: s.trust ?? null })
         await saveAccounts(now)
       } catch (e) {
@@ -2072,15 +2083,25 @@ async function unlockWith(a, password, device = DEVICE) {
       throw e.name === 'tampered' ? e2 : e
     })
   }
-  if (a.next && held) await saveAccounts((await accounts()).map((x) => (x.key === a.key ? { ...x, sealed, next: undefined } : x))).catch(() => {})
+  if (a.next && held) {
+    const all = await accounts()
+    // Not one signed out of meanwhile, which may still be in the storage: `settle` doesn't open it.
+    if (accountsCache.some((x) => x.key === a.key)) await saveAccounts(all.map((x) => (x.key === a.key ? { ...x, sealed, next: undefined } : x))).catch(() => {})
+  }
   return r
 }
 
 async function settleUnlocked(key, account, server, at, trust) {
-  const all = await accounts()
   stillOurs(at, server, account)
-  if (trust) await saveAccounts(all.map((a) => (a.key === key ? { ...a, trust } : a)))
-  return { key, problems: await settle(key, account, at, server) }
+  // The accounts as they are now, not read again: one just signed out of may still be in the storage.
+  if (trust) await saveAccounts(accountsCache.map((a) => (a.key === key ? { ...a, trust } : a)))
+  try {
+    return { key, problems: await settle(key, account, at, server) }
+  } catch (e) {
+    // Signed out of here meanwhile, so nothing keeps the trust this sign-in made: it ends with the session (`remove`).
+    if (trust && !accountsCache.some((a) => a.key === key)) send('POST', `${server}/v1/account/trust/revoke`, null, JSON.stringify({ trust })).catch(() => {})
+    throw e
+  }
 }
 
 let clearTimer

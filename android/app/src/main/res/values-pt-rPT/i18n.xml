@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Um aviso de {server}</string>
     <string name="t_f10f7761d746">Um cofre partilhado que conta para o seu armazenamento é apagado para todos se nenhum dos outros tiver espaço para ele, a menos que o tenha criado, ainda seja o proprietário e este dispositivo o consiga abrir: nesse caso, a sua conta não pode ser apagada até um deles ter espaço ou até os remover.</string>
     <string name="t_780ac747cad2">A verificação de uma assinatura falhou, por isso o servidor pode ter alterado algo.</string>
+    <string name="t_770837fcc3ad">Uma etiqueta é uma só linha e não pode ficar vazia.</string>
     <string name="t_8240969a1688">Um modelo pode ter até 100 campos.</string>
     <string name="t_1351db22bc4a">Um modelo precisa de um nome.</string>
     <string name="t_37ce845ade0b">Um cofre precisa de um nome.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Acesso a {vault}</string>
     <string name="t_85dfa32c97d8">Conta</string>
     <string name="t_25d74dd58e6d">Número de conta</string>
+    <string name="t_82cf8a5fc7ac">Definições da conta</string>
     <string name="t_36bae31694f8">Contas</string>
     <string name="t_81c0d915fa6d">Atividade</string>
     <string name="t_520ea5397560">Atividade limpa</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Esse PIN está errado. Verifique-o e tente novamente.</string>
     <string name="t_0749866c9029">Essa chave secreta pertence a {name}, que já está neste telemóvel. Desbloqueie primeiro o Plaintext e depois adicione-a novamente nas Definições.</string>
     <string name="t_fc908595ab32">Essa chave secreta está mal escrita. Começa por A1 e está no seu kit de emergência.</string>
+    <string name="t_12d10cb7f6bf">Esse código expirou ou já foi utilizado: mostre um novo no novo dispositivo.</string>
     <string name="t_7d06eabcf4bd">Este código contém a sua chave secreta, por isso mostre-o apenas aos seus próprios dispositivos.</string>
     <string name="t_6b3ed591cc7d">Esse ficheiro tem mais de 1 GB, demasiado grande para ser uma exportação. Verifique se escolheu o ficheiro certo.</string>
     <string name="t_80e5378beebd">Esse código de convite está mal escrito. Peça um novo.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">A página que abre as ligações partilhadas. Se alojar a sua própria cópia, introduza aqui o endereço; nunca a aloje no servidor dos seus cofres.</string>
     <string name="t_bcacec5209ea">Os códigos de recuperação que tem agora deixam de funcionar, e os novos são mostrados uma única vez.</string>
     <string name="t_90ebec4e1c6f">A resposta da chave de segurança está mal formada.</string>
+    <string name="t_898f1162e340">O servidor alterou o que esse código pede, por isso não foi utilizado.</string>
     <string name="t_c15d55a484de">O servidor não aceitou esta palavra-passe. Se a alterou noutro dispositivo, abra as Definições e adicione a conta novamente com a nova palavra-passe e a sua chave secreta, sem terminar sessão primeiro, para que as alterações neste dispositivo sejam mantidas. Caso contrário, verifique se o relógio deste computador está certo.</string>
     <string name="t_780ed5c72c61">O servidor não aceitou esta palavra-passe: pode já ter sido alterada, aqui ou noutro dispositivo, ou o relógio deste computador está errado. Bloqueie o Plaintext e depois desbloqueie-o com a palavra-passe mais recente.</string>
     <string name="t_37f3873a0a04">O servidor indicou um proprietário de equipa que não é um nome de utilizador.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Esta conta fica só de leitura até o plano ser renovado. Pode continuar a ler e exportar itens e apagá-los de vez, e as alterações novas aguardam neste dispositivo até lá. Se ficar só de leitura durante 12 meses sem nenhum início de sessão, pode ser apagada, juntamente com os cofres que mais ninguém usa.</string>
     <string name="t_cbbc671779cd">Esta conta precisa da sua chave de segurança para iniciar sessão neste dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta conta recusa inícios de sessão aprovados na página do seu servidor, por isso só a sua chave de segurança ou um dos seus códigos de recuperação inicia sessão aqui.</string>
+    <string name="t_487a64abad34">Entretanto, a sessão desta conta foi terminada.</string>
     <string name="t_fd3aea962b92">Este agente não está verificado, por isso não lhe pode ser dado um cofre.</string>
     <string name="t_3c19109060eb">Isto também termina uma equipa de que seja proprietária e a respetiva subscrição do Stripe, e desativa os seus agentes. Voltar a ativá-la não os repõe.</string>
     <string name="t_74c8a373b050">Os campos que contém também serão removidos.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Isto garante que o seu servidor não pode trocar a chave dessa pessoa pela dele. Comparem os números pessoalmente ou numa chamada, ou digitalizem o código um do outro.</string>
     <string name="t_e40477f3a1ec">Esta página não tem um endereço web para guardar.</string>
+    <string name="t_c47940873d6b">Não é possível ler esta chave de acesso.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Esta palavra-passe apareceu em {n} fuga de dados. Altere-a.</item>
         <item quantity="other">Esta palavra-passe apareceu em {n} fugas de dados. Altere-a.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Este servidor ainda não consegue listar ligações de partilha: quem o gere tem de o atualizar.</string>
     <string name="t_0de6dfa13dcd">Este servidor ainda não consegue mostrar um código de início de sessão: quem o gere tem de o atualizar.</string>
     <string name="t_6034682431a9">Este início de sessão já está concluído.</string>
+    <string name="t_5b435de8961f">Este início de sessão demorou demasiado. Recomece.</string>
     <string name="t_938f109bdb8a">Este início de sessão demorou demasiado. Desbloqueie novamente para recomeçar.</string>
     <string name="t_95faa76ae3d2">O estado guardado deste início de sessão está danificado; inicie sessão novamente.</string>
     <string name="t_b9aeca2d5897">Este site oferece autenticação de dois fatores. Adicione um código de utilização única.</string>

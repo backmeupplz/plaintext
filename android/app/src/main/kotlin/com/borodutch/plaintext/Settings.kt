@@ -329,14 +329,7 @@ fun AccountScreen(account: String) {
     LaunchedEffect(account, info != null) { load() }
     Screen(known.name, onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Group {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LabeledValue(t("Username"), known.username)
-                    LabeledValue(t("Server"), known.server)
-                    if (info != null) LabeledValue(t("Your fingerprint"), info.fingerprint)
-                    if (info?.admin == true) Text(t("Server admin"), color = P.muted)
-                }
-            }
+            // The plan and paying for it come first (UI.md "Settings"), then People, with a team's payment.
             info?.plan?.let { plan ->
                 Group {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -364,7 +357,8 @@ fun AccountScreen(account: String) {
                     }
                 }
             }
-            if (info == null) {
+            if (info != null) Group { NavRow(t("People"), t("Your team and its payment, your invites, and who’s in your vaults")) { model.push(Route.People(account)) } }
+            else {
                 Text(t("Locked"), color = P.muted, style = MaterialTheme.typography.labelLarge)
                 if (keyStep && model.keyPage != null) KeyStep { model.finishUnlock(it) }
                 else {
@@ -383,7 +377,16 @@ fun AccountScreen(account: String) {
                         }
                     }, enabled = password.isNotEmpty(), busy = busy)
                 }
-            } else {
+            }
+            Group {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LabeledValue(t("Username"), known.username)
+                    LabeledValue(t("Server"), known.server)
+                    if (info != null) LabeledValue(t("Your fingerprint"), info.fingerprint)
+                    if (info?.admin == true) Text(t("Server admin"), color = P.muted)
+                }
+            }
+            if (info != null) {
                 Group {
                     NavRow(t("Add a device"), t("Sign in another device by scanning its code, or show yours")) { model.push(Route.AddDevice(account)) }
                     if (sk != null) {
@@ -393,7 +396,6 @@ fun AccountScreen(account: String) {
                     }
                     NavRow(t("Change password")) { changing = true }
                     NavRow(t("Share links"), t("See the ones you made, and delete them")) { model.push(Route.Links(account)) }
-                    NavRow(t("People"), t("Your team and its payment, your invites, and who’s in your vaults")) { model.push(Route.People(account)) }
                 }
                 Text(t("Devices"), color = P.muted, style = MaterialTheme.typography.labelLarge)
                 Group {

@@ -91,10 +91,11 @@ sleeps or hibernates.
 
 ## Sharing, the Inbox and agents
 
-The sidebar's **Vaults and sharing** lists each account's vaults. A vault you manage can be shared with a person, who
+In the sidebar each account is over its vaults, **New vault** and **People**, and opens its page in Settings; a locked
+one has **Unlock**. **Vaults and sharing** lists each account's vaults. A vault you manage can be shared with a person, who
 can view, edit or manage it, for good or until a date, and its members show who is verified. **Verify** compares
 fingerprints, shows your code for them to scan, and reads theirs from the webcam, the screen, an image or a paste.
-**People** there, or in Settings → an account, is everyone the account has to do with: **Add people** by username or with
+**People** is everyone the account has to do with: **Add people** by username or with
 an invite link, sharing vaults and giving a seat in your team at once, your team and its payment, and each person's own
 page with the vaults they can open. A server's admin also disables, enables and deletes accounts there. An item's **Share** sends it to a person's
 Inbox or makes a link. The **Inbox** (Ctrl+I) shows what people sent you, your agents' requests for access and their sessions waiting at a

@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Pemberitahuan dari {server}</string>
     <string name="t_f10f7761d746">Brankas bersama yang dihitung dalam penyimpanan Anda akan dihapus untuk semua orang jika tidak ada anggota lain yang memiliki ruang untuknya, kecuali Anda yang membuatnya, masih memilikinya, dan perangkat ini dapat membukanya: dalam hal itu, akun Anda tidak dapat dihapus sampai salah satu dari mereka memiliki ruang atau Anda mengeluarkan mereka.</string>
     <string name="t_780ac747cad2">Sebuah tanda tangan gagal diverifikasi, jadi server mungkin telah mengubah sesuatu.</string>
+    <string name="t_770837fcc3ad">Tag harus satu baris dan tidak boleh kosong.</string>
     <string name="t_8240969a1688">Satu templat dapat memiliki hingga 100 kolom.</string>
     <string name="t_1351db22bc4a">Templat memerlukan nama.</string>
     <string name="t_37ce845ade0b">Brankas memerlukan nama.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Akses ke {vault}</string>
     <string name="t_85dfa32c97d8">Akun</string>
     <string name="t_25d74dd58e6d">Nomor rekening</string>
+    <string name="t_82cf8a5fc7ac">Pengaturan akun</string>
     <string name="t_36bae31694f8">Akun</string>
     <string name="t_81c0d915fa6d">Aktivitas</string>
     <string name="t_520ea5397560">Aktivitas dihapus</string>
@@ -1001,6 +1003,7 @@
     <string name="t_e0f881d77847">PIN itu salah. Periksa, lalu coba lagi.</string>
     <string name="t_0749866c9029">Kunci rahasia itu milik {name}, yang sudah ada di ponsel ini. Buka kunci Plaintext terlebih dahulu, lalu tambahkan lagi dari Pengaturan.</string>
     <string name="t_fc908595ab32">Kunci rahasia itu salah ketik. Kunci ini diawali A1 dan tercantum di Kit Darurat Anda.</string>
+    <string name="t_12d10cb7f6bf">Kode itu kedaluwarsa atau sudah digunakan: tampilkan kode baru di perangkat baru.</string>
     <string name="t_7d06eabcf4bd">Kode ini memuat kunci rahasia Anda, jadi tunjukkan hanya ke perangkat Anda sendiri.</string>
     <string name="t_6b3ed591cc7d">File itu lebih dari 1 GB, terlalu besar untuk sebuah ekspor. Pastikan Anda memilih file yang benar.</string>
     <string name="t_80e5378beebd">Kode undangan itu salah ketik. Minta kode baru.</string>
@@ -1050,6 +1053,7 @@
     <string name="t_3f1d841a5e51">Halaman yang membuka tautan berbagi. Jika Anda meng-host salinan sendiri, masukkan alamatnya di sini; jangan pernah meng-host-nya di server brankas Anda.</string>
     <string name="t_bcacec5209ea">Kode pemulihan yang Anda miliki sekarang tidak akan berfungsi lagi, dan kode baru hanya ditampilkan sekali.</string>
     <string name="t_90ebec4e1c6f">Jawaban kunci keamanan tidak valid.</string>
+    <string name="t_898f1162e340">Server mengubah apa yang diminta kode itu, jadi kode tidak digunakan.</string>
     <string name="t_c15d55a484de">Server tidak menerima kata sandi ini. Jika Anda mengubahnya di perangkat lain, buka Pengaturan dan tambahkan lagi akun ini dengan kata sandi baru dan kunci rahasia Anda, tanpa keluar terlebih dahulu, agar perubahan di perangkat ini tetap tersimpan. Jika tidak, pastikan jam komputer ini sudah benar.</string>
     <string name="t_780ed5c72c61">Server tidak menerima kata sandi ini: kata sandi mungkin sudah diubah, di sini atau di perangkat lain, atau jam komputer ini tidak tepat. Kunci Plaintext, lalu buka kuncinya dengan kata sandi terbaru.</string>
     <string name="t_37f3873a0a04">Server menyebut pemilik tim yang bukan nama pengguna.</string>
@@ -1086,6 +1090,7 @@
     <string name="t_fbb677cc1e39">Akun ini hanya-baca sampai paketnya diperpanjang. Anda tetap dapat membaca dan mengekspor item serta menghapusnya secara permanen, dan perubahan baru menunggu di perangkat ini sampai saat itu. Jika akun tetap hanya-baca selama 12 bulan tanpa ada yang masuk, akun ini mungkin dihapus, beserta brankas yang tidak dipakai orang lain.</string>
     <string name="t_cbbc671779cd">Akun ini memerlukan kunci keamanan Anda untuk masuk di perangkat ini.</string>
     <string name="t_6e8bff3be1c8">Akun ini menolak proses masuk yang disetujui di halaman server Anda, jadi hanya kunci keamanan Anda atau salah satu kode pemulihan Anda yang dapat dipakai masuk di sini.</string>
+    <string name="t_487a64abad34">Akun ini sudah dikeluarkan sementara itu.</string>
     <string name="t_fd3aea962b92">Agen ini belum diverifikasi, jadi tidak dapat diberi brankas.</string>
     <string name="t_3c19109060eb">Ini juga mengakhiri tim yang mereka miliki dan langganan Stripe mereka, serta mematikan agen mereka. Mengaktifkannya lagi tidak mengembalikan semua itu.</string>
     <string name="t_74c8a373b050">Kolom di dalamnya juga akan dihapus.</string>
@@ -1134,6 +1139,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Ini memastikan server Anda tidak dapat menukar kunci mereka dengan kuncinya sendiri. Bandingkan angkanya secara langsung atau lewat panggilan, atau saling pindai kode.</string>
     <string name="t_e40477f3a1ec">Halaman ini tidak memiliki alamat web untuk disimpan.</string>
+    <string name="t_c47940873d6b">Kunci sandi ini tidak dapat dibaca.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="other">Kata sandi ini muncul di {n} kebocoran data. Ubahlah.</item>
     </plurals>
@@ -1150,6 +1156,7 @@
     <string name="t_89984ebce380">Server ini belum dapat menampilkan daftar tautan berbagi: pengelolanya perlu memperbaruinya.</string>
     <string name="t_0de6dfa13dcd">Server ini belum dapat menampilkan kode masuk: pengelolanya perlu memperbaruinya.</string>
     <string name="t_6034682431a9">Proses masuk ini sudah selesai.</string>
+    <string name="t_5b435de8961f">Proses masuk ini terlalu lama. Mulai lagi dari awal.</string>
     <string name="t_938f109bdb8a">Proses masuk ini terlalu lama. Buka kunci lagi untuk memulai dari awal.</string>
     <string name="t_95faa76ae3d2">Status tersimpan proses masuk ini rusak; masuk lagi.</string>
     <string name="t_b9aeca2d5897">Situs ini menyediakan autentikasi dua faktor. Tambahkan kode sekali pakai.</string>

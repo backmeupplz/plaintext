@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">Ein Hinweis von {server}</string>
     <string name="t_f10f7761d746">Ein geteilter Tresor, der zu deinem Speicherplatz zählt, wird für alle gelöscht, wenn keiner der anderen Platz dafür hat. Ausnahme: Du hast ihn erstellt, bist noch Eigentümer und dieses Gerät kann ihn öffnen. Dann kann dein Konto erst gelöscht werden, wenn einer von ihnen Platz hat oder du sie entfernst.</string>
     <string name="t_780ac747cad2">Eine Signatur war nicht gültig, deshalb hat der Server möglicherweise etwas verändert.</string>
+    <string name="t_770837fcc3ad">Ein Tag ist eine Zeile und darf nicht leer sein.</string>
     <string name="t_8240969a1688">Eine Vorlage kann bis zu 100 Felder haben.</string>
     <string name="t_1351db22bc4a">Eine Vorlage braucht einen Namen.</string>
     <string name="t_37ce845ade0b">Ein Tresor braucht einen Namen.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">Zugriff auf {vault}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Kontonummer</string>
+    <string name="t_82cf8a5fc7ac">Kontoeinstellungen</string>
     <string name="t_36bae31694f8">Konten</string>
     <string name="t_81c0d915fa6d">Aktivität</string>
     <string name="t_520ea5397560">Aktivität gelöscht</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Diese PIN ist falsch. Prüfe sie und versuch es dann noch einmal.</string>
     <string name="t_0749866c9029">Dieser Geheimschlüssel gehört zu {name}, und dieses Konto ist bereits auf diesem Handy. Entsperre zuerst Plaintext und füge es dann über die Einstellungen erneut hinzu.</string>
     <string name="t_fc908595ab32">Dieser Geheimschlüssel ist falsch eingegeben. Er beginnt mit A1 und steht auf deinem Notfall-Kit.</string>
+    <string name="t_12d10cb7f6bf">Dieser Code ist abgelaufen oder wurde schon verwendet: zeige auf dem neuen Gerät einen neuen an.</string>
     <string name="t_7d06eabcf4bd">Dieser Code enthält deinen Geheimschlüssel, zeig ihn also nur deinen eigenen Geräten.</string>
     <string name="t_6b3ed591cc7d">Diese Datei ist größer als 1 GB und damit zu groß für einen Export. Prüfe, ob du die richtige ausgewählt hast.</string>
     <string name="t_80e5378beebd">Dieser Einladungscode ist falsch eingegeben. Bitte um einen neuen.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">Die Seite, die geteilte Links öffnet. Wenn du eine eigene Kopie hostest, trag hier ihre Adresse ein; hoste sie nie auf deinem Tresor-Server.</string>
     <string name="t_bcacec5209ea">Deine bisherigen Wiederherstellungscodes funktionieren dann nicht mehr, und die neuen werden einmal angezeigt.</string>
     <string name="t_90ebec4e1c6f">Die Antwort des Sicherheitsschlüssels ist fehlerhaft.</string>
+    <string name="t_898f1162e340">Der Server hat geändert, was dieser Code anfragt, deshalb wurde er nicht verwendet.</string>
     <string name="t_c15d55a484de">Der Server hat dieses Passwort nicht angenommen. Wenn du es auf einem anderen Gerät geändert hast, öffne die Einstellungen und füge das Konto mit dem neuen Passwort und deinem Geheimschlüssel erneut hinzu, ohne dich vorher abzumelden, damit Änderungen auf diesem Gerät erhalten bleiben. Andernfalls prüfe, ob die Uhr dieses Computers richtig geht.</string>
     <string name="t_780ed5c72c61">Der Server hat dieses Passwort nicht angenommen: Es wurde möglicherweise schon geändert, hier oder auf einem anderen Gerät, oder die Uhr dieses Computers geht falsch. Sperre Plaintext und entsperre es dann mit dem neuesten Passwort.</string>
     <string name="t_37f3873a0a04">Der Server hat als Team-Eigentümer etwas angegeben, das kein Benutzername ist.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Dieses Konto ist schreibgeschützt, bis sein Tarif verlängert wird. Du kannst Einträge weiterhin lesen, exportieren und endgültig löschen, und neue Änderungen warten bis dahin auf diesem Gerät. Bleibt es 12 Monate ohne Anmeldung schreibgeschützt, kann es gelöscht werden, zusammen mit den Tresoren, die niemand sonst nutzt.</string>
     <string name="t_cbbc671779cd">Dieses Konto braucht deinen Sicherheitsschlüssel, um sich auf diesem Gerät anzumelden.</string>
     <string name="t_6e8bff3be1c8">Dieses Konto lehnt Anmeldungen ab, die auf der Seite deines Servers freigegeben wurden. Anmelden kannst du dich hier deshalb nur mit deinem Sicherheitsschlüssel oder einem deiner Wiederherstellungscodes.</string>
+    <string name="t_487a64abad34">Dieses Konto wurde inzwischen abgemeldet.</string>
     <string name="t_fd3aea962b92">Dieser Agent ist nicht verifiziert, deshalb kann er keinen Tresor bekommen.</string>
     <string name="t_3c19109060eb">Damit enden auch ein Team, das ihr gehört, und ihr Stripe-Abo, und ihre Agenten werden ausgeschaltet. Erneutes Aktivieren bringt nichts davon zurück.</string>
     <string name="t_74c8a373b050">Damit werden auch die Felder darin entfernt.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">So stellst du sicher, dass dein Server ihren Schlüssel nicht gegen seinen eigenen austauschen kann. Vergleicht die Zahlen persönlich oder in einem Anruf oder scannt gegenseitig eure Codes.</string>
     <string name="t_e40477f3a1ec">Diese Seite hat keine Webadresse zum Speichern.</string>
+    <string name="t_c47940873d6b">Dieser Passkey kann nicht gelesen werden.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Dieses Passwort tauchte in {n} Datenleck auf. Ändere es.</item>
         <item quantity="other">Dieses Passwort tauchte in {n} Datenlecks auf. Ändere es.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Dieser Server kann Freigabelinks noch nicht auflisten: Wer ihn betreibt, muss ihn aktualisieren.</string>
     <string name="t_0de6dfa13dcd">Dieser Server kann noch keinen Anmeldecode anzeigen: Wer ihn betreibt, muss ihn aktualisieren.</string>
     <string name="t_6034682431a9">Diese Anmeldung ist bereits abgeschlossen.</string>
+    <string name="t_5b435de8961f">Diese Anmeldung hat zu lange gedauert. Fang noch einmal an.</string>
     <string name="t_938f109bdb8a">Diese Anmeldung hat zu lange gedauert. Entsperre erneut, um noch einmal anzufangen.</string>
     <string name="t_95faa76ae3d2">Der gespeicherte Zustand dieser Anmeldung ist beschädigt; melde dich erneut an.</string>
     <string name="t_b9aeca2d5897">Diese Website bietet Zwei-Faktor-Authentifizierung an. Füge einen Einmalcode hinzu.</string>

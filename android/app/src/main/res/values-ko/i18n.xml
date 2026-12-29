@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">{server}의 공지</string>
     <string name="t_f10f7761d746">내 저장 공간을 차지하는 공유 보관함은 다른 멤버 중 아무도 공간이 없으면 모두에게서 삭제돼요. 단, 내가 만들었고 아직 소유하고 있으며 이 기기에서 열 수 있는 보관함이라면, 다른 멤버 중 누군가에게 공간이 생기거나 내가 그 멤버들을 제거할 때까지 계정을 삭제할 수 없어요.</string>
     <string name="t_780ac747cad2">서명 확인에 실패해서 서버가 무언가를 변경했을 수 있어요.</string>
+    <string name="t_770837fcc3ad">태그는 한 줄이어야 하고 비워 둘 수 없어요.</string>
     <string name="t_8240969a1688">템플릿 하나에는 필드를 100개까지 넣을 수 있어요.</string>
     <string name="t_1351db22bc4a">템플릿에는 이름이 필요해요.</string>
     <string name="t_37ce845ade0b">보관함에는 이름이 필요해요.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">{vault} 접근 권한</string>
     <string name="t_85dfa32c97d8">계정</string>
     <string name="t_25d74dd58e6d">계좌 번호</string>
+    <string name="t_82cf8a5fc7ac">계정 설정</string>
     <string name="t_36bae31694f8">계정</string>
     <string name="t_81c0d915fa6d">활동</string>
     <string name="t_520ea5397560">활동을 지웠어요</string>
@@ -1001,6 +1003,7 @@
     <string name="t_e0f881d77847">PIN이 틀렸어요. 확인한 다음 다시 시도하세요.</string>
     <string name="t_0749866c9029">그 비밀 키는 이미 이 휴대폰에 있는 {name}의 것이에요. 먼저 Plaintext를 잠금 해제한 다음 설정에서 다시 추가하세요.</string>
     <string name="t_fc908595ab32">비밀 키에 오타가 있어요. 비밀 키는 A1로 시작하며 비상 키트에 있어요.</string>
+    <string name="t_12d10cb7f6bf">그 코드는 만료되었거나 이미 사용되었어요. 새 기기에서 새 코드를 표시하세요.</string>
     <string name="t_7d06eabcf4bd">이 코드에는 비밀 키가 들어 있으니 내 기기에만 보여 주세요.</string>
     <string name="t_6b3ed591cc7d">1GB가 넘는 파일이라 내보내기 파일로 보기에는 너무 커요. 올바른 파일을 골랐는지 확인하세요.</string>
     <string name="t_80e5378beebd">초대 코드에 오타가 있어요. 새 코드를 요청하세요.</string>
@@ -1050,6 +1053,7 @@
     <string name="t_3f1d841a5e51">공유 링크를 여는 페이지예요. 직접 사본을 호스팅한다면 여기에 주소를 넣으세요. 보관함 서버에는 절대 호스팅하지 마세요.</string>
     <string name="t_bcacec5209ea">지금 가진 복구 코드는 더 이상 작동하지 않고, 새 코드는 한 번만 표시돼요.</string>
     <string name="t_90ebec4e1c6f">보안 키의 응답 형식이 잘못되었어요.</string>
+    <string name="t_898f1162e340">서버가 그 코드의 요청 내용을 바꿔서 코드를 사용하지 않았어요.</string>
     <string name="t_c15d55a484de">서버가 이 비밀번호를 받아들이지 않았어요. 다른 기기에서 비밀번호를 변경했다면, 이 기기의 변경 사항이 보관되도록 로그아웃하지 말고 설정을 열어 새 비밀번호와 비밀 키로 계정을 다시 추가하세요. 그렇지 않다면 이 컴퓨터의 시계가 맞는지 확인하세요.</string>
     <string name="t_780ed5c72c61">서버가 이 비밀번호를 받아들이지 않았어요. 여기나 다른 기기에서 이미 변경되었거나, 이 컴퓨터의 시계가 맞지 않을 수 있어요. Plaintext를 잠근 다음 최신 비밀번호로 잠금 해제하세요.</string>
     <string name="t_37f3873a0a04">서버가 알려 준 팀 소유자가 사용자 이름이 아니에요.</string>
@@ -1086,6 +1090,7 @@
     <string name="t_fbb677cc1e39">요금제를 갱신할 때까지 이 계정은 읽기 전용이에요. 항목을 읽고 내보내고 영구 삭제하는 것은 여전히 할 수 있으며, 새 변경 사항은 그때까지 이 기기에서 대기해요. 로그인 없이 12개월 동안 읽기 전용 상태가 유지되면 다른 사람이 쓰지 않는 보관함과 함께 삭제될 수 있어요.</string>
     <string name="t_cbbc671779cd">이 기기에서 로그인하려면 이 계정에는 보안 키가 필요해요.</string>
     <string name="t_6e8bff3be1c8">이 계정은 서버 페이지에서 승인된 로그인을 거부해요. 그래서 여기서는 보안 키나 복구 코드로만 로그인할 수 있어요.</string>
+    <string name="t_487a64abad34">그사이 이 계정이 로그아웃되었어요.</string>
     <string name="t_fd3aea962b92">이 에이전트는 확인되지 않아서 보관함을 줄 수 없어요.</string>
     <string name="t_3c19109060eb">이 사용자가 소유한 팀과 Stripe 구독도 끝나고, 에이전트도 꺼져요. 다시 활성화해도 이것들은 돌아오지 않아요.</string>
     <string name="t_74c8a373b050">섹션에 있는 필드도 함께 제거돼요.</string>
@@ -1134,6 +1139,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">서버가 상대방의 키를 자기 키로 바꿔치기할 수 없도록 확인하는 과정이에요. 직접 만나거나 통화하면서 숫자를 비교하거나 서로의 코드를 스캔하세요.</string>
     <string name="t_e40477f3a1ec">이 페이지에는 저장할 웹 주소가 없어요.</string>
+    <string name="t_c47940873d6b">이 패스키를 읽을 수 없어요.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="other">이 비밀번호는 데이터 유출 {n}건에서 발견되었어요. 변경하세요.</item>
     </plurals>
@@ -1150,6 +1156,7 @@
     <string name="t_89984ebce380">이 서버는 아직 공유 링크 목록을 표시할 수 없어요. 서버 운영자가 업데이트해야 해요.</string>
     <string name="t_0de6dfa13dcd">이 서버는 아직 로그인 코드를 표시할 수 없어요. 서버 운영자가 업데이트해야 해요.</string>
     <string name="t_6034682431a9">이 로그인은 이미 끝났어요.</string>
+    <string name="t_5b435de8961f">로그인이 너무 오래 걸렸어요. 처음부터 다시 시작하세요.</string>
     <string name="t_938f109bdb8a">로그인이 너무 오래 걸렸어요. 처음부터 다시 하려면 다시 잠금 해제하세요.</string>
     <string name="t_95faa76ae3d2">이 로그인의 저장된 상태가 손상되었어요. 다시 로그인하세요.</string>
     <string name="t_b9aeca2d5897">이 사이트는 2단계 인증을 지원해요. 일회용 코드를 추가하세요.</string>

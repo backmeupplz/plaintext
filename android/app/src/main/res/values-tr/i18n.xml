@@ -18,6 +18,7 @@
     <string name="t_c79e3e723924">{server} sunucusundan bir bildirim</string>
     <string name="t_f10f7761d746">Depolama alanınızdan düşülen paylaşılan bir kasa, diğerlerinin hiçbirinde ona yer yoksa herkes için silinir; ancak kasayı siz oluşturduysanız, hâlâ sahibiyseniz ve bu cihaz onu açabiliyorsa silinmez: bu durumda onlardan birinde yer olana ya da siz onları çıkarana kadar hesabınız silinemez.</string>
     <string name="t_780ac747cad2">Bir imza doğrulamadan geçemedi, bu yüzden sunucu bir şeyi değiştirmiş olabilir.</string>
+    <string name="t_770837fcc3ad">Etiket tek satır olmalı ve boş olamaz.</string>
     <string name="t_8240969a1688">Bir şablonda en fazla 100 alan olabilir.</string>
     <string name="t_1351db22bc4a">Bir şablon için ad gerekir.</string>
     <string name="t_37ce845ade0b">Bir kasa için ad gerekir.</string>
@@ -30,6 +31,7 @@
     <string name="t_0c4aa2d5254b">{vault} kasasına erişim</string>
     <string name="t_85dfa32c97d8">Hesap</string>
     <string name="t_25d74dd58e6d">Hesap numarası</string>
+    <string name="t_82cf8a5fc7ac">Hesap ayarları</string>
     <string name="t_36bae31694f8">Hesaplar</string>
     <string name="t_81c0d915fa6d">Etkinlik</string>
     <string name="t_520ea5397560">Etkinlik temizlendi</string>
@@ -1025,6 +1027,7 @@
     <string name="t_e0f881d77847">Bu PIN yanlış. Kontrol edip tekrar deneyin.</string>
     <string name="t_0749866c9029">Bu gizli anahtar, bu telefonda zaten bulunan {name} hesabına ait. Önce Plaintext’in kilidini açın, ardından hesabı Ayarlar’dan yeniden ekleyin.</string>
     <string name="t_fc908595ab32">Bu gizli anahtar yanlış yazılmış. A1 ile başlar ve acil durum kitinizde yazar.</string>
+    <string name="t_12d10cb7f6bf">Bu kodun süresi doldu veya kod zaten kullanıldı: yeni cihazda yeni bir kod gösterin.</string>
     <string name="t_7d06eabcf4bd">Bu kod gizli anahtarınızı içerir, bu yüzden yalnızca kendi cihazlarınıza gösterin.</string>
     <string name="t_6b3ed591cc7d">Bu dosya 1 GB’tan büyük, bir dışa aktarma dosyası olamayacak kadar büyük. Doğru dosyayı seçtiğinizi kontrol edin.</string>
     <string name="t_80e5378beebd">Bu davet kodu yanlış yazılmış. Yeni bir kod isteyin.</string>
@@ -1074,6 +1077,7 @@
     <string name="t_3f1d841a5e51">Paylaşılan bağlantıları açan sayfa. Kendi kopyanızı barındırıyorsanız adresini buraya girin; onu asla kasa sunucunuzda barındırmayın.</string>
     <string name="t_bcacec5209ea">Şu anki kurtarma kodlarınız çalışmayı bırakır ve yenileri yalnızca bir kez gösterilir.</string>
     <string name="t_90ebec4e1c6f">Güvenlik anahtarının yanıtı hatalı biçimlendirilmiş.</string>
+    <string name="t_898f1162e340">Sunucu bu kodun istediği şeyi değiştirdi, bu yüzden kod kullanılmadı.</string>
     <string name="t_c15d55a484de">Sunucu bu parolayı kabul etmedi. Parolayı başka bir cihazda değiştirdiyseniz, bu cihazdaki değişikliklerin korunması için önce oturumu kapatmadan Ayarlar’ı açın ve hesabı yeni parola ve gizli anahtarınızla yeniden ekleyin. Aksi takdirde bu bilgisayarın saatinin doğru olduğunu kontrol edin.</string>
     <string name="t_780ed5c72c61">Sunucu bu parolayı kabul etmedi: parola burada veya başka bir cihazda zaten değiştirilmiş olabilir ya da bu bilgisayarın saati yanlış. Plaintext’i kilitleyin, ardından en yeni parolayla kilidini açın.</string>
     <string name="t_37f3873a0a04">Sunucu, kullanıcı adı olmayan bir ekip sahibi bildirdi.</string>
@@ -1110,6 +1114,7 @@
     <string name="t_fbb677cc1e39">Bu hesap, planı yenilenene kadar salt okunur. Öğeleri yine de okuyabilir, dışa aktarabilir ve kalıcı olarak silebilirsiniz; yeni değişiklikler o zamana kadar bu cihazda bekler. Hesap 12 ay boyunca hiç oturum açılmadan salt okunur kalırsa, başka kimsenin kullanmadığı kasalarla birlikte silinebilir.</string>
     <string name="t_cbbc671779cd">Bu hesabın bu cihazda oturum açması için güvenlik anahtarınız gerekiyor.</string>
     <string name="t_6e8bff3be1c8">Bu hesap, sunucunuzun sayfasında onaylanan oturum açmaları reddeder, bu yüzden burada yalnızca güvenlik anahtarınızla ya da kurtarma kodlarınızdan biriyle oturum açılabilir.</string>
+    <string name="t_487a64abad34">Bu sırada bu hesabın oturumu kapatıldı.</string>
     <string name="t_fd3aea962b92">Bu ajan doğrulanmadı, bu yüzden ona kasa verilemez.</string>
     <string name="t_3c19109060eb">Bu, sahibi olduğu ekibi ve Stripe aboneliğini de sona erdirir ve ajanlarını kapatır. Yeniden etkinleştirmek bunları geri getirmez.</string>
     <string name="t_74c8a373b050">İçindeki alanlar da kaldırılır.</string>
@@ -1159,6 +1164,7 @@
     </plurals>
     <string name="t_3b38e20f04ee">Bu, sunucunuzun bu kişinin anahtarını kendi anahtarıyla değiştiremeyeceğinden emin olmanızı sağlar. Sayıları yüz yüze veya bir aramada karşılaştırın ya da birbirinizin kodunu tarayın.</string>
     <string name="t_e40477f3a1ec">Bu sayfanın kaydedilecek bir web adresi yok.</string>
+    <string name="t_c47940873d6b">Bu geçiş anahtarı okunamıyor.</string>
     <plurals name="t_ea29fc6ad2ba">
         <item quantity="one">Bu parola {n} veri sızıntısında ortaya çıktı. Değiştirin.</item>
         <item quantity="other">Bu parola {n} veri sızıntısında ortaya çıktı. Değiştirin.</item>
@@ -1177,6 +1183,7 @@
     <string name="t_89984ebce380">Bu sunucu henüz paylaşım bağlantılarını listeleyemiyor: yöneticisinin sunucuyu güncellemesi gerekiyor.</string>
     <string name="t_0de6dfa13dcd">Bu sunucu henüz oturum açma kodu gösteremiyor: yöneticisinin sunucuyu güncellemesi gerekiyor.</string>
     <string name="t_6034682431a9">Bu oturum açma zaten tamamlandı.</string>
+    <string name="t_5b435de8961f">Bu oturum açma çok uzun sürdü. Baştan başlayın.</string>
     <string name="t_938f109bdb8a">Bu oturum açma çok uzun sürdü. Baştan başlamak için kilidi yeniden açın.</string>
     <string name="t_95faa76ae3d2">Bu oturum açmanın kayıtlı durumu bozuk; yeniden oturum açın.</string>
     <string name="t_b9aeca2d5897">Bu site iki adımlı doğrulama sunuyor. Tek kullanımlık kod ekleyin.</string>

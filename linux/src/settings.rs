@@ -42,7 +42,8 @@ fn strings(texts: &[String]) -> gtk::StringList {
     gtk::StringList::new(&texts.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
-pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
+/// Settings, on `account`'s page when there is one.
+pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: Option<&Known>) {
     let d = adw::PreferencesDialog::new();
     d.set_title(t("Settings"));
     let page = adw::PreferencesPage::new();
@@ -323,6 +324,18 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
         data.add(&row);
     }
     page.add(&data);
+    if let Some(k) = account {
+        // Its page draws the lists behind it again after an unlock, as when it's opened from them.
+        let r = Rc::downgrade(&refresh);
+        let again: Rc<dyn Fn()> = Rc::new(move || {
+            let f = r.upgrade().and_then(|r| r.borrow().clone());
+            if let Some(f) = f {
+                f();
+            }
+        });
+        d.push_subpage(&account_page(&d, model, k, &again));
+        d.set_content_height(800); // a locked account's page is short, and grows once it's unlocked
+    }
     d.present(Some(parent));
 }
 
@@ -822,17 +835,8 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
 fn account_content(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refresh: &Rc<dyn Fn()>, again: &Rc<dyn Fn()>, keying: &Rc<std::cell::Cell<bool>>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
     let info = model.account(&k.id);
-    let who = group(t("Account"));
-    who.add(&info_row(t("Username"), &k.username));
-    who.add(&info_row(t("Server"), &k.server));
-    if let Some(a) = &info {
-        who.add(&info_row(t("Your fingerprint"), &a.fingerprint));
-        if a.admin {
-            who.set_description(Some(t("Server admin")));
-        }
-    }
-    page.add(&who);
-
+    // The plan and paying for it come first (UI.md "Settings"), or a locked account's password; then People, with a
+    // team's payment.
     if let Some(plan) = info.as_ref().and_then(|a| a.plan.clone()) {
         let g = group(t("Plan"));
         g.add(&info_row(t("Plan"), &plan_text(&plan)));
@@ -863,11 +867,25 @@ fn account_content(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, ref
         let (m, id, dd) = (model.clone(), k.id.clone(), d.downgrade());
         row.connect_activated(move |_| {
             if let Some(d) = dd.upgrade().filter(|_| m.account(&id).is_some()) {
-                d.push_subpage(&crate::people::page(&m, &id).0);
+                d.push_subpage(&crate::people::page(&m, &id, None).0);
             }
         });
         people.add(&row);
         page.add(&people);
+    }
+
+    let who = group(t("Account"));
+    who.add(&info_row(t("Username"), &k.username));
+    who.add(&info_row(t("Server"), &k.server));
+    if let Some(a) = &info {
+        who.add(&info_row(t("Your fingerprint"), &a.fingerprint));
+        if a.admin {
+            who.set_description(Some(t("Server admin")));
+        }
+    }
+    page.add(&who);
+
+    if info.is_some() {
         page.add(&device_group(model, k));
         page.add(&crate::signin_keys::group_for(model, k));
         let g = group(t("Emergency Kit and password"));

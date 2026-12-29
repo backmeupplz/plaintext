@@ -65,10 +65,10 @@ try {
   await page.getByRole('button', { name: 'Unlock' }).click()
   await page.locator('.row', { hasText: 'Smoke test' }).waitFor()
   check(true, 'locking and unlocking brings the item back from the server')
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.side .account').click()
   await page.locator('.settings[data-plans=shown]').waitFor()
   const plan = (await page.locator('[data-plan]:not([hidden])').first().textContent().catch(() => '')) ?? ''
-  check(/^Plan: /.test(plan), `Settings shows the account’s plan (${plan.replace(/\s+/g, ' ').trim()}); the checkout is never opened`)
+  check(/^Plan: /.test(plan), `the account’s page shows its plan (${plan.replace(/\s+/g, ' ').trim()}); the checkout is never opened`)
   check(!errors.length, `no errors in the console${errors.length ? `: ${errors.join(' | ')}` : ''}`)
 
   await deleteAccount()

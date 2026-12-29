@@ -117,6 +117,7 @@ textview.inline-text, textview.inline-text > text { background: transparent; }
 /* The keyboard's focus ring over the pulse and the shake (after the compact rules, which it outweighs). */
 .lock-page .lock-target.listening:focus-visible:not(.shake) { animation: none; outline-color: alpha(@accent_color, 0.5); }
 .lock-page .lock-target.shake:focus-visible { outline-color: alpha(@accent_color, 0.5); }
+.navigation-sidebar > row.sidebar-account { margin-top: 10px; }
 .navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
 .skeleton-block { background: @pt_line; border-radius: 6px; }
 /* A button waiting on what it started (busy()): itself, not greyed out, with dots that light up in turn. */

@@ -43,6 +43,9 @@ struct HomeView: View {
             if !split, model.picked.count > 1 { model.selecting = true }
             if split {
                 switch tab {
+                case .settings where model.accountPage != nil:
+                    model.nav = model.accountPage
+                    model.accountPage = nil
                 case .watchtower:
                     if let r = watchPath.last { model.nav = .all; model.selection = r.id } else { model.nav = .watchtower }
                 case .inbox: model.nav = .inbox
@@ -54,12 +57,15 @@ struct HomeView: View {
                 case .watchtower?: tab = .watchtower; model.nav = .all
                 case .inbox?: tab = .inbox; model.nav = .all
                 case .agents?, .vaults?: tab = .settings; model.nav = .all
+                case .account?, .people?: model.accountPage = model.nav; model.nav = .all
                 default: tab = .items
                 }
             }
         }
-        .onChanged(of: tab) { _, _ in
+        .onChanged(of: tab) { _, now in
             keepVersion()
+            // Left with its tab, so the vault menu opens it again.
+            if now != .settings { model.accountPage = nil }
             model.rateTurn = 0
         }
         .onChanged(of: watchPath) { _, _ in
@@ -72,6 +78,8 @@ struct HomeView: View {
             model.showInbox = false
             if split { model.nav = .inbox } else { tab = .inbox }
         }
+        // An account's settings or People, from the phone's vault menu.
+        .onChanged(of: model.accountPage) { _, p in if p != nil { tab = .settings } }
         // An item link was opened, perhaps before the unlock that shows this, or over an open editor.
         .onChanged(of: model.itemLink, initial: true) { _, _ in model.followLink() }
         .onChanged(of: model.editor == nil) { _, _ in model.followLink() }
@@ -184,7 +192,10 @@ struct PhoneHome: View {
                 .tabItem { Label("Inbox", systemImage: "tray") }
                 .badge(model.inboxCount)
                 .tag(PhoneTab.inbox)
-            NavigationStack { SettingsView() }
+            NavigationStack {
+                SettingsView()
+                    .navigationDestination(isPresented: Binding(get: { model.accountPage != nil }, set: { if !$0 { model.accountPage = nil } })) { AccountPage(nav: model.accountPage) }
+            }
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(PhoneTab.settings)
         }
@@ -194,9 +205,10 @@ struct PhoneHome: View {
     }
 }
 
-/// The phone's vault picker: All vaults, Favorites, then each account's vaults.
+/// The phone's vault picker: All vaults, Favorites, then each account over its vaults, *New vault* and *People*.
 struct VaultMenu: View {
     @EnvironmentObject var model: AppModel
+    @State private var creating: String?
 
     var body: some View {
         Menu {
@@ -218,13 +230,17 @@ struct VaultMenu: View {
                     Label("Categories", systemImage: "square.grid.2x2")
                 }
             }
-            ForEach(model.accounts, id: \.id) { a in
-                Section(model.accounts.count > 1 ? "\(a.username)@\(a.server.components(separatedBy: "://").last ?? "")" : t("Vaults")) {
-                    Picker("Vaults", selection: model.binding(\.nav)) {
-                        ForEach(model.vaults.filter { $0.accountId == a.id }, id: \.key) { v in
-                            Label(vaultName(v.name), systemImage: v.members.count > 1 ? "person.2" : "lock").tag(Nav?.some(.vault(account: v.accountId, id: v.id)))
-                        }
+            ForEach(model.known) { k in
+                let open = model.account(k.id) != nil
+                Section {
+                    // The account opens its settings, where a locked one unlocks.
+                    Button { model.accountPage = .account(k.id) } label: {
+                        Text(verbatim: k.username)
+                        Text(verbatim: open ? k.host : k.host + " · " + t("Locked"))
+                        Image(systemName: "gearshape")
                     }
+                    .accessibilityHint(t("Account settings"))
+                    if open { rows(k) } else { Button { model.accountPage = .account(k.id) } label: { Label("Unlock", systemImage: "lock.open") }.accessibilityLabel(model.named(t("Unlock"), k)) }
                 }
             }
             if !model.tagCounts.isEmpty {
@@ -250,6 +266,21 @@ struct VaultMenu: View {
             .foregroundStyle(Palette.fg)
         }
         .accessibilityLabel(t("Vault: {name}", ["name": title]))
+        .modifier(NewVaultDialog(account: $creating) { model.nav = .vault(account: $0, id: $1) })
+    }
+
+    /// An open account's vaults, then *New vault* and *People*.
+    @ViewBuilder
+    private func rows(_ k: KnownAccount) -> some View {
+        // Not a Picker, which a menu draws apart from what's around it.
+        ForEach(model.vaults.filter { $0.accountId == k.id }, id: \.key) { v in
+            let nav = Nav.vault(account: v.accountId, id: v.id)
+            Toggle(isOn: Binding(get: { model.nav == nav }, set: { _ in model.nav = nav })) {
+                Label(vaultName(v.name), systemImage: v.members.count > 1 ? "person.2" : "lock")
+            }
+        }
+        Button { creating = k.id } label: { Label("New vault", systemImage: "plus") }.accessibilityLabel(model.named(t("New vault"), k))
+        Button { model.accountPage = .people(k.id) } label: { Label("People", systemImage: "person.2") }.accessibilityLabel(model.named(t("People"), k))
     }
 
     var title: String { model.navTitle }
@@ -328,15 +359,16 @@ struct SplitHome: View {
         case .inbox: InboxView()
         case .agents: AgentsView()
         case .vaults: VaultsView()
+        case .account, .people: AccountPage(nav: model.nav)
         default: ItemList()
         }
     }
 
     #if os(macOS)
-    /// An item list (not Watchtower, Inbox, Agents or Vaults and sharing).
+    /// An item list (not Watchtower, Inbox, Agents, Vaults and sharing or an account's page).
     private var listsItems: Bool {
         switch model.nav ?? .all {
-        case .watchtower, .inbox, .agents, .vaults: return false
+        case .watchtower, .inbox, .agents, .vaults, .account, .people: return false
         default: return true
         }
     }
@@ -521,6 +553,7 @@ struct Sidebar: View {
     @EnvironmentObject var model: AppModel
     /// The vault a drag is over, which takes the items.
     @State private var target: String?
+    @State private var creating: String?
     @AppStorage(Prefs.categoriesOpen) private var categoriesOpen = false
 
     private func counted(_ name: String, icon: String, _ n: Int) -> some View {
@@ -528,11 +561,33 @@ struct Sidebar: View {
             HStack {
                 Text(verbatim: name)
                 Spacer()
-                Text(verbatim: "\(n)").foregroundStyle(Palette.muted).font(.caption)
+                Text(verbatim: "\(n)").foregroundStyle(.secondary).font(.caption)
             }
         } icon: {
             Image(systemName: icon)
         }
+    }
+
+    private func heading(_ k: KnownAccount) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: k.username).fontWeight(.semibold)
+                Text(verbatim: model.account(k.id) == nil ? k.host + " · " + t("Locked") : k.host).font(.caption).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Spacer()
+            Image(systemName: "gearshape").foregroundStyle(.secondary).font(.caption)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(t("Account settings"))
+        .help(t("Account settings"))
+    }
+
+    private func action(_ label: String, icon: String, for k: KnownAccount, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { Label(label, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.named(label, k))
     }
 
     var body: some View {
@@ -557,9 +612,14 @@ struct Sidebar: View {
                     }
                 }
             }
-            ForEach(model.accounts, id: \.id) { a in
-                Section(model.accounts.count > 1 ? "\(a.username)@\(a.server.components(separatedBy: "://").last ?? "")" : t("Vaults")) {
-                    ForEach(model.vaults.filter { $0.accountId == a.id }, id: \.key) { v in
+            // Each account over its vaults, *New vault* and *People*; it opens its settings, where a locked one unlocks.
+            ForEach(model.known) { k in
+                Section {
+                    heading(k).tag(Nav.account(k.id))
+                    if model.account(k.id) == nil {
+                        action(t("Unlock"), icon: "lock.open", for: k) { model.nav = .account(k.id) }
+                    }
+                    ForEach(model.vaults.filter { $0.accountId == k.id }, id: \.key) { v in
                         counted(vaultName(v.name), icon: v.members.count > 1 ? "person.2" : "lock", Int(v.itemCount))
                             .tag(Nav.vault(account: v.accountId, id: v.id))
                             // Items dragged from the list move here (UI.md "Selecting many"): the vault under the pointer lights up.
@@ -567,6 +627,10 @@ struct Sidebar: View {
                                 if over, model.dragging.map({ model.canTake(v, $0.refs) }) == true { target = v.key } else if target == v.key { target = nil }
                             })) { model.drop($0, on: v) }
                             .listRowBackground(target == v.key ? RoundedRectangle(cornerRadius: 6).fill(Palette.accent.opacity(0.3)) : nil)
+                    }
+                    if model.account(k.id) != nil {
+                        action(t("New vault"), icon: "plus", for: k) { creating = k.id }
+                        Label("People", systemImage: "person.2").tag(Nav.people(k.id)).accessibilityLabel(model.named(t("People"), k))
                     }
                 }
             }
@@ -598,6 +662,7 @@ struct Sidebar: View {
             #endif
         }
         .listStyle(.sidebar)
+        .modifier(NewVaultDialog(account: $creating) { model.nav = .vault(account: $0, id: $1) })
         .scrollContentBackground(.hidden)
         .background(Palette.surface)
         #if os(iOS)

@@ -1248,9 +1248,18 @@ fn security_key_sign_in() {
     let desk_trust = trusted(&desk);
     assert!(!key_needed(&desk_trust));
     desk.lock(true);
-    desk.sign_out(id, server.clone(), None, vec![]);
+    desk.sign_out(id.clone(), server.clone(), None, vec![]);
     assert!(key_needed(&desk_trust));
     assert!(!desk.trust_file(&server, &d.account_id).exists());
+
+    // Signed out of while its sign-in waits for the key: it opens nothing and keeps no trust. A new sign-in does.
+    assert!(matches!(desk.login(url.clone(), r.secret_key.clone(), "pw2".into()), Err(PlaintextError::KeyNeeded)));
+    desk.sign_out(id, server.clone(), None, vec![]);
+    assert_eq!(desk.finish_login(Some(codes[3].clone())).err().unwrap().to_string(), "This account was signed out meanwhile.");
+    assert!(desk.accounts().is_empty() && !desk.trust_file(&server, &d.account_id).exists());
+    assert!(matches!(desk.login(url.clone(), r.secret_key.clone(), "pw2".into()), Err(PlaintextError::KeyNeeded)));
+    desk.finish_login(Some(codes[4].clone())).unwrap();
+    assert!(desk.trust_file(&server, &d.account_id).exists());
 }
 
 /// Signup whose sign-in right after fails: the account exists, so the Secret Key
@@ -3174,6 +3183,43 @@ fn save_waiting_after_sign_out_keeps_nothing() {
     assert!(matches!(saved, Err(PlaintextError::Locked)));
     assert!(!dir.join("vaults").join(&a[..16]).exists(), "no copies");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Signed out of a locked account while its password unlock, or one from the keychain, waits for the server: it stays
+/// closed, leaves no copies, and the session the unlock made ends. Signing in again opens it.
+#[test]
+fn unlock_running_as_the_account_is_signed_out() {
+    let url = server();
+    let (alice, dir) = app();
+    let alice = Arc::new(alice);
+    let r = alice.signup(url.clone(), "alice".into(), "pw".into(), Some("setup-code".into())).unwrap();
+    let (a, sk, unlock) = (r.account.id, r.secret_key, r.unlock.unwrap());
+    let (other, other_dir) = app();
+    other.login(url.clone(), sk.clone(), "pw".into()).unwrap();
+    // As the server gets `request`, the account is signed out of here.
+    let far = |request: &'static str| {
+        let (alice, a, url2) = (alice.clone(), a.clone(), url.clone());
+        proxy_counted(&url, request, true, Some(Box::new(move || alice.sign_out(a, url2, None, vec![]))), Counter::default(), Counter::default())
+    };
+    let closed = |r: Res<()>| {
+        assert_eq!(r.unwrap_err().to_string(), "This account was signed out meanwhile.");
+        assert!(alice.accounts().is_empty() && alice.vaults().is_empty() && alice.items(None, None, String::new(), false).is_empty());
+        assert!(!dir.join("vaults").join(&a[..16]).exists(), "no copies");
+        // Ended in the background.
+        let started = std::time::Instant::now();
+        while other.sessions(a.clone()).unwrap().len() > 1 {
+            assert!(started.elapsed() < std::time::Duration::from_secs(10), "its session is still there");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    alice.lock(false);
+    // The keychain's session, which signing out wasn't given: ended by the unlock that had it.
+    closed(alice.resume(far("GET /v1/account"), unlock).map(drop));
+    closed(alice.login(far("POST /v1/login"), sk.clone(), "pw".into()).map(drop));
+    alice.login(url, sk, "pw".into()).unwrap();
+    assert_eq!(alice.accounts().len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(other_dir);
 }
 
 /// A save made here into a vault bob was made a reader of since his last sync: kept here like an offline edit made

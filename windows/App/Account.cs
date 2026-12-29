@@ -18,7 +18,7 @@ sealed class AccountPage
 {
     readonly Model model;
     readonly KnownAccount known;
-    readonly Action close;
+    readonly Action close, moved;
     readonly Border host = new();
     readonly PasswordBox pw;
     SessionData[]? sessions;
@@ -37,19 +37,25 @@ sealed class AccountPage
     readonly SigninKeysSection signinKeys;
     string shown = "";
 
-    public AccountPage(Model model, KnownAccount known, Action close)
+    /// <param name="moved">People opened, or closed.</param>
+    /// <param name="onPeople">Its People first.</param>
+    public AccountPage(Model model, KnownAccount known, Action close, Action moved, bool onPeople)
     {
         this.model = model;
         this.known = known;
         this.close = close;
+        this.moved = moved;
         pw = Password(L("Password"), "", _ => { }, () => _ = Unlock());
+        pw.Loaded += (_, _) => pw.Focus(FocusState.Programmatic);
         signinKeys = new SigninKeysSection(model, known.Id) { SessionsEnded = () => _ = Load() };
         // Devices are read again whenever the page comes back on screen, after a failed read too.
         host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
-        Refresh();
+        if (onPeople && Info != null) ShowPeople(); else Refresh();
     }
 
     public UIElement View => host;
+    public string Id => known.Id;
+    public bool OnPeople => people != null;
 
     AccountInfo? Info => model.Account(known.Id);
 
@@ -103,16 +109,7 @@ sealed class AccountPage
         back.HorizontalAlignment = HorizontalAlignment.Left;
         var col = Col(12, back, Title(known.Username, 26), Muted(known.Host, 14));
 
-        var who = Col(8,
-            Col(2, Label(L("Username")), T(known.Username, 14, mono: true)),
-            Col(2, Label(L("Server")), T(known.Server, 14, mono: true).Also(t => t.IsTextSelectionEnabled = true)));
-        if (info != null)
-        {
-            who.Children.Add(Col(2, Label(L("Your fingerprint")), T(info.Fingerprint, 14, mono: true).Also(t => t.IsTextSelectionEnabled = true)));
-            if (info.Admin) who.Children.Add(Muted(L("Server admin")));
-        }
-        col.Children.Add(Card(who, 14));
-
+        // The plan and paying for it come first (UI.md "Settings"), or a locked account's password; then People, with a team's payment.
         if (info?.Plan is { } plan)
         {
             var p = Col(6, Col(2, Label(L("Plan")), T(Text.Plan(plan))));
@@ -124,6 +121,19 @@ sealed class AccountPage
             if (plan.Manage is { } m && Uri.TryCreate(m, UriKind.Absolute, out var manage) && manage.Scheme == "https")
                 p.Children.Add(new HyperlinkButton { Content = Lf("Manage subscription at {host}", ("host", manage.Host)), NavigateUri = manage, Padding = new Thickness(0, 4, 0, 4) });
             col.Children.Add(Card(p, 14));
+        }
+
+        if (info != null)
+            col.Children.Add(Card(SharingPage.RowButton(Spread(Row(12, Glyph("\uE716", 18, P.Accent).Also(g => g.VerticalAlignment = VerticalAlignment.Center), Col(0, T(L("People"), 15), Muted(L("Your team and its payment, your invites, and who’s in your vaults"), 12))),
+                Glyph(Chevron, 12, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center)), L("People"), ShowPeople), 4));
+
+        var who = Col(8,
+            Col(2, Label(L("Username")), T(known.Username, 14, mono: true)),
+            Col(2, Label(L("Server")), T(known.Server, 14, mono: true).Also(t => t.IsTextSelectionEnabled = true)));
+        if (info != null)
+        {
+            who.Children.Add(Col(2, Label(L("Your fingerprint")), T(info.Fingerprint, 14, mono: true).Also(t => t.IsTextSelectionEnabled = true)));
+            if (info.Admin) who.Children.Add(Muted(L("Server admin")));
         }
 
         if (info == null)
@@ -140,11 +150,11 @@ sealed class AccountPage
                 if (ErrorNote(error) is { } e) col.Children.Add(e);
                 col.Children.Add(Primary(busy ? L("Unlocking…") : L("Unlock"), () => _ = Unlock(), !busy).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 160; }));
             }
+            col.Children.Add(Card(who, 14).Also(c => c.Margin = new Thickness(0, 12, 0, 0)));
         }
         else
         {
-            col.Children.Add(Card(SharingPage.RowButton(Spread(Row(12, Glyph("\uE716", 18, P.Accent).Also(g => g.VerticalAlignment = VerticalAlignment.Center), Col(0, T(L("People"), 15), Muted(L("Your team and its payment, your invites, and who’s in your vaults"), 12))),
-                Glyph(Chevron, 12, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center)), L("People"), ShowPeople), 4));
+            col.Children.Add(Card(who, 14));
             col.Children.Add(Label(L("Add a device")).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             col.Children.Add(Muted(L("On the new device, choose Sign in, then Show a code to scan, and scan it here.")));
             col.Children.Add(Primary(L("Scan a code on the new device"), ShowPairing, sk != null && !model.Running.Contains("pair/" + known.Id))
@@ -347,8 +357,9 @@ sealed class AccountPage
 
     void ShowPeople()
     {
-        people = new PeopleScreen(model, known.Id, known.Username, () => { people = null; shown = ""; Refresh(); });
+        people = new PeopleScreen(model, known.Id, known.Username, () => { people = null; shown = ""; Refresh(); moved(); });
         host.Child = people.View;
+        moved();
     }
 
     /// <summary>Back to Settings. An unlock waiting for the security key ends here, or a later sign-in could finish it.</summary>
