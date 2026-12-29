@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Passkey für {site} löschen?</string>
     <string name="t_b0378a65eef1">Vorlage {name} löschen?</string>
     <string name="t_7e45f4b0e89d">Diesen Link löschen?</string>
+    <string name="t_92c86ed0c3c2">Diesen Tresor löschen?</string>
+    <string name="t_2353995ecf35">Tresor löschen</string>
+    <string name="t_7fd57c94c8dc">{name} löschen?</string>
     <string name="t_7e48e97344a6">{team} löschen?</string>
     <string name="t_1828a843f74a">{title} endgültig löschen?</string>
     <string name="t_6ac1743ec1b5">Gelöschte Einträge kommen in „Zuletzt gelöscht“</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Er bekommt alles, was die anderen haben und er nicht. Die anderen kommen zu „Zuletzt gelöscht“.</string>
     <string name="t_1188159ad8b1">Er hat keinen deiner Tresore.</string>
     <string name="t_916921553d9f">Er wird in einer Minute automatisch ausgeblendet.</string>
+    <string name="t_b546863ac2f6">Er enthält das Login für dein Plaintext-Konto, mit deinem Passwort und deinem Geheimschlüssel. Du brauchst beides, um dich auf einem neuen Gerät anzumelden. Sichere dein Notfall-Kit also zuerst an einem anderen Ort.</string>
     <string name="t_a9934aa7b31f">Es ist nicht für {name} gespeichert. Fülle es nur aus, wenn du es hier verwendest.</string>
     <string name="t_3ed594a48ab8">Es bezahlt deinen Tarif noch so lange weiter, wie du dabei warst, höchstens 30 Tage, danach gilt dein eigener Tarif. Deine Einträge bleiben deine.</string>
     <string name="t_686a244a9aee">Er landet in deren Posteingang, verschlüsselt mit deren Schlüssel. Anhänge bleiben in deinem Tresor.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Kein Platz</string>
     <string name="t_0ebedf366f8e">Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.</string>
     <string name="t_7199f93c9cd9">Keine Tresore</string>
+    <string name="t_5983df8639fd">Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht.</string>
     <string name="t_26b6d7858054">Auf diesem Server hat noch niemand ein Konto, deshalb wird deins zum Admin.</string>
     <string name="t_7f5db066a3e9">Als du dieses Konto hinzugefügt hast, war keines der Konten entsperrt, die schon auf diesem Handy sind. Deshalb öffnet es sich mit seinem Passwort, bis eines davon zusammen mit ihm entsperrt wird. Danach öffnet es sich wie die anderen.</string>
     <string name="t_e45714907316">Nicht jetzt</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">Der gespeicherte Zustand dieser Anmeldung ist beschädigt; melde dich erneut an.</string>
     <string name="t_b9aeca2d5897">Diese Website bietet Zwei-Faktor-Authentifizierung an. Füge einen Einmalcode hinzu.</string>
     <string name="t_16fb3eab477c">Diese Website nimmt Passkeys an. Du kannst dort in den Einstellungen deines Kontos einen erstellen.</string>
+    <string name="t_9a573f689d03">Damit verlassen du und deine Agenten den Tresor. Alle anderen darin behalten den Zugriff: {names}.</string>
     <string name="t_cad9c4dace88">Damit verlassen du und deine Agenten den Tresor. Wenn niemand sonst ihn nutzt, wird er mit allem darin gelöscht.</string>
     <string name="t_c7477d1774f3">Dieser Tresor hat schon eine Vorlage mit diesem Namen.</string>
     <string name="t_1e2922868b61">Dieser Tresor kann nicht geteilt werden: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Du kannst dich damit auf keinem deiner Geräte mehr bei dieser Website anmelden. Das lässt sich nicht rückgängig machen.</string>
     <string name="t_68eb769c1b62">Du bist der einzige Eigentümer: Die anderen behalten ihn, aber niemand kann mehr Personen hinzufügen oder seinen Schlüssel ersetzen.</string>
     <string name="t_0338b953c66d">Du bist kein Mitglied dieses Tresors.</string>
-    <string name="t_d55379d872fb">Deinen Konto-Tresor kannst du nicht verlassen: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel.</string>
     <string name="t_7865310a33e2">Dein Konto-Tresor kann nicht geteilt werden: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel.</string>
     <string name="t_37eba533dd3b">Dein persönlicher Tresor kann noch nicht geteilt werden: Das Login deines Plaintext-Kontos muss zuerst daraus in deinen Konto-Tresor verschoben werden, und das ist noch nicht abgeschlossen. Synchronisiere und versuch es noch einmal.</string>
     <string name="t_eefe05dff30f">Dein Geheimschlüssel und dein Passwort öffnen zusammen dein Konto. Niemand kann sie für dich wiederherstellen, auch nicht, wer deinen Server betreibt. Bewahre dieses Kit also an einem sicheren Ort auf.</string>

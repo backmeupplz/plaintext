@@ -385,25 +385,37 @@ private struct LeaveDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
-            request?.check.name.map { t("Leave {name}?", ["name": vaultName($0)]) } ?? t("Leave this vault?"),
+            request.map(title) ?? "",
             isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }),
             titleVisibility: .visible,
             presenting: request
         ) { r in
-            Button("Leave vault", role: .destructive) { Task { await model.leave(r) } }
+            Button(r.deletes ? t("Delete vault") : t("Leave vault"), role: .destructive) { Task { await model.leave(r) } }
         } message: { r in
             Text(warning(r))
         }
+    }
+
+    private func title(_ r: AppModel.LeaveRequest) -> String {
+        guard let name = r.check.name.map(vaultName) else { return r.deletes ? t("Delete this vault?") : t("Leave this vault?") }
+        return r.deletes ? t("Delete {name}?", ["name": name]) : t("Leave {name}?", ["name": name])
     }
 
     private func warning(_ r: AppModel.LeaveRequest) -> String {
         let c = r.check
         // A vault this device can't open has no name here: say which one by its id.
         var s = c.name == nil ? t("Vault {id}.", ["id": r.vault]) + " " : ""
-        s += t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.")
+        if r.deletes {
+            s += t("Nobody else is in this vault, so it will be deleted for good, with everything in it.")
+        } else if let others = c.others {
+            s += t("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", ["names": others.joined(separator: ", ")])
+        } else {
+            s += t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.")
+        }
+        if c.ownLogin { s += " " + t("It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.") }
         if c.onlyOwner { s += " " + t("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.") }
         if c.mayDelete { s += " " + t("It counts against your storage: if none of the others has room for it, it's deleted for everyone.") }
-        if c.unsent { s += " " + t("Changes to it that haven't reached the server yet are lost.") }
+        if c.unsent && !r.deletes { s += " " + t("Changes to it that haven't reached the server yet are lost.") }
         return s
     }
 }

@@ -116,15 +116,24 @@ internal static partial class Text
         _ => $"{bytes / (1024.0 * 1024):0.#} MB",
     };
 
+    /// <summary>Nobody else is in it, so leaving deletes it.</summary>
+    public static bool Deletes(LeaveCheck c) => c.Others is [];
+
     /// <summary>What leaving a vault does, as the CLI warns.</summary>
     public static string LeaveWarning(string vault, LeaveCheck c)
     {
         // A vault this PC can't open has no name here: say which one by its id.
         var s = c.Name == null ? Lf("Vault {id}.", ("id", vault)) + " " : "";
-        s += L("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.");
+        s += c.Others switch
+        {
+            [] => L("Nobody else is in this vault, so it will be deleted for good, with everything in it."),
+            { } others => Lf("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", ("names", string.Join(", ", others))),
+            null => L("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),
+        };
+        if (c.OwnLogin) s += " " + L("It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.");
         if (c.OnlyOwner) s += " " + L("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.");
         if (c.MayDelete) s += " " + L("It counts against your storage: if none of the others has room for it, it's deleted for everyone.");
-        if (c.Unsent) s += " " + L("Changes to it that haven't reached the server yet are lost.");
+        if (c.Unsent && !Deletes(c)) s += " " + L("Changes to it that haven't reached the server yet are lost.");
         return s;
     }
 

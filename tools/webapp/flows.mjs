@@ -2338,17 +2338,24 @@ try {
   await al.getByRole('button', { name: /^Account/ }).click()
   await al.locator('.vault-bar', { hasText: 'Account' }).waitFor()
   check(!(await al.locator('.vault-bar').getByRole('button', { name: 'Share' }).count()) && !/false|null/.test(await al.locator('.vault-bar').textContent()), 'Account can’t be shared, and says nothing stray')
-  // Leaving a vault of your own deletes it when nobody else uses it.
+  // Leaving a vault of your own deletes it when nobody else is in it.
   await al.getByRole('button', { name: 'Vaults and sharing' }).click()
   await al.getByRole('button', { name: 'New vault' }).click()
   await al.locator('dialog[open]').getByLabel('Name').fill('Scratch')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
   await al.locator('.vault-bar', { hasText: 'Scratch' }).waitFor()
   await al.locator('.vault-bar').getByRole('button', { name: 'Members' }).click()
-  await al.locator('dialog[open]').getByRole('button', { name: 'Leave vault' }).click()
-  await al.getByText('You left Scratch').waitFor()
+  await al.locator('dialog[open]').getByRole('button', { name: 'Delete vault' }).click()
+  await al.getByText('Deleted Scratch').waitFor()
   await al.getByRole('button', { name: /^Scratch/ }).waitFor({ state: 'detached' })
-  check(al.dialogs.some((m) => m.startsWith('Leave Scratch?')), 'leaving asks first, then the vault is gone')
+  check(al.dialogs.some((m) => m.startsWith('Delete Scratch?') && m.includes('Nobody else is in this vault')), 'it says the vault will be deleted, then the vault is gone')
+  // The Account vault too, after saying what's in it.
+  await al.getByRole('button', { name: /^Account/ }).click()
+  await al.locator('.vault-bar', { hasText: 'Account' }).getByRole('button', { name: 'Members' }).click()
+  await al.locator('dialog[open]').getByRole('button', { name: 'Delete vault' }).click()
+  await al.getByText('Deleted Account').waitFor()
+  await al.getByRole('button', { name: /^Account/ }).waitFor({ state: 'detached' })
+  check(al.dialogs.some((m) => m.startsWith('Delete Account?') && m.includes('save your Emergency Kit')), 'the Account vault can be deleted, after saying it holds the account’s login')
 
   // ---------- A team (UI.md "Team") ----------
   // Alice makes one; once it's paid for (behind the server's back, as Stripe's webhook would) she invites bob, who joins.

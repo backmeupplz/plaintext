@@ -228,7 +228,7 @@ fun VaultScreen(account: String, id: String) {
             }
             if (owner) Group { NavRow(t("Activity"), t("Who read it, saved or deleted items, and changed who has access")) { model.push(Route.Activity(account, id)) } }
             // Not the default vault: new items go there.
-            if (!v.isDefault && !v.isAccount) TextButton(onClick = { model.askLeave(account, id) }) { Text(t("Leave vault"), color = P.danger) }
+            if (!v.isDefault) TextButton(onClick = { model.askLeave(account, id) }) { Text(if (v.members.size == 1) t("Delete vault") else t("Leave vault"), color = P.danger) }
         }
     }
     if (sharing) ShareVaultSheet(account, id) { sharing = false }

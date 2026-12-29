@@ -351,20 +351,9 @@ pub async fn discard_changes<T: AsyncTransport>(s: &mut Session<T>, vault: &str)
     s.discard_unsendable_async(&vault_id(vault)?).await
 }
 
-/// What leaving a vault would do, to say before it happens: its name (null for
-/// one this device can't open), whether you're its only owner (the others keep
-/// it, but nobody can add people or replace its key any more), whether it
-/// has changes that haven't reached the server, which are lost, and whether it's
-/// deleted for everyone if none of the others has room for it.
+/// What leaving a vault would do, to say before it happens (`plaintext_client::LeaveCheck`).
 pub async fn leave_check<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
-    let id = vault_id(vault)?;
-    let v = s.vaults.get(&id).or_else(|| s.hidden.get(&id));
-    Ok(json!({
-        "name": v.filter(|v| v.roster.is_some() && !v.meta.name.is_empty()).map(|v| &v.meta.name),
-        "only_owner": s.leaves_ownerless_async(&id).await?,
-        "unsent": v.is_some_and(|v| v.has_changes()),
-        "may_delete": s.leave_may_delete_async(&id).await?,
-    }))
+    Ok(json!(s.leave_check_async(&vault_id(vault)?).await?))
 }
 
 /// Stop using a vault, with your agents, also one this device can't open (by
@@ -445,7 +434,7 @@ pub async fn save_account_login<T: AsyncTransport>(s: &mut Session<T>, server: &
 }
 
 /// Every vault this device can open: `{id, name, role, writable, items, default, account, members}`
-/// (`account`: the Account vault, never shared or left), the default vault first, then by name.
+/// (`account`: the Account vault, never shared), the default vault first, then by name.
 pub fn vaults<T: AsyncTransport>(s: &Session<T>) -> Vec<Value> {
     let default = s.default_vault().ok();
     let mut out: Vec<_> = s.vaults.values().collect();
@@ -1927,7 +1916,7 @@ impl Account {
         r.map(|v| v.to_string()).map_err(js_err)
     }
 
-    /// See `leave_check`: resolves to `{name, only_owner, unsent, may_delete}` as JSON.
+    /// See `leave_check`: resolves to `{name, others, only_owner, unsent, may_delete, own_login}` as JSON.
     #[wasm_bindgen(js_name = leaveCheck)]
     pub async fn leave_check(&self, vault: String) -> Result<String, JsValue> {
         let s = self.take()?;

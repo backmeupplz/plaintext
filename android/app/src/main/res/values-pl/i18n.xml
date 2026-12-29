@@ -248,6 +248,9 @@
     <string name="t_cd01127c8e8c">Usunąć klucz dostępu do {site}?</string>
     <string name="t_b0378a65eef1">Usunąć szablon {name}?</string>
     <string name="t_7e45f4b0e89d">Usunąć ten link?</string>
+    <string name="t_92c86ed0c3c2">Usunąć ten sejf?</string>
+    <string name="t_2353995ecf35">Usuń sejf</string>
+    <string name="t_7fd57c94c8dc">Usunąć sejf {name}?</string>
     <string name="t_7e48e97344a6">Usunąć zespół {team}?</string>
     <string name="t_1828a843f74a">Usunąć „{title}” na zawsze?</string>
     <string name="t_6ac1743ec1b5">Usunięte elementy trafiają do Ostatnio usuniętych</string>
@@ -426,6 +429,7 @@
     <string name="t_e47962269e8e">Otrzyma wszystko, co mają pozostałe, a czego sam nie ma. Pozostałe trafią do Ostatnio usuniętych.</string>
     <string name="t_1188159ad8b1">Nie ma dostępu do żadnego z Twoich sejfów.</string>
     <string name="t_916921553d9f">Ukryje się sam za minutę.</string>
+    <string name="t_b546863ac2f6">Zawiera dane logowania Twojego konta Plaintext wraz z hasłem i tajnym kluczem. Oba są potrzebne do zalogowania się na nowym urządzeniu, więc najpierw zapisz zestaw awaryjny w innym miejscu.</string>
     <string name="t_a9934aa7b31f">Te dane logowania nie są zapisane dla {name}. Wypełnij je tylko wtedy, gdy używasz ich właśnie tutaj.</string>
     <string name="t_3ed594a48ab8">Zespół nadal płaci za Twój plan przez tyle czasu, ile trwało Twoje członkostwo, maksymalnie 30 dni, a potem obowiązuje Twój własny plan. Twoje elementy pozostają Twoje.</string>
     <string name="t_686a244a9aee">Trafi do skrzynki odbiorczej tej osoby, zaszyfrowany jej kluczem. Załączniki zostają w Twoim sejfie.</string>
@@ -624,6 +628,7 @@
     <string name="t_50224ddd712e">Brak miejsca</string>
     <string name="t_0ebedf366f8e">Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.</string>
     <string name="t_7199f93c9cd9">Brak sejfów</string>
+    <string name="t_5983df8639fd">W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością.</string>
     <string name="t_26b6d7858054">Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.</string>
     <string name="t_7f5db066a3e9">Gdy dodano to konto, żadne z kont, które były już na tym telefonie, nie było odblokowane, więc otwiera się ono własnym hasłem, dopóki jedno z nich nie zostanie odblokowane razem z nim. Potem będzie się otwierać jak pozostałe.</string>
     <string name="t_e45714907316">Nie teraz</string>
@@ -1191,6 +1196,7 @@
     <string name="t_95faa76ae3d2">Zapisany stan tego logowania jest uszkodzony; zaloguj się ponownie.</string>
     <string name="t_b9aeca2d5897">Ta strona oferuje uwierzytelnianie dwuskładnikowe. Dodaj kod jednorazowy.</string>
     <string name="t_16fb3eab477c">Ta strona obsługuje klucze dostępu. Możesz go utworzyć w ustawieniach swojego konta na tej stronie.</string>
+    <string name="t_9a573f689d03">Ty i Twoi agenci opuścicie sejf. Wszyscy pozostali zachowają do niego dostęp: {names}.</string>
     <string name="t_cad9c4dace88">Ty i Twoi agenci opuścicie sejf. Jeśli nikt inny z niego nie korzysta, zostanie usunięty razem z całą zawartością.</string>
     <string name="t_c7477d1774f3">W tym sejfie jest już szablon o tej nazwie.</string>
     <string name="t_1e2922868b61">Tego sejfu nie można udostępnić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem.</string>
@@ -1329,7 +1335,6 @@
     <string name="t_361d712463a5">Nie zalogujesz się nim na tę stronę na żadnym ze swoich urządzeń. Tego nie można cofnąć.</string>
     <string name="t_68eb769c1b62">Jesteś jego jedynym właścicielem: pozostali go zachowają, ale nikt nie będzie już mógł dodawać do niego osób ani wymieniać jego klucza.</string>
     <string name="t_0338b953c66d">Nie jesteś członkiem tego sejfu.</string>
-    <string name="t_d55379d872fb">Sejfu konta nie można opuścić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem.</string>
     <string name="t_7865310a33e2">Sejfu konta nie można udostępnić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem.</string>
     <string name="t_37eba533dd3b">Sejfu osobistego nie można jeszcze udostępnić: dane logowania Twojego konta Plaintext muszą najpierw zostać przeniesione z niego do sejfu konta, a to się jeszcze nie zakończyło. Zsynchronizuj i spróbuj ponownie.</string>
     <string name="t_eefe05dff30f">Tajny klucz razem z hasłem otwierają Twoje konto. Nikt nie może ich dla Ciebie odzyskać, nawet osoba utrzymująca Twój serwer, więc przechowuj ten zestaw w bezpiecznym miejscu.</string>

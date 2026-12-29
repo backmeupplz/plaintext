@@ -1102,7 +1102,7 @@ fn leaving_a_vault() {
     assert_eq!(de[0].text, "\u{2068}alice\u{2069} hat gespeichert: ein Eintrag ohne Titel", "{:?}", de.iter().map(|e| &e.text).collect::<Vec<_>>());
     assert_eq!(de[0].action, "saved an untitled item");
     let c = alice.leave_check(a.clone(), team.clone()).unwrap();
-    assert!(c.only_owner && !c.unsent && c.name.as_deref() == Some("Team"));
+    assert!(c.only_owner && !c.unsent && c.name.as_deref() == Some("Team") && c.others == Some(vec!["bob".into()]));
 
     // She makes bob an owner and leaves; the vault now counts against him.
     alice.share_vault(a.clone(), team.clone(), "bob".into(), Role::Owner, None).unwrap();
@@ -1125,7 +1125,7 @@ fn leaving_a_vault() {
         bob.persist(&acct, &s).unwrap();
     }
     let c = bob.leave_check(b.clone(), team.clone()).unwrap();
-    assert!(!c.only_owner && c.unsent && c.name.as_deref() == Some("Team"));
+    assert!(!c.only_owner && c.unsent && c.name.as_deref() == Some("Team") && c.others == Some(vec![]));
 
     // Bob leaves it from the problem; nobody else uses it, so it's gone, with
     // the change and everything the last sync said about it.
@@ -1154,7 +1154,7 @@ fn leaving_a_vault() {
     assert!(problems.len() == 1 && problems[0].contains("only an agent of yours is in it"), "{problems:?}");
     assert_eq!(bob.accounts()[0].problem_vaults, [Some(gift.clone())]);
     let c = bob.leave_check(b.clone(), gift.clone()).unwrap();
-    assert!(c.name.is_none() && !c.only_owner && !c.unsent);
+    assert!(c.name.is_none() && c.others.is_none() && !c.only_owner && !c.unsent);
 
     // A server's error text can carry a hint of its own: only sync's choice of
     // vault counts, and never one of your own. Leaving the vault it names leaves

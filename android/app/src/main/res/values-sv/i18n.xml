@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Radera lösennyckeln för {site}?</string>
     <string name="t_b0378a65eef1">Radera mallen {name}?</string>
     <string name="t_7e45f4b0e89d">Radera länken?</string>
+    <string name="t_92c86ed0c3c2">Radera det här valvet?</string>
+    <string name="t_2353995ecf35">Radera valv</string>
+    <string name="t_7fd57c94c8dc">Radera {name}?</string>
     <string name="t_7e48e97344a6">Radera {team}?</string>
     <string name="t_1828a843f74a">Radera {title} för gott?</string>
     <string name="t_6ac1743ec1b5">Raderade objekt hamnar i Nyligen raderade</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Det får allt som de andra har och som det självt saknar. De andra hamnar i Nyligen raderade.</string>
     <string name="t_1188159ad8b1">Den har inga av dina valv.</string>
     <string name="t_916921553d9f">Den döljs automatiskt om en minut.</string>
+    <string name="t_b546863ac2f6">Det innehåller inloggningen för ditt Plaintext-konto, med ditt lösenord och din hemliga nyckel. Du behöver båda för att logga in på en ny enhet, så spara först ditt nödkit någon annanstans.</string>
     <string name="t_a9934aa7b31f">Inloggningen är inte sparad för {name}. Fyll bara i den om det är här du använder den.</string>
     <string name="t_3ed594a48ab8">Det fortsätter att betala för ditt abonnemang lika länge som du var med, upp till 30 dagar, sedan gäller ditt eget abonnemang. Dina objekt förblir dina.</string>
     <string name="t_686a244a9aee">Det hamnar i personens inkorg, krypterat med personens nyckel. Bilagor stannar i ditt valv.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Ingen plats</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
     <string name="t_7199f93c9cd9">Inga valv</string>
+    <string name="t_5983df8639fd">Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll.</string>
     <string name="t_26b6d7858054">Ingen har ett konto på den här servern än, så ditt blir dess administratör.</string>
     <string name="t_7f5db066a3e9">Inget av kontona som redan finns på telefonen var upplåst när du lade till det här, så det öppnas med sitt lösenord tills något av dem låses upp samtidigt. Efter det öppnas det som de andra.</string>
     <string name="t_e45714907316">Inte nu</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">Inloggningens sparade tillstånd är skadat; logga in igen.</string>
     <string name="t_b9aeca2d5897">Den här webbplatsen erbjuder tvåstegsverifiering. Lägg till en engångskod.</string>
     <string name="t_16fb3eab477c">Den här webbplatsen tar emot lösennycklar. Du kan skapa en i inställningarna för ditt konto där.</string>
+    <string name="t_9a573f689d03">Du och dina agenter tas bort från valvet. Alla andra i det behåller sin åtkomst: {names}.</string>
     <string name="t_cad9c4dace88">Du och dina agenter tas bort från valvet. Om ingen annan använder det raderas det med allt innehåll.</string>
     <string name="t_c7477d1774f3">Det här valvet har redan en mall med det namnet.</string>
     <string name="t_1e2922868b61">Det här valvet kan inte delas: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Du kommer inte att kunna logga in på den webbplatsen med den på någon av dina enheter. Det går inte att ångra.</string>
     <string name="t_68eb769c1b62">Du är dess enda ägare: de andra behåller det, men ingen kan längre lägga till personer eller byta dess nyckel.</string>
     <string name="t_0338b953c66d">Du är inte medlem i det här valvet.</string>
-    <string name="t_d55379d872fb">Du kan inte lämna ditt kontovalv: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
     <string name="t_7865310a33e2">Ditt kontovalv kan inte delas: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
     <string name="t_37eba533dd3b">Ditt personliga valv kan inte delas än: ditt Plaintext-kontos egen inloggning måste först flyttas därifrån till ditt kontovalv, och det är inte klart. Synkronisera och försök igen.</string>
     <string name="t_eefe05dff30f">Din hemliga nyckel och ditt lösenord öppnar tillsammans ditt konto. Ingen kan återställa dem åt dig, inte ens den som driver din server, så förvara kitet på ett säkert ställe.</string>

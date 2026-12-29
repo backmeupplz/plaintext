@@ -168,10 +168,10 @@ struct VaultDetail: View {
                 }
                 .listRowBackground(Palette.surface)
             }
-            // Not the default vault (new items go there), nor the Account vault (it holds the account's own login).
-            if info?.isDefault == false && info?.isAccount == false {
+            // Not the default vault: new items go there.
+            if let info, !info.isDefault {
                 Section {
-                    Button("Leave vault", role: .destructive) { Task { leaving = await model.leaveRequest(account: account, vault: vault) } }
+                    Button(info.members.count == 1 ? t("Delete vault") : t("Leave vault"), role: .destructive) { Task { leaving = await model.leaveRequest(account: account, vault: vault) } }
                 }
                 .listRowBackground(Palette.surface)
             }

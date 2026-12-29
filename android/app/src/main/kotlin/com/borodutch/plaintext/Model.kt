@@ -166,7 +166,10 @@ sealed interface Route {
 data class Unsent(val text: String, val account: String, val vault: String)
 
 /** A vault to leave, once the person confirms. */
-data class LeaveRequest(val account: String, val vault: String, val check: LeaveCheck)
+data class LeaveRequest(val account: String, val vault: String, val check: LeaveCheck) {
+    /** Nobody else is in it, so leaving deletes it. */
+    val deletes get() = check.others?.isEmpty() == true
+}
 
 /** Changes to drop, once the person confirms; [warning] is the vault's sync warning when they were asked for. */
 data class UnsentRequest(val account: String, val vault: String, val changes: UnsentChanges, val warning: String)
@@ -1489,7 +1492,7 @@ class Model(val context: Context) {
                 // (A sync during the leave may have shown its problem anew.)
                 dropStaleBanner()
                 if (banner == null) showProblems()
-                flash(r.check.name?.let { t("Left {name}", "name" to vaultName(it)) } ?: t("Left the vault"))
+                flash(r.check.name?.let { if (r.deletes) t("Deleted {name}", "name" to vaultName(it)) else t("Left {name}", "name" to vaultName(it)) } ?: t("Left the vault"))
             } catch (x: Exception) {
                 if (epoch != e) return@track
                 // The server may have taken the leave before a local save failed.

@@ -236,6 +236,9 @@
     <string name="t_cd01127c8e8c">Hapus kunci sandi untuk {site}?</string>
     <string name="t_b0378a65eef1">Hapus templat {name}?</string>
     <string name="t_7e45f4b0e89d">Hapus tautan ini?</string>
+    <string name="t_92c86ed0c3c2">Hapus brankas ini?</string>
+    <string name="t_2353995ecf35">Hapus brankas</string>
+    <string name="t_7fd57c94c8dc">Hapus {name}?</string>
     <string name="t_7e48e97344a6">Hapus {team}?</string>
     <string name="t_1828a843f74a">Hapus {title} secara permanen?</string>
     <string name="t_6ac1743ec1b5">Item yang dihapus masuk ke Baru Dihapus</string>
@@ -408,6 +411,7 @@
     <string name="t_e47962269e8e">Item ini mendapat semua yang dimiliki item lain tetapi belum ada padanya. Item lain masuk ke Baru Dihapus.</string>
     <string name="t_1188159ad8b1">Agen ini tidak memiliki brankas Anda.</string>
     <string name="t_916921553d9f">Kode ini tersembunyi sendiri dalam semenit.</string>
+    <string name="t_b546863ac2f6">Brankas ini menyimpan info masuk akun Plaintext Anda, beserta kata sandi dan kunci rahasia Anda. Anda memerlukan keduanya untuk masuk di perangkat baru, jadi simpan dulu Kit Darurat Anda di tempat lain.</string>
     <string name="t_a9934aa7b31f">Info masuk ini tidak disimpan untuk {name}. Isi hanya jika di sinilah Anda memakainya.</string>
     <string name="t_3ed594a48ab8">Tim ini tetap membayar paket Anda selama Anda dulu berada di dalamnya, hingga 30 hari, lalu paket Anda sendiri berlaku. Item Anda tetap milik Anda.</string>
     <string name="t_686a244a9aee">Item ini masuk ke Kotak Masuk mereka, dienkripsi dengan kunci mereka. Lampiran tetap di brankas Anda.</string>
@@ -585,6 +589,7 @@
     <string name="t_50224ddd712e">Tanpa kursi</string>
     <string name="t_0ebedf366f8e">Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.</string>
     <string name="t_7199f93c9cd9">Tanpa brankas</string>
+    <string name="t_5983df8639fd">Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.</string>
     <string name="t_26b6d7858054">Belum ada yang punya akun di server ini, jadi akun Anda akan menjadi admin-nya.</string>
     <string name="t_7f5db066a3e9">Saat Anda menambahkan akun ini, tidak ada akun lain di ponsel ini yang kuncinya sedang terbuka, jadi akun ini dibuka dengan kata sandinya sampai salah satu akun itu dibuka kuncinya bersamaan dengannya. Setelah itu, akun ini terbuka seperti yang lain.</string>
     <string name="t_e45714907316">Nanti saja</string>
@@ -1110,6 +1115,7 @@
     <string name="t_95faa76ae3d2">Status tersimpan proses masuk ini rusak; masuk lagi.</string>
     <string name="t_b9aeca2d5897">Situs ini menyediakan autentikasi dua faktor. Tambahkan kode sekali pakai.</string>
     <string name="t_16fb3eab477c">Situs ini menerima kunci sandi. Anda dapat membuatnya di pengaturan akun Anda di sana.</string>
+    <string name="t_9a573f689d03">Ini akan mengeluarkan Anda dan agen Anda dari brankas. Semua yang lain di dalamnya tetap memiliki akses: {names}.</string>
     <string name="t_cad9c4dace88">Ini akan mengeluarkan Anda dan agen Anda dari brankas. Jika tidak ada orang lain yang memakainya, brankas ini dihapus beserta seluruh isinya.</string>
     <string name="t_c7477d1774f3">Brankas ini sudah memiliki templat dengan nama itu.</string>
     <string name="t_1e2922868b61">Brankas ini tidak dapat dibagikan: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya.</string>
@@ -1242,7 +1248,6 @@
     <string name="t_361d712463a5">Anda tidak akan dapat masuk ke situs itu dengan kunci sandi ini di perangkat mana pun. Ini tidak dapat diurungkan.</string>
     <string name="t_68eb769c1b62">Anda satu-satunya pemiliknya: anggota lain tetap memilikinya, tetapi tidak ada lagi yang dapat menambahkan orang ke dalamnya atau mengganti kuncinya.</string>
     <string name="t_0338b953c66d">Anda bukan anggota brankas ini.</string>
-    <string name="t_d55379d872fb">Anda tidak dapat keluar dari brankas akun Anda: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya.</string>
     <string name="t_7865310a33e2">Brankas akun Anda tidak dapat dibagikan: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya.</string>
     <string name="t_37eba533dd3b">Brankas pribadi Anda belum dapat dibagikan: info masuk akun Plaintext Anda harus dipindahkan dulu darinya ke brankas akun Anda, dan proses itu belum selesai. Sinkronkan lalu coba lagi.</string>
     <string name="t_eefe05dff30f">Kunci rahasia dan kata sandi Anda bersama-sama membuka akun Anda. Tidak ada yang dapat memulihkannya untuk Anda, bahkan pengelola server Anda sekalipun, jadi simpan kit ini di tempat yang aman.</string>

@@ -1629,7 +1629,7 @@ internal sealed partial class Model
     }
 
     /// <summary>Stop using a vault, with your agents. The server deletes it if nobody else uses it.</summary>
-    public void Leave(string account, string vault, string? name) => Act($"vault/{account}/{vault}", async () =>
+    public void Leave(string account, string vault, string? name, bool deletes = false) => Act($"vault/{account}/{vault}", async () =>
     {
         var e = epoch;
         // A problem about the vault on the banner goes with it (the client drops them all).
@@ -1645,7 +1645,7 @@ internal sealed partial class Model
         if (epoch != e) return;
         AfterLeave();
         if (wasProblem && Banner == shown && !IsProblem(shown)) { Banner = null; ShowProblems(); }
-        Flash(name == null ? L("Left the vault") : Lf("Left {name}", ("name", Text.VaultName(name))));
+        Flash(name == null ? L("Left the vault") : deletes ? Lf("Deleted {name}", ("name", Text.VaultName(name))) : Lf("Left {name}", ("name", Text.VaultName(name))));
 
         void AfterLeave()
         {

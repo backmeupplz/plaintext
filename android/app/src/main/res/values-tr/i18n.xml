@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">{site} için geçiş anahtarı silinsin mi?</string>
     <string name="t_b0378a65eef1">{name} şablonu silinsin mi?</string>
     <string name="t_7e45f4b0e89d">Bu bağlantı silinsin mi?</string>
+    <string name="t_92c86ed0c3c2">Bu kasa silinsin mi?</string>
+    <string name="t_2353995ecf35">Kasayı sil</string>
+    <string name="t_7fd57c94c8dc">{name} silinsin mi?</string>
     <string name="t_7e48e97344a6">{team} ekibi silinsin mi?</string>
     <string name="t_1828a843f74a">{title} kalıcı olarak silinsin mi?</string>
     <string name="t_6ac1743ec1b5">Silinen öğeler Son Silinenler’e gider</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Diğerlerinde olup kendisinde olmayan her şeyi alır. Diğerleri Son Silinenler’e gider.</string>
     <string name="t_1188159ad8b1">Sizin hiçbir kasanıza erişimi yok.</string>
     <string name="t_916921553d9f">Bir dakika içinde kendiliğinden gizlenir.</string>
+    <string name="t_b546863ac2f6">Plaintext hesabınızın giriş bilgisini, parolanız ve gizli anahtarınızla birlikte barındırır. Yeni bir cihazda oturum açmak için ikisi de gerekir, bu yüzden önce acil durum kitinizi başka bir yere kaydedin.</string>
     <string name="t_a9934aa7b31f">Bu giriş bilgisi {name} için kaydedilmemiş. Yalnızca onu burada kullanıyorsanız doldurun.</string>
     <string name="t_3ed594a48ab8">Ekip, içinde kaldığınız süre kadar, en fazla 30 gün boyunca planınızın ücretini ödemeye devam eder; sonra kendi planınız geçerli olur. Öğeleriniz sizde kalır.</string>
     <string name="t_686a244a9aee">Kişinin anahtarıyla şifrelenmiş olarak Gelen Kutusu’na düşer. Ekler kasanızda kalır.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Koltuk yok</string>
     <string name="t_0ebedf366f8e">Şu anda açık paylaşım bağlantısı yok. Oluşturmak için bir öğeyi açıp Paylaş’ı seçin.</string>
     <string name="t_7199f93c9cd9">Kasa yok</string>
+    <string name="t_5983df8639fd">Bu kasada başka kimse yok, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.</string>
     <string name="t_26b6d7858054">Bu sunucuda henüz kimsenin hesabı yok, bu yüzden sizinki yönetici hesabı olur.</string>
     <string name="t_7f5db066a3e9">Bu hesabı eklediğinizde bu telefonda zaten bulunan hesapların hiçbirinin kilidi açık değildi, bu yüzden onlardan birinin kilidi bununla birlikte açılana kadar bu hesap parolasıyla açılır. Ondan sonra diğerleri gibi açılır.</string>
     <string name="t_e45714907316">Şimdi değil</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">Bu oturum açmanın kayıtlı durumu bozuk; yeniden oturum açın.</string>
     <string name="t_b9aeca2d5897">Bu site iki adımlı doğrulama sunuyor. Tek kullanımlık kod ekleyin.</string>
     <string name="t_16fb3eab477c">Bu site geçiş anahtarı kabul ediyor. Oradaki hesap ayarlarınızdan bir tane oluşturabilirsiniz.</string>
+    <string name="t_9a573f689d03">Bu işlem sizi ve ajanlarınızı kasadan çıkarır. Kasadaki diğer herkesin erişimi sürer: {names}.</string>
     <string name="t_cad9c4dace88">Bu işlem sizi ve ajanlarınızı kasadan çıkarır. Kasayı başka kimse kullanmıyorsa, içindeki her şeyle birlikte silinir.</string>
     <string name="t_c7477d1774f3">Bu kasada bu adda bir şablon zaten var.</string>
     <string name="t_1e2922868b61">Bu kasa paylaşılamaz: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Cihazlarınızın hiçbirinde onunla o siteye oturum açamayacaksınız. Bu işlem geri alınamaz.</string>
     <string name="t_68eb769c1b62">Kasanın tek sahibi sizsiniz: diğerleri kasayı korur, ancak artık hiç kimse ona kişi ekleyemez veya anahtarını değiştiremez.</string>
     <string name="t_0338b953c66d">Bu kasanın üyesi değilsiniz.</string>
-    <string name="t_d55379d872fb">Hesap kasanızdan ayrılamazsınız: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır.</string>
     <string name="t_7865310a33e2">Hesap kasanız paylaşılamaz: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır.</string>
     <string name="t_37eba533dd3b">Kişisel kasanız henüz paylaşılamaz: önce Plaintext hesabınızın kendi giriş bilgisinin oradan hesap kasanıza taşınması gerekiyor ve bu henüz tamamlanmadı. Eşzamanlayıp tekrar deneyin.</string>
     <string name="t_eefe05dff30f">Gizli anahtarınız ve parolanız birlikte hesabınızı açar. Bunları sizin için hiç kimse kurtaramaz, sunucunuzu çalıştıran kişi bile; bu yüzden bu kiti güvenli bir yerde saklayın.</string>

@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Eliminare la passkey per {site}?</string>
     <string name="t_b0378a65eef1">Eliminare il modello {name}?</string>
     <string name="t_7e45f4b0e89d">Eliminare questo link?</string>
+    <string name="t_92c86ed0c3c2">Eliminare questa cassaforte?</string>
+    <string name="t_2353995ecf35">Elimina cassaforte</string>
+    <string name="t_7fd57c94c8dc">Eliminare {name}?</string>
     <string name="t_7e48e97344a6">Eliminare {team}?</string>
     <string name="t_1828a843f74a">Eliminare {title} per sempre?</string>
     <string name="t_6ac1743ec1b5">Gli elementi eliminati vanno in Eliminati di recente</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Riceve tutto ciò che gli altri hanno e che a lui manca. Gli altri vanno in Eliminati di recente.</string>
     <string name="t_1188159ad8b1">Non ha nessuna delle tue casseforti.</string>
     <string name="t_916921553d9f">Si nasconde da solo tra un minuto.</string>
+    <string name="t_b546863ac2f6">Contiene il login del tuo account Plaintext, con la tua password e la tua chiave segreta. Ti servono entrambe per accedere su un nuovo dispositivo, quindi salva prima il tuo kit di emergenza altrove.</string>
     <string name="t_a9934aa7b31f">Non è salvato per {name}. Compilalo solo se è qui che lo usi.</string>
     <string name="t_3ed594a48ab8">Continuerà a pagare il tuo piano per tutto il tempo in cui ne hai fatto parte, fino a 30 giorni, poi si applica il tuo piano. I tuoi elementi restano tuoi.</string>
     <string name="t_686a244a9aee">Arriva nella sua posta In arrivo, crittografato con la sua chiave. Gli allegati restano nella tua cassaforte.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Nessun posto</string>
     <string name="t_0ebedf366f8e">In questo momento non ci sono link di condivisione aperti. Per crearne uno, apri un elemento e scegli Condividi.</string>
     <string name="t_7199f93c9cd9">Nessuna cassaforte</string>
+    <string name="t_5983df8639fd">Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto.</string>
     <string name="t_26b6d7858054">Nessuno ha ancora un account su questo server, quindi il tuo ne diventa l’amministratore.</string>
     <string name="t_7f5db066a3e9">Nessuno degli account già presenti su questo telefono era sbloccato quando hai aggiunto questo, quindi si apre con la sua password finché uno di loro non viene sbloccato insieme a lui. Dopodiché si apre come gli altri.</string>
     <string name="t_e45714907316">Non ora</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">Lo stato salvato di questo accesso è danneggiato; accedi di nuovo.</string>
     <string name="t_b9aeca2d5897">Questo sito offre l’autenticazione a due fattori. Aggiungi un codice monouso.</string>
     <string name="t_16fb3eab477c">Questo sito accetta le passkey. Puoi crearne una nelle impostazioni del tuo account sul sito.</string>
+    <string name="t_9a573f689d03">Tu e i tuoi agenti uscirete dalla cassaforte. Tutti gli altri che ne fanno parte mantengono l’accesso: {names}.</string>
     <string name="t_cad9c4dace88">Tu e i tuoi agenti uscirete dalla cassaforte. Se nessun altro la usa, verrà eliminata con tutto il suo contenuto.</string>
     <string name="t_c7477d1774f3">Questa cassaforte ha già un modello con quel nome.</string>
     <string name="t_1e2922868b61">Questa cassaforte non può essere condivisa: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Non potrai più accedere a quel sito con questa passkey su nessuno dei tuoi dispositivi. Non si può annullare.</string>
     <string name="t_68eb769c1b62">Ne sei l’unico proprietario: gli altri la conservano, ma nessuno potrà più aggiungervi persone o sostituirne la chiave.</string>
     <string name="t_0338b953c66d">Non sei un membro di questa cassaforte.</string>
-    <string name="t_d55379d872fb">Non puoi lasciare la tua cassaforte dell’account: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
     <string name="t_7865310a33e2">La tua cassaforte dell’account non può essere condivisa: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
     <string name="t_37eba533dd3b">La tua cassaforte personale non può ancora essere condivisa: prima il login del tuo account Plaintext deve essere spostato da lì nella tua cassaforte dell’account, e lo spostamento non è ancora finito. Sincronizza e riprova.</string>
     <string name="t_eefe05dff30f">La tua chiave segreta e la tua password insieme aprono il tuo account. Nessuno può recuperarle per te, nemmeno chi gestisce il tuo server, quindi conserva questo kit in un posto sicuro.</string>

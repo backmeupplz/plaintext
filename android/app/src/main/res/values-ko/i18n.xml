@@ -236,6 +236,9 @@
     <string name="t_cd01127c8e8c">{site}의 패스키를 삭제할까요?</string>
     <string name="t_b0378a65eef1">{name} 템플릿을 삭제할까요?</string>
     <string name="t_7e45f4b0e89d">이 링크를 삭제할까요?</string>
+    <string name="t_92c86ed0c3c2">이 보관함을 삭제할까요?</string>
+    <string name="t_2353995ecf35">보관함 삭제</string>
+    <string name="t_7fd57c94c8dc">{name}을(를) 삭제할까요?</string>
     <string name="t_7e48e97344a6">{team}을(를) 삭제할까요?</string>
     <string name="t_1828a843f74a">{title}을(를) 영구 삭제할까요?</string>
     <string name="t_6ac1743ec1b5">삭제된 항목은 최근 삭제된 항목으로 이동해요</string>
@@ -408,6 +411,7 @@
     <string name="t_e47962269e8e">다른 항목에는 있고 이 항목에는 없는 내용을 모두 가져와요. 다른 항목은 “최근 삭제된 항목”으로 이동해요.</string>
     <string name="t_1188159ad8b1">내 보관함을 하나도 갖고 있지 않아요.</string>
     <string name="t_916921553d9f">1분 후에 자동으로 숨겨져요.</string>
+    <string name="t_b546863ac2f6">Plaintext 계정의 로그인 정보가 비밀번호, 비밀 키와 함께 들어 있어요. 새 기기에서 로그인하려면 둘 다 필요하니 먼저 비상 키트를 다른 곳에 저장하세요.</string>
     <string name="t_a9934aa7b31f">{name}용으로 저장된 로그인 정보가 아니에요. 여기서 사용할 때만 채우세요.</string>
     <string name="t_3ed594a48ab8">팀에 있었던 기간만큼, 최대 30일 동안 팀이 계속 요금제를 결제하고, 그 후에는 내 요금제가 적용돼요. 내 항목은 그대로 내 것이에요.</string>
     <string name="t_686a244a9aee">상대방의 키로 암호화되어 수신함에 도착해요. 첨부 파일은 내 보관함에 남아요.</string>
@@ -585,6 +589,7 @@
     <string name="t_50224ddd712e">좌석 없음</string>
     <string name="t_0ebedf366f8e">지금 열 수 있는 공유 링크가 없어요. 링크를 만들려면 항목을 열고 공유를 선택하세요.</string>
     <string name="t_7199f93c9cd9">보관함 없음</string>
+    <string name="t_5983df8639fd">이 보관함에는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요.</string>
     <string name="t_26b6d7858054">이 서버에는 아직 계정이 없어서 내 계정이 관리자가 돼요.</string>
     <string name="t_7f5db066a3e9">이 계정을 추가할 때 이 휴대폰에 있던 계정 중 잠금 해제된 계정이 없었어요. 그래서 그중 하나가 함께 잠금 해제될 때까지 이 계정은 비밀번호로 열려요. 그 후에는 다른 계정과 똑같이 열려요.</string>
     <string name="t_e45714907316">나중에</string>
@@ -1110,6 +1115,7 @@
     <string name="t_95faa76ae3d2">이 로그인의 저장된 상태가 손상되었어요. 다시 로그인하세요.</string>
     <string name="t_b9aeca2d5897">이 사이트는 2단계 인증을 지원해요. 일회용 코드를 추가하세요.</string>
     <string name="t_16fb3eab477c">이 사이트는 패스키를 지원해요. 사이트의 계정 설정에서 만들 수 있어요.</string>
+    <string name="t_9a573f689d03">나와 내 에이전트가 보관함에서 빠져요. 보관함의 다른 모든 사용자는 계속 접근할 수 있어요: {names}.</string>
     <string name="t_cad9c4dace88">나와 내 에이전트가 보관함에서 빠져요. 다른 사용자가 없으면 보관함과 그 안의 모든 것이 삭제돼요.</string>
     <string name="t_c7477d1774f3">이 보관함에 같은 이름의 템플릿이 이미 있어요.</string>
     <string name="t_1e2922868b61">이 보관함은 공유할 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요.</string>
@@ -1242,7 +1248,6 @@
     <string name="t_361d712463a5">어떤 기기에서도 이 패스키로 그 사이트에 로그인할 수 없게 돼요. 되돌릴 수 없어요.</string>
     <string name="t_68eb769c1b62">내가 유일한 소유자예요. 다른 멤버는 보관함을 계속 쓸 수 있지만, 더 이상 누구도 사람을 추가하거나 키를 교체할 수 없어요.</string>
     <string name="t_0338b953c66d">이 보관함의 멤버가 아니에요.</string>
-    <string name="t_d55379d872fb">계정 보관함에서는 나갈 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요.</string>
     <string name="t_7865310a33e2">계정 보관함은 공유할 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요.</string>
     <string name="t_37eba533dd3b">개인 보관함은 아직 공유할 수 없어요. 먼저 Plaintext 계정 자체의 로그인 정보가 계정 보관함으로 옮겨져야 하는데, 아직 끝나지 않았어요. 동기화한 다음 다시 시도하세요.</string>
     <string name="t_eefe05dff30f">비밀 키와 비밀번호가 함께 있어야 계정을 열 수 있어요. 서버 운영자를 포함해 누구도 대신 복구해 줄 수 없으니 이 키트를 안전한 곳에 보관하세요.</string>

@@ -3475,12 +3475,19 @@ function vaultSheet(key, id) {
     } finally {
       busy(b, false)
     }
+    const deletes = c.others?.length === 0
+    const name = c.name || v.name
     const warning = [
-      c.name || v.name ? t('Leave {vault}?', { vault: c.name || v.name }) : t('Leave this vault?'),
-      t('This takes you and your agents out of the vault. If nobody else uses it, it’s deleted with everything in it.'),
+      deletes ? (name ? t('Delete {name}?', { name: vaultName({ name }) }) : t('Delete this vault?')) : name ? t('Leave {vault}?', { vault: name }) : t('Leave this vault?'),
+      deletes
+        ? t('Nobody else is in this vault, so it will be deleted for good, with everything in it.')
+        : c.others
+          ? t('This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.', { names: c.others.join(', ') })
+          : t('This takes you and your agents out of the vault. If nobody else uses it, it’s deleted with everything in it.'),
+      c.own_login && t('It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.'),
       c.only_owner && t('You’re its only owner: the others keep it, but nobody can add people to it or replace its key any more.'),
       c.may_delete && t('It counts against your storage: if none of the others has room for it, it’s deleted for everyone.'),
-      c.unsent && t('Changes to it that haven’t reached the server yet are lost.'),
+      c.unsent && !deletes && t('Changes to it that haven’t reached the server yet are lost.'),
     ]
     if (!confirm(warning.filter(Boolean).join(' '))) return
     freeze(true)
@@ -3491,7 +3498,7 @@ function vaultSheet(key, id) {
       d.close()
       if (ui.vault === id) Object.assign(ui, { key: null, vault: null, selected: null })
       refresh()
-      say(v.name ? t('You left {vault}.', { vault: v.name }) : t('You left the vault.'))
+      say(deletes && name ? t('Deleted {name}', { name: vaultName({ name }) }) : v.name ? t('You left {vault}.', { vault: v.name }) : t('You left the vault.'))
     } catch (x) {
       err.textContent = explain(x)
     } finally {
@@ -3512,7 +3519,7 @@ function vaultSheet(key, id) {
       { class: 'actions' },
       owner && !v.account && el('button', { type: 'button', class: 'primary', onclick: () => shareSheet(key, id, { done: draw }) }, icon('user-plus'), t('Share vault')),
       owner && el('button', { type: 'button', onclick: rename }, icon('pen-line'), t('Rename')),
-      !v.default && !v.account && el('button', { type: 'button', class: 'danger', onclick: (e) => leave(e.currentTarget) }, icon('log-out'), t('Leave vault')),
+      !v.default && el('button', { type: 'button', class: 'danger', onclick: (e) => leave(e.currentTarget) }, icon(v.members === 1 ? 'trash-2' : 'log-out'), v.members === 1 ? t('Delete vault') : t('Leave vault')),
       el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Done')),
     ),
   )

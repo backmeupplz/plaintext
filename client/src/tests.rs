@@ -313,9 +313,6 @@ fn personal_shared_once_the_account_login_leaves_it() {
         assert!(matches!(alice.share_vault(&account, who, Role::Reader, None), Err(Error::Refused(m)) if m.contains("Account vault")));
     }
     assert!(alice.new_agent("auditor", &account, Role::Reader, false, None, |e| e.to_string()).is_err());
-    // Nor left: that would delete it, and the login with it.
-    assert!(matches!(alice.leave_vault(&account), Err(Error::Refused(m)) if m.contains("Account vault")));
-    assert!(alice.vaults.contains_key(&account));
 
     // An older client saves the login in Personal again: the next sync moves it out again, with another new key.
     let before = epoch(&alice, &personal);
@@ -348,7 +345,7 @@ fn new_account_login_goes_to_the_account_vault() {
 }
 
 /// Two devices that each make an Account vault at once end up with one: the empty spare goes at the next sync, and
-/// can be left by hand; the one holding the login never can.
+/// can be left by hand.
 #[test]
 fn a_spare_account_vault_goes() {
     let (url, _path) = server();
@@ -364,7 +361,6 @@ fn a_spare_account_vault_goes() {
     laptop2.sync().unwrap();
     assert_eq!((laptop2.account_vault(), laptop2.vaults.contains_key(&spare)), (Some(account), false));
     assert!(laptop2.one("plaintext", Some(&account)).is_ok());
-    assert!(matches!(laptop2.leave_vault(&account), Err(Error::Refused(m)) if m.contains("Account vault")));
     // One made by hand before a sync: leaving it works.
     let mut meta = VaultMeta { name: "Account".into(), ..Default::default() };
     meta.extra.insert(ACCOUNT_MARK.into(), true.into());
@@ -391,8 +387,72 @@ fn the_account_vault_with_the_login_stays() {
         assert!(!alice.vaults.contains_key(&empty) && alice.account_vault() == Some(full));
         laptop2.sync().unwrap();
         assert!(laptop2.one("plaintext", Some(&full)).is_ok() && !laptop2.vaults.contains_key(&empty));
-        assert!(matches!(alice.leave_vault(&full), Err(Error::Refused(_))));
     }
+}
+
+/// The person may delete the Account vault: it's gone from every device and isn't made again, not even when Personal is
+/// shared, whose key still changes first if it ever sealed the login. A login an older client saves makes a new one.
+#[test]
+fn the_account_vault_can_be_deleted() {
+    let (url, _path) = server();
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let personal = alice.default_vault().unwrap();
+    let epoch = |s: &Session<Http>| s.vaults[&personal].roster.as_ref().unwrap().epoch;
+    alice.save_account_login(&url, "alice pw", &sk.encode(), None).unwrap();
+    let account = alice.account_vault().unwrap();
+    let mut laptop2 = login(&url, "alice pw", &sk);
+    laptop2.sync().unwrap();
+    // It owes Personal a new key that wasn't made yet, as when a device stopped half way through a move.
+    block_on(alice.owe_personal_key_async(&account, epoch(&alice) + 1)).unwrap();
+
+    let c = alice.leave_check(&account).unwrap();
+    assert_eq!(c, LeaveCheck { name: Some("Account".into()), others: Some(vec![]), own_login: true, ..Default::default() });
+    let sealed = epoch(&alice);
+    alice.leave_vault(&account).unwrap();
+    for s in [&mut alice, &mut laptop2] {
+        s.sync().unwrap();
+        assert_eq!((s.account_vault(), s.vaults.len(), s.problems.len()), (None, 1, 0), "{:?}", s.problems);
+        assert_eq!(epoch(s), sealed + 1, "the key it owed was made, once");
+    }
+    // Personal is shared from either device with no Account vault made for it, and no other new key.
+    laptop2.share_vault(&personal, "bob", Role::Reader, None).unwrap();
+    laptop2.sync().unwrap();
+    assert_eq!((laptop2.account_vault(), epoch(&laptop2)), (None, sealed + 1));
+    // The others are named, and leaving isn't deleting.
+    let c = laptop2.leave_check(&personal).unwrap();
+    assert_eq!((c.others, c.only_owner, c.own_login), (Some(vec!["bob".to_string()]), true, false));
+
+    // An older client saves the login in Personal: a new Account vault takes it, and Personal gets a new key.
+    alice.sync().unwrap();
+    alice.put_item(&personal, plaintext_core::new_item_id(), account_login(&url, "alice", "alice pw", &sk.encode())).unwrap();
+    alice.sync().unwrap();
+    assert!(alice.account_vault().is_some_and(|a| a != account) && epoch(&alice) == sealed + 2);
+}
+
+/// Your own agents and people who left don't count as others: with nobody else, leaving deletes the vault, whatever
+/// this device last saw.
+#[test]
+fn leaving_says_who_keeps_the_vault() {
+    let (url, _path) = server();
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let code = alice.invite().unwrap();
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
+    alice.sync().unwrap();
+    let team = alice.create_vault("Team").unwrap();
+    let _key = alice.create_agent("helper").unwrap();
+    alice.share_vault(&team, "helper", Role::Reader, None).unwrap();
+    assert_eq!(alice.leave_check(&team).unwrap().others, Some(vec![]));
+    alice.share_vault(&team, "bob", Role::Owner, None).unwrap();
+    bob.sync().unwrap();
+    let c = alice.leave_check(&team).unwrap();
+    assert_eq!((c.others, c.only_owner), (Some(vec!["bob".to_string()]), false));
+    assert_eq!(bob.leave_check(&team).unwrap().others, Some(vec!["alice".to_string(), "helper".to_string()]), "her agent keeps it too");
+    // Bob leaves; alice's device hasn't synced since.
+    bob.leave_vault(&team).unwrap();
+    assert_eq!(alice.leave_check(&team).unwrap().others, Some(vec![]));
 }
 
 /// Moving the login never loses it: a download that fails for now, or a copy the server holds back, keeps the
@@ -3150,7 +3210,7 @@ fn a_vaults_charge_moves_only_to_an_account_with_room() {
     let v1 = mallory.create_vault("One").unwrap();
     mallory.put_item(&v1, plaintext_core::new_item_id(), big()).unwrap();
     mallory.share_vault(&v1, "mallory2", Role::Owner, None).unwrap();
-    assert!(!mallory.leave_may_delete(&v1).unwrap(), "her own: leaving it is refused rather than deleting it");
+    assert!(!mallory.leave_check(&v1).unwrap().may_delete, "her own: leaving it is refused rather than deleting it");
     mallory.leave_vault(&v1).unwrap();
     assert_eq!(creator(&v1).as_deref(), Some("mallory2"));
 
@@ -3164,7 +3224,7 @@ fn a_vaults_charge_moves_only_to_an_account_with_room() {
     assert!(matches!(mallory.delete_account(&derive("mallory pw", &msk)), Err(Error::Server(409, m)) if m.contains("vault you created")));
     // Nor from a device with no copy of it yet: it opens there too.
     let mut fresh = login(&url, "mallory pw", &msk);
-    assert!(!fresh.leave_may_delete(&v2).unwrap());
+    assert!(!fresh.leave_check(&v2).unwrap().may_delete);
     assert_eq!(status(fresh.leave_vault(&v2)), 409);
     mallory2.sync().unwrap();
     assert_eq!(status(mallory2.revoke(&v2, "mallory")), 507);
@@ -3184,7 +3244,7 @@ fn a_vaults_charge_moves_only_to_an_account_with_room() {
     mallory2.share_vault(&v1, "bob", Role::Writer, None).unwrap();
     bob.sync().unwrap();
     assert!(bob.vaults.contains_key(&v1));
-    assert!(mallory2.leave_may_delete(&v1).unwrap());
+    assert!(mallory2.leave_check(&v1).unwrap().may_delete);
     mallory2.leave_vault(&v1).unwrap();
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v1}'")), 0);
     bob.sync().unwrap();
@@ -3255,7 +3315,7 @@ fn only_the_vaults_current_creator_owner_is_held_to_it() {
     assert_eq!(creator(&v5).as_deref(), Some("gina"));
     // Her device can't take the vault for her own either, so the app warns her.
     gina.sync().unwrap();
-    assert!(gina.leave_may_delete(&v5).unwrap());
+    assert!(gina.leave_check(&v5).unwrap().may_delete);
     gina.leave_vault(&v5).unwrap();
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM vaults WHERE id = x'{v5}'")), 0);
 
@@ -3401,7 +3461,7 @@ fn a_shut_out_or_expired_payer_jams_nobody() {
     };
     for garble in [false, true] {
         let v = shut_out(&mut carol, &mut bob, garble);
-        assert!(carol.leave_may_delete(&v).unwrap());
+        assert!(carol.leave_check(&v).unwrap().may_delete);
         carol.leave_vault(&v).unwrap();
         assert!(!exists(&v));
     }

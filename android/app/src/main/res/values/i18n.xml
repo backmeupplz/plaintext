@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Delete the passkey for {site}?</string>
     <string name="t_b0378a65eef1">Delete the template {name}?</string>
     <string name="t_7e45f4b0e89d">Delete this link?</string>
+    <string name="t_92c86ed0c3c2">Delete this vault?</string>
+    <string name="t_2353995ecf35">Delete vault</string>
+    <string name="t_7fd57c94c8dc">Delete {name}?</string>
     <string name="t_7e48e97344a6">Delete {team}?</string>
     <string name="t_1828a843f74a">Delete {title} for good?</string>
     <string name="t_6ac1743ec1b5">Deleted items go to Recently Deleted</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">It gets everything the others have that it doesn’t. The others go to Recently Deleted.</string>
     <string name="t_1188159ad8b1">It has no vaults of yours.</string>
     <string name="t_916921553d9f">It hides itself in a minute.</string>
+    <string name="t_b546863ac2f6">It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.</string>
     <string name="t_a9934aa7b31f">It isn\'t saved for {name}. Fill it only if this is where you use it.</string>
     <string name="t_3ed594a48ab8">It keeps paying for your plan for as long as you were in it, up to 30 days, then your own plan applies. Your items stay yours.</string>
     <string name="t_686a244a9aee">It lands in their Inbox, encrypted to their key. Attachments stay in your vault.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">No seat</string>
     <string name="t_0ebedf366f8e">No share links are open right now. To make one, open an item and choose Share.</string>
     <string name="t_7199f93c9cd9">No vaults</string>
+    <string name="t_5983df8639fd">Nobody else is in this vault, so it will be deleted for good, with everything in it.</string>
     <string name="t_26b6d7858054">Nobody has an account on this server yet, so yours becomes its admin.</string>
     <string name="t_7f5db066a3e9">None of the accounts already on this phone was unlocked when you added this one, so it opens with its password until one of them is unlocked alongside it. After that, it opens like the others.</string>
     <string name="t_e45714907316">Not now</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">This sign-in\'s saved state is damaged; sign in again.</string>
     <string name="t_b9aeca2d5897">This site offers two-factor authentication. Add a one-time code.</string>
     <string name="t_16fb3eab477c">This site takes passkeys. You can make one in your account’s settings there.</string>
+    <string name="t_9a573f689d03">This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.</string>
     <string name="t_cad9c4dace88">This takes you and your agents out of the vault. If nobody else uses it, it\'s deleted with everything in it.</string>
     <string name="t_c7477d1774f3">This vault already has a template with that name.</string>
     <string name="t_1e2922868b61">This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">You won\'t be able to sign in to that site with it on any of your devices. This can\'t be undone.</string>
     <string name="t_68eb769c1b62">You\'re its only owner: the others keep it, but nobody can add people to it or replace its key any more.</string>
     <string name="t_0338b953c66d">You\'re not a member of this vault.</string>
-    <string name="t_d55379d872fb">Your Account vault can\'t be left: it holds the login for your Plaintext account, with its Secret Key.</string>
     <string name="t_7865310a33e2">Your Account vault can\'t be shared: it holds the login for your Plaintext account, with its Secret Key.</string>
     <string name="t_37eba533dd3b">Your Personal vault can\'t be shared yet: your Plaintext account\'s own login has to move out of it into your Account vault first, and that hasn\'t finished. Sync and try again.</string>
     <string name="t_eefe05dff30f">Your Secret Key and your password together open your account. Nobody can recover them for you, not even whoever runs your server, so keep this kit somewhere safe.</string>

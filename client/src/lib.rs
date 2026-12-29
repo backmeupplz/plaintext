@@ -244,8 +244,6 @@ const ACCOUNT_MARK: &str = "account";
 /// In the Account vault's details: the first key epoch of the Personal vault whose key never sealed the account's login.
 const PERSONAL_EPOCH: &str = "personal_epoch";
 
-/// Why `leave_vault_async` refused the Account vault: leaving deletes it, and the account's login with it.
-const ACCOUNT_KEPT: &str = "Your Account vault can't be left: it holds the login for your Plaintext account, with its Secret Key.";
 /// Why a pull gave up: the vault kept changing between its pages (`pull_pages_async`).
 const BUSY: &str = "it kept changing while it was pulled (someone kept writing to it); try again in a moment";
 
@@ -999,6 +997,25 @@ pub struct Problem {
     pub vault: Option<Hex>,
     /// The vault whose changes it says can't be sent, so dropping them drops it.
     pub unsent: Option<Hex>,
+}
+
+/// What leaving a vault would do, to say before it happens (`leave_check_async`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct LeaveCheck {
+    /// None for a vault this device can't open.
+    pub name: Option<String>,
+    /// Who else can still use it, by username, as the server counts them. With nobody, leaving deletes it. None
+    /// when this device can't open the vault, so it can't tell.
+    pub others: Option<Vec<String>>,
+    /// The others keep it, but nobody can add people or replace its key any more.
+    pub only_owner: bool,
+    /// Changes to it that haven't reached the server yet, which are lost.
+    pub unsent: bool,
+    /// It counts against us and isn't our own, or this device can't open it: if none of the others has room for it,
+    /// it's deleted for everyone.
+    pub may_delete: bool,
+    /// It holds this account's own login (password and Secret Key), as the Account vault does.
+    pub own_login: bool,
 }
 
 impl From<String> for Problem {
@@ -3240,39 +3257,59 @@ impl<T: AsyncTransport> Session<T> {
         }
     }
 
-    /// Whether we're the only owner of vault `id` and others would keep using it
-    /// without us, as the server counts them: current members other than us, our
-    /// agents, and disabled or deleted accounts.
-    pub async fn leaves_ownerless_async(&self, id: &Hex) -> Result<bool> {
-        let me = self.username().to_string();
+    /// Whether we're the only owner of vault `id` and others would keep using it.
+    async fn leaves_ownerless_async(&self, id: &Hex) -> Result<bool> {
         let Some(v) = self.vaults.get(id) else { return Ok(false) };
-        let Some(r) = &v.roster else { return Ok(false) };
-        if v.role(&me, now()) != Some(Role::Owner) {
+        if v.role(self.username(), now()) != Some(Role::Owner) {
             return Ok(false);
         }
-        let gone = self.gone.get(id).map(Vec::as_slice).unwrap_or_default();
-        let mut keepers = Vec::new();
-        for m in r.members.iter().filter(|m| m.username != me && m.expires.is_none_or(|e| e > now()) && !gone.contains(&m.username)) {
+        let others = self.others_async(v, self.gone.get(id).map(Vec::as_slice).unwrap_or_default()).await?;
+        Ok(!others.is_empty() && others.iter().all(|(_, r)| *r != Role::Owner))
+    }
+
+    /// Who would keep using vault `v` without us, as the server counts them: current members other than us, our
+    /// agents, and disabled or deleted accounts (`gone`: those it named).
+    async fn others_async(&self, v: &Vault, gone: &[String]) -> Result<Vec<(String, Role)>> {
+        let me = self.username();
+        let mut others = Vec::new();
+        for m in v.roster.iter().flat_map(|r| &r.members).filter(|m| m.username != me && m.expires.is_none_or(|e| e > now()) && !gone.contains(&m.username)) {
             match self.call_async::<UserInfo>("GET", &format!("/v1/users/{}", m.username), NONE).await {
                 Err(Error::Server(404, _)) => {}
-                Ok(u) if u.disabled || serde_json::from_slice::<Identity>(&u.identity.body.0).is_ok_and(|i| i.owner.as_deref() == Some(&me)) => {}
-                Ok(_) => keepers.push(m.role),
+                Ok(u) if u.disabled || serde_json::from_slice::<Identity>(&u.identity.body.0).is_ok_and(|i| i.owner.as_deref() == Some(me)) => {}
+                Ok(_) => others.push((m.username.clone(), m.role)),
                 Err(e) => return Err(e),
             }
         }
-        Ok(!keepers.is_empty() && !keepers.contains(&Role::Owner))
+        Ok(others)
     }
 
-    /// Whether leaving vault `id` deletes it for everyone when none of the others
-    /// has room for it: it counts against us on a server that limits storage, and
-    /// isn't our own, or is but this device can't open it (leaving our own is
-    /// refused otherwise, see DESIGN "Leaving").
-    pub async fn leave_may_delete_async(&self, id: &Hex) -> Result<bool> {
+    /// What leaving vault `id` would do, as the server has it now: someone may have joined or left since the last sync.
+    /// Leaving our own on a server that limits storage is refused rather than deleting it for the others
+    /// (see DESIGN "Leaving"), unless this device can't open it.
+    pub async fn leave_check_async(&self, id: &Hex) -> Result<LeaveCheck> {
+        let here = self.vaults.get(id).or_else(|| self.hidden.get(id));
+        let served = self.served_async(id).await?;
+        let others = match &served {
+            Some((v, gone)) => Some(self.others_async(v, gone).await?),
+            None => None,
+        };
+        let me = self.username();
+        let alone = others.as_ref().is_some_and(Vec::is_empty);
         let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
-        if !acct.limited() || !acct.paid.contains(id) {
-            return Ok(false);
-        }
-        Ok(!self.is_own(id) || !self.opens_async(id).await?)
+        Ok(LeaveCheck {
+            name: here.filter(|v| v.roster.is_some() && !v.meta.name.is_empty()).map(|v| v.meta.name.clone()),
+            only_owner: !alone
+                && served.as_ref().is_some_and(|(v, _)| v.role(me, now()) == Some(Role::Owner))
+                && others.as_ref().is_some_and(|o| o.iter().all(|(_, r)| *r != Role::Owner)),
+            unsent: here.is_some_and(|v| v.has_changes()),
+            may_delete: !alone && acct.limited() && acct.paid.contains(id) && (!self.is_own(id) || served.is_none()),
+            // As the server has it, or only here so far.
+            own_login: served.iter().map(|(v, _)| v).chain(here).any(|v| {
+                let by_name = v.only_written_by(me);
+                v.items().any(|(_, it)| self.own_login(it, by_name))
+            }),
+            others: others.map(|o| o.into_iter().map(|(n, _)| n).collect()),
+        })
     }
 
     /// Whether this device can open vault `id` as the server serves it now. A
@@ -3280,16 +3317,22 @@ impl<T: AsyncTransport> Session<T> {
     /// doesn't open; then we can't make room in it or remove anyone, so leaving
     /// our own vault asks for it to be deleted rather than be refused.
     async fn opens_async(&self, id: &Hex) -> Result<bool> {
+        Ok(self.served_async(id).await?.is_some())
+    }
+
+    /// Vault `id` as the server serves it now, and its members whose accounts are gone; None when this device can't
+    /// open it.
+    async fn served_async(&self, id: &Hex) -> Result<Option<(Vault, Vec<String>)>> {
         // On a copy, since this only looks; with no copy here, as a new device would.
         let mut copy = match self.vaults.get(id) {
             Some(v) => serde_json::from_slice(&zeroize::Zeroizing::new(serde_json::to_vec(v).expect("serializable"))).expect("just serialized"),
             None => Vault::new(*id),
         };
         let resp = match self.pull_pages_async(&copy).await {
-            Err(Error::Core(_) | Error::Server(403 | 404, _)) => return Ok(false),
+            Err(Error::Core(_) | Error::Server(403 | 404, _)) => return Ok(None),
             r => r?,
         };
-        Ok(copy.apply(&resp, &mut self.keyring.clone(), now()).is_ok())
+        Ok(copy.apply(&resp, &mut self.keyring.clone(), now()).is_ok().then_some((copy, resp.gone)))
     }
 
     /// Stop using a vault, along with your agents. Its owners' devices replace the
@@ -3297,13 +3340,20 @@ impl<T: AsyncTransport> Session<T> {
     /// leave the others a vault whose members and key can't change any more.
     pub async fn leave_vault_async(&mut self, id: &Hex) -> Result<()> {
         if self.vaults.get(id).is_some_and(|v| self.is_my_account_vault(v)) {
-            // A spare one two devices made at once may go, judged as the server has it now (another device may have
-            // saved the login in it since); the vault that stays keeps what Personal's key owes.
-            // ponytail: a login another device pushes between this check and the leave goes with the vault; a server-side
-            // "delete only if empty" on leave is the upgrade.
-            self.sync_vault_async(id).await?;
-            let Some(keep) = self.vaults.get(id).and_then(|v| self.spare_account_vault(v)) else { return Err(Error::Refused(ACCOUNT_KEPT.into())) };
-            self.owe_personal_key_async(&keep, self.personal_epoch()).await?;
+            // What Personal's key owes outlives it, as the server has it now: in the other Account vault (two devices
+            // made one each at once), or in the keyring, saved before the vault goes.
+            self.pull_async(id).await?;
+            let owed = self.owed_personal_epoch();
+            let other = self.vaults.values().filter(|v| v.id != *id && self.is_my_account_vault(v)).map(|v| v.id).min();
+            match (other, owed) {
+                (Some(keep), Some(e)) => self.owe_personal_key_async(&keep, e).await?,
+                (None, Some(e)) if self.keyring.personal_epoch < Some(e) => {
+                    self.keyring.personal_epoch = Some(e);
+                    self.keyring_dirty = true;
+                    self.save_keyring_async().await?;
+                }
+                _ => {}
+            }
         }
         // Only a limit holds anyone to a vault, and only the one it counts against
         // (the server's list: a device without our `creators` record can't tell).
@@ -3479,7 +3529,13 @@ impl<T: AsyncTransport> Session<T> {
     async fn drop_spare_account_vaults_async(&mut self) -> Result<()> {
         let spare: Vec<Hex> = self.vaults.values().filter(|v| self.is_my_account_vault(v) && self.spare_account_vault(v).is_some()).map(|v| v.id).collect();
         for id in spare {
-            self.leave_vault_async(&id).await?;
+            // Judged again as the server has it now: another device may have saved the login in it since.
+            // ponytail: a login another device pushes between this check and the leave goes with the vault; a server-side
+            // "delete only if empty" on leave is the upgrade.
+            self.sync_vault_async(&id).await?;
+            if self.vaults.get(&id).is_some_and(|v| self.spare_account_vault(v).is_some()) {
+                self.leave_vault_async(&id).await?;
+            }
         }
         Ok(())
     }
@@ -3565,16 +3621,16 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// The first epoch of the vault made at signup whose key never sealed the account's login, as our Account vaults
-    /// record it (the highest, if there are two).
-    fn personal_epoch(&self) -> u64 {
-        self.vaults.values().filter(|v| self.is_my_account_vault(v)).filter_map(|v| v.meta.extra.get(PERSONAL_EPOCH)?.as_u64()).max().unwrap_or(0)
+    /// record it, or the keyring for one that was deleted (the highest). None when nothing says, so its key may have.
+    fn owed_personal_epoch(&self) -> Option<u64> {
+        self.vaults.values().filter(|v| self.is_my_account_vault(v)).map(|v| v.meta.extra.get(PERSONAL_EPOCH).and_then(|e| e.as_u64()).unwrap_or(0)).chain(self.keyring.personal_epoch).max()
     }
 
-    /// Whether the vault made at signup may be shared: an Account vault exists, the account's login isn't in it, and
-    /// its key is one that never sealed the login.
+    /// Whether the vault made at signup may be shared: the account's login isn't in it, and its key is one that never
+    /// sealed the login.
     fn personal_clean(&self) -> bool {
-        match (self.account_vault(), self.personal_logins()) {
-            (Some(_), Some((epoch, logins))) => logins.is_empty() && epoch >= self.personal_epoch(),
+        match (self.owed_personal_epoch(), self.personal_logins()) {
+            (Some(owed), Some((epoch, logins))) => logins.is_empty() && epoch >= owed,
             _ => false,
         }
     }
@@ -3595,10 +3651,10 @@ impl<T: AsyncTransport> Session<T> {
 
     /// Raise the first epoch of Personal's that never sealed the login to at least `epoch`, never lowering it.
     async fn owe_personal_key_async(&mut self, account: &Hex, epoch: u64) -> Result<()> {
-        if self.personal_epoch() >= epoch {
+        let Some(v) = self.vaults.get(account) else { return Ok(()) };
+        if v.meta.extra.get(PERSONAL_EPOCH).and_then(|e| e.as_u64()).unwrap_or(0) >= epoch {
             return Ok(());
         }
-        let Some(v) = self.vaults.get(account) else { return Ok(()) };
         let mut meta = v.meta.clone();
         meta.extra.insert(PERSONAL_EPOCH.into(), epoch.into());
         self.change_async(account, |v| v.set_meta(meta)).await
@@ -3623,18 +3679,24 @@ impl<T: AsyncTransport> Session<T> {
         }
         let needed = |s: &Self| {
             let Some((epoch, logins)) = s.personal_logins() else { return false };
-            let account = s.account_vault();
-            !logins.is_empty() || account.is_some_and(|_| epoch < s.personal_epoch()) || (account.is_none() && eager)
+            !logins.is_empty() || s.owed_personal_epoch().map_or(eager, |owed| epoch < owed)
         };
         if !needed(self) {
             return Ok(());
         }
         // As the server has them now: a key that changed meanwhile may be the one that sealed the login.
         self.sync_vault_async(&personal).await?;
-        let account = self.account_vault_async(false).await?;
-        self.sync_vault_async(&account).await?;
+        let Some((_, logins)) = self.personal_logins() else { return Ok(()) };
+        // With no login to move, one the person deleted isn't made again: the keyring says what's owed.
+        let account = match self.account_vault() {
+            None if logins.is_empty() && self.owed_personal_epoch().is_some() => None,
+            _ => Some(self.account_vault_async(false).await?),
+        };
+        if let Some(a) = &account {
+            self.sync_vault_async(a).await?;
+        }
         let Some((epoch, logins)) = self.personal_logins() else { return Ok(()) };
-        if !logins.is_empty() {
+        if let Some(account) = account.filter(|_| !logins.is_empty()) {
             // Owed before the login leaves: a run that stops after the delete still makes the new key next time.
             self.owe_personal_key_async(&account, epoch + 1).await?;
             // An item with its attachments by name and size: a copy's are uploaded anew, under other ids and keys.
@@ -3715,7 +3777,7 @@ impl<T: AsyncTransport> Session<T> {
                 self.owe_personal_key_async(&account, now_epoch + 1).await?;
             }
         }
-        if self.personal_logins().is_some_and(|(e, _)| e < self.personal_epoch()) {
+        if self.personal_logins().is_some_and(|(e, _)| self.owed_personal_epoch().is_some_and(|owed| e < owed)) {
             // A new key waits for the vault's unsent changes.
             self.sync_vault_async(&personal).await?;
             let update = self.vaults.get(&personal).expect("checked above").revoke(&self.me(), &[], now())?;
@@ -5290,14 +5352,9 @@ impl<T: Transport> Session<T> {
         block_on(self.revoke_async(id, username))
     }
 
-    /// See `leaves_ownerless_async`.
-    pub fn leaves_ownerless(&self, id: &Hex) -> Result<bool> {
-        block_on(self.leaves_ownerless_async(id))
-    }
-
-    /// See `leave_may_delete_async`.
-    pub fn leave_may_delete(&self, id: &Hex) -> Result<bool> {
-        block_on(self.leave_may_delete_async(id))
+    /// See `leave_check_async`.
+    pub fn leave_check(&self, id: &Hex) -> Result<LeaveCheck> {
+        block_on(self.leave_check_async(id))
     }
 
     /// See `leave_vault_async`.

@@ -65,6 +65,10 @@ pub struct Keyring {
     /// clients still read the keyring.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub creators: BTreeMap<Hex, ((u64, B64), String, bool)>,
+    /// Set when the person deletes the Account vault, which recorded it until then: the first key epoch of the vault
+    /// made at signup whose key never sealed the account's login (DESIGN "The account's own login").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub personal_epoch: Option<u64>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -138,6 +142,7 @@ impl Keyring {
             organizers: Default::default(),
             rosters: BTreeMap::new(),
             creators: BTreeMap::new(),
+            personal_epoch: None,
             extra: Default::default(),
         }
     }
@@ -267,6 +272,7 @@ impl Keyring {
                 self.creators.insert(*id, c.clone());
             }
         }
+        self.personal_epoch = self.personal_epoch.max(other.personal_epoch);
         self.contacts != other.contacts
             || self.invites != other.invites
             || self.default_vault != other.default_vault
@@ -276,6 +282,7 @@ impl Keyring {
             || self.organizers != other.organizers
             || self.rosters != other.rosters
             || self.creators != other.creators
+            || self.personal_epoch != other.personal_epoch
     }
 
     pub fn mark_verified(&mut self, username: &str) -> bool {

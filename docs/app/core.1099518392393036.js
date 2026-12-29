@@ -1569,7 +1569,7 @@ const handlers = {
   revoke({ key, vault, username }) {
     return serial(() => change(key, (a) => a.revoke(vault, username)))
   },
-  /** What leaving says first: `{name, only_owner, unsent, may_delete}`. */
+  /** What leaving says first: `{name, others, only_owner, unsent, may_delete, own_login}`. */
   leaveCheck({ key, vault }) {
     return serial(() => change(key, (a) => a.leaveCheck(vault))).then(JSON.parse)
   },

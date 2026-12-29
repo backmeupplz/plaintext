@@ -836,7 +836,7 @@ enum VaultCmd {
     },
     /// Remove someone and replace the vault key
     Revoke { vault: String, user: String },
-    /// Stop using a vault (your agents leave it too), even one this device can't open (give its full id); deletes it if nobody else uses it
+    /// Stop using a vault (your agents leave it too), even one this device can't open (give its full id); deletes it if nobody else is in it
     Leave { vault: String },
     /// Who read or wrote what (owners)
     Audit { vault: String },
@@ -3502,17 +3502,26 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
                 Err(e) => (vault.parse::<Hex>().map_err(|_| e)?, false),
             };
             let (what, name) = if known { ("name", s.vaults[&id].meta.name.clone()) } else { ("full id", id.to_string()) };
-            println!("This takes you and your agents out of {name}. If nobody else uses it, it's deleted with everything in it.");
+            let c = s.leave_check(&id)?;
+            let alone = c.others.as_ref().is_some_and(Vec::is_empty);
+            match &c.others {
+                Some(o) if o.is_empty() => println!("Nobody else is in {name}, so it will be deleted for good, with everything in it."),
+                Some(o) => println!("This takes you and your agents out of {name}. Everyone else in it keeps access: {}.", o.join(", ")),
+                None => println!("This takes you and your agents out of {name}. If nobody else uses it, it's deleted with everything in it."),
+            }
+            if c.own_login {
+                println!("It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.");
+            }
             if s.keyring.default_vault == Some(id) {
                 println!("It's the vault you made at signup, where new items go. If sync can't update it or the server stopped listing it, don't leave it for that: a server can do that on purpose to get it deleted.");
             }
-            if s.leaves_ownerless(&id)? {
+            if c.only_owner {
                 println!("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.");
             }
-            if s.leave_may_delete(&id)? {
+            if c.may_delete {
                 println!("It counts against your storage: if none of the others has room for it, it's deleted for everyone.");
             }
-            if s.vaults.get(&id).or(s.hidden.get(&id)).is_some_and(|v| v.has_changes()) {
+            if c.unsent && !alone {
                 println!("Changes to it that haven't reached the server yet are lost.");
             }
             print!("Type the vault's {what} ({name}) to confirm: ");
@@ -3523,7 +3532,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
                 return Err(format!("that's not the vault's {what}; you're still in it").into());
             }
             s.leave_vault(&id)?;
-            say!("Left {vault}.");
+            say!("{} {vault}.", if alone { "Deleted" } else { "Left" });
         }
         VaultCmd::Audit { vault } => {
             let id = s.vault(&vault)?;

@@ -236,6 +236,9 @@
     <string name="t_cd01127c8e8c">Xóa khóa truy cập cho {site}?</string>
     <string name="t_b0378a65eef1">Xóa mẫu {name}?</string>
     <string name="t_7e45f4b0e89d">Xóa liên kết này?</string>
+    <string name="t_92c86ed0c3c2">Xóa kho này?</string>
+    <string name="t_2353995ecf35">Xóa kho</string>
+    <string name="t_7fd57c94c8dc">Xóa {name}?</string>
     <string name="t_7e48e97344a6">Xóa {team}?</string>
     <string name="t_1828a843f74a">Xóa vĩnh viễn {title}?</string>
     <string name="t_6ac1743ec1b5">Mục đã xóa chuyển vào Đã xóa gần đây</string>
@@ -408,6 +411,7 @@
     <string name="t_e47962269e8e">Mục này nhận mọi thứ mà các mục kia có nhưng nó chưa có. Các mục kia chuyển vào Đã xóa gần đây.</string>
     <string name="t_1188159ad8b1">Tác nhân này không có kho nào của bạn.</string>
     <string name="t_916921553d9f">Mã sẽ tự ẩn sau một phút.</string>
+    <string name="t_b546863ac2f6">Kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm mật khẩu và khóa bí mật. Bạn cần cả hai để đăng nhập trên thiết bị mới, vì vậy hãy lưu bộ khẩn cấp ở nơi khác trước.</string>
     <string name="t_a9934aa7b31f">Mục này không được lưu cho {name}. Chỉ điền nếu đây đúng là nơi bạn dùng nó.</string>
     <string name="t_3ed594a48ab8">Nhóm vẫn chi trả gói của bạn trong khoảng thời gian bằng thời gian bạn ở trong nhóm, tối đa 30 ngày, sau đó gói riêng của bạn được áp dụng. Các mục của bạn vẫn thuộc về bạn.</string>
     <string name="t_686a244a9aee">Mục sẽ đến Hộp thư đến của họ, được mã hóa bằng khóa của họ. Tệp đính kèm vẫn ở trong kho của bạn.</string>
@@ -585,6 +589,7 @@
     <string name="t_50224ddd712e">Không có chỗ</string>
     <string name="t_0ebedf366f8e">Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.</string>
     <string name="t_7199f93c9cd9">Không có kho</string>
+    <string name="t_5983df8639fd">Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.</string>
     <string name="t_26b6d7858054">Chưa ai có tài khoản trên máy chủ này, nên tài khoản của bạn sẽ là quản trị viên.</string>
     <string name="t_7f5db066a3e9">Khi bạn thêm tài khoản này, không tài khoản nào có sẵn trên điện thoại đang được mở khóa, nên tài khoản này sẽ mở bằng mật khẩu riêng cho đến khi một trong số chúng được mở khóa cùng lúc với nó. Sau đó, tài khoản này sẽ mở giống như các tài khoản khác.</string>
     <string name="t_e45714907316">Để sau</string>
@@ -1110,6 +1115,7 @@
     <string name="t_95faa76ae3d2">Trạng thái đã lưu của lần đăng nhập này bị hỏng; hãy đăng nhập lại.</string>
     <string name="t_b9aeca2d5897">Trang web này hỗ trợ xác thực hai bước. Hãy thêm mã dùng một lần.</string>
     <string name="t_16fb3eab477c">Trang web này chấp nhận khóa truy cập. Bạn có thể tạo một khóa trong phần cài đặt tài khoản của mình ở đó.</string>
+    <string name="t_9a573f689d03">Thao tác này đưa bạn và các tác nhân của bạn ra khỏi kho. Mọi người khác trong kho vẫn giữ quyền truy cập: {names}.</string>
     <string name="t_cad9c4dace88">Thao tác này đưa bạn và các tác nhân của bạn ra khỏi kho. Nếu không còn ai dùng, kho sẽ bị xóa cùng mọi thứ bên trong.</string>
     <string name="t_c7477d1774f3">Kho này đã có mẫu với tên đó.</string>
     <string name="t_1e2922868b61">Không thể chia sẻ kho này: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật.</string>
@@ -1242,7 +1248,6 @@
     <string name="t_361d712463a5">Bạn sẽ không thể đăng nhập vào trang web đó bằng khóa truy cập này trên bất kỳ thiết bị nào của bạn. Không thể hoàn tác việc này.</string>
     <string name="t_68eb769c1b62">Bạn là chủ sở hữu duy nhất: những người khác vẫn giữ kho, nhưng sẽ không ai có thể thêm người vào hay thay khóa của kho nữa.</string>
     <string name="t_0338b953c66d">Bạn không phải là thành viên của kho này.</string>
-    <string name="t_d55379d872fb">Không thể rời kho tài khoản: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật.</string>
     <string name="t_7865310a33e2">Không thể chia sẻ kho tài khoản: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật.</string>
     <string name="t_37eba533dd3b">Chưa thể chia sẻ kho cá nhân: thông tin đăng nhập của chính tài khoản Plaintext phải được chuyển từ kho này sang kho tài khoản trước, và việc đó chưa xong. Hãy đồng bộ rồi thử lại.</string>
     <string name="t_eefe05dff30f">Khóa bí mật và mật khẩu cùng nhau mở tài khoản của bạn. Không ai có thể khôi phục chúng cho bạn, kể cả người vận hành máy chủ, nên hãy giữ bộ khẩn cấp này ở nơi an toàn.</string>

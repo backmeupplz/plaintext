@@ -33667,6 +33667,399 @@
         }
       }
     },
+    "Delete this vault?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد حذف هذه الخزنة؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Tresor löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar esta bóveda?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ce coffre ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह वॉल्ट मिटाएं?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus brankas ini?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare questa cassaforte?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫を削除しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 보관함을 삭제할까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze kluis verwijderen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć ten sejf?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar este cofre?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar este cofre?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить этот сейф?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radera det här valvet?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบตู้นิรภัยนี้ใช่ไหม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kasa silinsin mi?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити цей сейф?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa kho này?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除此保险库？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除這個保險庫嗎？"
+          }
+        }
+      }
+    },
+    "Delete vault": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف الخزنة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tresor löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar bóveda"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le coffre"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वॉल्ट मिटाएं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus brankas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina cassaforte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保管庫を削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관함 삭제"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kluis verwijderen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń sejf"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar cofre"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar cofre"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сейф"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radera valv"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบตู้นิรภัย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kasayı sil"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити сейф"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa kho"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除保险库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除保險庫"
+          }
+        }
+      }
+    },
+    "Delete {name}?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد حذف {name}؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar {name}?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer {name} ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} मिटाएं?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus {name}?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare {name}?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}を削除しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}을(를) 삭제할까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} verwijderen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć sejf {name}?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar {name}?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar {name}?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить {name}?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radera {name}?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบ {name} ใช่ไหม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} silinsin mi?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити {name}?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa {name}?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“{name}”？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除「{name}」嗎？"
+          }
+        }
+      }
+    },
     "Delete {team}?": {
       "extractionState": "manual",
       "localizations": {
@@ -57557,6 +57950,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "它沒有你的任何保險庫。"
+          }
+        }
+      }
+    },
+    "It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتوي على بيانات تسجيل الدخول إلى حساب Plaintext الخاص بك، مع كلمة مرورك ومفتاحك السري. تحتاج إليهما معًا لتسجيل الدخول على جهاز جديد، لذا احفظ مجموعة الطوارئ في مكان آخر أولًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er enthält das Login für dein Plaintext-Konto, mit deinem Passwort und deinem Geheimschlüssel. Du brauchst beides, um dich auf einem neuen Gerät anzumelden. Sichere dein Notfall-Kit also zuerst an einem anderen Ort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contiene la credencial de tu cuenta de Plaintext, con tu contraseña y tu clave secreta. Necesitas ambas para iniciar sesión en un dispositivo nuevo, así que guarda antes tu kit de emergencia en otro lugar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il contient l’identifiant de votre compte Plaintext, avec votre mot de passe et votre clé secrète. Il vous faut les deux pour vous connecter sur un nouvel appareil : enregistrez d’abord votre kit d’urgence ailleurs."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसमें आपके Plaintext खाते का लॉगिन है, आपके पासवर्ड और सीक्रेट कुंजी के साथ। नए डिवाइस पर साइन इन करने के लिए आपको दोनों चाहिए, इसलिए पहले अपनी इमरजेंसी किट कहीं और सेव करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brankas ini menyimpan info masuk akun Plaintext Anda, beserta kata sandi dan kunci rahasia Anda. Anda memerlukan keduanya untuk masuk di perangkat baru, jadi simpan dulu Kit Darurat Anda di tempat lain."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contiene il login del tuo account Plaintext, con la tua password e la tua chiave segreta. Ti servono entrambe per accedere su un nuovo dispositivo, quindi salva prima il tuo kit di emergenza altrove."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintextアカウントのログインが、パスワードとシークレットキーとともに入っています。新しいデバイスでのサインインには両方が必要なので、先に緊急キットを別の場所に保存してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext 계정의 로그인 정보가 비밀번호, 비밀 키와 함께 들어 있어요. 새 기기에서 로그인하려면 둘 다 필요하니 먼저 비상 키트를 다른 곳에 저장하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hij bevat de login voor je Plaintext-account, met je wachtwoord en je geheime sleutel. Je hebt ze allebei nodig om in te loggen op een nieuw apparaat, dus bewaar eerst je noodkit ergens anders."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zawiera dane logowania Twojego konta Plaintext wraz z hasłem i tajnym kluczem. Oba są potrzebne do zalogowania się na nowym urządzeniu, więc najpierw zapisz zestaw awaryjny w innym miejscu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele guarda o login da sua conta Plaintext, com sua senha e sua chave secreta. Você precisa das duas para entrar em um novo dispositivo, então salve antes seu kit de emergência em outro lugar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contém a credencial da sua conta Plaintext, com a sua palavra-passe e a sua chave secreta. Precisa de ambas para iniciar sessão num novo dispositivo, por isso guarde primeiro o seu kit de emergência noutro local."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В нем хранится логин вашего аккаунта Plaintext вместе с паролем и секретным ключом. Для входа на новом устройстве нужны и пароль, и секретный ключ, поэтому сначала сохраните аварийный набор в другом месте."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det innehåller inloggningen för ditt Plaintext-konto, med ditt lösenord och din hemliga nyckel. Du behöver båda för att logga in på en ny enhet, så spara först ditt nödkit någon annanstans."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตู้นิรภัยนี้เก็บข้อมูลเข้าสู่ระบบของบัญชี Plaintext ของคุณ พร้อมรหัสผ่านและคีย์ลับ คุณต้องใช้ทั้งสองอย่างเพื่อเข้าสู่ระบบบนอุปกรณ์ใหม่ จึงควรบันทึกชุดฉุกเฉินไว้ที่อื่นก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plaintext hesabınızın giriş bilgisini, parolanız ve gizli anahtarınızla birlikte barındırır. Yeni bir cihazda oturum açmak için ikisi de gerekir, bu yüzden önce acil durum kitinizi başka bir yere kaydedin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У ньому зберігається логін вашого облікового запису Plaintext разом із паролем і секретним ключем. Для входу на новому пристрої потрібні обидва, тож спершу збережіть аварійний набір в іншому місці."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm mật khẩu và khóa bí mật. Bạn cần cả hai để đăng nhập trên thiết bị mới, vì vậy hãy lưu bộ khẩn cấp ở nơi khác trước."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中存有你的 Plaintext 账户登录信息，包括你的密码和秘密密钥。在新设备上登录时两者缺一不可，因此请先将紧急工具包保存到其他地方。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裡面存有你 Plaintext 帳號的登入資料，包含你的密碼和秘密金鑰。在新裝置上登入時兩者都需要，因此請先將緊急工具包儲存到其他地方。"
           }
         }
       }
@@ -81974,6 +82498,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有弱密碼或重複使用的密碼，也沒有缺少雙重驗證的登入資料。開啟外洩檢查，也能找出已外洩的密碼。"
+          }
+        }
+      }
+    },
+    "Nobody else is in this vault, so it will be deleted for good, with everything in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا أحد غيرك في هذه الخزنة، لذا ستُحذف نهائيًا بكل ما فيها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nadie más en esta bóveda, así que se eliminará definitivamente con todo lo que contiene."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne d’autre n’est dans ce coffre : il sera donc supprimé définitivement, avec tout son contenu."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस वॉल्ट में और कोई नहीं है, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫にはほかに誰もいないため、保管庫は中身ごと完全に削除されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 보관함에는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is niemand anders in deze kluis, dus hij wordt definitief verwijderd met alles erin."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há mais ninguém neste cofre, então ele será apagado de vez, com tudo o que tiver dentro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há mais ninguém neste cofre, por isso será apagado de vez, com tudo o que contém."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом сейфе больше никого нет, поэтому он будет удален навсегда вместе со всем содержимым."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่มีใครอื่นอยู่ในตู้นิรภัยนี้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kasada başka kimse yok, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У цьому сейфі більше нікого немає, тому його буде видалено назавжди з усім вмістом."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库中没有其他人，因此它会连同其中所有内容一起被永久删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個保險庫中沒有其他人，因此它會連同裡面的所有內容一起永久刪除。"
           }
         }
       }
@@ -158610,6 +159265,137 @@
         }
       }
     },
+    "This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيُخرجك هذا أنت ووكلاءك من الخزنة. ويحتفظ كل من سواك فيها بالوصول إليها: {names}."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit verlassen du und deine Agenten den Tresor. Alle anderen darin behalten den Zugriff: {names}."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto te saca a ti y a tus agentes de la bóveda. Todos los demás conservan el acceso: {names}."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous et vos agents quitterez le coffre. Toutes les autres personnes qui s’y trouvent gardent leur accès : {names}."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इससे आप और आपके एजेंट वॉल्ट से बाहर हो जाएंगे। इसमें मौजूद बाकी सभी का एक्सेस बना रहेगा: {names}।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ini akan mengeluarkan Anda dan agen Anda dari brankas. Semua yang lain di dalamnya tetap memiliki akses: {names}."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu e i tuoi agenti uscirete dalla cassaforte. Tutti gli altri che ne fanno parte mantengono l’accesso: {names}."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたとあなたのエージェントがこの保管庫から外れます。ほかの全員は引き続きアクセスできます：{names}。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나와 내 에이전트가 보관함에서 빠져요. 보관함의 다른 모든 사용자는 계속 접근할 수 있어요: {names}."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiermee verlaten jij en je agents de kluis. Alle anderen erin houden toegang: {names}."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ty i Twoi agenci opuścicie sejf. Wszyscy pozostali zachowają do niego dostęp: {names}."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso tira você e seus agentes do cofre. Todos os outros que estão nele continuam com acesso: {names}."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto retira-o a si e aos seus agentes do cofre. Todos os outros que nele estão mantêm o acesso: {names}."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы и ваши агенты будете удалены из сейфа. У всех остальных доступ к нему сохранится: {names}."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du och dina agenter tas bort från valvet. Alla andra i det behåller sin åtkomst: {names}."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณและเอเจนต์ของคุณจะออกจากตู้นิรภัยนี้ คนอื่นทุกคนในตู้นิรภัยยังเข้าถึงได้: {names}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem sizi ve ajanlarınızı kasadan çıkarır. Kasadaki diğer herkesin erişimi sürer: {names}."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви та ваші агенти втратите доступ до сейфа. Усі інші збережуть доступ до нього: {names}."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này đưa bạn và các tác nhân của bạn ra khỏi kho. Mọi người khác trong kho vẫn giữ quyền truy cập: {names}."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会让你和你的智能体退出该保险库。其中的其他所有人仍可访问：{names}。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這會讓你和你的代理程式退出這個保險庫。其中的其他所有人仍可存取：{names}。"
+          }
+        }
+      }
+    },
     "This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.": {
       "extractionState": "manual",
       "localizations": {
@@ -178963,137 +179749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你不是這個保險庫的成員。"
-          }
-        }
-      }
-    },
-    "Your Account vault can't be left: it holds the login for your Plaintext account, with its Secret Key.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يمكن مغادرة خزنة الحساب: فهي تحتوي على بيانات تسجيل الدخول إلى حساب Plaintext الخاص بك، مع مفتاحه السري."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deinen Konto-Tresor kannst du nicht verlassen: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No puedes salir de tu bóveda de la cuenta: contiene la credencial de tu cuenta de Plaintext, con su clave secreta."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vous ne pouvez pas quitter votre coffre du compte : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "आपका खाता वॉल्ट छोड़ा नहीं जा सकता: इसमें आपके Plaintext खाते का लॉगिन है, उसकी सीक्रेट कुंजी के साथ।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anda tidak dapat keluar dari brankas akun Anda: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non puoi lasciare la tua cassaforte dell’account: contiene il login del tuo account Plaintext, con la sua chiave segreta."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウント保管庫からは退出できません。Plaintextアカウントのログインとシークレットキーが入っています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "계정 보관함에서는 나갈 수 없어요. Plaintext 계정의 로그인 정보와 비밀 키가 들어 있어요."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Je accountkluis kun je niet verlaten: hij bevat de login voor je Plaintext-account, met de geheime sleutel."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sejfu konta nie można opuścić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não é possível sair do cofre da conta: ele guarda o login da sua conta Plaintext, com a chave secreta dela."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não pode sair do cofre da conta: contém a credencial da sua conta Plaintext, com a chave secreta."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сейф аккаунта нельзя покинуть: в нем хранится логин вашего аккаунта Plaintext вместе с секретным ключом."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du kan inte lämna ditt kontovalv: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ออกจากตู้นิรภัยบัญชีไม่ได้ เพราะเก็บข้อมูลเข้าสู่ระบบของบัญชี Plaintext ของคุณพร้อมคีย์ลับ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hesap kasanızdan ayrılamazsınız: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сейф облікового запису не можна покинути: у ньому зберігається логін вашого облікового запису Plaintext разом із секретним ключем."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể rời kho tài khoản: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你无法退出账户保险库：其中存有你的 Plaintext 账户登录信息及其秘密密钥。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你無法退出帳號保險庫：裡面存有你 Plaintext 帳號的登入資料及其秘密金鑰。"
           }
         }
       }

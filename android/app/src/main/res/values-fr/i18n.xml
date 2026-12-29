@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Supprimer la clé d’accès pour {site} ?</string>
     <string name="t_b0378a65eef1">Supprimer le modèle {name} ?</string>
     <string name="t_7e45f4b0e89d">Supprimer ce lien ?</string>
+    <string name="t_92c86ed0c3c2">Supprimer ce coffre ?</string>
+    <string name="t_2353995ecf35">Supprimer le coffre</string>
+    <string name="t_7fd57c94c8dc">Supprimer {name} ?</string>
     <string name="t_7e48e97344a6">Supprimer {team} ?</string>
     <string name="t_1828a843f74a">Supprimer {title} définitivement ?</string>
     <string name="t_6ac1743ec1b5">Les éléments supprimés vont dans Suppressions récentes</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Il reçoit tout ce que les autres ont et qu’il n’a pas. Les autres vont dans Suppressions récentes.</string>
     <string name="t_1188159ad8b1">Il n’a accès à aucun de vos coffres.</string>
     <string name="t_916921553d9f">Il se masquera tout seul dans une minute.</string>
+    <string name="t_b546863ac2f6">Il contient l’identifiant de votre compte Plaintext, avec votre mot de passe et votre clé secrète. Il vous faut les deux pour vous connecter sur un nouvel appareil : enregistrez d’abord votre kit d’urgence ailleurs.</string>
     <string name="t_a9934aa7b31f">Il n’est pas enregistré pour {name}. Ne le remplissez que si c’est bien ici que vous l’utilisez.</string>
     <string name="t_3ed594a48ab8">Elle continue de payer votre forfait aussi longtemps que vous en avez fait partie, jusqu’à 30 jours, puis votre propre forfait s’applique. Vos éléments restent les vôtres.</string>
     <string name="t_686a244a9aee">Il arrive dans sa boîte de réception, chiffré pour sa clé. Les pièces jointes restent dans votre coffre.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Sans place</string>
     <string name="t_0ebedf366f8e">Aucun lien de partage n’est ouvert pour le moment. Pour en créer un, ouvrez un élément et choisissez Partager.</string>
     <string name="t_7199f93c9cd9">Aucun coffre</string>
+    <string name="t_5983df8639fd">Personne d’autre n’est dans ce coffre : il sera donc supprimé définitivement, avec tout son contenu.</string>
     <string name="t_26b6d7858054">Personne n’a encore de compte sur ce serveur : le vôtre en devient donc l’administrateur.</string>
     <string name="t_7f5db066a3e9">Aucun des comptes déjà présents sur ce téléphone n’était déverrouillé quand vous avez ajouté celui-ci : il s’ouvre donc avec son mot de passe jusqu’à ce que l’un d’eux soit déverrouillé en même temps que lui. Ensuite, il s’ouvre comme les autres.</string>
     <string name="t_e45714907316">Pas maintenant</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">L’état enregistré de cette connexion est endommagé ; reconnectez-vous.</string>
     <string name="t_b9aeca2d5897">Ce site propose la double authentification. Ajoutez un code à usage unique.</string>
     <string name="t_16fb3eab477c">Ce site accepte les clés d’accès. Vous pouvez en créer une dans les réglages de votre compte sur ce site.</string>
+    <string name="t_9a573f689d03">Vous et vos agents quitterez le coffre. Toutes les autres personnes qui s’y trouvent gardent leur accès : {names}.</string>
     <string name="t_cad9c4dace88">Vous et vos agents quitterez le coffre. Si personne d’autre ne l’utilise, il sera supprimé avec tout son contenu.</string>
     <string name="t_c7477d1774f3">Ce coffre a déjà un modèle portant ce nom.</string>
     <string name="t_1e2922868b61">Ce coffre ne peut pas être partagé : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Vous ne pourrez plus vous connecter à ce site avec elle sur aucun de vos appareils. Cette action est irréversible.</string>
     <string name="t_68eb769c1b62">Vous en êtes le seul propriétaire : les autres le conservent, mais plus personne ne pourra y ajouter de personnes ni remplacer sa clé.</string>
     <string name="t_0338b953c66d">Vous n’êtes pas membre de ce coffre.</string>
-    <string name="t_d55379d872fb">Vous ne pouvez pas quitter votre coffre du compte : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète.</string>
     <string name="t_7865310a33e2">Votre coffre du compte ne peut pas être partagé : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète.</string>
     <string name="t_37eba533dd3b">Votre coffre personnel ne peut pas encore être partagé : l’identifiant de votre compte Plaintext doit d’abord en sortir pour rejoindre votre coffre du compte, et ce n’est pas encore terminé. Synchronisez, puis réessayez.</string>
     <string name="t_eefe05dff30f">Votre clé secrète et votre mot de passe ouvrent ensemble votre compte. Personne ne peut les récupérer pour vous, pas même la personne qui gère votre serveur : gardez donc ce kit en lieu sûr.</string>

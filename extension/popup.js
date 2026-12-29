@@ -680,14 +680,21 @@ async function confirmLeave(note, banner, p, btn) {
   } finally {
     busy(btn, false)
   }
+  const deletes = c.others?.length === 0
   const warnings = [
     // A vault this device can't open has no name here: say which one by its id.
     c.name ? null : t('Vault {id}.', { id: p.vault }),
-    t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),
+    deletes
+      ? t('Nobody else is in this vault, so it will be deleted for good, with everything in it.')
+      : c.others
+        ? t('This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.', { names: c.others.join(', ') })
+        : t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),
+    c.own_login && t('It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.'),
     c.only_owner && t("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more."),
     c.may_delete && t("It counts against your storage: if none of the others has room for it, it's deleted for everyone."),
-    c.unsent && t("Changes to it that haven't reached the server yet are lost."),
+    c.unsent && !deletes && t("Changes to it that haven't reached the server yet are lost."),
   ]
+  const title = deletes ? (c.name ? t('Delete {name}?', { name: c.name }) : t('Delete this vault?')) : c.name ? t('Leave {name}?', { name: c.name }) : t('Leave this vault?')
   const key = banner.leaveKey
   // Already open for this vault (a second click while the check was out).
   const already = [...note.querySelectorAll('.leave')].find((x) => x.leaveKey === key)
@@ -695,9 +702,9 @@ async function confirmLeave(note, banner, p, btn) {
   const cancel = el('button', { class: 'small', type: 'button', onclick: () => back() }, t('Cancel'))
   const box = el(
     'div',
-    { class: 'banner offer leave', role: 'group', 'aria-label': c.name ? t('Leave {name}', { name: c.name }) : t('Leave this vault') },
-    el('div', { class: 'row-text' }, el('div', {}, c.name ? t('Leave {name}?', { name: c.name }) : t('Leave this vault?')), el('div', { class: 'muted small-text' }, warnings.filter(Boolean).join(' '))),
-    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: (e) => leave(e.currentTarget) }, t('Leave vault'))),
+    { class: 'banner offer leave', role: 'group', 'aria-label': title },
+    el('div', { class: 'row-text' }, el('div', {}, title), el('div', { class: 'muted small-text' }, warnings.filter(Boolean).join(' '))),
+    el('div', { class: 'row-actions' }, cancel, el('button', { class: 'primary small', type: 'button', onclick: (e) => leave(e.currentTarget) }, deletes ? t('Delete vault') : t('Leave vault'))),
   )
   box.leaveKey = key
   // A sync during the check may have rebuilt the banners: stand in for this vault's current one.
@@ -722,7 +729,7 @@ async function confirmLeave(note, banner, p, btn) {
       box.remove()
       // Nothing the last sync said about the vault applies any more.
       for (const b of note.querySelectorAll('.problem, .unsent')) if (b.about === `${p.key} ${p.vault}`) b.remove()
-      say(c.name ? t('Left {name}.', { name: c.name }) : t('Left the vault.'))
+      say(c.name ? (deletes ? t('Deleted {name}', { name: c.name }) : t('Left {name}.', { name: c.name })) : t('Left the vault.'))
       render(document.getElementById('list'))
     } catch (e) {
       box.busy = false

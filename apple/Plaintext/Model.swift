@@ -365,6 +365,8 @@ final class AppModel: ObservableObject {
         let account: String
         let vault: String
         let check: LeaveCheck
+        /// Nobody else is in it, so leaving deletes it.
+        var deletes: Bool { check.others?.isEmpty == true }
     }
     /// The vault whose unsent changes the banner's problem offers to drop, while that banner shows.
     @Tracked var bannerUnsent: (text: String, account: String, vault: String)? = nil
@@ -1201,7 +1203,7 @@ final class AppModel: ObservableObject {
             reload()
             if wasProblem, banner == shown, !isProblem(shown) { banner = nil }
             showProblems()
-            flash(r.check.name.map { t("Left {name}", ["name": vaultName($0)]) } ?? t("Left the vault"))
+            flash(r.check.name.map { r.deletes ? t("Deleted {name}", ["name": vaultName($0)]) : t("Left {name}", ["name": vaultName($0)]) } ?? t("Left the vault"))
         } catch {
             // The server may have taken the leave before a local save failed.
             reload()

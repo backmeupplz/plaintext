@@ -374,9 +374,14 @@ private fun LeaveDialog() {
     val c = r.check
     AlertDialog(
         onDismissRequest = { model.leaving = null },
-        title = { Text(c.name?.let { t("Leave {name}?", "name" to vaultName(it)) } ?: t("Leave this vault?")) },
+        title = {
+            Text(
+                if (r.deletes) c.name?.let { t("Delete {name}?", "name" to vaultName(it)) } ?: t("Delete this vault?")
+                else c.name?.let { t("Leave {name}?", "name" to vaultName(it)) } ?: t("Leave this vault?"),
+            )
+        },
         text = { Text(leaveWarning(r)) },
-        confirmButton = { TextButton(onClick = { model.leave(r) }) { Text(t("Leave vault"), color = P.danger) } },
+        confirmButton = { TextButton(onClick = { model.leave(r) }) { Text(if (r.deletes) t("Delete vault") else t("Leave vault"), color = P.danger) } },
         dismissButton = { TextButton(onClick = { model.leaving = null }) { Text(t("Cancel")) } },
     )
 }
@@ -385,10 +390,16 @@ private fun leaveWarning(r: LeaveRequest): String {
     val c = r.check
     // A vault this device can't open has no name here: say which one by its id.
     var s = if (c.name == null) t("Vault {id}.", "id" to r.vault) + " " else ""
-    s += t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.")
+    val others = c.others
+    s += when {
+        r.deletes -> t("Nobody else is in this vault, so it will be deleted for good, with everything in it.")
+        others != null -> t("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", "names" to others.joinToString(", "))
+        else -> t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.")
+    }
+    if (c.ownLogin) s += " " + t("It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.")
     if (c.onlyOwner) s += " " + t("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.")
     if (c.mayDelete) s += " " + t("It counts against your storage: if none of the others has room for it, it's deleted for everyone.")
-    if (c.unsent) s += " " + t("Changes to it that haven't reached the server yet are lost.")
+    if (c.unsent && !r.deletes) s += " " + t("Changes to it that haven't reached the server yet are lost.")
     return s
 }
 

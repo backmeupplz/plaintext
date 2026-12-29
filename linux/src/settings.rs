@@ -470,9 +470,8 @@ fn fill_clients(model: &Rc<Model>, list: &gtk::ListBox) {
 
 use crate::sharing::vault_name;
 
-/// Every open account's vaults: Rename for their owners, Leave (which deletes it when nobody else uses it, as the other
-/// apps and the CLI say: the list here may not know who joined since the last sync) for all but the default vault,
-/// where new items go; then New vault.
+/// Every open account's vaults: Rename for their owners, Leave (Delete where nobody else is, which leaving does) for all
+/// but the default vault, where new items go; then New vault.
 fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
     while let Some(c) = list.first_child() {
         list.remove(&c);
@@ -508,8 +507,13 @@ fn fill_vaults(model: &Rc<Model>, list: &gtk::ListBox, refresh: &Rc<dyn Fn()>) {
             });
             row.add_suffix(&b);
         }
-        if !v.is_default && !v.is_account {
-            let b = ui::icon_button("application-exit-symbolic", &tf("Leave {name}", &[("name", &vault_name(&v.name))]));
+        if !v.is_default {
+            let name = vault_name(&v.name);
+            let b = if v.members.len() == 1 {
+                ui::icon_button("user-trash-symbolic", &tf("Delete {title}", &[("title", &name)]))
+            } else {
+                ui::icon_button("application-exit-symbolic", &tf("Leave {name}", &[("name", &name)]))
+            };
             b.set_valign(gtk::Align::Center);
             let (m, v2, r) = (model.clone(), v.clone(), refresh.clone());
             ui::busy_for(&b, model, &vault_key(&v.account_id, &v.id), "leave", "");
@@ -609,25 +613,35 @@ pub fn leave(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: &str, v
         }
         // None for a vault this device can't open: its id says which one (the banner that offered it is gone).
         let n = c.name.as_deref().map_or(t("this vault"), vault_name).to_string();
+        let deletes = c.others.as_ref().is_some_and(Vec::is_empty);
         let heading = match c.name.as_deref() {
+            Some(name) if deletes => tf("Delete {name}?", &[("name", &vault_name(name))]),
             Some(name) => tf("Leave {name}?", &[("name", &vault_name(name))]),
+            None if deletes => t("Delete this vault?").to_string(),
             None => t("Leave this vault?").to_string(),
         };
         // Whole sentences, each said only when it holds.
         let mut text = if c.name.is_none() { vec![tf("Vault {id}.", &[("id", &v)])] } else { Vec::new() };
-        text.push(t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.").to_string());
+        text.push(match &c.others {
+            Some(o) if o.is_empty() => t("Nobody else is in this vault, so it will be deleted for good, with everything in it.").to_string(),
+            Some(o) => tf("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", &[("names", &o.join(", "))]),
+            None => t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.").to_string(),
+        });
+        if c.own_login {
+            text.push(t("It holds the login for your Plaintext account, with your password and Secret Key. You need both to sign in on a new device, so save your Emergency Kit somewhere else first.").to_string());
+        }
         if c.only_owner {
             text.push(t("You're its only owner: the others keep it, but nobody can add people to it or replace its key any more.").to_string());
         }
         if c.may_delete {
             text.push(t("It counts against your storage: if none of the others has room for it, it's deleted for everyone.").to_string());
         }
-        if c.unsent {
+        if c.unsent && !deletes {
             text.push(t("Changes to it that haven't reached the server yet are lost.").to_string());
         }
-        ui::confirm(&p, &heading, &text.join(" "), t("Leave vault"), move || {
+        ui::confirm(&p, &heading, &text.join(" "), if deletes { t("Delete vault") } else { t("Leave vault") }, move || {
             let r = r.clone();
-            m.leave_vault(&a, &v, &n, move |_| r());
+            m.leave_vault(&a, &v, &n, deletes, move |_| r());
         });
     });
 }

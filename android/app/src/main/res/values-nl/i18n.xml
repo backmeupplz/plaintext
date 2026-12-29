@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">De toegangssleutel voor {site} verwijderen?</string>
     <string name="t_b0378a65eef1">Het sjabloon {name} verwijderen?</string>
     <string name="t_7e45f4b0e89d">Deze link verwijderen?</string>
+    <string name="t_92c86ed0c3c2">Deze kluis verwijderen?</string>
+    <string name="t_2353995ecf35">Kluis verwijderen</string>
+    <string name="t_7fd57c94c8dc">{name} verwijderen?</string>
     <string name="t_7e48e97344a6">{team} verwijderen?</string>
     <string name="t_1828a843f74a">{title} definitief verwijderen?</string>
     <string name="t_6ac1743ec1b5">Verwijderde items gaan naar Recent verwijderd</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Het krijgt alles wat de andere wel hebben en dit item niet. De andere gaan naar Recent verwijderd.</string>
     <string name="t_1188159ad8b1">Hij heeft geen kluizen van jou.</string>
     <string name="t_916921553d9f">Hij verdwijnt over een minuut vanzelf.</string>
+    <string name="t_b546863ac2f6">Hij bevat de login voor je Plaintext-account, met je wachtwoord en je geheime sleutel. Je hebt ze allebei nodig om in te loggen op een nieuw apparaat, dus bewaar eerst je noodkit ergens anders.</string>
     <string name="t_a9934aa7b31f">Het is niet opgeslagen voor {name}. Vul het alleen in als je het hier gebruikt.</string>
     <string name="t_3ed594a48ab8">Het team blijft je plan betalen zolang je erin zat, tot 30 dagen, en daarna geldt je eigen plan. Je items blijven van jou.</string>
     <string name="t_686a244a9aee">Het komt in diens Inbox terecht, versleuteld met diens sleutel. Bijlagen blijven in je kluis.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Geen plaats</string>
     <string name="t_0ebedf366f8e">Er zijn nu geen deellinks open. Open een item en kies Delen om er een te maken.</string>
     <string name="t_7199f93c9cd9">Geen kluizen</string>
+    <string name="t_5983df8639fd">Er is niemand anders in deze kluis, dus hij wordt definitief verwijderd met alles erin.</string>
     <string name="t_26b6d7858054">Er heeft nog niemand een account op deze server, dus jouw account wordt de beheerder.</string>
     <string name="t_7f5db066a3e9">Geen van de accounts die al op deze telefoon staan, was ontgrendeld toen je dit account toevoegde. Het opent daarom met zijn eigen wachtwoord, tot een van die accounts tegelijk ermee wordt ontgrendeld. Daarna opent het zoals de andere.</string>
     <string name="t_e45714907316">Niet nu</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">De opgeslagen status van deze inlogpoging is beschadigd; log opnieuw in.</string>
     <string name="t_b9aeca2d5897">Deze site biedt tweestapsverificatie. Voeg een eenmalige code toe.</string>
     <string name="t_16fb3eab477c">Deze site accepteert toegangssleutels. Je kunt er een maken in je accountinstellingen op die site.</string>
+    <string name="t_9a573f689d03">Hiermee verlaten jij en je agents de kluis. Alle anderen erin houden toegang: {names}.</string>
     <string name="t_cad9c4dace88">Hiermee verlaten jij en je agents de kluis. Gebruikt niemand anders hem, dan wordt hij verwijderd met alles erin.</string>
     <string name="t_c7477d1774f3">Deze kluis heeft al een sjabloon met die naam.</string>
     <string name="t_1e2922868b61">Deze kluis kan niet worden gedeeld: hij bevat de login voor je Plaintext-account, met de geheime sleutel.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Je kunt er op geen van je apparaten meer mee inloggen op die site. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="t_68eb769c1b62">Je bent de enige eigenaar: de anderen houden hem, maar niemand kan er nog personen aan toevoegen of de sleutel vervangen.</string>
     <string name="t_0338b953c66d">Je bent geen lid van deze kluis.</string>
-    <string name="t_d55379d872fb">Je accountkluis kun je niet verlaten: hij bevat de login voor je Plaintext-account, met de geheime sleutel.</string>
     <string name="t_7865310a33e2">Je accountkluis kan niet worden gedeeld: hij bevat de login voor je Plaintext-account, met de geheime sleutel.</string>
     <string name="t_37eba533dd3b">Je persoonlijke kluis kan nog niet worden gedeeld: de login van je Plaintext-account zelf moet er eerst uit naar je accountkluis, en dat is nog niet klaar. Synchroniseer en probeer het opnieuw.</string>
     <string name="t_eefe05dff30f">Je geheime sleutel en je wachtwoord openen samen je account. Niemand kan ze voor je herstellen, ook niet wie je server beheert, dus bewaar deze kit op een veilige plek.</string>

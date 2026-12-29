@@ -2296,8 +2296,8 @@ impl Model {
         self.act_key(&key, "rename", move |c| c.rename_vault(a, v, n), move |m, _| then(m));
     }
 
-    /// Stop using a vault, with your agents. The server deletes it if nobody else uses it.
-    pub fn leave_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, then: impl FnOnce(&Rc<Model>) + 'static) {
+    /// Stop using a vault, with your agents. The server deletes it if nobody else uses it (`deletes`: so the check said).
+    pub fn leave_vault(self: &Rc<Self>, account: &str, vault: &str, name: &str, deletes: bool, then: impl FnOnce(&Rc<Model>) + 'static) {
         let key = vault_key(account, vault);
         // A second confirm dialog (the vault page's and Settings', say) while the first leave or a rename runs.
         if self.is_running(&key) {
@@ -2319,7 +2319,8 @@ impl Model {
                 *m.selected.borrow_mut() = None;
                 m.reload();
             }
-            m.toast(&tf("Left {name}", &[("name", &crate::sharing::vault_name(&n))]));
+            let name = crate::sharing::vault_name(&n);
+            m.toast(&if deletes { tf("Deleted {name}", &[("name", &name)]) } else { tf("Left {name}", &[("name", &name)]) });
             then(m);
         });
     }

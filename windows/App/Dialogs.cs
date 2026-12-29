@@ -143,8 +143,16 @@ static class Dialogs
     public static void Leave(Model model, XamlRoot root, string account, string vault) => Run(model, async () =>
     {
         if (await model.LeaveCheck(account, vault) is not { } c) return;
-        if (await Confirm(root, c.Name == null ? L("Leave this vault?") : Lf("Leave {vault}?", ("vault", Text.VaultName(c.Name))), Text.LeaveWarning(vault, c), L("Leave vault")))
-            model.Leave(account, vault, c.Name);
+        var deletes = Text.Deletes(c);
+        var title = (c.Name, deletes) switch
+        {
+            (null, true) => L("Delete this vault?"),
+            (null, false) => L("Leave this vault?"),
+            ({ } n, true) => Lf("Delete {name}?", ("name", Text.VaultName(n))),
+            ({ } n, false) => Lf("Leave {vault}?", ("vault", Text.VaultName(n))),
+        };
+        if (await Confirm(root, title, Text.LeaveWarning(vault, c), deletes ? L("Delete vault") : L("Leave vault")))
+            model.Leave(account, vault, c.Name, deletes);
     });
 
     /// <summary>The banner's Review…: the changes this PC can't send to a vault any more, and what dropping them means.</summary>
@@ -162,7 +170,7 @@ static class Dialogs
         catch (Exception e) { model.Show(e); }
     }
 
-    /// <summary>The vault's actions for its owner (Rename) and for everyone but in the default vault (Leave).</summary>
+    /// <summary>The vault's actions for its owner (Rename) and for everyone but in the default vault (Leave, or Delete where nobody else is).</summary>
     public static MenuFlyout? VaultActions(Model model, Func<XamlRoot> root, VaultInfo v)
     {
         var m = new MenuFlyout();
@@ -172,10 +180,11 @@ static class Dialogs
             rename.Click += (_, _) => Run(model, () => Rename(model, root(), v));
             m.Items.Add(rename);
         }
-        // Not the default vault (new items go there), nor the Account vault (it holds the account's own login).
-        if (!v.IsDefault && !v.IsAccount)
+        // Not the default vault: new items go there.
+        if (!v.IsDefault)
         {
-            var leave = new MenuFlyoutItem { Text = L("Leave vault…"), Foreground = P.Danger, Icon = new SymbolIcon(Symbol.LeaveChat) };
+            var alone = v.Members.Length == 1;
+            var leave = new MenuFlyoutItem { Text = alone ? L("Delete vault…") : L("Leave vault…"), Foreground = P.Danger, Icon = new SymbolIcon(alone ? Symbol.Delete : Symbol.LeaveChat) };
             leave.Click += (_, _) => Leave(model, root(), v.AccountId, v.Id);
             m.Items.Add(leave);
         }

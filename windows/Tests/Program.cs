@@ -668,9 +668,10 @@ await Until(() => batched.All(r => m.Item(r)?.Trashed == 0), "Undo brings them a
 var plain = Path.Combine(dir, "lease.txt");
 File.WriteAllText(plain, "signed in March");
 m.Attach(doc, plain);
-await Until(() => m.Item(doc)?.Files.Length == 1, "attaching a file");
+// The toast comes after the reload that shows the file.
+await Until(() => m.Item(doc)?.Files.Length == 1 && m.Toast?.Message == "Attached lease.txt", "attaching a file");
 var file = m.Item(doc)!.Files[0];
-Check(file.Name == "lease.txt" && m.Toast?.Message == "Attached lease.txt", "named after it");
+Check(file.Name == "lease.txt", "named after it");
 string? opened = null;
 m.OpenFile(doc, file, p => opened = p);
 await Until(() => opened != null, "opening it");
@@ -890,11 +891,12 @@ foreach (var bad in new[] { "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP", "OTPAUTH
 
 m.SetFilter(new Filter.Vault(acct, work.Id));
 var check = await m.LeaveCheck(acct, work.Id);
-Check(check?.Name == "Office" && Text.LeaveWarning(work.Id, check).Contains("deleted with everything in it"), "leaving asks first, saying what goes");
-m.Leave(acct, work.Id, check!.Name);
+Check(check?.Name == "Office" && Text.Deletes(check) && Text.LeaveWarning(work.Id, check).Contains("deleted for good, with everything in it"), "leaving asks first, saying what goes");
+Check(Text.LeaveWarning(work.Id, check! with { Others = ["bob", "carol"] }).Contains("keeps access: bob, carol.") && Text.LeaveWarning(work.Id, check! with { Others = null }).Contains("If nobody else uses it"), "it names who keeps the vault, and says so when it can't tell");
+m.Leave(acct, work.Id, check!.Name, true);
 await Until(() => m.Vault(acct, work.Id) == null, "leaving the vault");
 // The toast comes after the reload that drops the vault, so wait for it rather than check it once.
-await Until(() => m.Filter is Filter.All && m.Toast?.Message == "Left Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
+await Until(() => m.Filter is Filter.All && m.Toast?.Message == "Deleted Office" && m.Item(doc) == null, "the list goes back to all items, without its items");
 
 // ----- Passkeys (the Windows provider's CTAP2 messages) -----
 // Requests as Windows 11 25H2 sent them to the plugin on a test PC.

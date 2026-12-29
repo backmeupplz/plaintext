@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">¿Eliminar la llave de acceso de {site}?</string>
     <string name="t_b0378a65eef1">¿Eliminar la plantilla {name}?</string>
     <string name="t_7e45f4b0e89d">¿Eliminar este enlace?</string>
+    <string name="t_92c86ed0c3c2">¿Eliminar esta bóveda?</string>
+    <string name="t_2353995ecf35">Eliminar bóveda</string>
+    <string name="t_7fd57c94c8dc">¿Eliminar {name}?</string>
     <string name="t_7e48e97344a6">¿Eliminar {team}?</string>
     <string name="t_1828a843f74a">¿Eliminar {title} definitivamente?</string>
     <string name="t_6ac1743ec1b5">Los elementos eliminados van a Eliminados recientemente</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Recibe todo lo que los demás tienen y a él le falta. Los demás van a Eliminados recientemente.</string>
     <string name="t_1188159ad8b1">No tiene ninguna de tus bóvedas.</string>
     <string name="t_916921553d9f">Se oculta solo en un minuto.</string>
+    <string name="t_b546863ac2f6">Contiene la credencial de tu cuenta de Plaintext, con tu contraseña y tu clave secreta. Necesitas ambas para iniciar sesión en un dispositivo nuevo, así que guarda antes tu kit de emergencia en otro lugar.</string>
     <string name="t_a9934aa7b31f">No está guardada para {name}. Rellénala solo si es aquí donde la usas.</string>
     <string name="t_3ed594a48ab8">Seguirá pagando tu plan durante el tiempo que estuviste en él, hasta 30 días, y después se aplica tu propio plan. Tus elementos siguen siendo tuyos.</string>
     <string name="t_686a244a9aee">Llega a su Bandeja de entrada, cifrado con su clave. Los archivos adjuntos se quedan en tu bóveda.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Sin puesto</string>
     <string name="t_0ebedf366f8e">Ahora mismo no hay ningún enlace para compartir abierto. Para crear uno, abre un elemento y elige Compartir.</string>
     <string name="t_7199f93c9cd9">Sin bóvedas</string>
+    <string name="t_5983df8639fd">No hay nadie más en esta bóveda, así que se eliminará definitivamente con todo lo que contiene.</string>
     <string name="t_26b6d7858054">Nadie tiene todavía una cuenta en este servidor, así que la tuya será la de administrador.</string>
     <string name="t_7f5db066a3e9">Ninguna de las cuentas que ya estaban en este teléfono estaba desbloqueada cuando añadiste esta, así que se abre con su contraseña hasta que una de ellas se desbloquee junto con ella. Después, se abre como las demás.</string>
     <string name="t_e45714907316">Ahora no</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">El estado guardado de este inicio de sesión está dañado; vuelve a iniciar sesión.</string>
     <string name="t_b9aeca2d5897">Este sitio ofrece autenticación de dos factores. Añade un código de un solo uso.</string>
     <string name="t_16fb3eab477c">Este sitio admite llaves de acceso. Puedes crear una allí, en los ajustes de tu cuenta.</string>
+    <string name="t_9a573f689d03">Esto te saca a ti y a tus agentes de la bóveda. Todos los demás conservan el acceso: {names}.</string>
     <string name="t_cad9c4dace88">Esto te saca a ti y a tus agentes de la bóveda. Si nadie más la usa, se elimina con todo lo que contiene.</string>
     <string name="t_c7477d1774f3">Esta bóveda ya tiene una plantilla con ese nombre.</string>
     <string name="t_1e2922868b61">Esta bóveda no se puede compartir: contiene la credencial de tu cuenta de Plaintext, con su clave secreta.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">No podrás iniciar sesión en ese sitio con ella en ninguno de tus dispositivos. No se puede deshacer.</string>
     <string name="t_68eb769c1b62">Eres su único propietario: los demás la conservan, pero ya nadie puede añadirle personas ni reemplazar su clave.</string>
     <string name="t_0338b953c66d">No eres miembro de esta bóveda.</string>
-    <string name="t_d55379d872fb">No puedes salir de tu bóveda de la cuenta: contiene la credencial de tu cuenta de Plaintext, con su clave secreta.</string>
     <string name="t_7865310a33e2">Tu bóveda de la cuenta no se puede compartir: contiene la credencial de tu cuenta de Plaintext, con su clave secreta.</string>
     <string name="t_37eba533dd3b">Tu bóveda personal todavía no se puede compartir: la credencial de tu propia cuenta de Plaintext tiene que pasar primero de ella a tu bóveda de la cuenta, y eso aún no terminó. Sincroniza y vuelve a intentarlo.</string>
     <string name="t_eefe05dff30f">Tu clave secreta y tu contraseña juntas abren tu cuenta. Nadie puede recuperarlas por ti, ni siquiera quien gestiona tu servidor, así que guarda este kit en un lugar seguro.</string>

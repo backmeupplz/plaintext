@@ -763,7 +763,7 @@ export class Account {
         return ret;
     }
     /**
-     * See `leave_check`: resolves to `{name, only_owner, unsent, may_delete}` as JSON.
+     * See `leave_check`: resolves to `{name, others, only_owner, unsent, may_delete, own_login}` as JSON.
      * @param {string} vault
      * @returns {Promise<string>}
      */

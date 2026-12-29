@@ -469,10 +469,9 @@ impl State {
             b.append(&list);
         }
         drop(audit);
-        // Not the vault made at signup (new items go there), nor the Account vault (it holds the account's own
-        // login). Also the way to turn down a vault shared with you.
-        if !v.is_default && !v.is_account {
-            let leave = ui::button(t("Leave vault"), &["flat", "error"]);
+        // Not the vault made at signup: new items go there. Also the way to turn down a vault shared with you.
+        if !v.is_default {
+            let leave = ui::button(if v.members.len() == 1 { t("Delete vault") } else { t("Leave vault") }, &["flat", "error"]);
             leave.set_halign(gtk::Align::Start);
             leave.set_sensitive(!busy);
             ui::busy_for(&leave, m, &vault_key(&account, &id), "leave", t("Leaving"));

@@ -436,7 +436,7 @@ pub struct VaultInfo {
     /// for their icons (`ItemSummary::icon_host`; a stranger's item could name a host of theirs to learn this
     /// device's address and when it's in use).
     pub trusted: bool,
-    /// The Account vault, which holds this account's own login: it's never shared or left.
+    /// The Account vault, which holds this account's own login: it's never shared.
     pub is_account: bool,
     /// The item templates people made in it, by name (DESIGN "Item templates").
     pub templates: Vec<TemplateData>,
@@ -462,6 +462,9 @@ pub struct TemplateData {
 pub struct LeaveCheck {
     /// None for a vault this device can't open.
     pub name: Option<String>,
+    /// Who else can still use it, by username. With nobody, leaving deletes it. None when this device can't open it,
+    /// so it can't tell.
+    pub others: Option<Vec<String>>,
     /// The others keep it, but nobody can add people or replace its key any more.
     pub only_owner: bool,
     /// Changes to it that haven't reached the server yet, which are lost.
@@ -470,6 +473,8 @@ pub struct LeaveCheck {
     /// can't open it: if none of the others has room for it, it's deleted
     /// for everyone.
     pub may_delete: bool,
+    /// It holds this account's own login (password and Secret Key), as the Account vault does.
+    pub own_login: bool,
 }
 
 #[derive(uniffi::Record, Clone)]
@@ -3422,13 +3427,8 @@ impl PlaintextApp {
     pub fn leave_check(&self, account: String, vault: String) -> Res<LeaveCheck> {
         let id = hex_id(&vault)?;
         self.peek(&account, |s| {
-            let v = s.vaults.get(&id).or_else(|| s.hidden.get(&id));
-            Ok(LeaveCheck {
-                name: v.filter(|v| v.roster.is_some() && !v.meta.name.is_empty()).map(|v| v.meta.name.clone()),
-                only_owner: s.leaves_ownerless(&id)?,
-                unsent: v.is_some_and(|v| v.has_changes()),
-                may_delete: s.leave_may_delete(&id)?,
-            })
+            let c = s.leave_check(&id)?;
+            Ok(LeaveCheck { name: c.name, others: c.others, only_owner: c.only_owner, unsent: c.unsent, may_delete: c.may_delete, own_login: c.own_login })
         })
     }
 

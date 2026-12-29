@@ -240,6 +240,9 @@
     <string name="t_cd01127c8e8c">Apagar a chave de acesso de {site}?</string>
     <string name="t_b0378a65eef1">Apagar o modelo {name}?</string>
     <string name="t_7e45f4b0e89d">Apagar esta ligação?</string>
+    <string name="t_92c86ed0c3c2">Apagar este cofre?</string>
+    <string name="t_2353995ecf35">Apagar cofre</string>
+    <string name="t_7fd57c94c8dc">Apagar {name}?</string>
     <string name="t_7e48e97344a6">Apagar {team}?</string>
     <string name="t_1828a843f74a">Apagar «{title}» de vez?</string>
     <string name="t_6ac1743ec1b5">Os itens apagados vão para Apagados recentemente</string>
@@ -414,6 +417,7 @@
     <string name="t_e47962269e8e">Recebe tudo o que os outros têm e que lhe falta. Os outros vão para Apagados recentemente.</string>
     <string name="t_1188159ad8b1">Não tem nenhum dos seus cofres.</string>
     <string name="t_916921553d9f">Oculta-se sozinho dentro de um minuto.</string>
+    <string name="t_b546863ac2f6">Contém a credencial da sua conta Plaintext, com a sua palavra-passe e a sua chave secreta. Precisa de ambas para iniciar sessão num novo dispositivo, por isso guarde primeiro o seu kit de emergência noutro local.</string>
     <string name="t_a9934aa7b31f">Não está guardada para {name}. Preencha apenas se for aqui que usa esta credencial.</string>
     <string name="t_3ed594a48ab8">Continua a pagar o seu plano durante o mesmo tempo que esteve nela, até 30 dias; depois aplica-se o seu próprio plano. Os seus itens continuam a ser seus.</string>
     <string name="t_686a244a9aee">Chega à caixa de entrada dessa pessoa, encriptado com a chave dela. Os anexos ficam no seu cofre.</string>
@@ -598,6 +602,7 @@
     <string name="t_50224ddd712e">Sem lugar</string>
     <string name="t_0ebedf366f8e">De momento não há ligações de partilha abertas. Para criar uma, abra um item e escolha Partilhar.</string>
     <string name="t_7199f93c9cd9">Sem cofres</string>
+    <string name="t_5983df8639fd">Não há mais ninguém neste cofre, por isso será apagado de vez, com tudo o que contém.</string>
     <string name="t_26b6d7858054">Ainda ninguém tem conta neste servidor, por isso a sua passa a ser a de administrador.</string>
     <string name="t_7f5db066a3e9">Nenhuma das contas que já estavam neste telemóvel estava desbloqueada quando adicionou esta, por isso abre com a respetiva palavra-passe até uma delas ser desbloqueada em conjunto. Depois disso, abre como as outras.</string>
     <string name="t_e45714907316">Agora não</string>
@@ -1137,6 +1142,7 @@
     <string name="t_95faa76ae3d2">O estado guardado deste início de sessão está danificado; inicie sessão novamente.</string>
     <string name="t_b9aeca2d5897">Este site oferece autenticação de dois fatores. Adicione um código de utilização única.</string>
     <string name="t_16fb3eab477c">Este site aceita chaves de acesso. Pode criar uma nas definições da sua conta no site.</string>
+    <string name="t_9a573f689d03">Isto retira-o a si e aos seus agentes do cofre. Todos os outros que nele estão mantêm o acesso: {names}.</string>
     <string name="t_cad9c4dace88">Isto retira-o a si e aos seus agentes do cofre. Se mais ninguém o usar, é apagado com tudo o que contém.</string>
     <string name="t_c7477d1774f3">Este cofre já tem um modelo com esse nome.</string>
     <string name="t_1e2922868b61">Este cofre não pode ser partilhado: contém a credencial da sua conta Plaintext, com a chave secreta.</string>
@@ -1271,7 +1277,6 @@
     <string name="t_361d712463a5">Deixará de poder iniciar sessão nesse site com ela em qualquer um dos seus dispositivos. Isto não pode ser anulado.</string>
     <string name="t_68eb769c1b62">É o único proprietário: os outros mantêm-no, mas ninguém poderá voltar a adicionar pessoas nem substituir a chave do cofre.</string>
     <string name="t_0338b953c66d">Não é membro deste cofre.</string>
-    <string name="t_d55379d872fb">Não pode sair do cofre da conta: contém a credencial da sua conta Plaintext, com a chave secreta.</string>
     <string name="t_7865310a33e2">O cofre da conta não pode ser partilhado: contém a credencial da sua conta Plaintext, com a chave secreta.</string>
     <string name="t_37eba533dd3b">O seu cofre pessoal ainda não pode ser partilhado: primeiro, a credencial da própria conta Plaintext tem de passar dele para o cofre da conta, e isso ainda não terminou. Sincronize e tente novamente.</string>
     <string name="t_eefe05dff30f">A sua chave secreta e a sua palavra-passe, em conjunto, abrem a sua conta. Ninguém as pode recuperar por si, nem mesmo quem gere o seu servidor, por isso guarde este kit num local seguro.</string>
