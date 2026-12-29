@@ -1938,6 +1938,7 @@
 "{plan}, ended {date}": "{plan}، انتهت في {date}",
 "{plan}, until {date}": "{plan}، حتى {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "تعرّض {site} لتسريب بيانات في {date}، بعد تعيين كلمة المرور هذه. غيّرها.",
+"{site} is asking from inside a page on {top}.": "يأتي الطلب من {site} من داخل صفحة على {top}.",
 "{team} is deleted.": "حُذف {team}.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}، انتهى الدفع في {date}.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}، لم يُدفع ثمنه بعد.",

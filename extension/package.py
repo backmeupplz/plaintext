@@ -34,7 +34,7 @@ import zipfile
 here = pathlib.Path(__file__).resolve().parent
 dist = here / "dist"
 build = sys.argv[1] if len(sys.argv) > 1 else None
-SAFARI = ["safari.js", "content.js", "popup.html", "popup.js", "popup.css", "picker.html", "picker.js", "picker.css", "lib", "icons", "_locales"]
+SAFARI = ["safari.js", "content.js", "own-frame.js", "popup.html", "popup.js", "popup.css", "picker.html", "picker.js", "picker.css", "lib", "icons", "_locales"]
 
 
 def safari(m):
@@ -65,7 +65,7 @@ if build == "safari":
         shutil.copytree(src, dst, dirs_exist_ok=True) if src.is_dir() else shutil.copy2(src, dst)
     (out / "manifest.json").write_text(json.dumps(safari(json.loads((here / "manifest.json").read_text())), indent=2) + "\n")
     sys.exit(0)
-FILES = ["manifest.json", "background.js", "content.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
+FILES = ["manifest.json", "background.js", "content.js", "own-frame.js", "passkeys.js", "passkeys-relay.js", "popup.html", "popup.js", "popup.css", "setup.html", "setup.js",
          "setup.css", "picker.html", "picker.js", "picker.css", "offscreen.html", "offscreen.js", "lib", "_locales", "icons"]
 
 # The full view: the web app's files, as web/ has them, beside the extension's lib/ they import.

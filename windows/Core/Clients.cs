@@ -411,7 +411,8 @@ internal sealed partial class Clients(Model model, IClientPrompts prompts)
             // one doesn't). `newExact`: how its New login starts "Fill only on this subdomain".
             ["newLogin"] = true, ["newExact"] = model.Store.NewExact, ["words"] = true, ["usernames"] = true,
             // The extension answers pages' passkey calls through this app. Elsewhere on Windows the system does, or nobody.
-            ["passkeys"] = prompts.AnswersPasskeys,
+            // `passkeyFrames`: it takes `top`, the page around a frame of another site that asks, and names both.
+            ["passkeys"] = prompts.AnswersPasskeys, ["passkeyFrames"] = true,
         };
     }
 

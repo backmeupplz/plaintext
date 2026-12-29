@@ -65,6 +65,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.siteIcons) private var siteIcons = true
     @AppStorage(AppGroup.offerLogins, store: AppGroup.defaults) private var offerLogins = true
     @AppStorage(AppGroup.signInAutomatically, store: AppGroup.defaults) private var signInAutomatically = true
+    @AppStorage(AppGroup.neverHereKey, store: AppGroup.defaults) private var neverHere = ""
     @AppStorage(AppGroup.newExactKey, store: AppGroup.defaults) private var newExact = true
     @State private var adding = false
     @State private var autoFillOn: Bool?
@@ -172,6 +173,15 @@ struct SettingsView: View {
                 Toggle(isOn: $signInAutomatically) {
                     Text("Sign in automatically")
                     Text("When a page has one login saved for it, Plaintext fills it and signs in as the page opens. With several, it asks which one. If the page comes back to its login form, it stops and asks.")
+                }
+                if !neverHere.isEmpty {
+                    Text("Sites where the list never shows")
+                    ForEach(AppGroup.sites(neverHere).sorted(), id: \.self) { site in
+                        LabeledContent(site) {
+                            Button("Show again") { neverHere = AppGroup.sites(neverHere).filter { $0 != site }.joined(separator: "\n") }
+                                .accessibilityLabel(t("Show the list on {site} again", ["site": site]))
+                        }
+                    }
                 }
             } header: {
                 Text("Signing in on websites")

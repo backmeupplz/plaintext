@@ -55,5 +55,9 @@ body { padding: 12px 14px 20px; }
 
 .find[hidden], .foot[hidden] { display: none; }
 .empty { padding: 10px 12px 12px; color: var(--muted); }
+.never { padding: 8px 10px 10px; }
+.never p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.never .muted { font-size: 13px; }
+.never div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .msg { margin: 0; padding: 0 14px 12px; color: var(--danger); font-size: 13px; }
 .msg:empty { display: none; }

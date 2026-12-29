@@ -13,6 +13,7 @@
 //            prompt (both off unless the person turns them on)
 //            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
+//            appPasskeys, appFrames  whether the app answers pages' passkey calls, and those of another site's frames
 //            appVersion  the app's version when it last answered, for the popup to compare with this one's when it doesn't
 //            pin {<key>: the PIN sealed under that account's key}  *Unlock with a PIN* is on (DESIGN)
 //   session  session:<key>  token + Account Key while unlocked (memory only, gone when the browser closes)
@@ -1318,6 +1319,7 @@ async function toApp(action, args = {}) {
   else if (!askedPasskeys) appPasskeys()
   if (action === 'status' && r?.ok?.version && r.ok.version !== (await local('appVersion'))) await chrome.storage.local.set({ appVersion: r.ok.version })
   if (action === 'status' && Boolean(r?.ok?.passkeys) !== Boolean(await local('appPasskeys'))) await chrome.storage.local.set({ appPasskeys: Boolean(r?.ok?.passkeys) })
+  if (action === 'status' && Boolean(r?.ok?.passkeyFrames) !== Boolean(await local('appFrames'))) await chrome.storage.local.set({ appFrames: Boolean(r?.ok?.passkeyFrames) })
   return r?.ok
 }
 
@@ -1392,8 +1394,8 @@ const PAIRING = new Set(['appState', 'pairCode', 'pairApp', 'unpairApp'])
 
 const PASSKEY_PAGES = ['https://*/*', 'http://localhost/*', 'http://*.localhost/*']
 const PASSKEY_SCRIPTS = [
-  { id: 'passkeys-relay', js: ['passkeys-relay.js'], matches: PASSKEY_PAGES, runAt: 'document_start' },
-  { id: 'passkeys', js: ['passkeys.js'], matches: PASSKEY_PAGES, runAt: 'document_start', world: 'MAIN' },
+  { id: 'passkeys-relay', js: ['passkeys-relay.js'], matches: PASSKEY_PAGES, runAt: 'document_start', allFrames: true },
+  { id: 'passkeys', js: ['passkeys.js'], matches: PASSKEY_PAGES, runAt: 'document_start', allFrames: true, world: 'MAIN' },
 ]
 
 let scriptsSynced = Promise.resolve()
@@ -1412,9 +1414,11 @@ async function answersPasskeys() {
 
 async function syncPasskeyScripts() {
   const want = await answersPasskeys()
-  const have = (await chrome.scripting.getRegisteredContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })).length > 0
-  if (want && !have) await chrome.scripting.registerContentScripts(PASSKEY_SCRIPTS)
-  if (!want && have) await chrome.scripting.unregisterContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })
+  const have = await chrome.scripting.getRegisteredContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })
+  if (want && have.length && have.every((s) => s.allFrames)) return
+  // (Those of a version before frames too.)
+  if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((s) => s.id) })
+  if (want) await chrome.scripting.registerContentScripts(PASSKEY_SCRIPTS)
 }
 passkeyScripts()
 // Also wakes Firefox's background at startup, so the scripts are there even if they didn't persist.
@@ -1429,8 +1433,9 @@ const passkeyGone = new Set()
 const STOPPED = { error: 'AbortError', message: 'The page stopped asking.' }
 const EXISTS = { error: 'InvalidStateError', message: 'The authenticator already holds a passkey for this account.' }
 
-/** The page gave up (it aborted, closed or went elsewhere): the prompt closes and nothing is saved. */
-function passkeyCancel(tabId, id) {
+/** The page gave up (it aborted, closed or went elsewhere): the prompt closes and nothing is saved. `id`: the request's,
+ *  with its frame before it, since each frame counts its own. */
+function passkeyCancel(tabId, id, frame) {
   const a = passkeyAsking.get(tabId)
   if (a && (id == null || a.id === id)) {
     // A retry may start right away.
@@ -1442,44 +1447,46 @@ function passkeyCancel(tabId, id) {
     // The latest few: a page can send any number.
     if (passkeyGone.size > 64) passkeyGone.delete(passkeyGone.values().next().value)
   }
-  if (id != null) passkeyWaiting(tabId).then((w) => w?.id === id && chrome.storage.session.remove(`passkey:${tabId}`))
+  if (id != null) passkeyWaiting(tabId, frame).then((w) => w?.id === id && chrome.storage.session.remove(`passkey:${tabId}:${frame}`))
 }
 
-/** The tab's sign-in that waits for a passkey picked in the list under its login field (conditional mediation), its id
+/** The sign-in in the tab's `frame` that waits for a passkey picked in the list under its login field (conditional mediation), its id
  *  and the request's fields, or null. Kept in storage.session, since the page may wait longer than this worker lives. */
-const passkeyWaiting = async (tabId) => (await session(`passkey:${tabId}`)) ?? null
+const passkeyWaiting = async (tabId, frame) => (await session(`passkey:${tabId}:${frame}`)) ?? null
 /** Tab → the passkey picked in the list there, for the page's next call: the one its own passkey button makes, which
  *  the pick pressed. */
 const passkeyPicks = new Map()
 const PICK_MS = 20_000
-function takePick(tabId, page) {
+function takePick(tabId, frame, page) {
   const p = passkeyPicks.get(tabId)
+  // Another frame's call leaves it for the one it's for.
+  if (!p || p.frame !== frame) return null
   passkeyPicks.delete(tabId)
-  return p && Date.now() - p.at < PICK_MS && new URL(page).origin === p.origin ? p.pick : null
+  return Date.now() - p.at < PICK_MS && new URL(page).origin === p.origin ? p.pick : null
 }
 
 /** What lib/auto.js's list does with passkeys. A `pick` is `{account, vault, id, credential, seen}`,
  *  `seen` when the browser vouches that nothing covered the list: only then may the second question be left out. */
 const passkeyOps = {
   here: answersPasskeys,
-  waiting: async (tabId, page) => {
-    const w = await passkeyWaiting(tabId)
-    return w && new URL(w.page).origin === new URL(page).origin ? w : null
+  waiting: async (tabId, { frame, origin }) => {
+    const w = await passkeyWaiting(tabId, frame)
+    return w && new URL(w.page).origin === origin ? w : null
   },
   /** Sign in with `pick`: the page's waiting call, when it takes it (`waits`), else the one its button makes. */
-  sign: async (tabId, page, pick, waits) => {
+  sign: async (tabId, { frame, origin }, pick, waits) => {
     if (!waits) {
-      passkeyPicks.set(tabId, { pick, origin: new URL(page).origin, at: Date.now() })
-      return chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'clickPasskey' }).catch(() => {})
+      passkeyPicks.set(tabId, { pick, frame, origin, at: Date.now() })
+      return chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'clickPasskey' }, { frameId: frame }).catch(() => {})
     }
-    const w = await passkeyWaiting(tabId)
+    const w = await passkeyWaiting(tabId, frame)
     const tab = await chrome.tabs.get(tabId)
     if (!w || passkeyAsking.has(tabId)) throw fail('refused', /* i18n */ 'The page changed before Plaintext could fill it. Try again.')
-    const { id, page: url, ...fields } = w
-    const answer = await askPasskey('get', fields, { url, tab, id, used: true, active: true }, pick)
+    const { id, page: url, top, ...fields } = w
+    const answer = await askPasskey('get', fields, { url, top, tab, id, used: true, active: true }, pick)
     // A no, or the app's word that something else answers: the page goes on waiting, and the list stays.
     if (!answer?.credential) throw fail('not_allowed', 'Not signed in.')
-    await chrome.tabs.sendMessage(tabId, { action: 'passkeyAnswer', id, answer, origin: new URL(url).origin }, { frameId: 0 })
+    await chrome.tabs.sendMessage(tabId, { action: 'passkeyAnswer', id: id.slice(id.indexOf(':') + 1), answer, origin: new URL(url).origin }, { frameId: frame })
   },
 }
 
@@ -1494,35 +1501,49 @@ function passkeyAvailable() {
  *  prompt answer: there's no passkey for the site here, say. The site is checked against `page`, which is the browser's
  *  word for the frame, never the page's. */
 async function passkey(msg, sender) {
-  const tab = sender.tab
-  if (tab?.id == null || sender.frameId !== 0 || !/^https?:/.test(sender.url ?? '')) return null
+  const { tab, frameId: frame } = sender
+  if (tab?.id == null || !/^https?:/.test(sender.url ?? '')) return null
   // A sandboxed page's origin is opaque, whatever its address (Chrome says; the relay checks in Firefox).
   if (sender.origin && sender.origin !== new URL(sender.url).origin) return null
+  const id = `${frame}:${msg.id}`
   if (msg.op === 'cancel') {
-    passkeyCancel(tab.id, msg.id)
+    passkeyCancel(tab.id, id, frame)
     return null
   }
+  // In a frame, the page around it, unless it's of the same origin (and `same`: all between them are): the prompt names
+  // both, and what's signed says so, as the browser's would.
+  const top = frame && !(msg.same === true && new URL(sender.url).origin === new URL(tab.url ?? sender.url).origin) ? (tab.url ?? '') : undefined
+  if (top !== undefined && !/^https?:/.test(top)) return null
+  // The page's own frame within another site's: the browser says no more of that one than this, so the prompt couldn't name it.
+  if (top !== undefined && new URL(top).origin === new URL(sender.url).origin) return null
   const app = Boolean(await local('app'))
   // A page wrapped before the setting was turned off.
   if (!app && !(await settings()).passkeys) return null
+  // An app from before it took these would say nothing of the page around the frame.
+  if (app && top !== undefined && !(await local('appFrames'))) return null
   // Only the tab in front learns whether the app would answer, so a page left in the background can't watch it.
   // Locked, this browser's own accounts would too: the prompt unlocks them.
   if (msg.op === 'waiting') {
     // One that names the passkeys it takes is the browser's: from whether the list has one, the page would learn which are saved.
     if (msg.data?.allow?.length !== 0) return null
-    if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return null
-    await chrome.storage.session.set({ [`passkey:${tab.id}`]: { ...passkeyFields('get', msg.data), id: msg.id, page: sender.url } })
+    // Nor is there a list in another site's frame.
+    if (passkeyGone.delete(`${tab.id}:${id}`) || !loginPage(sender)) return null
+    await chrome.storage.session.set({ [`passkey:${tab.id}:${frame}`]: { ...passkeyFields('get', msg.data), id, page: sender.url, ...(top && { top }) } })
     // Given up on meanwhile.
-    if (passkeyGone.delete(`${tab.id}:${msg.id}`)) await chrome.storage.session.remove(`passkey:${tab.id}`)
-    else await onPasskeyWaiting(tab.id)
+    if (passkeyGone.delete(`${tab.id}:${id}`)) await chrome.storage.session.remove(`passkey:${tab.id}:${frame}`)
+    else await onPasskeyWaiting(tab.id, frame)
     return null
   }
   if (msg.op === 'available') return tab.active ? (app ? passkeyAvailable() : (await accounts()).length > 0) : false
   if ((msg.op !== 'get' && msg.op !== 'create') || !tab.active) return null
-  if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return STOPPED
+  // Only the page in front asks. A frame may do so while the focus is in the page around it.
+  if (msg.front !== true && !(frame && (await chrome.windows.get(tab.windowId).then((w) => w.focused, () => false)))) return null
+  // As the browser has it: another site's frame makes a new passkey only right after a click or a key there.
+  if (msg.op === 'create' && top && msg.active !== true) return null
+  if (passkeyGone.delete(`${tab.id}:${id}`)) return STOPPED
   if (passkeyAsking.has(tab.id)) return { error: 'NotAllowedError', message: 'A request is already pending.' }
-  const chosen = msg.op === 'get' ? takePick(tab.id, sender.url) : null
-  return askPasskey(msg.op, passkeyFields(msg.op, msg.data), { url: sender.url, tab, id: msg.id, used: msg.used, active: msg.active === true || Boolean(chosen) }, chosen)
+  const chosen = msg.op === 'get' ? takePick(tab.id, frame, sender.url) : null
+  return askPasskey(msg.op, passkeyFields(msg.op, msg.data), { url: sender.url, top, tab, id, used: msg.used, active: msg.active === true || Boolean(chosen) }, chosen)
 }
 
 /** Only the request's fields (passkeys.js `request`): nothing else the page adds goes on. */
@@ -1537,10 +1558,12 @@ function passkeyFields(op, d) {
     : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude), prf }
 }
 
-/** The request `fields`, asked by the page at `from.url` in `from.tab` as `from.id`, to the app or to this browser's own
+/** The request `fields`, asked by the page at `from.url` in `from.tab` as `from.id` (`from.top`: the address of the page
+ *  around it, for a frame in another site's), to the app or to this browser's own
  *  accounts. `chosen`: the passkey the person picked in the list on the page, the only one asked about then. */
 async function askPasskey(op, fields, from, chosen) {
-  const { tab, active } = from
+  const { tab, active, top } = from
+  fields = { ...fields, ...(top && { top }) }
   const request = crypto.randomUUID()
   passkeyAsking.set(tab.id, { request, id: from.id })
   try {
@@ -1568,7 +1591,7 @@ const prompts = new Map()
 const refused = new Set()
 const PROMPT = { width: 380, height: 480 }
 
-async function ownPasskey(request, op, fields, { url: page, tab, used, active }, chosen) {
+async function ownPasskey(request, op, fields, { url: page, top, tab, used, active }, chosen) {
   await ready
   const r = JSON.stringify(fields)
   let asked
@@ -1598,7 +1621,8 @@ async function ownPasskey(request, op, fields, { url: page, tab, used, active },
   if (refused.has(tab.id) && !active) return null
   refused.delete(tab.id)
   if (!rows && !(await accounts()).length) return null
-  const sure = (await settings()).passkeyPick
+  // (In another site's frame it's always asked, since the prompt says whose page that is.)
+  const sure = !top && (await settings()).passkeyPick
   if (passkeyAsking.get(tab.id)?.request !== request) return STOPPED
   return new Promise((resolve) => {
     prompts.set(request, { op, r, page, ...asked, tab: tab.id, from: tab.windowId, rows, only, resolve })
@@ -1655,7 +1679,7 @@ const OWN_PASSKEYS = {
     p.rows = passkeyRows(await unlocked(), p.r, p.page).filter((x) => !p.only || x.credential === p.only)
     // Unlocked for nothing: the browser may have one.
     if (p.op === 'get' && !p.rows.length) return void (await endPrompt(request, null))
-    return { op: p.op, site: p.site, user: p.user, rows: p.rows.map(({ title, user }) => ({ title, user })) }
+    return { op: p.op, site: p.site, user: p.user, framed: p.framed, rows: p.rows.map(({ title, user }) => ({ title, user })) }
   },
   /** Where a new passkey can go (DESIGN "Where it's saved"): this site's logins, or those matching `query`. */
   passkeyPlaces: async (request, query) => {
@@ -1781,7 +1805,8 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   refused.delete(tabId)
-  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`, `passkey:${tabId}`])
+  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`])
+  chrome.storage.session.get(null).then((s) => chrome.storage.session.remove(Object.keys(s).filter((k) => k.startsWith(`passkey:${tabId}:`))))
   passkeyPicks.delete(tabId)
   passkeyCancel(tabId)
 })

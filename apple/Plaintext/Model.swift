@@ -151,7 +151,7 @@ enum Prefs {
         for k in [autoLockMinutes, clipboardSeconds, minimizeAfterCopy, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons] {
             UserDefaults.standard.removeObject(forKey: k)
         }
-        for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
+        for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.neverHereKey, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
         AppGroup.applyNewExact()
         RatingPrompt.forget()
         #if os(macOS)

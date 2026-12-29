@@ -8,10 +8,10 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
 
-pub use plaintext_client::plaintext_core::crypto::client_data;
+pub use plaintext_client::plaintext_core::crypto::framed_client_data;
 use plaintext_client::plaintext_core::api::safe_text;
 use plaintext_client::plaintext_core::passkey::prf_salt;
-pub use plaintext_client::plaintext_core::passkey::{bytes, prf_results, prf_salts, registration_parts, relying_party};
+pub use plaintext_client::plaintext_core::passkey::{Framed, bytes, framed, prf_results, prf_salts, registration_parts, relying_party};
 
 use crate::{PasskeyAssertion, PasskeyRegistration};
 
@@ -26,6 +26,21 @@ pub struct RelyingParty {
 #[uniffi::export]
 pub fn webauthn_relying_party(rp_id: String, page: String) -> Option<RelyingParty> {
     relying_party(&rp_id, &page).map(|(rp_id, origin)| RelyingParty { rp_id, origin })
+}
+
+/// A frame that makes a WebAuthn call in a page of another origin (plaintext_core's `passkey::Framed`): the host of each,
+/// for the prompt, and the page's origin, for [webauthn_client_data].
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct FramedCaller {
+    pub site: String,
+    pub top: String,
+    pub origin: String,
+}
+
+/// [framed] for the apps: the frame's address and the page's, as the browser reported them.
+#[uniffi::export]
+pub fn webauthn_framed(page: String, top: String) -> Option<FramedCaller> {
+    framed(&page, &top).map(|Framed { site, top, origin }| FramedCaller { site, top, origin })
 }
 
 /// A WebAuthn request's options, as `PublicKeyCredentialRequestOptionsJSON` or `…CreationOptionsJSON` give them.
@@ -84,9 +99,10 @@ pub fn webauthn_prf_salts(json: String, credential_id: Vec<u8>) -> Vec<Vec<u8>> 
 }
 
 /// clientDataJSON for a caller that didn't hash its own (an app: `origin` is `android:apk-key-hash:…`).
+/// `top`: the origin of the page around it, for a frame of another origin ([webauthn_framed]).
 #[uniffi::export]
-pub fn webauthn_client_data(kind: String, challenge: Vec<u8>, origin: String) -> Vec<u8> {
-    client_data(&kind, &challenge, &origin)
+pub fn webauthn_client_data(kind: String, challenge: Vec<u8>, origin: String, top: Option<String>) -> Vec<u8> {
+    framed_client_data(&kind, &challenge, &origin, top.as_deref())
 }
 
 /// A sign-in's `PublicKeyCredential` as JSON. `client_data`: what [webauthn_client_data] made, or None when the
@@ -177,10 +193,18 @@ mod tests {
 
     #[test]
     fn client_data_as_browsers_make_it() {
-        assert_eq!(
-            String::from_utf8(client_data("webauthn.get", b"hi", "https://a.com")).unwrap(),
-            r#"{"type":"webauthn.get","challenge":"aGk","origin":"https://a.com","crossOrigin":false}"#
-        );
+        let data = |top: Option<&str>| String::from_utf8(framed_client_data("webauthn.get", b"hi", "https://a.com", top)).unwrap();
+        assert_eq!(data(None), r#"{"type":"webauthn.get","challenge":"aGk","origin":"https://a.com","crossOrigin":false}"#);
+        assert_eq!(data(Some("https://b.com:8443")), r#"{"type":"webauthn.get","challenge":"aGk","origin":"https://a.com","crossOrigin":true,"topOrigin":"https://b.com:8443"}"#);
+    }
+
+    #[test]
+    fn a_frame_names_both_sites() {
+        let f = framed("https://login.a.com/x", "https://Shop.b.com:8443/pay?y").unwrap();
+        assert_eq!((f.site.as_str(), f.top.as_str(), f.origin.as_str()), ("login.a.com", "shop.b.com", "https://shop.b.com:8443"));
+        for (page, top) in [("https://a.com", "http://b.com"), ("https://a.com", "https://1.2.3.4"), ("https://a.com", ""), ("http://a.com", "https://b.com")] {
+            assert_eq!(framed(page, top), None, "{page} in {top}");
+        }
     }
 
     #[test]

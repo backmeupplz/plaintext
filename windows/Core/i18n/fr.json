@@ -1626,6 +1626,7 @@
 "{plan}, ended {date}": "{plan}, terminé le {date}",
 "{plan}, until {date}": "{plan}, jusqu’au {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} a subi une fuite de données le {date}, après la définition de ce mot de passe. Changez-le.",
+"{site} is asking from inside a page on {top}.": "{site} fait cette demande depuis l’intérieur d’une page de {top}.",
 "{team} is deleted.": "{team} est supprimée.",
 "{team}: {seats}, its payment ran out on {date}.": "{team} : {seats}, paiement expiré le {date}.",
 "{team}: {seats}, not paid for yet.": "{team} : {seats}, pas encore payée.",

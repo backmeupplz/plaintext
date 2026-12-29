@@ -1688,6 +1688,7 @@
 "{plan}, ended {date}": "{plan}, đã kết thúc {date}",
 "{plan}, until {date}": "{plan}, đến {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} đã bị rò rỉ dữ liệu vào {date}, sau khi mật khẩu này được đặt. Hãy đổi mật khẩu.",
+"{site} is asking from inside a page on {top}.": "{site} đang yêu cầu từ bên trong một trang trên {top}.",
 "{team} is deleted.": "Đã xóa {team}.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, khoản thanh toán đã hết hạn vào {date}.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, chưa được thanh toán.",

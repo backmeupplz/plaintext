@@ -70,6 +70,7 @@ let before = [] // the rows over them: Unlock, a new password
 let after = [] // and under: Continue with Google
 let empty = '' // what it says with nothing to list
 let none = false // nothing fits what's typed
+let site = null // what Never here covers: the page's site, its other subdomains included (none in a private window)
 
 async function load() {
   let r
@@ -84,6 +85,8 @@ async function load() {
   }
   $('msg').textContent = ''
   $('host').textContent = r.host
+  site = r.site
+  $('never').hidden = !site
   typed = r.typed.trim().toLowerCase()
   ;[before, after] = [[], []]
   if (r.locked) {
@@ -174,6 +177,16 @@ $('close').replaceWith(
   iconButton('x', t('Not now (Plaintext won’t offer this on the site again today)'), () => ask('quiet').catch(() => {})),
 )
 
+/** Never here, for all the site's lists: asked first, as it stays so until the person undoes it in the settings. */
+function askNever() {
+  const no = el('button', { type: 'button', onclick: () => load() }, t('Cancel'))
+  const yes = el('button', { type: 'button', class: 'primary', onclick: () => ask('never').catch((e) => ($('msg').textContent = t(e.message))) }, t('Never show it'))
+  $('find').hidden = $('foot').hidden = true
+  $('rows').replaceChildren(el('li', { class: 'never' }, el('p', {}, t('Never show Plaintext’s list on {site}?', { site })), el('p', { class: 'muted' }, t('You can bring it back in Plaintext’s settings.')), el('div', {}, no, yes)))
+  no.focus()
+}
+$('never').append(iconButton('eye-off', t('Never show the list on this site'), askNever))
+
 /** The card's height, for the frame: the content script sizes it (through the background) and only then is it seen, so
  *  not before its rows are drawn. Hidden meanwhile (kept for the next time), it has none to tell. */
 function size() {
@@ -192,7 +205,7 @@ addEventListener('focus', () => {
 })
 addEventListener('keydown', (e) => {
   const typing = document.activeElement?.localName === 'input'
-  const all = [...document.querySelectorAll('.find input, .pick:not(:disabled), .foot:not([hidden]) button, .head button')]
+  const all = [...document.querySelectorAll('.find input, .pick:not(:disabled), .never button, .foot:not([hidden]) button, #never:not([hidden]) button, .head > button')]
   const i = all.indexOf(document.activeElement)
   if (e.isComposing) return
   if (e.key === 'Escape' && typing && document.activeElement.value) {

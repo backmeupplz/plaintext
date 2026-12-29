@@ -1579,6 +1579,7 @@
 "{plan}, ended {date}": "{plan}, berakhir {date}",
 "{plan}, until {date}": "{plan}, hingga {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} mengalami kebocoran data pada {date}, setelah kata sandi ini dibuat. Ubahlah.",
+"{site} is asking from inside a page on {top}.": "{site} meminta dari dalam halaman di {top}.",
 "{team} is deleted.": "{team} telah dihapus.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, pembayarannya berakhir pada {date}.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, belum dibayar.",

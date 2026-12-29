@@ -1,14 +1,15 @@
 //! Passkeys signed in with and made by the extension itself, from its own accounts, where the person turned that on
 //! (DESIGN "Passkeys in the browser"; the desktop apps answer a paired browser, linux/src/native.rs). `request` is what
 //! extension/passkeys.js made of the page's call, and `page` the address the browser reported for it, never the page's
-//! word. The background asks the person between `rows` and `sign` or `make`.
+//! word; where that's a frame of another origin than the tab's page, the background puts that page's address in `top`.
+//! The background asks the person between `rows` and `sign` or `make`.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use plaintext_client::plaintext_core::api::{Hex, safe_text};
-use plaintext_client::plaintext_core::crypto::{client_data, sha256};
+use plaintext_client::plaintext_core::crypto::{framed_client_data, sha256};
 use plaintext_client::plaintext_core::item::{Item, Passkey};
-use plaintext_client::plaintext_core::passkey::{self, bytes, prf_results, prf_salts, registration_parts, relying_party};
+use plaintext_client::plaintext_core::passkey::{self, Framed, bytes, framed, prf_results, prf_salts, registration_parts, relying_party};
 use plaintext_client::plaintext_core::{self as core};
 use plaintext_client::{AsyncTransport, Error, NewPasskey, PasskeyPlace, Session, now_ms, order_passkey_places};
 use serde_json::{Value, json};
@@ -30,6 +31,8 @@ struct Request {
     create: bool,
     rp_id: String,
     origin: String,
+    /// The page around the frame that asks, when that's another site's.
+    framed: Option<Framed>,
     challenge: Vec<u8>,
     /// Sign-in: the passkeys the site takes (none: any of yours for it). New passkey: the ones it has already.
     ids: Vec<Vec<u8>>,
@@ -43,6 +46,10 @@ fn request(r: &Value, page: &str) -> Result<Request, Error> {
     let create = r["rp"].is_object();
     let rp_id = if create { &r["rp"]["id"] } else { &r["rpId"] }.as_str().unwrap_or_default();
     let (rp_id, origin) = relying_party(rp_id, page).ok_or_else(|| refused("This page can't use passkeys for that site."))?;
+    let framed = match &r["top"] {
+        Value::Null => None,
+        top => Some(framed(page, top.as_str().unwrap_or_default()).ok_or_else(|| refused("This page can't use passkeys for that site."))?),
+    };
     let challenge = bytes(&r["challenge"]).filter(|c| !c.is_empty() && c.len() <= 1024).ok_or_else(malformed)?;
     // One that doesn't read fails it all: an allow list without it would allow every passkey for the site.
     let ids = match &r[if create { "exclude" } else { "allow" }] {
@@ -51,7 +58,7 @@ fn request(r: &Value, page: &str) -> Result<Request, Error> {
         _ => return Err(malformed()),
     };
     let text = |v: &Value| safe_text(v.as_str().unwrap_or_default(), 256, false);
-    let mut out = Request { create, rp_id, origin, challenge, ids, user_handle: vec![], user_name: String::new(), rp_name: String::new() };
+    let mut out = Request { create, rp_id, origin, framed, challenge, ids, user_handle: vec![], user_name: String::new(), rp_name: String::new() };
     if create {
         out.user_handle = bytes(&r["user"]["id"]).filter(|u| !u.is_empty() && u.len() <= 64).ok_or_else(malformed)?;
         out.user_name = Some(text(&r["user"]["name"])).filter(|n| !n.is_empty()).unwrap_or_else(|| text(&r["user"]["displayName"]));
@@ -64,10 +71,12 @@ fn request(r: &Value, page: &str) -> Result<Request, Error> {
     Ok(out)
 }
 
-/// What the prompt says: `{site, user}`, the user as the site names a new passkey's.
+/// What the prompt says: `{site, user}`, the user as the site names a new passkey's, and for a frame of another origin
+/// than the page's `framed: {site, top}`, the host of each.
 pub fn asked(r: &Value, page: &str) -> Result<Value, Error> {
     let q = request(r, page)?;
-    Ok(json!({ "site": q.rp_id, "user": safe_text(&q.user_name, 60, false) }))
+    let framed = q.framed.map(|f| json!({ "site": f.site, "top": f.top }));
+    Ok(json!({ "site": q.rp_id, "user": safe_text(&q.user_name, 60, false), "framed": framed }))
 }
 
 /// The passkeys that can answer a sign-in, or for a new passkey those the site has already (`excludeCredentials`):
@@ -101,7 +110,7 @@ pub async fn sign<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, 
     }
     let mut it = find(s, vault, id)?.2.clone();
     let i = at(&it)?;
-    let data = client_data("webauthn.get", &q.challenge, &q.origin);
+    let data = q.client_data("webauthn.get");
     let (ad, sig) = passkey::assert(&mut it.passkeys[i], &sha256(&data)).map_err(|_| refused("This passkey's key can't be read."))?;
     let p = it.passkeys[i].clone();
     if counts && writable(s, &s.vaults[&vid]) {
@@ -123,6 +132,10 @@ fn outputs(p: &Passkey, salts: &[Vec<u8>]) -> Vec<Vec<u8>> {
 }
 
 impl Request {
+    fn client_data(&self, kind: &str) -> Vec<u8> {
+        framed_client_data(kind, &self.challenge, &self.origin, self.framed.as_ref().map(|f| f.origin.as_str()))
+    }
+
     fn new_passkey(&self) -> NewPasskey<'_> {
         NewPasskey { rp_id: &self.rp_id, rp_name: &self.rp_name, user_handle: &self.user_handle, user_name: &self.user_name }
     }
@@ -166,12 +179,12 @@ pub async fn make<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, 
         }
         None => {
             let title = q.new_passkey().title().to_string();
-            let it = Item { kind: "login".into(), title, username: q.user_name, urls: vec![format!("https://{}", q.rp_id)], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
+            let it = Item { kind: "login".into(), title, username: q.user_name.clone(), urls: vec![format!("https://{}", q.rp_id)], passkeys: vec![p.clone()], created: now_ms(), updated: now_ms(), ..Item::default() };
             s.put_new_async(&vid, core::new_item_id(), it).await?;
         }
     }
     let mut out = json!({
-        "credentialId": b64(&p.credential_id.0), "clientDataJSON": b64(&client_data("webauthn.create", &q.challenge, &q.origin)), "attestationObject": b64(&attestation),
+        "credentialId": b64(&p.credential_id.0), "clientDataJSON": b64(&q.client_data("webauthn.create")), "attestationObject": b64(&attestation),
         "authenticatorData": b64(&ad), "publicKey": b64(&spki), "publicKeyAlgorithm": -7, "transports": ["internal"],
     });
     if r["prf"].is_object() {

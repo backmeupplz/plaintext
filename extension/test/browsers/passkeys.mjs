@@ -37,9 +37,10 @@ try {
     await site.goto(SITE)
     await site.bringToFront()
   }
+  let asker = site // the page, or a frame in it
   /** Start a call on the page: its outcome waits in `window.out`. */
   const start = (op, o = {}) =>
-    site.evaluate(
+    asker.evaluate(
       (op, { user = 'alice@example.com', ids = [], salt = 'one' }) => {
         window.out = null
         window.stop = new AbortController()
@@ -73,7 +74,7 @@ try {
       op,
       o,
     )
-  const outcome = () => site.waitForFunction(() => window.out, { timeout: 15000 }).then((h) => h.jsonValue())
+  const outcome = () => asker.waitForFunction(() => window.out, { timeout: 15000 }).then((h) => h.jsonValue())
   const isPrompt = (t) => t.type() !== 'tab' && t.url().includes('popup.html?passkey=')
   const prompt = async () => {
     const p = await (await browser.waitForTarget(isPrompt, { timeout: 10000 })).asPage()
@@ -311,6 +312,53 @@ try {
   await network(false)
   await syncing
 
+  // In another site's page: only where that page lets the frame, and the prompt and what's signed name both.
+  const framed = async (path) => {
+    await site.goto(`http://other.localhost:8091${path}`)
+    await site.bringToFront()
+    asker = site.frames().find((x) => x.url() === SITE)
+    await asker.click('h1')
+  }
+  await framed('/frame')
+  await start('get')
+  got = await outcome()
+  check(got.error === 'NotAllowedError' && (await noPrompt()), `a frame its page gives no passkeys: none (${JSON.stringify(got)})`)
+  await framed('/frame-allowed')
+  await start('get')
+  p = await prompt()
+  const says = await p.$eval('main form', (e) => e.textContent)
+  check(says.includes('localhost is asking from inside a page on other.localhost.'), `a frame it lets: the prompt names both (${says})`)
+  await sleep(700)
+  await p.screenshot({ path: `${shots}/5b-framed-${theme}.png` })
+  await allow(p)
+  got = await outcome()
+  check(got.id && got.client.origin === 'http://localhost:8090' && got.client.crossOrigin === true && got.client.topOrigin === 'http://other.localhost:8091', `and so does what's signed (${JSON.stringify(got)})`)
+  await start('create', { user: 'framed@example.com' })
+  p = await prompt()
+  check((await p.$eval('main form', (e) => e.textContent)).includes('from inside a page on other.localhost.'), 'a new passkey there too')
+  await allow(p)
+  const inside = await outcome()
+  check(inside.id && inside.client.crossOrigin === true, `saved (${JSON.stringify(inside)})`)
+  // Of the page's own origin: as the page itself.
+  await site.goto(SITE.replace('/login', '/framed'))
+  asker = site.frames().find((x) => x.url() === SITE)
+  await asker.click('h1')
+  await start('get')
+  p = await prompt()
+  check(!(await p.$eval('main form', (e) => e.textContent)).includes('from inside a page'), "a frame of the page's own: no other site to name")
+  await allow(p)
+  got = await outcome()
+  check(got.id && got.client.crossOrigin === false && !('topOrigin' in got.client), `signed as the page's own (${JSON.stringify(got)})`)
+  // In another site's frame within the page: the prompt couldn't name that site, so the browser answers.
+  await site.goto(SITE.replace('/login', '/framed-through'))
+  asker = site.frames().find((x) => x.url() === SITE)
+  await asker.click('h1')
+  await start('get')
+  await outcome()
+  check(await noPrompt(), "a frame of the page's own inside another site's: the browser's")
+  asker = site
+  await fresh()
+
   // Locked: only a page the person has used brings the window up, and it unlocks first.
   await setup.evaluate(() => chrome.runtime.sendMessage({ action: 'lock' }))
   check((await onLoad('get')).id === own.id && (await noPrompt()), 'locked, a page that calls as it loads gets the browser')
@@ -324,7 +372,7 @@ try {
   await p.click('main form button.primary')
   await p.waitForSelector('.passkey-rows', { timeout: 30000 })
   await allow(p)
-  check([made.id, second.id, slow.id].includes((await outcome()).id), 'then signs in')
+  check([made.id, second.id, slow.id, inside.id].includes((await outcome()).id), 'then signs in')
 
   if (process.env.FILEKEY) {
     await site.goto('https://filekey.app/web/')

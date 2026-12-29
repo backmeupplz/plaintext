@@ -1,4 +1,4 @@
-// Runs in the page's own world (top frames only, registered only while paired
+// Runs in the page's own world (in its frames too, registered only while paired
 // with an app that answers them (Linux's, Windows' portable one), or where the person turned passkeys on for this
 // browser's own accounts), before the page's scripts, and wraps
 // navigator.credentials so Plaintext can answer passkey sign-ins and new
@@ -12,6 +12,9 @@
   const MARK = Symbol.for('plaintext.passkeys')
   // Once per page (Firefox may inject again after an update), and never in a sandboxed page, whose origin is opaque.
   if (!creds || !window.PublicKeyCredential || creds[MARK] || window.origin !== location.origin) return
+  // Nor in a frame the page around it gives no passkeys (Firefox doesn't say here; passkeys-relay.js is the one that checks).
+  const policy = document.featurePolicy
+  if (policy && !['get', 'create'].some((op) => policy.allowsFeature(`publickey-credentials-${op}`))) return
   Object.defineProperty(creds, MARK, { value: true })
   const { get, create } = creds
   const TAG = 'plaintext-passkey'

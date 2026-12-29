@@ -4,9 +4,9 @@
 // $FAKE_APP_LOG. With the file $FAKE_APP_OLD present it's an app from before the native copy (and before New login
 // and Words); with $FAKE_APP_LOCKED present it's locked, until an `unlock` (Touch ID, say yes) takes the file away.
 // With $FAKE_APP_MANY present it has nine logins for the site; with $FAKE_APP_KEYS, two passkeys in the first and an
-// app that signs in with them (its answer to `no` in that file is a no).
+// app that signs in with them (its answer to `no` in that file is a no, and `old` is one from before passkeys in frames).
 // Its signing-in settings (Safari's, in the Mac app) are the JSON in $FAKE_APP_AUTOFILL, else both on.
-import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { codes, totpSecret } from './totp.mjs'
 const ABSENT = Symbol('no answer')
 
@@ -42,8 +42,14 @@ function answer(m) {
       if (saved === 'absent') return ABSENT
       return saved ? JSON.parse(saved) : { auto: true, picker: true, v: 2 }
     }
+    // "Never show the list on this site": kept with the settings.
+    case 'neverHere': {
+      const was = JSON.parse(readFileSync(process.env.FAKE_APP_AUTOFILL, 'utf8'))
+      writeFileSync(process.env.FAKE_APP_AUTOFILL, JSON.stringify({ ...was, never: [...(was.never ?? []), m.site] }))
+      return true
+    }
     case 'status':
-      return { native: true, unlock: 'Unlock with Touch ID', accounts: [{ key: ACCOUNT, server: 'https://plaintext.example', username: 'alice', unlocked: !locked() }], ...(withKeys() && { passkeys: true }), ...(existsSync(process.env.FAKE_APP_OLD) ? {} : { newLogin: true, words: true, usernames: true }) }
+      return { native: true, unlock: 'Unlock with Touch ID', accounts: [{ key: ACCOUNT, server: 'https://plaintext.example', username: 'alice', unlocked: !locked() }], ...(withKeys() && { passkeys: true, ...(readFileSync(process.env.FAKE_APP_KEYS, 'utf8') !== 'old' && { passkeyFrames: true }) }), ...(existsSync(process.env.FAKE_APP_OLD) ? {} : { newLogin: true, words: true, usernames: true }) }
     case 'list':
       return {
         several: false,
@@ -117,7 +123,7 @@ process.stdin.on('data', (chunk) => {
   buf = Buffer.concat([buf, chunk])
   if (buf.length < 4 || buf.length < 4 + buf.readUInt32LE(0)) return
   const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)))
-  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page, username: m.username, text: m.text, title: m.title, quiet: m.quiet, ...(m.action === 'addLogin' && { id: m.id, password: m.password, url: m.url, notes: m.notes, exact: m.exact }), type: m.recipe?.type, ...(m.action === 'passkeyGet' && { pick: m.pick, active: m.active, launch: m.launch }), ...(m.action === 'generated' && { value: m.value }) })}\n`)
+  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page, username: m.username, text: m.text, title: m.title, quiet: m.quiet, ...(m.action === 'addLogin' && { id: m.id, password: m.password, url: m.url, notes: m.notes, exact: m.exact }), type: m.recipe?.type, ...(m.action === 'passkeyGet' && { top: m.top, pick: m.pick, active: m.active, launch: m.launch }), ...(m.action === 'generated' && { value: m.value }) })}\n`)
   let r
   try {
     const a = answer(m)

@@ -1738,6 +1738,7 @@
 "{plan}, ended {date}": "{plan}, {date} को खत्म हुआ",
 "{plan}, until {date}": "{plan}, {date} तक",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{date} को, यह पासवर्ड सेट होने के बाद, {site} का डेटा लीक हुआ था। इसे बदलें।",
+"{site} is asking from inside a page on {top}.": "{site} यह अनुरोध {top} के एक पेज के अंदर से कर रहा है।",
 "{team} is deleted.": "{team} मिटा दी गई है।",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, भुगतान {date} को खत्म हो गया।",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, अभी भुगतान नहीं हुआ है।",

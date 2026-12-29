@@ -1626,6 +1626,7 @@
 "{plan}, ended {date}": "{plan}, upphörde {date}",
 "{plan}, until {date}": "{plan}, till {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} hade en dataläcka {date}, efter att det här lösenordet angavs. Byt det.",
+"{site} is asking from inside a page on {top}.": "{site} frågar inifrån en sida på {top}.",
 "{team} is deleted.": "{team} har raderats.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, betalningen gick ut {date}.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, inte betalt än.",

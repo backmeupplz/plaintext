@@ -1579,6 +1579,7 @@
 "{plan}, ended {date}": "{plan}, {date}에 종료됨",
 "{plan}, until {date}": "{plan}, {date}까지",
 "{site} had a data breach on {date}, after this password was set. Change it.": "이 비밀번호를 설정한 뒤인 {date}에 {site}에서 데이터 유출이 있었어요. 변경하세요.",
+"{site} is asking from inside a page on {top}.": "{site}에서 {top} 페이지 안에서 요청하고 있어요.",
 "{team} is deleted.": "{team}을(를) 삭제했어요.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, {date}에 결제 만료.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, 아직 결제되지 않음.",

@@ -124,7 +124,7 @@ let arm = () => {}
 async function passkeyPanel() {
   const p = await ask('passkeyPrompt', { request: PASSKEY })
   if (!p) return close()
-  const { site, user } = p
+  const { site, user, framed } = p
   const [one] = p.rows
   const has = p.op === 'create' && Boolean(one)
   const name = (r) => r.user || r.title
@@ -180,6 +180,7 @@ async function passkeyPanel() {
       },
     },
     el('p', { class: 'passkey-question' }, question),
+    framed && el('p', { class: 'muted' }, t('{site} is asking from inside a page on {top}.', framed)),
     p.op === 'get' && p.rows.length > 1 && el('div', { class: 'passkey-rows', role: 'radiogroup', 'aria-label': t('Passkeys') }, ...p.rows.map((r, i) => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'passkey', value: i, checked: !i }), el('span', {}, name(r), el('span', { class: 'muted small-text' }, r.title))))),
     places?.box,
     err,

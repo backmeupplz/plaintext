@@ -1738,6 +1738,7 @@
 "{plan}, ended {date}": "{plan}, beëindigd op {date}",
 "{plan}, until {date}": "{plan}, tot {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} had op {date} een datalek, nadat dit wachtwoord was ingesteld. Wijzig het.",
+"{site} is asking from inside a page on {top}.": "{site} vraagt dit vanuit een pagina op {top}.",
 "{team} is deleted.": "{team} is verwijderd.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, de betaling is op {date} verlopen.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, nog niet betaald.",

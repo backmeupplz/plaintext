@@ -146,13 +146,14 @@ export const siteFor = async (tabId, said) => (tabId == null ? (said ?? '') : (a
  *  login's one-time code (or null), asked only once the page has a field for
  *  it and `creds` has passed. With `submit` (an automatic sign-in, or a pick in
  *  the picker), only fields the person can see take it, and the page's own
- *  sign-in button is pressed after (content.js `fill`); `view` holds the fields to the same but presses nothing. Gives
+ *  sign-in button is pressed after (content.js `fill`); `view` holds the fields to the same but presses nothing. `frame`:
+ *  the only frame it goes into, when the step is in one of the page's (its own, or its company's sign-in). Gives
  *  the page's address and the login's username. */
-export async function fillLogin(tabId, creds, code, { submit = false, view = submit } = {}) {
+export async function fillLogin(tabId, creds, code, { submit = false, view = submit, frame = 0 } = {}) {
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const c = await creds(page)
-  let r = await fillLoginIn(tabId, 0, page, c, creds, code, { submit, view })
+  let r = frame ? { result: 'no-form' } : await fillLoginIn(tabId, 0, page, c, creds, code, { submit, view })
   // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it, or
   // the company's own sign-in frame (lib/fields.js `LOGINS`). Never another origin's, even one of the same site (a tenant's subdomain in an
   // ad's frame, say).
@@ -160,7 +161,7 @@ export async function fillLogin(tabId, creds, code, { submit = false, view = sub
   if (r?.result === 'no-form') {
     const found = await frames(tabId, (url) => takesLogin(page, url))
     elsewhere = found.elsewhere
-    for (const f of found.taken) {
+    for (const f of found.taken.filter((f) => !frame || f.frameId === frame)) {
       const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code, { submit, view })
       // A frame that went away or didn't answer hides none after it.
       if (!got) continue
@@ -205,13 +206,19 @@ const sameOrigin = (page, url) => new URL(url).origin === new URL(page).origin
 export const takesLogin = (page, url) => sameOrigin(page, url) || signInFrame(page, url)
 const signInFrame = (page, url) => globalThis.plaintextFields.signInFrame(page, new URL(url).origin)
 
-/** The page a content script's message is about, as the browser reports it: its tab's top frame, or its company's
- *  sign-in frame (`LOGINS`), which stands for the page around it. Null for any other frame, and for a sandboxed one, whose
- *  origin is opaque whatever its address (Chrome says; content.js doesn't run there at all). */
+/** The page a content script's message is about, as the browser reports it: its tab's top frame, or one that stands for
+ *  the page around it: a frame of the page's own origin, or its company's sign-in (`LOGINS`). Null for any other frame, and
+ *  for a sandboxed one, whose origin is opaque whatever its address (Chrome says; content.js doesn't run there at all).
+ *  (That no other origin's frame is in between, which the browser doesn't say here, own-frame.js and content.js check.) */
 export function loginPage({ tab, frameId, url = '', origin }) {
   if (tab?.id == null || !/^https?:/.test(url) || (origin && origin !== new URL(url).origin)) return null
   if (frameId === 0) return url
-  return /^https:/.test(tab.url ?? '') && signInFrame(tab.url, url) ? tab.url : null
+  return /^https?:/.test(tab.url ?? '') && takesLogin(tab.url, url) ? tab.url : null
+}
+
+/** content.js for the frame of the page's own origin that own-frame.js found itself in. */
+export async function intoOwnFrame({ tab, frameId, url }) {
+  if (frameId && sameOrigin(tab.url, url)) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, files: CONTENT }).catch(() => {})
 }
 
 /** The page a payment provider's card frame speaks for, as the browser reports both: a secure one that frames an origin
@@ -222,8 +229,11 @@ export function cardPage({ tab, frameId, url = '', origin }) {
 }
 const pays = (page, url) => secure(page) && globalThis.plaintextFields.PAYS.includes(new URL(url).origin)
 
+/** The top frame's word about its own login step. (Asked by a frame, the page itself may still be loading.) */
+export const topHints = (tabId) => fillTab(tabId, { action: 'hints' }).catch(() => null)
+
 /** What the page says about its login step (content.js `hints`): the top frame's word, or when it has no step, that of
- *  its company's sign-in frame, the only other one that looks for one. */
+ *  a frame that has one: the page's own, or its company's sign-in. */
 export async function hintsOf(tabId) {
   const top = await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId: 0 }).catch(() => null)
   if (!top || top.kind) return top

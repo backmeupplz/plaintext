@@ -15,6 +15,7 @@ use crate::model::{Model, Screen, account_label};
 use crate::store::Paired;
 use adw::prelude::*;
 use gtk::{gio, glib};
+use plaintext_ffi::webauthn::Framed;
 use plaintext_ffi::{ItemData, ItemSummary, PasskeyInfo, PasskeyPlace, PlaintextError, Recipe, Role};
 use plaintext_host::{HOST, MAX_ASK, MAX_REPLY};
 use serde_json::{Value, json};
@@ -469,7 +470,8 @@ fn status(model: &Rc<Model>, p: &Paired) -> Value {
     // `newLogin`, `words` and `usernames`: this app adds logins, and makes passphrases and usernames (whose history it
     // keeps) for the popup (an older one doesn't). `newExact`: how its New login starts *Fill only on this subdomain*.
     // `passkeys`: this app answers `passkeyGet` and `passkeyCreate`, and its list names the passkeys a page can ask for.
-    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": env!("CARGO_PKG_VERSION"), "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true, "passkeys": true })
+    // `passkeyFrames`: it takes `top`, the page around a frame of another site that asks, and names both.
+    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": env!("CARGO_PKG_VERSION"), "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true, "passkeys": true, "passkeyFrames": true })
 }
 
 /// The popup's generator recipe: characters, words (`type: "memorable"`) or a username, within what the app's own
@@ -725,13 +727,41 @@ fn ids(v: &Value) -> Result<Vec<Vec<u8>>, Fail> {
     }
 }
 
+/// What a passkey request says of who asks and for what, checked.
+struct Request {
+    rp: String,
+    origin: String,
+    /// The page around the frame that asks, when that's another site's.
+    framed: Option<Framed>,
+    challenge: Vec<u8>,
+}
+
+impl Request {
+    fn client_data(&self, kind: &str) -> Vec<u8> {
+        plaintext_ffi::webauthn::framed_client_data(kind, &self.challenge, &self.origin, self.framed.as_ref().map(|f| f.origin.as_str()))
+    }
+
+    /// `detail` under a prompt's question, and for a frame in another site's page, both sites.
+    fn detail(&self, detail: String) -> String {
+        match &self.framed {
+            Some(f) => format!("{detail}\n\n{}", tf("{site} is asking from inside a page on {top}.", &[("site", &f.site), ("top", &f.top)])),
+            None => detail,
+        }
+    }
+}
+
 /// The relying party and origin, checked as the browser would against the page it reported (DESIGN), and the
 /// request's challenge.
-fn request(msg: &Value, rp_id: &Value) -> Result<(String, String, Vec<u8>), Fail> {
+fn request(msg: &Value, rp_id: &Value) -> Result<Request, Fail> {
     let page = msg["page"].as_str().unwrap_or_default();
-    let (rp, origin) = plaintext_ffi::webauthn::relying_party(rp_id.as_str().unwrap_or_default(), page).ok_or_else(|| fail("refused", "This page can't use passkeys for that site."))?;
+    let not_here = || fail("refused", "This page can't use passkeys for that site.");
+    let (rp, origin) = plaintext_ffi::webauthn::relying_party(rp_id.as_str().unwrap_or_default(), page).ok_or_else(not_here)?;
+    let framed = match &msg["top"] {
+        Value::Null => None,
+        top => Some(plaintext_ffi::webauthn::framed(page, top.as_str().unwrap_or_default()).ok_or_else(not_here)?),
+    };
     let challenge = bytes(&msg["challenge"]).filter(|c| !c.is_empty() && c.len() <= 1024).ok_or_else(|| fail("refused", "That passkey request is malformed."))?;
-    Ok((rp, origin, challenge))
+    Ok(Request { rp, origin, framed, challenge })
 }
 
 /// After a prompt showed: the page is told no (a removed pairing still says so, for the extension to forget it).
@@ -900,8 +930,14 @@ fn picked(found: &mut Vec<PasskeyInfo>, pick: &Value) -> bool {
     there
 }
 
+/// Whether the pick, which narrows `found` anywhere, may also stand for the second question.
+fn unasked(found: &mut Vec<PasskeyInfo>, pick: &Value, framed: bool) -> bool {
+    picked(found, pick) && pick["seen"] == true && !framed
+}
+
 async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value, was_locked: bool) -> Result<Value, Fail> {
-    let (rp, origin, challenge) = request(msg, &msg["rpId"])?;
+    let asks = request(msg, &msg["rpId"])?;
+    let rp = asks.rp.clone();
     let allow = ids(&msg["allow"])?;
     let find = async || {
         let r = rp.clone();
@@ -932,8 +968,8 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
     }
     let epoch = model.epoch();
     // Settings → *Don't ask again for a passkey picked in the browser*: the pick was the person's say-so, where the
-    // browser vouches that nothing covered the list (`seen`; Firefox can't).
-    let unasked = picked(&mut found, &msg["pick"]) && msg["pick"]["seen"] == true && model.settings.borrow().trust_picks;
+    // browser vouches that nothing covered the list (`seen`; Firefox can't). Never for a frame in another site's page.
+    let unasked = unasked(&mut found, &msg["pick"], asks.framed.is_some()) && model.settings.borrow().trust_picks;
     let pick = Rc::new(Cell::new(0));
     let (message, extra) = if let [k] = found.as_slice() {
         (tf("Sign in to {site} as {user}?", &[("site", &rp), ("user", &who(k))]), None)
@@ -956,7 +992,7 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         }
         (tf("Sign in to {site}?", &[("site", &rp)]), Some(col.upcast::<gtk::Widget>()))
     };
-    let detail = tf("{name} asks to sign in with a passkey from Plaintext.", &[("name", &lookup(&p.name))]);
+    let detail = asks.detail(tf("{name} asks to sign in with a passkey from Plaintext.", &[("name", &lookup(&p.name))]));
     let signed = async {
         let q = Question { message: &message, detail: &detail, extra: extra.as_ref(), fresh: was_locked, browser: true };
         let r = if unasked { Ok(()) } else { allowed(model, window, &q, epoch, || asking.cancelled()).await };
@@ -965,7 +1001,7 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         still(model, p)?;
         let k = found.swap_remove(pick.get().min(found.len() - 1));
         let id = k.credential_id.clone();
-        let client_data = plaintext_ffi::webauthn::client_data("webauthn.get", &challenge, &origin);
+        let client_data = asks.client_data("webauthn.get");
         let hash = Sha256::digest(&client_data).to_vec();
         let salts = plaintext_ffi::webauthn::prf_salts(&msg["prf"], &id);
         let a = model.call(move |c| c.passkey_assert(k.account_id, k.vault_id, k.item_id, k.rp_id, k.credential_id, hash, salts)).await?;
@@ -1071,7 +1107,8 @@ fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> 
 }
 
 async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value, was_locked: bool) -> Result<Value, Fail> {
-    let (rp, origin, challenge) = request(msg, &msg["rp"]["id"])?;
+    let asks = request(msg, &msg["rp"]["id"])?;
+    let rp = asks.rp.clone();
     let user_handle = bytes(&msg["user"]["id"]).filter(|u| !u.is_empty() && u.len() <= 64).ok_or_else(|| fail("refused", "That passkey request is malformed."))?;
     let text = |v: &Value| short(v.as_str().unwrap_or_default(), 256);
     let user_name = Some(text(&msg["user"]["name"])).filter(|n| !n.is_empty()).unwrap_or_else(|| text(&msg["user"]["displayName"]));
@@ -1109,7 +1146,7 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
                 Some(u) => tf("Plaintext already has a passkey for {user} on {site}", &[("user", u), ("site", &rp)]),
                 None => tf("Plaintext already has a passkey for {site}", &[("site", &rp)]),
             };
-            let d = adw::AlertDialog::new(Some(&heading), Some(&tf("{name} asked to make another one. Sign in with the one you have.", &[("name", &lookup(&p.name))])));
+            let d = adw::AlertDialog::new(Some(&heading), Some(&asks.detail(tf("{name} asked to make another one. Sign in with the one you have.", &[("name", &lookup(&p.name))]))));
             // The person may have come for a second one, on a security key.
             d.add_response(BROWSER, t("Use the browser or a security key"));
             d.add_response("ok", t("OK"));
@@ -1130,7 +1167,7 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
         Some(u) => tf("Save a passkey for {user} on {site}?", &[("user", u), ("site", &rp)]),
         None => tf("Save a passkey for {site}?", &[("site", &rp)]),
     };
-    let detail = tf("{name} asks to make a passkey. Plaintext keeps it with your logins.", &[("name", &lookup(&p.name))]);
+    let detail = asks.detail(tf("{name} asks to make a passkey. Plaintext keeps it with your logins.", &[("name", &lookup(&p.name))]));
     let list = {
         let (core, rp, rp_name, user_name, user_handle) = (model.core.clone(), rp.clone(), rp_name.clone(), user_name.clone(), user_handle.clone());
         move |query| core.passkey_places(rp.clone(), rp_name.clone(), user_name.clone(), user_handle.clone(), query)
@@ -1163,7 +1200,7 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
     let (reg, (ad, spki)) = made.await.map_err(not_allowed)?;
     // Saved already, and nothing secret goes out but the PRF output the person just allowed: answered even if the app
     // locked meanwhile, or the site would never hear of its passkey.
-    let client_data = plaintext_ffi::webauthn::client_data("webauthn.create", &challenge, &origin);
+    let client_data = asks.client_data("webauthn.create");
     let mut out = json!({
         "credentialId": b64(&reg.credential_id), "clientDataJSON": b64(&client_data), "attestationObject": b64(&reg.attestation_object),
         "authenticatorData": b64(&ad), "publicKey": b64(&spki), "publicKeyAlgorithm": -7, "transports": ["internal"],
@@ -1541,12 +1578,35 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_in_another_sites_page() {
+        let msg = |top: Value| json!({ "page": "https://login.a.com/x", "top": top, "challenge": "aGk" });
+        let q = request(&msg(json!("https://b.com/pay")), &json!("a.com")).ok().unwrap();
+        assert_eq!(String::from_utf8(q.client_data("webauthn.get")).unwrap(), r#"{"type":"webauthn.get","challenge":"aGk","origin":"https://login.a.com","crossOrigin":true,"topOrigin":"https://b.com"}"#);
+        assert!(q.detail("Chrome asks.".into()).contains("login.a.com") && q.detail("Chrome asks.".into()).contains("b.com"));
+        let q = request(&msg(Value::Null), &json!("a.com")).ok().unwrap();
+        assert!(String::from_utf8(q.client_data("webauthn.get")).unwrap().ends_with(r#""crossOrigin":false}"#));
+        assert_eq!(q.detail("Chrome asks.".into()), "Chrome asks.");
+        // The page around it can't be told, or is one that could ask for no passkey: refused.
+        for top in [json!(""), json!(1), json!("http://b.com/")] {
+            assert!(request(&msg(top), &json!("a.com")).is_err());
+        }
+    }
+
+    #[test]
     fn a_pick_counts_only_where_it_still_is() {
         let key = |item: &str, id: u8| PasskeyInfo { account_id: "a".into(), vault_id: "v".into(), item_id: item.into(), title: "GitHub".into(), rp_id: "github.com".into(), user_name: "me".into(), credential_id: vec![id; 3], user_handle: vec![] };
         let pick = |item: &str, id: u8| json!({ "account": "a", "vault": "v", "id": item, "credential": b64(&[id; 3]) });
         let mut found = vec![key("i", 1), key("i", 2), key("j", 2)];
         assert!(picked(&mut found, &pick("i", 2)));
         assert_eq!(found, vec![key("i", 2)]);
+        // In a frame of another site's page it's asked about, and still alone.
+        for (seen, framed) in [(true, false), (true, true), (false, false)] {
+            let mut found = vec![key("i", 1), key("j", 2)];
+            let mut pick = pick("j", 2);
+            pick["seen"] = json!(seen);
+            assert_eq!(unasked(&mut found, &pick, framed), seen && !framed);
+            assert_eq!(found, vec![key("j", 2)]);
+        }
         // Gone, not the site's, or none at all: as without one.
         for pick in [pick("i", 3), pick("k", 1), json!({ "id": "i" }), json!({}), Value::Null] {
             let mut found = vec![key("i", 1), key("j", 2)];

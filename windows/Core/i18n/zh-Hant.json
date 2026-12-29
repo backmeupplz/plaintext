@@ -1579,6 +1579,7 @@
 "{plan}, ended {date}": "{plan}，已於 {date} 結束",
 "{plan}, until {date}": "{plan}，至 {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site} 在設定這組密碼之後，於 {date} 發生了資料外洩。請變更它。",
+"{site} is asking from inside a page on {top}.": "{site} 正從 {top} 上的一個頁面內提出要求。",
 "{team} is deleted.": "「{team}」已刪除。",
 "{team}: {seats}, its payment ran out on {date}.": "{team}：{seats}，付費已於 {date} 到期。",
 "{team}: {seats}, not paid for yet.": "{team}：{seats}，尚未付費。",

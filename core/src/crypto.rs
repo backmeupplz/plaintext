@@ -507,10 +507,16 @@ pub fn rp_id(host: &str) -> String {
 /// `scheme://host[:port]`. Keys in the spec's order, which some relying parties
 /// check byte by byte.
 pub fn client_data(kind: &str, challenge: &[u8], origin: &str) -> Vec<u8> {
+    framed_client_data(kind, challenge, origin, None)
+}
+
+/// `client_data`, for a call from a frame when `top` is given: the origin of the page around it, another than `origin`.
+pub fn framed_client_data(kind: &str, challenge: &[u8], origin: &str, top: Option<&str>) -> Vec<u8> {
     use base64::Engine;
     let c = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(challenge);
     let s = |v: &str| serde_json::to_string(v).expect("serializable");
-    format!(r#"{{"type":{},"challenge":{},"origin":{},"crossOrigin":false}}"#, s(kind), s(&c), s(origin)).into_bytes()
+    let around = top.map_or("false".into(), |t| format!(r#"true,"topOrigin":{}"#, s(t)));
+    format!(r#"{{"type":{},"challenge":{},"origin":{},"crossOrigin":{around}}}"#, s(kind), s(&c), s(origin)).into_bytes()
 }
 
 /// The origin a browser at the server address `url` reports, for `client_data`:

@@ -102,9 +102,15 @@ final class Vaults {
         // A built-in logo (lib/ui.js): nothing secret, so locked too, and not counted as use.
         case "brandTile": return Answers.brandTile(msg)
         case "totp": return Answers.totp(msg["spec"] as? String ?? "")
-        // Signing in on pages (extension/lib/auto.js): the app's two settings, both on unless turned off.
+        // Signing in on pages (extension/lib/auto.js): the app's two settings, both on unless turned off,
+        // and the sites the list stays off.
         case "autofill":
-            return ["auto": AppGroup.defaults.object(forKey: AppGroup.signInAutomatically) as? Bool ?? true, "picker": AppGroup.defaults.object(forKey: AppGroup.offerLogins) as? Bool ?? true, "v": 2]
+            return ["auto": AppGroup.defaults.object(forKey: AppGroup.signInAutomatically) as? Bool ?? true, "picker": AppGroup.defaults.object(forKey: AppGroup.offerLogins) as? Bool ?? true, "v": 2,
+                    "never": AppGroup.sites(AppGroup.defaults.string(forKey: AppGroup.neverHereKey) ?? "")]
+        // "Never show the list on this site", chosen in the list.
+        case "neverHere":
+            AppGroup.neverHere(msg["site"] as? String ?? "")
+            return true
         case "copied":
             // safari.js sets an alarm for the app's time (this process doesn't live
             // that long) and then asks to clear it, unless something else was copied since.

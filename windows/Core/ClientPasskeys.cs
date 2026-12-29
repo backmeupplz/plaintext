@@ -38,6 +38,9 @@ internal sealed partial class Clients
         if (!prompts.AnswersPasskeys) throw new Refusal("passkeys_off", "Plaintext doesn't answer passkeys here.");
         // The site is checked as the browser would, against the page's address as the browser reported it.
         var party = Ffi.WebauthnRelyingParty(create ? Str(msg["rp"], "id") : Str(msg, "rpId"), Str(msg, "page")) ?? throw new Refusal("refused", "This page can't use passkeys for that site.");
+        // A frame in another site's page (`top`, as the browser reported it): the prompt names both.
+        var framed = msg["top"] == null ? null : Ffi.WebauthnFramed(Str(msg, "page"), Str(msg, "top")) ?? throw new Refusal("refused", "This page can't use passkeys for that site.");
+        string Detail(string s) => framed == null ? s : $"{s}\n\n{Lf("{site} is asking from inside a page on {top}.", ("site", framed.Site), ("top", framed.Top))}";
         var json = Options(msg, party.RpId, create);
         var r = Ffi.WebauthnRequest(json) ?? throw Malformed();
         if (create && !r.Supported) throw new Refusal("none", "Plaintext can't make the kind of passkey this site asks for.");
@@ -107,7 +110,7 @@ internal sealed partial class Clients
                 }
                 Allowed(true);
                 // Where the browser vouches that nothing covered the list it was picked in (Firefox can't).
-                if (picked && msg["pick"]?["seen"] is JsonValue v && v.TryGetValue(out bool seen) && seen && model.Store.TrustsPickedPasskeys) return await Sign(found[0]);
+                if (picked && framed == null && msg["pick"]?["seen"] is JsonValue v && v.TryGetValue(out bool seen) && seen && model.Store.TrustsPickedPasskeys) return await Sign(found[0]);
                 prompted = true;
                 (string, string) site = ("site", r.RpId), user = ("user", r.UserName), name = ("name", p.Name);
                 if (!create)
@@ -115,7 +118,7 @@ internal sealed partial class Clients
                     var one = found.Count == 1 ? found[0] : null;
                     var pick = await prompts.PickPasskey(
                         one == null ? Lf("Sign in to {site}?", site) : Lf("Sign in to {site} as {user}?", site, ("user", one.UserName.Length > 0 ? one.UserName : one.Title)),
-                        Lf("{name} asks to sign in with a passkey from Plaintext.", name), found, !wasLocked, ct);
+                        Detail(Lf("{name} asks to sign in with a passkey from Plaintext.", name)), found, !wasLocked, ct);
                     Allowed(pick >= 0 && pick < found.Count);
                     return await Sign(found[pick]);
                 }
@@ -124,20 +127,20 @@ internal sealed partial class Clients
                     // The site learns Plaintext holds one only after the person saw it (WebAuthn asks for that consent).
                     Allowed(await prompts.PasskeyExists(
                         r.UserName.Length > 0 ? Lf("Plaintext already has a passkey for {user} on {site}", user, site) : Lf("Plaintext already has a passkey for {site}", site),
-                        Lf("{name} asked to make another one. Sign in with the one you have.", name), ct));
+                        Detail(Lf("{name} asked to make another one. Sign in with the one you have.", name)), ct));
                     throw new Refusal("exists", "Plaintext already has a passkey for this account on this site.");
                 }
-                var place = await prompts.PlacePasskey(r, Lf("{name} asks to make a passkey. Plaintext keeps it with your logins.", name), !wasLocked, ct);
+                var place = await prompts.PlacePasskey(r, Detail(Lf("{name} asks to make a passkey. Plaintext keeps it with your logins.", name)), !wasLocked, ct);
                 Allowed(place != null);
                 var made = await model.Call(c => c.PasskeyRegister(place!, r.RpId, r.RpName, r.UserName, r.UserHandle, Ffi.WebauthnPrfSalts(json, [])));
                 model.Reload();
                 // Saved, and nothing secret goes out but the PRF output the person just allowed: answered even if the app
                 // locked meanwhile, or the site would never hear of its passkey.
-                return Flat(Ffi.WebauthnRegistrationJson(made, Ffi.WebauthnClientData("webauthn.create", r.Challenge, party.Origin), json) ?? throw new Refusal("refused", "Plaintext couldn't make a passkey."));
+                return Flat(Ffi.WebauthnRegistrationJson(made, Ffi.WebauthnClientData("webauthn.create", r.Challenge, party.Origin, framed?.Origin), json) ?? throw new Refusal("refused", "Plaintext couldn't make a passkey."));
 
                 async Task<JsonNode?> Sign(PasskeyInfo k)
                 {
-                    var data = Ffi.WebauthnClientData("webauthn.get", r.Challenge, party.Origin);
+                    var data = Ffi.WebauthnClientData("webauthn.get", r.Challenge, party.Origin, framed?.Origin);
                     var signed = await model.Call(c => c.PasskeyAssert(k.AccountId, k.VaultId, k.ItemId, k.RpId, k.CredentialId, SHA256.HashData(data), Ffi.WebauthnPrfSalts(json, k.CredentialId)));
                     Allowed(true); // locked or removed while it signed: nothing goes out
                     return Flat(Ffi.WebauthnAssertionJson(k.CredentialId, signed, data));

@@ -12,6 +12,16 @@ enum AppGroup {
     /// account picker in login fields, and Sign in automatically. Both on unless turned off.
     static let offerLogins = "offerLogins"
     static let signInAutomatically = "signInAutomatically"
+    /// The sites the person never wants Safari's list on, said in the list itself and undone in Settings: one a line, as
+    /// `@AppStorage` keeps no arrays.
+    static let neverHereKey = "neverHere"
+    static func sites(_ lines: String) -> [String] { lines.split(separator: "\n").map(String.init) }
+    static func neverHere(_ site: String) {
+        // A host, as extension/lib/tabs.js `siteOf` makes it.
+        guard !site.isEmpty, site.count <= 253, !site.contains(where: \.isWhitespace) else { return }
+        let was = sites(defaults.string(forKey: neverHereKey) ?? "").filter { $0 != site }
+        defaults.set((was.suffix(499) + [site]).joined(separator: "\n"), forKey: neverHereKey)
+    }
     /// A new login starts with *Fill only on this subdomain* on, saved from AutoFill and Safari too. On unless turned off.
     static let newExactKey = "newExact"
     static var newExact: Bool { defaults.object(forKey: newExactKey) as? Bool ?? true }

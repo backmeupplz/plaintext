@@ -529,6 +529,24 @@ for (const id of ['auto', 'picker']) {
   })
 }
 
+// The sites the person never wants the list on (lib/auto.js `never`), said in the list itself and undone here.
+async function neverSites() {
+  const { never = {} } = await chrome.storage.local.get('never')
+  const sites = Object.keys(never).sort()
+  $('never').hidden = !sites.length
+  const again = async (site) => {
+    const { never: { [site]: _, ...rest } = {} } = await chrome.storage.local.get('never')
+    await chrome.storage.local.set({ never: rest })
+  }
+  $('never-sites').replaceChildren(
+    ...sites.map((site) =>
+      el('li', {}, el('div', { class: 'account' }, el('span', { class: 'who' }, site), el('button', { type: 'button', 'aria-label': t('Show the list on {site} again', { site }), onclick: () => again(site).catch((x) => ($('fill-msg').textContent = t('That setting wasn’t saved: {error}', { error: t(x.message) }))) }, t('Show again')))),
+    ),
+  )
+}
+neverSites().catch(() => {})
+chrome.storage.onChanged.addListener((c, area) => area === 'local' && c.never && neverSites().catch(() => {}))
+
 // Firefox for Android has no keyboard shortcuts, so the paragraph stays empty there.
 chrome.commands?.getAll().then((cmds) => {
   const keys = cmds.find((c) => c.name === 'fill')?.shortcut

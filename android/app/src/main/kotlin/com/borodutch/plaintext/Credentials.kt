@@ -399,7 +399,7 @@ class CredentialActivity : UnlockingActivity() {
             ?: return refuse(t("That passkey isn't in Plaintext any more."))
         // A listed browser hashes its own clientDataJSON; for an app, Plaintext makes it.
         val browserHash = o.clientDataHash?.takeIf { !rp.origin.startsWith("android:") }
-        val clientData = if (browserHash == null) webauthnClientData("webauthn.get", r.challenge, rp.origin) else null
+        val clientData = if (browserHash == null) webauthnClientData("webauthn.get", r.challenge, rp.origin, null) else null
         val a = model.call { it.passkeyAssert(p.accountId, p.vaultId, p.itemId, p.rpId, p.credentialId, browserHash ?: sha256(clientData!!), webauthnPrfSalts(o.requestJson, p.credentialId)) }
         // Locked while it signed: nothing goes out (a new passkey still does: it's saved already).
         if (model.locked) return refuse(t("Plaintext locked before the sign-in finished. Try again."))
@@ -426,7 +426,7 @@ class CredentialActivity : UnlockingActivity() {
             return refuseCreate(t("Plaintext already has a passkey for this account on {site}. Sign in with that one.", "site" to r.rpId.take(100)), CreatePublicKeyCredentialDomException(InvalidStateError()))
         }
         val browserHash = c.clientDataHash?.takeIf { !rp.origin.startsWith("android:") }
-        val clientData = if (browserHash == null) webauthnClientData("webauthn.create", r.challenge, rp.origin) else null
+        val clientData = if (browserHash == null) webauthnClientData("webauthn.create", r.challenge, rp.origin, null) else null
         val ask = PasskeyAsk(r.rpId, r.userName) { model.core.passkeyPlaces(r.rpId, r.rpName, r.userName, r.userHandle, it) }
         asking = ask
         var reg: PasskeyRegistration? = null

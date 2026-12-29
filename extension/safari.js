@@ -26,7 +26,7 @@ const app = appMode(native, async () => clearLater(await native('copied')))
 // Signing in (Sign in automatically, the picker): the Mac app's Settings, as Safari has no settings page. Without
 // its answer, both off.
 const OFF = { auto: false, picker: false, v: 2 }
-settingsFrom(() => native('autofill').then((s) => (s && typeof s === 'object' ? s : OFF), () => OFF))
+settingsFrom(() => native('autofill').then((s) => (s && typeof s === 'object' ? s : OFF), () => OFF), (site) => native('neverHere', { site }))
 
 /** The page messages, by who sends them. The picker's frame, which any page can load, first: it gets only its own
  *  answers. The popup's copies: the app copies, to this Mac only and hidden from clipboard managers. Content scripts

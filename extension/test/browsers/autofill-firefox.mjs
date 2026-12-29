@@ -57,9 +57,9 @@ const fresh = () =>
     const s = await browser.storage.session.get(null)
     await browser.storage.session.remove(Object.keys(s).filter((k) => /^(filled|picker|idp|out):/.test(k)))
   })
-/** That, and the sites' last-used logins, Not now and Google. */
+/** That, and the sites' last-used logins, Not now, never here and Google. */
 const forget = async () => {
-  await ext(() => browser.storage.local.remove(['used', 'quiet', 'google']))
+  await ext(() => browser.storage.local.remove(['used', 'quiet', 'never', 'google']))
   await fresh()
 }
 
@@ -349,6 +349,107 @@ await d.switchTo().window(siteHandle)
 await sleep(1000)
 await within('number', () => d.findElement(By.css('input')).click())
 check(!(await picker(2000)), "and none in another site's frame")
+
+// A login in a frame of the page's own: the list, over the page, whose pick signs in there. Not in a frame of the page's
+// own inside another site's.
+await forget()
+await prefs({ auto: false, picker: true })
+await go(`${SITE}/framed-short`)
+check(await picker(), "a login in a frame of the page's own offers the list")
+await shot('13-framed')
+await signIn(0, '#in')
+await sleep(2000)
+await d.switchTo().frame(await d.findElement(By.css('#in')))
+check((await got()) === 'alice@example.com', `a pick signs in there (${await got()})`)
+await forget()
+await go(`${SITE}/framed-through`)
+check(!(await picker(2500)), "not in one inside another site's frame")
+
+// Never on this site, from the crossed-out eye, and Show again in the settings.
+await prefs({ auto: false, picker: true })
+await go(`${SITE}/login`)
+await picker()
+await shot('14-list')
+const press = async (right, y) => {
+  await d.switchTo().window(siteHandle)
+  const w = await d.executeScript('return innerWidth')
+  await d.actions().move({ x: w - right, y, origin: 'viewport' }).click().perform()
+  await sleep(600)
+}
+await press(73, 37)
+await shot('14-never')
+await press(94, 142)
+check((await ext(async () => Object.keys((await browser.storage.local.get('never')).never ?? {}).join())) === 'localhost', 'never on this site: kept')
+await go(`${SITE}/login`)
+check(!(await picker(2500)), 'and no list there')
+await d.switchTo().window(setupHandle)
+await d.findElement(By.css('#never-sites button')).click()
+await sleep(500)
+await go(`${SITE}/login`)
+check(await picker(), 'Show again in the settings: the list is back')
+await forget()
+
+// Passkeys, in frames too: Plaintext answers one in another site's page only where that page lets it, and names both.
+// (Firefox doesn't tell a frame whether it may ask, so passkeys-relay.js finds out.)
+await ext(async () => browser.storage.local.set({ settings: { ...(await browser.storage.local.get('settings')).settings, passkeys: true } }))
+await sleep(1000)
+/** A passkey call where the driver is, its outcome left in `window.out`. */
+const call = (op) =>
+  d.executeScript(
+    (op) => {
+      window.out = null
+      const b = new Uint8Array(16)
+      const publicKey = op === 'get' ? { challenge: b } : { challenge: b, rp: { name: 'Test' }, user: { id: b, name: 'fox@example.com', displayName: 'fox' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required' } }
+      const stop = new AbortController()
+      setTimeout(() => stop.abort(), 15000)
+      navigator.credentials[op]({ publicKey, signal: stop.signal }).then((c) => (window.out = new TextDecoder().decode(c.response.clientDataJSON)), (e) => (window.out = e.name))
+    },
+    op,
+  )
+/** What Plaintext's prompt says, once its main button is pressed; null without one. */
+async function prompted() {
+  for (let i = 0; i < 25; i++, await sleep(200)) {
+    for (const h of await d.getAllWindowHandles()) {
+      await d.switchTo().window(h).catch(() => {})
+      if (!(await d.getCurrentUrl().catch(() => '')).includes('popup.html?passkey=')) continue
+      await sleep(1500)
+      const says = await d.findElement(By.css('main form')).getText()
+      writeFileSync(`${shots}/15-passkey-${theme}.png`, await d.takeScreenshot(), 'base64')
+      await d.findElement(By.css('main form button.primary')).click()
+      await sleep(1500)
+      return says
+    }
+  }
+  return null
+}
+const inFrame = async (path) => {
+  await go(`http://other.localhost:8091${path}`)
+  await sleep(1000)
+  await d.switchTo().frame(await d.findElement(By.css('iframe')))
+  await d.findElement(By.css('h1')).click()
+}
+await go(`${SITE}/login`)
+await d.findElement(By.css('h1')).click()
+await call('create')
+let says = await prompted()
+await d.switchTo().window(siteHandle)
+let out = await d.executeScript('return window.out')
+check(/Save a passkey/.test(says) && /"crossOrigin":false/.test(out), `a passkey made on the page (${says}, ${out})`)
+await inFrame('/frame-allowed')
+await call('get')
+says = await prompted()
+await d.switchTo().window(siteHandle)
+await d.switchTo().frame(await d.findElement(By.css('iframe')))
+out = await d.executeScript('return window.out')
+check(says?.includes('localhost is asking from inside a page on other.localhost.') && /"crossOrigin":true,"topOrigin":"http:\/\/other\.localhost:8091"/.test(out), `a frame its page lets: the prompt names both, and so does what's signed (${says}, ${out})`)
+await inFrame('/frame')
+await call('get')
+says = await prompted()
+await d.switchTo().window(siteHandle)
+await d.switchTo().frame(await d.findElement(By.css('iframe')))
+out = await d.executeScript('return window.out')
+check(says === null && out === 'NotAllowedError', `one it doesn't: none (${says}, ${out})`)
+await ext(async () => browser.storage.local.set({ settings: { ...(await browser.storage.local.get('settings')).settings, passkeys: false } }))
 
 // Sign in with Google, on another site.
 await forget()

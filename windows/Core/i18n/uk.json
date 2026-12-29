@@ -1720,6 +1720,7 @@
 "{plan}, ended {date}": "{plan}, закінчився {date}",
 "{plan}, until {date}": "{plan}, до {date}",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site}: {date} стався витік даних, уже після встановлення цього пароля. Змініть його.",
+"{site} is asking from inside a page on {top}.": "{site} надсилає цей запит зсередини сторінки на {top}.",
 "{team} is deleted.": "{team} видалено.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, оплата закінчилася {date}.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, ще не оплачено.",

@@ -125,6 +125,22 @@ pub fn relying_party(rp_id: &str, page: &str) -> Option<(String, String)> {
     Some((rp, origin))
 }
 
+/// A frame of another origin than the page around it that makes a WebAuthn call: `page` is its address and `top` that
+/// page's, both as the browser reports them. The prompt names both hosts, and the site's `client_data` says `origin`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Framed {
+    pub site: String,
+    pub top: String,
+    pub origin: String,
+}
+
+/// None when the page around it could make no such call itself (http, an IP address), as the browser would have it.
+pub fn framed(page: &str, top: &str) -> Option<Framed> {
+    let (site, _) = relying_party("", page)?;
+    let (top, origin) = relying_party("", top)?;
+    Some(Framed { site, top, origin })
+}
+
 fn key(p: &Passkey) -> Result<SigningKey, BadKey> {
     SigningKey::from_pkcs8_der(&p.private_key.0).map_err(|_| BadKey)
 }

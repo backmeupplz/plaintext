@@ -1579,6 +1579,7 @@
 "{plan}, ended {date}": "{plan}、{date}に終了",
 "{plan}, until {date}": "{plan}、{date}まで",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site}では、このパスワードが設定された後の{date}に情報漏洩がありました。変更してください。",
+"{site} is asking from inside a page on {top}.": "{site}が、{top}のページの中から求めています。",
 "{team} is deleted.": "{team}を削除しました。",
 "{team}: {seats}, its payment ran out on {date}.": "{team}：{seats}、支払いは{date}に期限切れになりました。",
 "{team}: {seats}, not paid for yet.": "{team}：{seats}、まだ支払いはされていません。",

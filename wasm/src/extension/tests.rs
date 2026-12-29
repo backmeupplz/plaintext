@@ -1963,7 +1963,7 @@ fn passkeys_without_the_app() {
     };
 
     // Another site, a public suffix, plain http, a security key, no ES256 and a list that doesn't read: the browser's.
-    assert_eq!(asked(&create("github.com", "alice"), page).unwrap(), json!({ "site": "github.com", "user": "alice" }));
+    assert_eq!(asked(&create("github.com", "alice"), page).unwrap(), json!({ "site": "github.com", "user": "alice", "framed": null }));
     refused(asked(&create("github.com", "alice"), "https://github.com.evil.example/"));
     refused(asked(&create("com", "alice"), page));
     refused(asked(&get("github.com", json!([])), "http://github.com/"));
@@ -1973,6 +1973,10 @@ fn passkeys_without_the_app() {
         r
     };
     refused(asked(&with("attachment", json!("cross-platform")), page));
+    // A frame in another site's page: the prompt gets both, and only where that page could ask itself.
+    assert_eq!(asked(&with("top", json!("https://shop.example/pay")), page).unwrap()["framed"], json!({ "site": "github.com", "top": "shop.example" }));
+    refused(asked(&with("top", json!("http://shop.example/")), page));
+    refused(asked(&with("top", json!(1)), page));
     refused(asked(&with("algs", json!([-257])), page));
     refused(asked(&get("github.com", json!(["!"])), page));
 
@@ -2002,6 +2006,12 @@ fn passkeys_without_the_app() {
     assert_eq!((&a["prf"]["results"]["first"], a["userHandle"].as_str()), (&made["prf"]["results"]["first"], Some("dQ")));
     let data: Value = serde_json::from_slice(&B64URL.decode(a["clientDataJSON"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!((data["type"].as_str(), data["challenge"].as_str(), data["origin"].as_str()), (Some("webauthn.get"), Some("Y2g"), Some("https://github.com")));
+    assert_eq!((&data["crossOrigin"], data.get("topOrigin")), (&json!(false), None));
+    let mut framed = get("github.com", json!([]));
+    framed["top"] = json!("https://shop.example/pay");
+    let a = run(sign(&mut s, &framed, page, &v, &i, &id)).unwrap();
+    let data: Value = serde_json::from_slice(&B64URL.decode(a["clientDataJSON"].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!((data["origin"].as_str(), &data["crossOrigin"], data["topOrigin"].as_str()), (Some("https://github.com"), &json!(true), Some("https://shop.example")));
     refused(run(sign(&mut s, &get("github.com", json!(["AAAA"])), page, &v, &i, &id)));
     refused(run(sign(&mut s, &get("example.com", json!([])), page, &v, &i, &id)));
 

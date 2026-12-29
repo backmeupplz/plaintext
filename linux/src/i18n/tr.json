@@ -1738,6 +1738,7 @@
 "{plan}, ended {date}": "{plan}, {date} tarihinde sona erdi",
 "{plan}, until {date}": "{plan}, {date} tarihine kadar",
 "{site} had a data breach on {date}, after this password was set. Change it.": "{site}, bu parola belirlendikten sonra {date} tarihinde veri sızıntısı yaşadı. Parolayı değiştirin.",
+"{site} is asking from inside a page on {top}.": "{site}, {top} üzerindeki bir sayfanın içinden istiyor.",
 "{team} is deleted.": "{team} ekibi silindi.",
 "{team}: {seats}, its payment ran out on {date}.": "{team}: {seats}, ödemesi {date} tarihinde sona erdi.",
 "{team}: {seats}, not paid for yet.": "{team}: {seats}, ödemesi henüz yapılmadı.",

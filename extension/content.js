@@ -1,6 +1,5 @@
-// Runs in web pages' top frames, in companies' own sign-in frames (FRAMED below) and in payment
-// providers' card frames (PAYS), and in a tab's other frames only when a fill finds no form in the top one (the
-// background injects it then; there it only fills). It never sees a saved secret
+// Runs in web pages' top frames, in the frames of a page's own origin (OWN below; own-frame.js has it put there), in
+// companies' own sign-in frames (FRAMED) and in payment providers' card frames (PAYS). It never sees a saved secret
 // until the person picks an item in
 // Plaintext's popup or account picker, presses the shortcut, or a sign-in goes
 // on by itself (lib/auto.js decides, DESIGN "Signing in by itself"); it fills,
@@ -16,6 +15,21 @@
   globalThis.__plaintext = true
   const TOP = window.top === window
   const FIELDS = globalThis.plaintextFields
+  /** This window and those around it, up to the page's. */
+  const WINDOWS = [window]
+  while (WINDOWS.at(-1) !== window.top) WINDOWS.push(WINDOWS.at(-1).parent)
+  /** A frame of the page's own origin with nothing but such frames around it: a login page like the top one. Its list is
+   *  drawn over the page (`PAGE`), since the frame may be too small to hold it. */
+  const OWN =
+    !TOP &&
+    WINDOWS.every((w) => {
+      try {
+        return w.location.origin === location.origin
+      } catch {
+        return false
+      }
+    })
+  const PAGE = OWN ? window.top : window
   /** A company's sign-in that its own pages frame (Apple's in App Store Connect and iCloud): a login page like a top
    *  one. The background answers it only in that company's pages (lib/tabs.js `loginPage`). */
   const FRAMED = !TOP && Object.hasOwn(FIELDS.LOGINS, location.origin)
@@ -27,7 +41,7 @@
   const PAYS = !TOP && (!DEEP || window.parent.parent === window.top) && FIELDS.PAYS.includes(location.origin)
 
   const ask = (msg) => chrome.runtime.sendMessage(msg).then((r) => r?.ok ?? null, () => null)
-  /** Plaintext's own element in the page (the top frame's), which `seen` doesn't count as covering a field: the
+  /** Plaintext's own element in the page, which `seen` doesn't count as covering a field: the
    *  picker sits over the form while it signs in. Only this very element, so a page's own can't pass for it. */
   let ownUi = null
   /** The showing picker's box, if any (set by the top frame's part below). */
@@ -1019,9 +1033,9 @@
     return false
   })
 
-  // The rest is the top frame's, and a company's sign-in's, and for its card fields a payment provider's: other frames only
-  // fill.
-  if (!TOP && !FRAMED && !PAYS) return
+  // The rest is the top frame's, and its own origin's frames', and a company's sign-in's, and for its card fields a
+  // payment provider's: other frames only fill.
+  if (!TOP && !OWN && !FRAMED && !PAYS) return
 
   // ---------- Noticing a submitted login ----------
 
@@ -1101,7 +1115,20 @@
       button.primary { background: #4cc38a; border-color: #4cc38a; color: #0d1f16; } .toast .muted { color: #9b9a92; }
     }`
   root.append(style)
-  const attach = () => host.isConnected || document.documentElement.append(host)
+  const attach = () => host.isConnected || PAGE.document.documentElement.append(host)
+  /** `el`'s box in the page: in a frame of the page's own, cut to what the frame shows. */
+  function inPage(el) {
+    let r = el.getBoundingClientRect()
+    for (const w of OWN ? WINDOWS.slice(0, -1) : []) {
+      const frame = w.frameElement
+      if (!frame) break
+      const b = frame.getBoundingClientRect()
+      const cut = (v, from, to) => Math.min(Math.max(v, from), to)
+      const [x, y] = [b.left + frame.clientLeft, b.top + frame.clientTop]
+      r = { left: cut(r.left + x, b.left, b.right), right: cut(r.right + x, b.left, b.right), top: cut(r.top + y, b.top, b.bottom), bottom: cut(r.bottom + y, b.top, b.bottom) }
+    }
+    return r
+  }
 
   let toastEl = null
   function closeToast() {
@@ -1264,6 +1291,8 @@
     ;(a?.closest('[role=link], [role=button], a, button') ?? a)?.click()
   }
 
+  let field = null // the one the mark is in (below)
+  let list = null // the list that goes under it (`listFor`), if not a login's
   let offer = null // { nonce, field, list, inner }: the picker the background offered for the step on screen, or (`list`) for a card's, an identity's or a new password's field (`inner`: a card's box in the payment provider's frame `field`)
   let reported = null // the field of the step last reported
   let asking = null // that step, while the background hasn't answered for it: another step or list takes its place
@@ -1308,6 +1337,8 @@
       submit: ['google', 'chooser', 'methods'].includes(s.kind) || (Boolean(submitFor(s.field, true)) && (s.kind !== 'username' || /\busername\b/.test(s.field.autocomplete) || signsInHere(submitFor(s.field, true)))),
       google: s.kind === 'google' || Boolean(googleButton()),
       passkey: keyed,
+      // The person is in it (its other field too): a frame's step then goes before the page's own.
+      focused: document.hasFocus() && (focused() === s.field || Boolean(field && !list && focused() === field)),
     })
     // A passkey button that's still hidden: GitHub's shows once its script has seen what the browser can do. (The
     // background waits a second for one where a passkey is saved.)
@@ -1323,6 +1354,12 @@
     if (focused() === s.field) markIn(s.field)
     // Both settings off: nothing more to look for on this page.
     if (r?.off) return stopWatching()
+    // The page's own step goes first: this one once the person goes into its field, or now, if they did meanwhile.
+    if (r?.later) {
+      owed = true
+      if (document.hasFocus() && field && !list && focused() === field) markIn(field)
+      return
+    }
     if (r?.choose) return chooseAccount(r.choose)
     if (r?.authenticator) return s.field.click()
     if (r?.unlock) return unlockPrompt()
@@ -1450,21 +1487,21 @@
     if (pick.corner) {
       pick.box.style.clipPath = ''
       pick.box.style.top = '4px'
-      pick.box.style.left = `${Math.max(0, innerWidth - pick.box.offsetWidth - 2)}px`
+      pick.box.style.left = `${Math.max(0, PAGE.innerWidth - pick.box.offsetWidth - 2)}px`
       return
     }
-    let r = pick.field.getBoundingClientRect()
+    let r = inPage(pick.field)
     if (pick.inner) {
       // The field's place in its frame, no lower than the frame shows.
       const [x, y] = [r.left + pick.field.clientLeft, r.top + pick.field.clientTop]
       r = { left: x + pick.inner.left, top: y + pick.inner.top, bottom: Math.min(y + pick.inner.bottom, r.bottom) }
     }
     const h = pick.box.offsetHeight
-    const below = r.bottom + h - 8 <= innerHeight || r.top < h
+    const below = r.bottom + h - 8 <= PAGE.innerHeight || r.top < h
     pick.box.style.top = `${below ? r.bottom - 8 : r.top - h + 16}px`
     // The frame's see-through edge lies over the field: cut there, or it would take the field's clicks.
     pick.box.style.clipPath = below ? 'inset(8px 0 0)' : 'inset(0 0 16px)'
-    pick.box.style.left = `${Math.max(0, Math.min(r.left - 14, innerWidth - pick.box.offsetWidth))}px`
+    pick.box.style.left = `${Math.max(0, Math.min(r.left - 14, PAGE.innerWidth - pick.box.offsetWidth))}px`
   }
 
   document.addEventListener(
@@ -1483,7 +1520,7 @@
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
         pick.frame.focus()
-        if (document.activeElement !== host) {
+        if (PAGE.document.activeElement !== host) {
           pick.keys = true
           ask({ action: 'pickerKey', key: e.key })
         }
@@ -1517,14 +1554,11 @@
   )
   // A click in the field that has the focus already: the list again, after Escape, say.
   document.addEventListener('click', (e) => e.isTrusted && offer && !offer.list && !list && !pick && !PAYS && target(e) === field && showPicker(field), true)
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (e.isTrusted) closed = false
-      if (pick && target(e) !== pick.field && e.target !== host) dropPicker()
-    },
-    true,
-  )
+  const pressed = (e) => {
+    if (e.isTrusted) closed = false
+    if (pick && target(e) !== pick.field && e.target !== host) dropPicker()
+  }
+  document.addEventListener('pointerdown', pressed, true)
 
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return false
@@ -1539,6 +1573,13 @@
       if (msg.op === 'back') closed = true
       if (/^(hide|quiet|back|closed)$/.test(msg.op)) listing = null
       return false
+    }
+    // For another frame's list, or one that's gone from here.
+    if (msg.nonce && msg.op !== 'frame' && msg.nonce !== offer?.nonce) return false
+    // Another frame's list takes the place of this one's: the step anew once the person is back in it.
+    if (msg.op === 'gone' && offer) {
+      owed ||= !offer.list
+      endOffer()
     }
     // A card field in a payment provider's frame, the one the person is in: the list over this page, under that field.
     if (msg.op === 'frame' && focused()?.localName === 'iframe') {
@@ -1569,6 +1610,11 @@
     if (msg.op === 'look' && !pick && !offer && !prompting && !asking) {
       reported = null
       report()
+    }
+    // Another frame's step asks to unlock instead: one prompt in a tab.
+    if (msg.op === 'asked' && prompting) {
+      prompting = false
+      closeToast()
     }
     // Plaintext was unlocked from the prompt: the step anew, which now signs in.
     if (msg.op === 'relook') {
@@ -1694,8 +1740,6 @@
     svg.append(e)
   }
   mark.append(svg)
-  let field = null
-  let list = null // the list that goes under it (`listFor`), if not a login's
   let inside = !DEEP // whether the frame around this one, if any, is one the background takes (null until asked)
   /** How far in from the field's right edge the mark goes: left of the page's own icons drawn over the field (a
    *  show-password eye, a clear button), measured when the field takes focus. */
@@ -1750,9 +1794,11 @@
   function place() {
     placePicker()
     if (!field?.isConnected) return hideMark()
-    const r = field.getBoundingClientRect()
-    mark.style.top = `${r.top + (r.height - 22) / 2}px`
+    const r = inPage(field)
+    mark.style.top = `${(r.top + r.bottom - 22) / 2}px`
     mark.style.left = `${r.right - inset}px`
+    // Out of what its frame shows.
+    mark.style.display = r.bottom > r.top ? '' : 'none'
   }
   function hideMark() {
     mark.remove()
@@ -1765,7 +1811,8 @@
   function markIn(t, sure) {
     if (!(t instanceof HTMLInputElement) || !usable(t)) return
     const inForm = PAYS ? [] : passwords(formOf(t) ?? document)
-    const isLogin = PAYS ? false : t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
+    // (A new password in a frame of the page's own has no list yet, and is no login.)
+    const isLogin = PAYS || (OWN && signupField(t)) ? false : t === reported || t.type === 'password' || (TEXTY.includes(t.type) && inForm.length && usernameFor(inForm[0]) === t) || (codeLike(t) && loginFields().otp === t)
     const its = listFor(t)
     if (!(isLogin || its) || t.getBoundingClientRect().width < 80) return
     if (PAYS && !sure) {
@@ -1781,8 +1828,8 @@
     attach()
     root.append(mark)
     place()
-    // Another field's list took the place of this step's: the step anew.
-    if (isLogin && !its && !filling && owed) {
+    // Another field's list took the place of this step's: the step anew. Or its frame came into view with nothing to say so.
+    if (isLogin && !its && !filling && (owed || (OWN && !reported))) {
       owed = false
       endOffer()
       reported = null
@@ -1806,4 +1853,23 @@
   document.addEventListener('focusout', onFocusOut, true)
   addEventListener('scroll', place, { passive: true, capture: true })
   addEventListener('resize', place, { passive: true })
+  if (OWN) {
+    // What's drawn over the page moves with it, closes on a click in it, and goes with this frame.
+    const gone = new AbortController()
+    for (const w of WINDOWS.slice(1)) {
+      for (const type of ['scroll', 'resize']) w.addEventListener(type, place, { passive: true, capture: true, signal: gone.signal })
+      w.document.addEventListener('pointerdown', pressed, { capture: true, signal: gone.signal })
+      for (const type of ['transitionend', 'animationend']) w.document.addEventListener(type, () => stopped || changed(), { capture: true, signal: gone.signal })
+    }
+    // The page shows or hides the frame (a sign-in it opens over itself, say), which changes nothing in here.
+    new IntersectionObserver(() => stopped || changed(), { threshold: [0, 0.5, 1] }).observe(document.documentElement)
+    addEventListener('pagehide', (e) => {
+      hideMark()
+      endOffer()
+      closeToast()
+      prompting = false
+      host.remove()
+      if (!e.persisted) gone.abort()
+    })
+  }
 })()

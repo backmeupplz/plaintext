@@ -983,8 +983,8 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     Clients.Wait = TimeSpan.FromSeconds(2);
     var turn = 0;
     var challenge = B64("a challenge"u8.ToArray());
-    Task<JsonObject> Get(string page = "https://webauthn.io/", string? rp = null, string[]? allow = null, bool active = false, string? request = null, object? prf = null, object? pick = null) =>
-        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyGet", client = edge, page, rpId = rp ?? "webauthn.io", challenge, allow = allow ?? [], active, request = request ?? $"g{++turn}", prf, pick }));
+    Task<JsonObject> Get(string page = "https://webauthn.io/", string? rp = null, string[]? allow = null, bool active = false, string? request = null, object? prf = null, object? pick = null, string? top = null) =>
+        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyGet", client = edge, page, top, rpId = rp ?? "webauthn.io", challenge, allow = allow ?? [], active, request = request ?? $"g{++turn}", prf, pick }));
     Task<JsonObject> Create(string user, string[]? exclude = null, int alg = -7, string? attachment = null, string? request = null) =>
         clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCreate", client = edge, page = "https://webauthn.io/", rp = new { id = "webauthn.io", name = "WebAuthn.io" }, user = new { id = B64(Encoding.UTF8.GetBytes("h-" + user)), name = user, displayName = user }, challenge, algs = new[] { alg }, attachment, exclude = exclude ?? [], active = false, request = request ?? $"c{++turn}", prf = new { eval = new { first = B64("salt"u8.ToArray()) } } }));
 
@@ -1001,6 +1001,10 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     var client = Un(got["clientDataJSON"]);
     Check(prompts.Asked[^1].Contains("webauthn.io") && prompts.Asked[^1].Contains("alice") && prompts.Asked[^1].Contains("Edge") && prompts.Verified[^1], "a sign-in asks, naming the site, the user and the browser, with Windows Hello");
     Check(Encoding.UTF8.GetString(client) == $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challenge}\",\"origin\":\"https://webauthn.io\",\"crossOrigin\":false}}" && Un(got["credentialId"]).SequenceEqual(pk.CredentialId) && Un(got["userHandle"]).SequenceEqual("uh-1"u8.ToArray()) && Un(got["prf"]!["results"]!["first"]).Length == 32, "and answers as the browser would");
+
+    // A frame in another site's page: the prompt names both, and so does what the site checks.
+    var framed = Encoding.UTF8.GetString(Un((await Get(top: "https://shop.example/pay"))["ok"]!["clientDataJSON"]));
+    Check(framed.EndsWith("\"origin\":\"https://webauthn.io\",\"crossOrigin\":true,\"topOrigin\":\"https://shop.example\"}") && prompts.Asked[^1].Contains("shop.example") && prompts.Asked[^1].Contains("webauthn.io") && Err(await Get(top: "http://shop.example/")) == "refused", "a frame in another site's page asks naming both");
 
     // Made, then used: the site checks the signature with the key it was given.
     prompts.Place = r => m.Core.PasskeyPlaces(r.RpId, r.RpName, r.UserName, r.UserHandle, "").First(x => x.Item.Length == 0);
@@ -1042,6 +1046,8 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     var leftBefore = prompts.Left;
     Check(By(await Get(pick: Pick(pk)), pk) && By(await Get(pick: Pick(bobs), allow: [B64(pk.CredentialId), B64(bobs.CredentialId)]), bobs) && prompts.Asked.Count == askedThen + 2 && prompts.Left == leftBefore, "with the setting on, the one picked signs in unasked, the window left alone");
     Check(By(await Get(pick: Pick(pk, seen: false)), pk) && prompts.Asked.Count == askedThen + 3, "but not where the browser can't tell whether the list was covered (Firefox)");
+    askedThen++;
+    Check(By(await Get(pick: Pick(pk), top: "https://shop.example/"), pk) && prompts.Asked.Count == askedThen + 3, "nor in a frame in another site's page");
     askedThen++;
     Check((await Get())["ok"] != null && prompts.Asked.Count == askedThen + 3, "and never without a pick");
     Check((await Get(pick: Pick(bobs with { CredentialId = [1, 2] })))["ok"] != null && (await Get(pick: Pick(bobs with { ItemId = pk.ItemId })))["ok"] != null && prompts.Asked.Count == askedThen + 5, "one that isn't there any more is asked about as any other");

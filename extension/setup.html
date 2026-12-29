@@ -28,6 +28,10 @@
     <label class="switch" id="passkeys-row" hidden><input type="checkbox" id="passkeys"><span><strong data-i18n>Save and use passkeys with Plaintext</strong><span class="muted" data-i18n>Plaintext signs you in with your passkeys and saves new ones, and asks each time. Reload the pages you have open.</span><span class="muted" data-i18n>This is less secure than the Plaintext app, which keeps passkeys out of the browser. Here the browser handles their keys, so an attack on it while Plaintext is unlocked could steal them.</span></span></label>
     <label class="switch" id="passkey-pick-row" hidden><input type="checkbox" id="passkey-pick"><span><strong data-i18n>Don’t ask again for a passkey picked in the browser</strong><span class="muted" data-i18n>While Plaintext is unlocked, picking a passkey in its list on a page signs you in at once. Whoever took over your browser could then use your passkeys too.</span></span></label>
     <p id="fill-msg" class="error" role="alert"></p>
+    <div id="never" hidden>
+      <strong id="never-h" data-i18n>Sites where the list never shows</strong>
+      <ul id="never-sites" class="accounts" aria-labelledby="never-h"></ul>
+    </div>
   </section>
 
   <section id="signin" aria-labelledby="signin-h" hidden>

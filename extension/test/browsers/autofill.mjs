@@ -78,9 +78,9 @@ const fresh = () => ext(async () => {
   const s = await chrome.storage.session.get(null)
   await chrome.storage.session.remove(Object.keys(s).filter((k) => /^(filled|picker|idp|out):/.test(k)))
 })
-/** That, and the sites' last-used logins, Not now and Google. */
+/** That, and the sites' last-used logins, Not now, never here and Google. */
 const forget = async () => {
-  await ext(() => chrome.storage.local.remove(['used', 'quiet', 'google']))
+  await ext(() => chrome.storage.local.remove(['used', 'quiet', 'never', 'google']))
   await fresh()
 }
 
@@ -119,6 +119,7 @@ async function picker(timeout = 8000) {
 const titles = (f) => f.$$eval('.pick .title', (e) => e.map((x) => x.textContent))
 const waitUrl = (re, timeout = 10000) => site.waitForFunction((re) => new RegExp(re).test(location.href), { timeout }, re.source).then(() => true, () => false)
 const got = () => site.$eval('#got', (e) => e.textContent).catch(() => '')
+const asked = (action) => readFileSync(appLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((a) => a.action === action)
 const codeOk = (text) => codes().some((c) => text.includes(c))
 /** The box of Plaintext's own element in the page that `match` picks (it lives in a closed shadow root, which the
  *  DevTools protocol sees into), as { x, y, w, h }, or null. */
@@ -191,7 +192,18 @@ if (PAIRED) {
   check(f && site.url().endsWith('/login') && (await titles(f)).join() === 'Demo shop,Second shop', `Sign in automatically with two logins: the picker asks, the last used on top (${f && (await titles(f))})`)
   if (f) await pickRow(f, 'Demo shop')
   await waitUrl(/\/welcome/)
-} else check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'Sign in automatically: one login, signed in as the page opens')
+} else {
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'Sign in automatically: one login, signed in as the page opens')
+  // In a frame of the page's own too.
+  await fresh()
+  await site.goto(`${SITE}/framed-short`)
+  const inside = () => site.evaluate(() => document.querySelector('iframe#in').contentWindow.location.pathname)
+  for (let i = 0; i < 40 && (await inside()) !== '/welcome'; i++) await sleep(200)
+  check((await inside()) === '/welcome' && site.url().endsWith('/framed-short'), `and in a frame of the page's own (${await inside()})`)
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  await waitUrl(/\/welcome/)
+}
 // Signing out: nothing signs in by itself on the site in this tab for a while.
 await fresh()
 await site.click('#out')
@@ -494,7 +506,6 @@ check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `a pick fills it 
 // ---------- Passkeys in the list ----------
 
 const row = (f) => f.$$eval('.pick', (e) => e.map((x) => [...x.querySelectorAll('.title, .sub')].map((y) => y.textContent).join(' | ')))
-const asked = (action) => readFileSync(appLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((a) => a.action === action)
 if (PAIRED) {
   writeFileSync(keys, '')
   await ext(() => chrome.runtime.sendMessage({ action: 'status' }))
@@ -550,6 +561,170 @@ if (PAIRED) {
   await sleep(500)
   check(!(await ext(async () => Object.keys(await chrome.storage.session.get(null)).some((k) => k.startsWith('passkey:')))), 'the page left: nothing waits any more')
   rmSync(keys)
+}
+
+// ---------- A login in a frame of the page's own ----------
+
+{
+  const short = (path = '/login') => site.frames().find((x) => x.url() === SITE + path)
+  const typed = (x) => x.$$eval('input', (a) => a.map((i) => i.value).join())
+  const box = () => ownBox((n) => attr(n, 'class') === 'picker')
+  // The list is the page's, over it, under the field where the frame shows it.
+  for (const path of ['/framed-short', '/framed-deep']) {
+    await forget()
+    await prefs({ auto: false, picker: true })
+    await site.goto(`${SITE}${path}`)
+    f = await picker()
+    // (In the corner until the person is in the field.)
+    await short().click('[name=email]')
+    await sleep(400)
+    check(f && f.parentFrame() === site.mainFrame() && (await titles(f))[0] === 'Demo shop', `${path}: the list, in the page (${f && (await titles(f))})`)
+    const [b, e] = [await box(), await (await short().$('[name=email]')).boundingBox()]
+    check(b && Math.abs(b.y + 8 - (e.y + e.height)) < 3 && Math.abs(b.x + 14 - e.x) < 3, `${path}: right under the field (${JSON.stringify([b, e])})`)
+    await sleep(400)
+    await site.screenshot({ path: `${shots}/15${path.replace('/', '-')}-${theme}.png` })
+    if (path === '/framed-short') {
+      await site.evaluate(() => scrollBy(0, 40))
+      await sleep(400)
+      const [c, g] = [await box(), await (await short().$('[name=email]')).boundingBox()]
+      check(c && Math.abs(c.y + 8 - (g.y + g.height)) < 3 && Math.abs(c.y - b.y) > 20, `it goes along as the page scrolls (${JSON.stringify([c, g])})`)
+      await site.mouse.click(5, 5)
+      check(!(await picker(500)), 'a click in the page closes it')
+      await short().click('[name=email]')
+      f = await picker()
+      check(f, 'a click into the field brings it back')
+    }
+    if (f) await signIn(f, 'Demo shop')
+    await sleep(1500)
+    const done = site.frames().find((x) => x.url() === `${SITE}/welcome`)
+    check(site.url().endsWith(path) && done && (await done.$eval('#got', (e) => e.textContent)) === 'alice@example.com', `${path}: a pick signs in there (${site.frames().map((x) => x.url())}, ${await listSays(f).catch(() => 'list gone')})`)
+  }
+  // The frame taken away: so is the list.
+  await forget()
+  await prefs({ auto: false, picker: true })
+  await site.goto(`${SITE}/framed-short`)
+  await picker()
+  await site.evaluate(() => document.querySelector('iframe#in').remove())
+  await sleep(500)
+  check(!(await box()) && !site.frames().some((x) => x.url().includes('/picker.html')), 'the frame gone, the list goes too')
+  // One the page opens: nothing till then, the list once it shows, and gone as the page hides it again.
+  await forget()
+  await site.goto(`${SITE}/framed-later`)
+  check(!(await picker(2500)), 'a frame out of sight: nothing')
+  await site.click('#open')
+  check(await picker(), 'the page shows it: the list')
+  await site.evaluate(() => document.querySelector('#open').click())
+  await sleep(1500)
+  check(!(await picker(500)), 'the page hides it: the list goes')
+  // The page's own login goes first, by itself or listed; the frame's once the person is in it, and only that one is filled.
+  await forget()
+  await prefs({ auto: false, picker: true })
+  await site.goto(`${SITE}/framed-both`)
+  await site.click('[name=email]')
+  await sleep(400)
+  f = await picker()
+  const [mine, its] = [await box(), await (await site.$('[name=email]')).boundingBox()]
+  check(f && mine && Math.abs(mine.y + 8 - (its.y + its.height)) < 3, `a login in the page and in a frame: the page's list (${JSON.stringify([mine, its])})`)
+  await prefs({ auto: true, picker: true })
+  await short().click('[name=password]')
+  await sleep(1500)
+  f = await picker()
+  const [b, e] = [await box(), await (await short().$('[name=password]')).boundingBox()]
+  check(f && b && (Math.abs(b.y + 8 - (e.y + e.height)) < 3 || Math.abs(b.y + b.h - 16 - e.y) < 3) && (await typed(short())) === ',', `then the frame's, with nothing filled by itself (${JSON.stringify([b, e])})`)
+  if (f) await pickRow(f, 'Demo shop')
+  await sleep(1500)
+  check(site.url().endsWith('/framed-both') && (await typed(site)) === ',' && short('/welcome'), `and a pick goes into the frame alone (${site.url()}, ${await typed(site)}, ${site.frames().map((x) => x.url())}, ${await listSays(f).catch(() => 'list gone')})`)
+  // A page that shows a login of its own after its frame's was listed, at an address it wrote itself.
+  await forget()
+  await prefs({ auto: false, picker: true })
+  await site.goto(`${SITE}/framed-short`)
+  await picker()
+  await site.evaluate(() => {
+    history.pushState(null, '', '/in')
+    document.querySelector('h1').insertAdjacentHTML('afterend', '<form action="/welcome"><input name="email" type="email" autocomplete="username"><input name="password" type="password"><button>Sign in</button></form>')
+  })
+  await sleep(1500)
+  await site.click('[name=email]')
+  await sleep(800)
+  f = await picker()
+  const [c, d] = [await box(), await (await site.$('[name=email]')).boundingBox()]
+  check(f && c && Math.abs(c.y + 8 - (d.y + d.height)) < 3, `a login the page shows later, at another address: its list (${JSON.stringify([c, d])})`)
+  // Never in a sandboxed one, another origin's, or one of the page's own inside another site's page.
+  await prefs({ auto: true, picker: true })
+  for (const path of ['/framed-sandbox', '/framed-elsewhere', '/framed-through']) {
+    await forget()
+    await site.goto(`${SITE}${path}`)
+    const x = site.frames().find((x) => x.url().endsWith('/login'))
+    await x.click('[name=email]').catch(() => {})
+    check(!(await picker(2500)) && (await typed(x).catch(() => ',')) === ',', `${path}: nothing`)
+  }
+  // Its passkeys, as the page's: the list has them, and the frame's call gets the one picked.
+  if (PAIRED) {
+    writeFileSync(keys, '')
+    await ext(() => chrome.runtime.sendMessage({ action: 'status' }))
+    await sleep(500)
+    await forget()
+    await site.goto(`${SITE}/framed-key`)
+    f = await picker()
+    if (f) await sleep(400)
+    if (f) await pickRow(f, 'alice-at-work')
+    await sleep(1500)
+    const said = await short('/key').$eval('#got', (e) => e.textContent)
+    check(said.endsWith(' alice-at-work'), `a passkey picked for a frame (${said}, ${await listSays(f).catch(() => 'list gone')})`)
+    // In another site's page the app hears whose, and one from before that isn't asked.
+    for (const [app, top] of [['', 'http://other.localhost:8091/frame-allowed'], ['old', undefined]]) {
+      writeFileSync(keys, app)
+      await ext(() => chrome.runtime.sendMessage({ action: 'status' }))
+      await sleep(500)
+      const before = asked('passkeyGet').length
+      await site.goto('http://other.localhost:8091/frame-allowed')
+      const x = short()
+      await x.click('h1')
+      await x.evaluate(() => void navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16) } }).catch(() => {}))
+      await sleep(1500)
+      const now = asked('passkeyGet').slice(before)
+      check(top ? now.length === 1 && now[0].top === top && now[0].page === `${SITE}/login` : !now.length, `a frame in another site's page, ${app || 'new'} app: ${JSON.stringify(now)}`)
+    }
+    rmSync(keys)
+  }
+  await prefs({ auto: false, picker: true })
+}
+
+// ---------- Never on this site ----------
+
+{
+  await forget()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  const never = async () => (await f.$('#never button')).click()
+  const press = (text) => f.evaluate((text) => [...document.querySelectorAll('.never button')].find((b) => b.textContent === text).click(), text)
+  await never()
+  await sleep(400)
+  await site.screenshot({ path: `${shots}/16-never-${theme}.png` })
+  check((await f.$eval('.never', (e) => e.textContent)).startsWith('Never show Plaintext’s list on localhost?'), 'it asks first')
+  await press('Cancel')
+  check((await picker()) && (await titles(f))[0] === 'Demo shop', 'Cancel: the list again')
+  await never()
+  await press('Never show it')
+  await sleep(500)
+  check(!(await picker(500)), 'the list closes')
+  for (const path of ['/login', '/login-card']) {
+    await site.goto(`${SITE}${path}`)
+    if (path === '/login-card') await site.click('[name=cardnumber]').catch(() => {})
+    check(!(await picker(2000)), `never on the site: ${path}`)
+  }
+  await setup.bringToFront()
+  check((await setup.$$eval('#never-sites .who', (a) => a.map((e) => e.textContent))).join() === 'localhost' && !(await setup.$eval('#never', (e) => e.hidden)), 'the settings name the site')
+  await (await setup.$('#never')).scrollIntoView()
+  await setup.screenshot({ path: `${shots}/17-never-settings-${theme}.png` })
+  await setup.click('#never-sites button')
+  await setup.waitForFunction(() => document.querySelector('#never').hidden, { timeout: 5000 }).catch(() => {})
+  check(await setup.$eval('#never', (e) => e.hidden), 'Show again: gone from there')
+  await site.bringToFront()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  check(f, 'and the list is back')
+  await forget()
 }
 
 // ---------- The list and the field ----------
@@ -971,7 +1146,7 @@ await prefs({ auto: true, picker: true })
   await open()
   await site.click('[name=cardnumber]')
   f = await picker()
-  if (f) await (await f.$('.head button')).click()
+  if (f) await (await f.$('.head > button')).click()
   await sleep(500)
   await open()
   await site.click('[name=cardnumber]')
@@ -1285,7 +1460,7 @@ if (!FIREFOX) {
 // Not now: gone from the site for a day; the mark in the field still opens it.
 await site.goto(`${SITE}/login`)
 f = await picker()
-if (f) await (await f.$('.head button')).click()
+if (f) await (await f.$('.head > button')).click()
 await sleep(500)
 await site.goto(`${SITE}/login`)
 check(!(await picker(2500)), 'Not now: the picker stays closed on the site')

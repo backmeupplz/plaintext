@@ -5,13 +5,14 @@ import { readFileSync } from 'node:fs'
 
 // lib/auto.js's own storage and tabs: tab 2 is in a private window.
 const stored = {}
+const urls = {} // the tabs' pages now
 const session = {}
 globalThis.chrome = {
   storage: { session: { get: async (k) => ({ [k]: session[k] }), set: async (x) => void Object.assign(session, structuredClone(x)) }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
   // (Tab 4 was opened by tab 3.)
-  tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined }) },
+  tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined, url: urls[id] }) },
 }
-const { choose, defaults, fromLoginPage, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
+const { choose, defaults, fromLoginPage, fromPicker, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
 const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -35,7 +36,7 @@ test("a login goes into a frame of the page's own origin, or Apple's sign-in in 
   assert.ok(!takesLogin('https://notplex.tv/', 'https://app.plex.tv/') && !takesLogin('https://www.plex.tv/', 'https://ads.plex.tv/'))
 })
 
-test("a content script speaks for its tab's page from the top frame or Apple's sign-in frame, and from no other", () => {
+test("a content script speaks for its tab's page from the top frame, a frame of its origin or Apple's sign-in frame, and from no other", () => {
   const top = 'https://appstoreconnect.apple.com/login'
   const apple = 'https://idmsa.apple.com/appleauth/auth/signin?widgetKey=x'
   const from = (tab, frameId, url, origin = new URL(url).origin) => loginPage({ tab: { id: 1, url: tab }, frameId, url, origin })
@@ -44,7 +45,11 @@ test("a content script speaks for its tab's page from the top frame or Apple's s
   assert.equal(from('https://evil.example/', 7, apple), null)
   assert.equal(from('http://appstoreconnect.apple.com/', 7, apple), null)
   assert.equal(from(top, 7, 'https://ads.example/'), null)
-  assert.equal(from(top, 7, top), null, "a frame of the page's own origin only fills")
+  const inner = 'https://appstoreconnect.apple.com/inner'
+  assert.equal(from(top, 7, inner), top, "a frame of the page's own origin")
+  assert.equal(from('http://localhost:8090/a', 7, 'http://localhost:8090/b'), 'http://localhost:8090/a')
+  assert.equal(from(top, 7, inner, 'null'), null, 'sandboxed')
+  for (const url of ['http://appstoreconnect.apple.com/', 'https://appstoreconnect.apple.com:8443/', 'https://x.appstoreconnect.apple.com/']) assert.equal(from(top, 7, url), null, url)
   assert.equal(from(top, 7, apple, 'null'), null, 'sandboxed')
   assert.equal(from(top, 0, top, 'null'), null, 'sandboxed')
   assert.equal(loginPage({ url: top, frameId: 0 }), null, 'no tab')
@@ -85,7 +90,8 @@ test("a provider's frame may be within a frame of the page's own origin, or Prot
 })
 
 test('the content script is in just those frames from the start', () => {
-  const [, framed] = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).content_scripts
+  const [, own, framed] = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).content_scripts
+  assert.deepEqual(own.js, ['own-frame.js'])
   assert.deepEqual(framed.matches, [...Object.keys(plaintextFields.LOGINS), ...plaintextFields.PAYS].map((o) => `${o}/*`))
 })
 
@@ -145,7 +151,7 @@ test('a page that can take a saved passkey: the list, rather than the password b
   assert.equal(await under, null)
   assert.equal(session['picker:25'].nonce, nonce)
   // A step in another frame of the tab doesn't.
-  const inFrame = onStep(ops({ rpId: '', allow: [] }), 26, page, { kind: 'password', submit: true }, 7)
+  const inFrame = onStep(ops({ rpId: '', allow: [] }), 26, page, { kind: 'password', submit: true }, { frame: 7, origin: new URL(page).origin })
   assert.equal(await step(26, ops(null), { kind: 'google' }), null)
   assert.ok((await inFrame)?.nonce)
   assert.deepEqual(filled, [])
@@ -183,6 +189,89 @@ test('a page that opens, with several logins: the picker asks, whichever was use
   assert.equal(await step('username', 4), null)
   assert.deepEqual(filled, ['1'])
   for (const k of Object.keys(session)) delete session[k]
+})
+
+test("a login step in a frame of the page's own: filled there alone, and after the page's own step", async () => {
+  const page = 'https://example.com/login'
+  const at = { frame: 7, origin: 'https://example.com' }
+  const filled = []
+  const ops = { list: async () => ({ rows: [{ ...alice, here: true, kind: 'login', has_password: true }] }), fill: async (tab, _, __, id, { frame }) => void filled.push(frame) }
+  const step = (tab, more = {}) => onStep(ops, tab, page, { kind: 'password', submit: true, ...more }, at)
+  const sent = []
+  let hints = {}
+  chrome.tabs.sendMessage = async (tab, m, { frameId }) => (m.action === 'hints' ? hints : void sent.push([m.op, frameId]))
+  assert.equal(await step(31), null)
+  assert.deepEqual(filled, [7])
+  // The page has one too: nothing till the person goes into this one, and then the list.
+  hints = { kind: 'password' }
+  assert.deepEqual(await step(32), { later: true })
+  assert.ok((await step(32, { focused: true }))?.nonce)
+  assert.deepEqual(session['picker:32'].at, at)
+  assert.deepEqual(filled, [7])
+  // The next step of a login picked there goes on by itself.
+  session['filled:33'] = { ...ids(alice), auto: true, username: alice.username, frame: 7, at: Date.now(), steps: { username: Date.now() } }
+  assert.equal(await step(33), null)
+  assert.deepEqual(filled.splice(1), [7])
+  // The step of the page before, answered late, leaves the frame's list alone; the page's own takes its place.
+  const top = () => onStep({ list: async () => ({ rows: [alice, bob].map((r) => ({ ...r, here: true, kind: 'login', has_password: true })) }) }, 32, page, { kind: 'password', submit: true })
+  urls[32] = 'https://example.com/next'
+  assert.deepEqual(await top(), { later: true })
+  assert.equal(session['picker:32'].at.frame, 7)
+  urls[32] = page
+  assert.ok((await top())?.nonce)
+  assert.equal(session['picker:32'].at.frame, 0)
+  assert.ok((await step(32, { focused: true }))?.nonce)
+  // The page changed its address since it loaded, which a content script's sender doesn't tell: the tab does.
+  urls[32] = 'https://example.com/login#in'
+  const loaded = { action: 'loginStep', kind: 'password', submit: true }
+  const several = { list: async () => ({ rows: [alice, bob].map((r) => ({ ...r, here: true, kind: 'login', has_password: true })) }) }
+  assert.ok((await fromLoginPage(several, loaded, { tab: { id: 32, url: urls[32] }, frameId: 0, url: page, origin: at.origin }))?.nonce)
+  assert.equal(session['picker:32'].at.frame, 0)
+  urls[32] = page
+  assert.ok((await step(32, { focused: true }))?.nonce)
+  // One list in a tab: the page's takes the place of the frame's.
+  sent.length = 0
+  assert.ok((await onCard({ list: async () => ({ rows: [{ kind: 'card' }] }) }, 32, page, {}, { frame: 0, origin: at.origin }))?.nonce)
+  assert.deepEqual(sent, [['gone', 7]])
+  // Two frames that ask at once: one list, the later's.
+  hints = {}
+  sent.length = 0
+  const ask = (tab, frame) => onStep(several, tab, page, { kind: 'password', submit: true }, { ...at, frame })
+  const [first, second] = await Promise.all([ask(34, 7), ask(34, 8)])
+  assert.ok(first.nonce && second.nonce)
+  assert.equal(session['picker:34'].nonce, second.nonce)
+  assert.deepEqual(sent, [['gone', 7]])
+  // A list opened in the page puts off the step of a frame still being answered, till the person is there.
+  const card = onCard({ list: async () => ({ rows: [{ kind: 'card' }] }) }, 38, page, {}, { frame: 0, origin: at.origin })
+  const slow = { list: () => card.then(several.list) }
+  assert.deepEqual(await onStep(slow, 38, page, { kind: 'password', submit: true }, at), { later: true })
+  delete chrome.tabs.sendMessage
+})
+
+test("Never here that couldn't be kept says so", async () => {
+  const { set } = chrome.storage.local
+  chrome.storage.local.set = async () => Promise.reject(new Error('full'))
+  session['picker:40'] = { nonce: 'n', kind: 'password', at: { frame: 0, origin: 'https://example.com' } }
+  urls[40] = 'https://example.com/login'
+  await assert.rejects(fromPicker({}, 40, { nonce: 'n', op: 'never' }), /full/)
+  assert.ok(session['picker:40'])
+  chrome.storage.local.set = set
+})
+
+test('Never here: no list, of logins or of cards, and no prompt while locked, on that site alone; a login still signs in', async () => {
+  const rows = (...r) => ({ list: async () => ({ rows: r.map((x) => ({ ...x, here: true, kind: 'login', has_password: true })) }), fill: async (tab, _, __, id) => void filled.push(id) })
+  const locked = { list: async () => { throw Object.assign(new Error(), { name: 'locked' }) } }
+  const filled = []
+  const step = (ops, page, tab) => onStep(ops, tab, page, { kind: 'password', submit: true })
+  stored.never = { 'example.com': 1 }
+  assert.equal(await step(rows(alice, bob), 'https://www.example.com/', 41), null)
+  assert.equal(await step(locked, 'https://example.com/', 42), null)
+  assert.equal(await onCard({ list: async () => ({ rows: [{ kind: 'card' }] }) }, 43, 'https://example.com/'), null)
+  assert.ok((await step(rows(alice, bob), 'https://example.org/', 44))?.nonce)
+  assert.deepEqual(filled, [])
+  await step(rows(alice), 'https://example.com/', 45)
+  assert.deepEqual(filled, ['1'])
+  delete stored.never
 })
 
 test('a private window: the login last used outside it decides nothing, and none is remembered there', async () => {
