@@ -685,7 +685,7 @@ async function confirmLeave(note, banner, p, btn) {
     // A vault this device can't open has no name here: say which one by its id.
     c.name ? null : t('Vault {id}.', { id: p.vault }),
     deletes
-      ? t('Nobody else is in this vault, so it will be deleted for good, with everything in it.')
+      ? t('Nobody else can use this vault now, so it will be deleted for good, with everything in it.')
       : c.others
         ? t('This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.', { names: c.others.join(', ') })
         : t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),

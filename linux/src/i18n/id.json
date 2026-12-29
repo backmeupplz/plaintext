@@ -679,7 +679,7 @@
 "No vaults": "Tanpa brankas",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Tidak ada kata sandi lemah atau dipakai ulang, dan tidak ada info masuk tanpa dua faktor. Aktifkan pemeriksaan kebocoran data untuk mencari kata sandi bocor juga.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Tidak ada kata sandi lemah, dipakai ulang, atau bocor, dan tidak ada info masuk tanpa dua faktor. Watchtower terus memeriksa.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Saat ini tidak ada orang lain yang bisa menggunakan brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Belum ada yang punya akun di server ini, jadi akun Anda akan menjadi admin-nya.",
 "Nobody here yet. Add people to share your vaults with them.": "Belum ada siapa pun di sini. Tambahkan orang untuk berbagi brankas Anda dengan mereka.",
 "Not given": "Tidak diberikan",

@@ -126,7 +126,7 @@ internal static partial class Text
         var s = c.Name == null ? Lf("Vault {id}.", ("id", vault)) + " " : "";
         s += c.Others switch
         {
-            [] => L("Nobody else is in this vault, so it will be deleted for good, with everything in it."),
+            [] => L("Nobody else can use this vault now, so it will be deleted for good, with everything in it."),
             { } others => Lf("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", ("names", string.Join(", ", others))),
             null => L("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it."),
         };

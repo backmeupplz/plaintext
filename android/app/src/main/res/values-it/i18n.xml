@@ -618,7 +618,7 @@
     <string name="t_4c6cfdfb7136">Nessun posto libero, e intanto il tuo team è cambiato: chiudi questa finestra e riprova.</string>
     <string name="t_0ebedf366f8e">In questo momento non ci sono link di condivisione aperti. Per crearne uno, apri un elemento e scegli Condividi.</string>
     <string name="t_7199f93c9cd9">Nessuna cassaforte</string>
-    <string name="t_5983df8639fd">Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto.</string>
+    <string name="t_29c23c3bae11">Nessun altro può usare questa cassaforte al momento, quindi verrà eliminata per sempre con tutto il suo contenuto.</string>
     <string name="t_26b6d7858054">Nessuno ha ancora un account su questo server, quindi il tuo ne diventa l’amministratore.</string>
     <string name="t_e2124c968e0c">Qui non c’è ancora nessuno. Aggiungi persone per condividere con loro le tue casseforti.</string>
     <string name="t_7f5db066a3e9">Nessuno degli account già presenti su questo telefono era sbloccato quando hai aggiunto questo, quindi si apre con la sua password finché uno di loro non viene sbloccato insieme a lui. Dopodiché si apre come gli altri.</string>

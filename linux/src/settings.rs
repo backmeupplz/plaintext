@@ -623,7 +623,7 @@ pub fn leave(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: &str, v
         // Whole sentences, each said only when it holds.
         let mut text = if c.name.is_none() { vec![tf("Vault {id}.", &[("id", &v)])] } else { Vec::new() };
         text.push(match &c.others {
-            Some(o) if o.is_empty() => t("Nobody else is in this vault, so it will be deleted for good, with everything in it.").to_string(),
+            Some(o) if o.is_empty() => t("Nobody else can use this vault now, so it will be deleted for good, with everything in it.").to_string(),
             Some(o) => tf("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", &[("names", &o.join(", "))]),
             None => t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.").to_string(),
         });

@@ -567,7 +567,7 @@ internal val STRINGS: Map<String, Int> = hashMapOf(
     "No seat is free, and your team changed meanwhile: close this and try again." to R.string.t_4c6cfdfb7136,
     "No share links are open right now. To make one, open an item and choose Share." to R.string.t_0ebedf366f8e,
     "No vaults" to R.string.t_7199f93c9cd9,
-    "Nobody else is in this vault, so it will be deleted for good, with everything in it." to R.string.t_5983df8639fd,
+    "Nobody else can use this vault now, so it will be deleted for good, with everything in it." to R.string.t_29c23c3bae11,
     "Nobody has an account on this server yet, so yours becomes its admin." to R.string.t_26b6d7858054,
     "Nobody here yet. Add people to share your vaults with them." to R.string.t_e2124c968e0c,
     "None of the accounts already on this phone was unlocked when you added this one, so it opens with its password until one of them is unlocked alongside it. After that, it opens like the others." to R.string.t_7f5db066a3e9,

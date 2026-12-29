@@ -644,7 +644,7 @@
     <string name="t_4c6cfdfb7136">Nie ma wolnego miejsca, a zespół w międzyczasie się zmienił: zamknij to okno i spróbuj ponownie.</string>
     <string name="t_0ebedf366f8e">Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.</string>
     <string name="t_7199f93c9cd9">Brak sejfów</string>
-    <string name="t_5983df8639fd">W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością.</string>
+    <string name="t_29c23c3bae11">Nikt inny nie może teraz korzystać z tego sejfu, więc zostanie usunięty na zawsze razem z całą zawartością.</string>
     <string name="t_26b6d7858054">Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.</string>
     <string name="t_e2124c968e0c">Nikogo tu jeszcze nie ma. Dodaj osoby, aby udostępnić im swoje sejfy.</string>
     <string name="t_7f5db066a3e9">Gdy dodano to konto, żadne z kont, które były już na tym telefonie, nie było odblokowane, więc otwiera się ono własnym hasłem, dopóki jedno z nich nie zostanie odblokowane razem z nim. Potem będzie się otwierać jak pozostałe.</string>

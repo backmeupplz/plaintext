@@ -697,7 +697,7 @@
 "No vaults": "कोई वॉल्ट नहीं",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "कोई कमज़ोर या दोबारा इस्तेमाल किया गया पासवर्ड नहीं है, और टू-फ़ैक्टर के बिना कोई लॉगिन नहीं है। लीक हुए पासवर्ड भी खोजने के लिए डेटा लीक की जांच चालू करें।",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "कोई कमज़ोर, दोबारा इस्तेमाल किया गया या लीक हुआ पासवर्ड नहीं है, और टू-फ़ैक्टर के बिना कोई लॉगिन नहीं है। Watchtower जांच करता रहता है।",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "इस वॉल्ट में और कोई नहीं है, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "अभी और कोई इस वॉल्ट का इस्तेमाल नहीं कर सकता, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।",
 "Nobody has an account on this server yet, so yours becomes its admin.": "इस सर्वर पर अभी किसी का खाता नहीं है, इसलिए आपका खाता इसका एडमिन बनेगा।",
 "Nobody here yet. Add people to share your vaults with them.": "यहां अभी कोई नहीं है। लोगों को जोड़ें, ताकि आप उनके साथ अपने वॉल्ट शेयर कर सकें।",
 "Not given": "नहीं दिया गया",

@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "In questo momento non ci sono link di condivisione aperti. Per crearne uno, apri un elemento e scegli Condividi.",
 "No username": "Nessun nome utente",
 "No vaults": "Nessuna cassaforte",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nessun altro può usare questa cassaforte al momento, quindi verrà eliminata per sempre con tutto il suo contenuto.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Nessuno ha ancora un account su questo server, quindi il tuo ne diventa l’amministratore.",
 "Nobody here yet. Add people to share your vaults with them.": "Qui non c’è ancora nessuno. Aggiungi persone per condividere con loro le tue casseforti.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Nessuno su {server} si chiama “{name}”. Deve essere il nome utente esatto.",

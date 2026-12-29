@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.",
 "No username": "Tanpa nama pengguna",
 "No vaults": "Tanpa brankas",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Saat ini tidak ada orang lain yang bisa menggunakan brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Belum ada yang punya akun di server ini, jadi akun Anda akan menjadi admin-nya.",
 "Nobody here yet. Add people to share your vaults with them.": "Belum ada siapa pun di sini. Tambahkan orang untuk berbagi brankas Anda dengan mereka.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Tidak ada pengguna bernama “{name}” di {server}. Harus sama persis dengan nama pengguna mereka.",

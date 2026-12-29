@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "अभी कोई शेयर लिंक खुला नहीं है। लिंक बनाने के लिए कोई आइटम खोलें और “शेयर करें” चुनें।",
 "No username": "कोई उपयोगकर्ता नाम नहीं",
 "No vaults": "कोई वॉल्ट नहीं",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "इस वॉल्ट में और कोई नहीं है, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "अभी और कोई इस वॉल्ट का इस्तेमाल नहीं कर सकता, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।",
 "Nobody has an account on this server yet, so yours becomes its admin.": "इस सर्वर पर अभी किसी का खाता नहीं है, इसलिए आपका खाता इसका एडमिन बनेगा।",
 "Nobody here yet. Add people to share your vaults with them.": "यहां अभी कोई नहीं है। लोगों को जोड़ें, ताकि आप उनके साथ अपने वॉल्ट शेयर कर सकें।",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server} पर “{name}” नाम का कोई नहीं है। यह उनका सटीक उपयोगकर्ता नाम होना चाहिए।",

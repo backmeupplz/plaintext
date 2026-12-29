@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Não há links de compartilhamento abertos no momento. Para criar um, abra um item e escolha Compartilhar.",
 "No username": "Sem nome de usuário",
 "No vaults": "Sem cofres",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Não há mais ninguém neste cofre, então ele será apagado de vez, com tudo o que tiver dentro.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Ninguém mais pode usar este cofre agora, então ele será apagado de vez, com tudo o que tiver dentro.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Ninguém tem conta neste servidor ainda, então a sua será a de administrador.",
 "Nobody here yet. Add people to share your vaults with them.": "Ninguém aqui ainda. Adicione pessoas para compartilhar seus cofres com elas.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Ninguém em {server} se chama “{name}”. Precisa ser o nome de usuário exato.",

@@ -622,7 +622,7 @@
 "No seat is free, and your team changed meanwhile: close this and try again.": "ไม่มีที่นั่งว่าง และทีมของคุณเปลี่ยนไปในระหว่างนี้ ให้ปิดหน้าต่างนี้แล้วลองอีกครั้ง",
 "No share links are open right now. To make one, open an item and choose Share.": "ตอนนี้ไม่มีลิงก์แชร์ที่เปิดได้ หากต้องการสร้างลิงก์ ให้เปิดรายการแล้วเลือก “แชร์”",
 "No vaults": "ไม่มีตู้นิรภัย",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "ไม่มีใครอื่นอยู่ในตู้นิรภัยนี้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "ตอนนี้ไม่มีใครอื่นใช้ตู้นิรภัยนี้ได้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
 "Nobody has an account on this server yet, so yours becomes its admin.": "ยังไม่มีใครมีบัญชีบนเซิร์ฟเวอร์นี้ บัญชีของคุณจึงจะเป็นผู้ดูแลระบบ",
 "Nobody here yet. Add people to share your vaults with them.": "ยังไม่มีใครที่นี่ เพิ่มบุคคลเพื่อแชร์ตู้นิรภัยของคุณกับพวกเขา",
 "None": "ไม่มี",

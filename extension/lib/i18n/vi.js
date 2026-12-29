@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.",
 "No username": "Không có tên người dùng",
 "No vaults": "Không có kho",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Hiện không ai khác dùng được kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Chưa ai có tài khoản trên máy chủ này, nên tài khoản của bạn sẽ là quản trị viên.",
 "Nobody here yet. Add people to share your vaults with them.": "Chưa có ai ở đây. Hãy thêm người để chia sẻ kho của bạn với họ.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Không ai trên {server} có tên “{name}”. Phải là tên người dùng chính xác của họ.",

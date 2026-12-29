@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "지금 열 수 있는 공유 링크가 없어요. 링크를 만들려면 항목을 열고 공유를 선택하세요.",
 "No username": "사용자 이름 없음",
 "No vaults": "보관함 없음",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "이 보관함에는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "지금 이 보관함을 사용할 수 있는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "이 서버에는 아직 계정이 없어서 내 계정이 관리자가 돼요.",
 "Nobody here yet. Add people to share your vaults with them.": "아직 아무도 없어요. 사용자를 추가해 보관함을 공유하세요.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server}에 “{name}”(이)라는 사용자가 없어요. 정확한 사용자 이름을 입력해야 해요.",

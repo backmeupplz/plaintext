@@ -696,7 +696,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Сейчас нет открытых ссылок для доступа. Чтобы создать ссылку, откройте запись и выберите «Поделиться».",
 "No username": "Без имени пользователя",
 "No vaults": "Нет сейфов",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "В этом сейфе больше никого нет, поэтому он будет удален навсегда вместе со всем содержимым.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Сейчас этим сейфом больше никто не может пользоваться, поэтому он будет удален навсегда вместе со всем содержимым.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "На этом сервере еще нет аккаунтов, поэтому ваш станет его администратором.",
 "Nobody here yet. Add people to share your vaults with them.": "Здесь пока никого нет. Добавьте людей, чтобы открыть им доступ к своим сейфам.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "На {server} нет пользователя «{name}». Нужно точное имя пользователя.",

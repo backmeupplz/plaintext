@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.",
 "No username": "Kein Benutzername",
 "No vaults": "Keine Tresore",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Außer dir kann diesen Tresor gerade niemand nutzen. Deshalb wird er mit allem darin endgültig gelöscht.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Auf diesem Server hat noch niemand ein Konto, deshalb wird deins zum Admin.",
 "Nobody here yet. Add people to share your vaults with them.": "Hier ist noch niemand. Füge Personen hinzu, um deine Tresore mit ihnen zu teilen.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Auf {server} heißt niemand „{name}“. Es muss der genaue Benutzername sein.",

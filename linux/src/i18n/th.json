@@ -679,7 +679,7 @@
 "No vaults": "ไม่มีตู้นิรภัย",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "ไม่มีรหัสผ่านที่ไม่รัดกุมหรือใช้ซ้ำ และไม่มีข้อมูลเข้าสู่ระบบที่ขาดการยืนยันสองปัจจัย เปิดการตรวจข้อมูลรั่วไหลเพื่อค้นหารหัสผ่านที่รั่วไหลด้วย",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "ไม่มีรหัสผ่านที่ไม่รัดกุม ใช้ซ้ำ หรือรั่วไหล และไม่มีข้อมูลเข้าสู่ระบบที่ขาดการยืนยันสองปัจจัย Watchtower จะตรวจสอบต่อไปเรื่อยๆ",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "ไม่มีใครอื่นอยู่ในตู้นิรภัยนี้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "ตอนนี้ไม่มีใครอื่นใช้ตู้นิรภัยนี้ได้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
 "Nobody has an account on this server yet, so yours becomes its admin.": "ยังไม่มีใครมีบัญชีบนเซิร์ฟเวอร์นี้ บัญชีของคุณจึงจะเป็นผู้ดูแลระบบ",
 "Nobody here yet. Add people to share your vaults with them.": "ยังไม่มีใครที่นี่ เพิ่มบุคคลเพื่อแชร์ตู้นิรภัยของคุณกับพวกเขา",
 "Not given": "ไม่ได้ให้สิทธิ์",

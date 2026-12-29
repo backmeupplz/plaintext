@@ -177,7 +177,7 @@ Biometric prompt immediately on launch; a password field below it as the fallbac
 - **Verify** screen: both people's fingerprints in large monospace plus a QR to scan; scanning the other person's QR marks them verified. Copy explains why in one sentence ("This makes sure your server can't swap their key for its own.").
 - Removing someone explains that the vault key will be replaced and runs it with a progress indicator.
 - **Leaving and deleting a vault.** Every vault but Personal (new items go there) has *Leave vault*, which reads *Delete vault* when you're its only member, the built-in Account vault too. It asks the server who is in it first, then says what happens, never "if":
-  - Nobody else, or only your own agents: "Delete <vault>?", "Nobody else is in this vault, so it will be deleted for good, with everything in it."
+  - Nobody else, or only your own agents or disabled accounts: "Delete <vault>?", "Nobody else can use this vault now, so it will be deleted for good, with everything in it."
   - Others: "Leave <vault>?", "Everyone else in it keeps access: bob, carol.", and that you were its only owner when you were.
   - A vault with the account's own login in it (the Account vault) adds that you need the password and Secret Key to sign in on a new device, and to save the Emergency Kit somewhere else first.
 - Changes this device made to a vault it can no longer send them to (you may only view it now, or it isn't shared with you any more) are a sync problem whose banner offers *Review…*: it lists them ("Added or edited: …", "2 items deleted", the vault's name) and says what dropping them means, with *Drop changes*.

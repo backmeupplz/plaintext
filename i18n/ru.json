@@ -1145,7 +1145,7 @@
  "No vaults": "Нет сейфов",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Нет ненадежных или повторяющихся паролей и нет логинов без двухфакторной аутентификации. Включите проверку на утечки, чтобы искать и скомпрометированные пароли.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Нет ненадежных, повторяющихся или скомпрометированных паролей и нет логинов без двухфакторной аутентификации. Watchtower продолжает проверять.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "В этом сейфе больше никого нет, поэтому он будет удален навсегда вместе со всем содержимым.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Сейчас этим сейфом больше никто не может пользоваться, поэтому он будет удален навсегда вместе со всем содержимым.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "На этом сервере еще нет аккаунтов, поэтому ваш станет его администратором.",
  "Nobody here yet. Add people to share your vaults with them.": "Здесь пока никого нет. Добавьте людей, чтобы открыть им доступ к своим сейфам.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "На {server} нет пользователя «{name}». Нужно точное имя пользователя.",

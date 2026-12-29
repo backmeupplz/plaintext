@@ -3517,7 +3517,7 @@ fn vault_cmd(v: VaultCmd) -> Res<()> {
             let c = s.leave_check(&id)?;
             let alone = c.others.as_ref().is_some_and(Vec::is_empty);
             match &c.others {
-                Some(o) if o.is_empty() => println!("Nobody else is in {name}, so it will be deleted for good, with everything in it."),
+                Some(o) if o.is_empty() => println!("Nobody else can use {name} now, so it will be deleted for good, with everything in it."),
                 Some(o) => println!("This takes you and your agents out of {name}. Everyone else in it keeps access: {}.", o.join(", ")),
                 None => println!("This takes you and your agents out of {name}. If nobody else uses it, it's deleted with everything in it."),
             }

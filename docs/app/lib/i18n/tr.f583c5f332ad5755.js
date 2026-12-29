@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Şu anda açık paylaşım bağlantısı yok. Oluşturmak için bir öğeyi açıp Paylaş’ı seçin.",
 "No username": "Kullanıcı adı yok",
 "No vaults": "Kasa yok",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Bu kasada başka kimse yok, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Şu anda bu kasayı başka kimse kullanamıyor, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Bu sunucuda henüz kimsenin hesabı yok, bu yüzden sizinki yönetici hesabı olur.",
 "Nobody here yet. Add people to share your vaults with them.": "Burada henüz kimse yok. Kasalarınızı paylaşmak için kişi ekleyin.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server} üzerinde “{name}” adında kimse yok. Kişinin tam kullanıcı adı olmalı.",

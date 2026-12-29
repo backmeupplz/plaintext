@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Er zijn nu geen deellinks open. Open een item en kies Delen om er een te maken.",
 "No username": "Geen gebruikersnaam",
 "No vaults": "Geen kluizen",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Er is niemand anders in deze kluis, dus hij wordt definitief verwijderd met alles erin.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Niemand anders kan deze kluis nu gebruiken, dus hij wordt definitief verwijderd met alles erin.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Er heeft nog niemand een account op deze server, dus jouw account wordt de beheerder.",
 "Nobody here yet. Add people to share your vaults with them.": "Hier is nog niemand. Voeg personen toe om je kluizen met hen te delen.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Niemand op {server} heet “{name}”. Het moet de exacte gebruikersnaam zijn.",

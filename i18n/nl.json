@@ -1101,7 +1101,7 @@
  "No vaults": "Geen kluizen",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Geen zwakke of hergebruikte wachtwoorden, en geen logins zonder tweestapsverificatie. Zet de datalekcontrole aan om ook naar gelekte wachtwoorden te zoeken.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Geen zwakke, hergebruikte of gelekte wachtwoorden, en geen logins zonder tweestapsverificatie. Watchtower blijft controleren.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Er is niemand anders in deze kluis, dus hij wordt definitief verwijderd met alles erin.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Niemand anders kan deze kluis nu gebruiken, dus hij wordt definitief verwijderd met alles erin.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Er heeft nog niemand een account op deze server, dus jouw account wordt de beheerder.",
  "Nobody here yet. Add people to share your vaults with them.": "Hier is nog niemand. Voeg personen toe om je kluizen met hen te delen.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "Niemand op {server} heet “{name}”. Het moet de exacte gebruikersnaam zijn.",

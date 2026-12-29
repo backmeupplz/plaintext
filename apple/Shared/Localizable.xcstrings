@@ -84598,133 +84598,133 @@
         }
       }
     },
-    "Nobody else is in this vault, so it will be deleted for good, with everything in it.": {
+    "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا أحد غيرك في هذه الخزنة، لذا ستُحذف نهائيًا بكل ما فيها."
+            "value": "لا يمكن لأحد غيرك استخدام هذه الخزنة الآن، لذا ستُحذف نهائيًا بكل ما فيها."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht."
+            "value": "Außer dir kann diesen Tresor gerade niemand nutzen. Deshalb wird er mit allem darin endgültig gelöscht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay nadie más en esta bóveda, así que se eliminará definitivamente con todo lo que contiene."
+            "value": "Nadie más puede usar esta bóveda ahora, así que se eliminará definitivamente con todo lo que contiene."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Personne d’autre n’est dans ce coffre : il sera donc supprimé définitivement, avec tout son contenu."
+            "value": "Personne d’autre ne peut utiliser ce coffre actuellement : il sera donc supprimé définitivement, avec tout son contenu."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस वॉल्ट में और कोई नहीं है, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।"
+            "value": "अभी और कोई इस वॉल्ट का इस्तेमाल नहीं कर सकता, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya."
+            "value": "Saat ini tidak ada orang lain yang bisa menggunakan brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto."
+            "value": "Nessun altro può usare questa cassaforte al momento, quindi verrà eliminata per sempre con tutto il suo contenuto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この保管庫にはほかに誰もいないため、保管庫は中身ごと完全に削除されます。"
+            "value": "現在、この保管庫を使える人はほかに誰もいないため、保管庫は中身ごと完全に削除されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 보관함에는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요."
+            "value": "지금 이 보관함을 사용할 수 있는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Er is niemand anders in deze kluis, dus hij wordt definitief verwijderd met alles erin."
+            "value": "Niemand anders kan deze kluis nu gebruiken, dus hij wordt definitief verwijderd met alles erin."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością."
+            "value": "Nikt inny nie może teraz korzystać z tego sejfu, więc zostanie usunięty na zawsze razem z całą zawartością."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não há mais ninguém neste cofre, então ele será apagado de vez, com tudo o que tiver dentro."
+            "value": "Ninguém mais pode usar este cofre agora, então ele será apagado de vez, com tudo o que tiver dentro."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não há mais ninguém neste cofre, por isso será apagado de vez, com tudo o que contém."
+            "value": "Mais ninguém pode usar este cofre agora, por isso será apagado de vez, com tudo o que contém."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В этом сейфе больше никого нет, поэтому он будет удален навсегда вместе со всем содержимым."
+            "value": "Сейчас этим сейфом больше никто не может пользоваться, поэтому он будет удален навсегда вместе со всем содержимым."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll."
+            "value": "Ingen annan kan använda det här valvet just nu, så det raderas för gott med allt innehåll."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ไม่มีใครอื่นอยู่ในตู้นิรภัยนี้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน"
+            "value": "ตอนนี้ไม่มีใครอื่นใช้ตู้นิรภัยนี้ได้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu kasada başka kimse yok, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek."
+            "value": "Şu anda bu kasayı başka kimse kullanamıyor, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У цьому сейфі більше нікого немає, тому його буде видалено назавжди з усім вмістом."
+            "value": "Зараз цим сейфом більше ніхто не може користуватися, тому його буде видалено назавжди з усім вмістом."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong."
+            "value": "Hiện không ai khác dùng được kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此保险库中没有其他人，因此它会连同其中所有内容一起被永久删除。"
+            "value": "目前没有其他人可以使用此保险库，因此它会连同其中所有内容一起被永久删除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這個保險庫中沒有其他人，因此它會連同裡面的所有內容一起永久刪除。"
+            "value": "目前沒有其他人可以使用這個保險庫，因此它會連同裡面的所有內容一起永久刪除。"
           }
         }
       }

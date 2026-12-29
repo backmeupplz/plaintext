@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "現在開ける共有リンクはありません。作成するには、アイテムを開いて「共有」を選びます。",
 "No username": "ユーザー名なし",
 "No vaults": "保管庫なし",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "この保管庫にはほかに誰もいないため、保管庫は中身ごと完全に削除されます。",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "現在、この保管庫を使える人はほかに誰もいないため、保管庫は中身ごと完全に削除されます。",
 "Nobody has an account on this server yet, so yours becomes its admin.": "このサーバーにはまだアカウントがないため、あなたのアカウントが管理者になります。",
 "Nobody here yet. Add people to share your vaults with them.": "まだ誰もいません。ユーザーを追加すると、保管庫を共有できます。",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server}には「{name}」という人はいません。ユーザー名を正確に入力してください。",

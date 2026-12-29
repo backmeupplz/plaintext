@@ -392,7 +392,7 @@ private fun leaveWarning(r: LeaveRequest): String {
     var s = if (c.name == null) t("Vault {id}.", "id" to r.vault) + " " else ""
     val others = c.others
     s += when {
-        r.deletes -> t("Nobody else is in this vault, so it will be deleted for good, with everything in it.")
+        r.deletes -> t("Nobody else can use this vault now, so it will be deleted for good, with everything in it.")
         others != null -> t("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", "names" to others.joinToString(", "))
         else -> t("This takes you and your agents out of the vault. If nobody else uses it, it's deleted with everything in it.")
     }

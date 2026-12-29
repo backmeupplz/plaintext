@@ -732,7 +732,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "لا توجد روابط مشاركة مفتوحة الآن. لإنشاء رابط، افتح عنصرًا واختر «مشاركة».",
 "No username": "بلا اسم مستخدم",
 "No vaults": "لا خزنات",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "لا أحد غيرك في هذه الخزنة، لذا ستُحذف نهائيًا بكل ما فيها.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "لا يمكن لأحد غيرك استخدام هذه الخزنة الآن، لذا ستُحذف نهائيًا بكل ما فيها.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "لا يملك أحد حسابًا على هذا الخادم بعد، لذا يصبح حسابك مسؤوله.",
 "Nobody here yet. Add people to share your vaults with them.": "لا أحد هنا بعد. أضف أشخاصًا لمشاركة خزناتك معهم.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "لا يوجد أحد على {server} باسم «{name}». يجب أن يكون اسم المستخدم مطابقًا تمامًا.",

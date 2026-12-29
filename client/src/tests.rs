@@ -6753,6 +6753,13 @@ fn agent_sessions_wait_for_their_owner() {
     let e = alice.share_vault(&ci, "bot", Role::Owner, None).unwrap_err().to_string();
     assert!(e.contains("Ask me first"), "{e}");
     assert_eq!(alice.agents().unwrap()[0].access.iter().find(|x| x.vault == ci).unwrap().policy, ask);
+    // Nor would its limits come back once it's lowered again.
+    let names = Policy { contents: Contents::Names, ..Policy::default() };
+    let notes = alice.create_vault("Notes").unwrap();
+    alice.new_agent_with("clerk", &[(notes, names.clone())], false, None, |e| e.to_string()).unwrap();
+    let e = alice.share_vault(&notes, "clerk", Role::Owner, None).unwrap_err().to_string();
+    assert!(e.contains("is limited in Notes"), "{e}");
+    assert_eq!(alice.agents().unwrap().iter().find(|a| a.name == "clerk").unwrap().access[0].policy, names);
     // The server refuses it too, from an app that doesn't check.
     let mut u = alice.vaults[&ci].grant(&alice.me(), &alice.keyring, "bot", Role::Owner, None, None, now()).unwrap();
     let mut r: plaintext_core::api::Roster = serde_json::from_slice(&u.roster.body.0).unwrap();

@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "目前没有可打开的共享链接。要创建链接，请打开一个项目并选择“共享”。",
 "No username": "无用户名",
 "No vaults": "无保险库",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "此保险库中没有其他人，因此它会连同其中所有内容一起被永久删除。",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "目前没有其他人可以使用此保险库，因此它会连同其中所有内容一起被永久删除。",
 "Nobody has an account on this server yet, so yours becomes its admin.": "此服务器上还没有任何账户，所以你的账户将成为管理员。",
 "Nobody here yet. Add people to share your vaults with them.": "这里还没有人。添加用户，即可与他们共享你的保险库。",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server} 上没有名为“{name}”的人。必须是对方的确切用户名。",

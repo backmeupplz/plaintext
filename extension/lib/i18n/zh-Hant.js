@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "目前沒有可開啟的分享連結。若要建立連結，請開啟一個項目並選擇「分享」。",
 "No username": "沒有使用者名稱",
 "No vaults": "沒有保險庫",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "這個保險庫中沒有其他人，因此它會連同裡面的所有內容一起永久刪除。",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "目前沒有其他人可以使用這個保險庫，因此它會連同裡面的所有內容一起永久刪除。",
 "Nobody has an account on this server yet, so yours becomes its admin.": "這台伺服器上還沒有任何帳號，所以你的帳號會成為管理員。",
 "Nobody here yet. Add people to share your vaults with them.": "這裡還沒有人。加入使用者，就能與他們分享你的保險庫。",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server} 上沒有名為「{name}」的人。必須是對方完整無誤的使用者名稱。",

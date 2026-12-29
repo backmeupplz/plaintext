@@ -1101,7 +1101,7 @@
  "No vaults": "Kasa yok",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Zayıf veya tekrar kullanılan parola yok ve iki adımlı doğrulaması eksik giriş bilgisi yok. Sızdırılmış parolaları da aramak için veri sızıntısı kontrolünü açın.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Zayıf, tekrar kullanılan veya sızdırılmış parola yok ve iki adımlı doğrulaması eksik giriş bilgisi yok. Watchtower kontrol etmeye devam ediyor.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Bu kasada başka kimse yok, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Şu anda bu kasayı başka kimse kullanamıyor, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Bu sunucuda henüz kimsenin hesabı yok, bu yüzden sizinki yönetici hesabı olur.",
  "Nobody here yet. Add people to share your vaults with them.": "Burada henüz kimse yok. Kasalarınızı paylaşmak için kişi ekleyin.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "{server} üzerinde “{name}” adında kimse yok. Kişinin tam kullanıcı adı olmalı.",

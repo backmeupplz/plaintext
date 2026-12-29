@@ -4051,6 +4051,13 @@ impl<T: AsyncTransport> Session<T> {
                 v.meta.name
             )));
         }
+        // Nor does an owner have limits: made one and then lowered again, it would come back with none.
+        if role == Role::Owner && policy.as_ref().is_some_and(|p| !Policy::default().within(p)) {
+            return Err(Error::Refused(format!(
+                "{username} is limited in {}, and an owner can see and change everything in it. Whoever made this agent can lift its limits in Agents first: See, and Edit and delete, with no tags.",
+                v.meta.name
+            )));
+        }
         let update = v.grant(&self.me(), &self.keyring, username, role, expires, policy.filter(|_| role != Role::Owner), now())?;
         self.post_roster_async(id, update).await?;
         self.pull_async(id).await?;

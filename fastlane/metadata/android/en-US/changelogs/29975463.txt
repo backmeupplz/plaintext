@@ -1,0 +1,7 @@
+You can delete the Account vault now, and Plaintext tells you what leaving a vault does: whether it is deleted, or who keeps it.
+
+Every vault has a Share button, with everyone who can open it on one page.
+
+People in your team are on one page: invite someone, pick the vaults they get, and see your seats.
+
+A card fills its whole address, even when it is saved on one line.

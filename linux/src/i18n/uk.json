@@ -733,7 +733,7 @@
 "No vaults": "Немає сейфів",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Немає ненадійних чи повторно використаних паролів і немає логінів без двофакторної автентифікації. Увімкніть перевірку на витоки, щоб шукати й скомпрометовані паролі.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Немає ненадійних, повторно використаних чи скомпрометованих паролів і немає логінів без двофакторної автентифікації. Watchtower і далі перевіряє.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "У цьому сейфі більше нікого немає, тому його буде видалено назавжди з усім вмістом.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Зараз цим сейфом більше ніхто не може користуватися, тому його буде видалено назавжди з усім вмістом.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "На цьому сервері ще немає облікових записів, тож ваш стане адміністратором.",
 "Nobody here yet. Add people to share your vaults with them.": "Тут ще нікого немає. Додайте людей, щоб надати їм доступ до своїх сейфів.",
 "Not given": "Доступу немає",

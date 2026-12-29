@@ -1079,7 +1079,7 @@
  "No vaults": "Không có kho",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Không có mật khẩu yếu hay mật khẩu dùng lại, và không có thông tin đăng nhập nào thiếu xác thực hai bước. Hãy bật kiểm tra rò rỉ dữ liệu để tìm cả mật khẩu bị lộ.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Không có mật khẩu yếu, mật khẩu dùng lại hay mật khẩu bị lộ, và không có thông tin đăng nhập nào thiếu xác thực hai bước. Watchtower vẫn tiếp tục kiểm tra.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Hiện không ai khác dùng được kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Chưa ai có tài khoản trên máy chủ này, nên tài khoản của bạn sẽ là quản trị viên.",
  "Nobody here yet. Add people to share your vaults with them.": "Chưa có ai ở đây. Hãy thêm người để chia sẻ kho của bạn với họ.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "Không ai trên {server} có tên “{name}”. Phải là tên người dùng chính xác của họ.",

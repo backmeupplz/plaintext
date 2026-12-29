@@ -618,7 +618,7 @@
     <string name="t_4c6cfdfb7136">Kein Platz ist frei, und dein Team hat sich inzwischen geändert: Schließe dieses Fenster und versuche es noch einmal.</string>
     <string name="t_0ebedf366f8e">Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.</string>
     <string name="t_7199f93c9cd9">Keine Tresore</string>
-    <string name="t_5983df8639fd">Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht.</string>
+    <string name="t_29c23c3bae11">Außer dir kann diesen Tresor gerade niemand nutzen. Deshalb wird er mit allem darin endgültig gelöscht.</string>
     <string name="t_26b6d7858054">Auf diesem Server hat noch niemand ein Konto, deshalb wird deins zum Admin.</string>
     <string name="t_e2124c968e0c">Hier ist noch niemand. Füge Personen hinzu, um deine Tresore mit ihnen zu teilen.</string>
     <string name="t_7f5db066a3e9">Als du dieses Konto hinzugefügt hast, war keines der Konten entsperrt, die schon auf diesem Handy sind. Deshalb öffnet es sich mit seinem Passwort, bis eines davon zusammen mit ihm entsperrt wird. Danach öffnet es sich wie die anderen.</string>

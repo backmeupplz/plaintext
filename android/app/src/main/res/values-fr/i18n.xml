@@ -618,7 +618,7 @@
     <string name="t_4c6cfdfb7136">Aucune place n’est libre et votre équipe a changé entre-temps : fermez cette fenêtre et réessayez.</string>
     <string name="t_0ebedf366f8e">Aucun lien de partage n’est ouvert pour le moment. Pour en créer un, ouvrez un élément et choisissez Partager.</string>
     <string name="t_7199f93c9cd9">Aucun coffre</string>
-    <string name="t_5983df8639fd">Personne d’autre n’est dans ce coffre : il sera donc supprimé définitivement, avec tout son contenu.</string>
+    <string name="t_29c23c3bae11">Personne d’autre ne peut utiliser ce coffre actuellement : il sera donc supprimé définitivement, avec tout son contenu.</string>
     <string name="t_26b6d7858054">Personne n’a encore de compte sur ce serveur : le vôtre en devient donc l’administrateur.</string>
     <string name="t_e2124c968e0c">Personne ici pour le moment. Ajoutez des personnes pour partager vos coffres avec elles.</string>
     <string name="t_7f5db066a3e9">Aucun des comptes déjà présents sur ce téléphone n’était déverrouillé quand vous avez ajouté celui-ci : il s’ouvre donc avec son mot de passe jusqu’à ce que l’un d’eux soit déverrouillé en même temps que lui. Ensuite, il s’ouvre comme les autres.</string>

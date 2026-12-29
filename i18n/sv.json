@@ -1101,7 +1101,7 @@
  "No vaults": "Inga valv",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Inga svaga eller återanvända lösenord, och inga inloggningar som saknar tvåstegsverifiering. Slå på kontrollen av dataläckor för att även leta efter läckta lösenord.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Inga svaga, återanvända eller läckta lösenord, och inga inloggningar som saknar tvåstegsverifiering. Watchtower fortsätter att kontrollera.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Ingen annan kan använda det här valvet just nu, så det raderas för gott med allt innehåll.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Ingen har ett konto på den här servern än, så ditt blir dess administratör.",
  "Nobody here yet. Add people to share your vaults with them.": "Ingen här än. Lägg till personer för att dela dina valv med dem.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "Ingen på {server} heter ”{name}”. Det måste vara personens exakta användarnamn.",

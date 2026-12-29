@@ -2378,7 +2378,7 @@ try {
   await al.locator('dialog[open]').getByRole('button', { name: 'Delete vault' }).click()
   await al.getByText('Deleted Scratch').waitFor()
   await al.getByRole('button', { name: /^Scratch/ }).waitFor({ state: 'detached' })
-  check(al.dialogs.some((m) => m.startsWith('Delete Scratch?') && m.includes('Nobody else is in this vault')), 'it says the vault will be deleted, then the vault is gone')
+  check(al.dialogs.some((m) => m.startsWith('Delete Scratch?') && m.includes('Nobody else can use this vault now')), 'it says the vault will be deleted, then the vault is gone')
   // The Account vault too, after saying what's in it.
   await al.getByRole('button', { name: /^Account/ }).click()
   await al.locator('.vault-bar', { hasText: 'Account' }).getByRole('button', { name: 'Members' }).click()

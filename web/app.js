@@ -3569,7 +3569,7 @@ function vaultSheet(key, id) {
     const warning = [
       deletes ? (name ? t('Delete {name}?', { name: vaultName({ name }) }) : t('Delete this vault?')) : name ? t('Leave {vault}?', { vault: name }) : t('Leave this vault?'),
       deletes
-        ? t('Nobody else is in this vault, so it will be deleted for good, with everything in it.')
+        ? t('Nobody else can use this vault now, so it will be deleted for good, with everything in it.')
         : c.others
           ? t('This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.', { names: c.others.join(', ') })
           : t('This takes you and your agents out of the vault. If nobody else uses it, it’s deleted with everything in it.'),

@@ -679,7 +679,7 @@
 "No vaults": "보관함 없음",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "취약한 비밀번호나 재사용된 비밀번호가 없고, 2단계 인증이 빠진 로그인 정보도 없어요. 유출된 비밀번호도 찾으려면 유출 확인을 켜세요.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "취약한 비밀번호, 재사용된 비밀번호, 유출된 비밀번호가 없고, 2단계 인증이 빠진 로그인 정보도 없어요. Watchtower가 계속 확인해요.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "이 보관함에는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "지금 이 보관함을 사용할 수 있는 다른 사용자가 없으므로 보관함과 그 안의 모든 것이 영구 삭제돼요.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "이 서버에는 아직 계정이 없어서 내 계정이 관리자가 돼요.",
 "Nobody here yet. Add people to share your vaults with them.": "아직 아무도 없어요. 사용자를 추가해 보관함을 공유하세요.",
 "Not given": "허용 안 함",

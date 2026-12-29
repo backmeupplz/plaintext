@@ -733,7 +733,7 @@
 "No vaults": "Brak sejfów",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Brak słabych i powtórzonych haseł oraz danych logowania bez logowania dwuskładnikowego. Włącz sprawdzanie wycieków, aby szukać też haseł z wycieków.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Brak słabych, powtórzonych haseł i haseł z wycieków oraz danych logowania bez logowania dwuskładnikowego. Watchtower nadal sprawdza.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nikt inny nie może teraz korzystać z tego sejfu, więc zostanie usunięty na zawsze razem z całą zawartością.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.",
 "Nobody here yet. Add people to share your vaults with them.": "Nikogo tu jeszcze nie ma. Dodaj osoby, aby udostępnić im swoje sejfy.",
 "Not given": "Bez dostępu",

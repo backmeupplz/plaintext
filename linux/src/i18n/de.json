@@ -697,7 +697,7 @@
 "No vaults": "Keine Tresore",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Keine schwachen oder mehrfach verwendeten Passwörter und keine Logins ohne Zwei-Faktor-Anmeldung. Schalte die Prüfung auf Datenlecks ein, um auch nach kompromittierten Passwörtern zu suchen.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Keine schwachen, mehrfach verwendeten oder kompromittierten Passwörter und keine Logins ohne Zwei-Faktor-Anmeldung. Watchtower prüft weiter.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Außer dir ist niemand in diesem Tresor. Deshalb wird er mit allem darin endgültig gelöscht.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Außer dir kann diesen Tresor gerade niemand nutzen. Deshalb wird er mit allem darin endgültig gelöscht.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Auf diesem Server hat noch niemand ein Konto, deshalb wird deins zum Admin.",
 "Nobody here yet. Add people to share your vaults with them.": "Hier ist noch niemand. Füge Personen hinzu, um deine Tresore mit ihnen zu teilen.",
 "Not given": "Kein Zugriff gegeben",

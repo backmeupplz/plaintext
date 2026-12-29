@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.",
 "No username": "Inget användarnamn",
 "No vaults": "Inga valv",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Ingen annan kan använda det här valvet just nu, så det raderas för gott med allt innehåll.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Ingen har ett konto på den här servern än, så ditt blir dess administratör.",
 "Nobody here yet. Add people to share your vaults with them.": "Ingen här än. Lägg till personer för att dela dina valv med dem.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Ingen på {server} heter ”{name}”. Det måste vara personens exakta användarnamn.",

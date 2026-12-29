@@ -660,7 +660,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Ahora mismo no hay ningún enlace para compartir abierto. Para crear uno, abre un elemento y elige Compartir.",
 "No username": "Sin nombre de usuario",
 "No vaults": "Sin bóvedas",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "No hay nadie más en esta bóveda, así que se eliminará definitivamente con todo lo que contiene.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nadie más puede usar esta bóveda ahora, así que se eliminará definitivamente con todo lo que contiene.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Nadie tiene todavía una cuenta en este servidor, así que la tuya será la de administrador.",
 "Nobody here yet. Add people to share your vaults with them.": "Aquí no hay nadie todavía. Añade personas para compartir tus bóvedas con ellas.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Nadie en {server} se llama “{name}”. Tiene que ser su nombre de usuario exacto.",

@@ -1101,7 +1101,7 @@
  "No vaults": "Nessuna cassaforte",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Nessuna password debole o riutilizzata, e nessun login senza accesso a due fattori. Attiva il controllo delle violazioni per cercare anche le password compromesse.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Nessuna password debole, riutilizzata o compromessa, e nessun login senza accesso a due fattori. Watchtower continua a controllare.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Non c’è nessun altro in questa cassaforte, quindi verrà eliminata per sempre con tutto il suo contenuto.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nessun altro può usare questa cassaforte al momento, quindi verrà eliminata per sempre con tutto il suo contenuto.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Nessuno ha ancora un account su questo server, quindi il tuo ne diventa l’amministratore.",
  "Nobody here yet. Add people to share your vaults with them.": "Qui non c’è ancora nessuno. Aggiungi persone per condividere con loro le tue casseforti.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "Nessuno su {server} si chiama “{name}”. Deve essere il nome utente esatto.",

@@ -696,7 +696,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.",
 "No username": "Brak nazwy użytkownika",
 "No vaults": "Brak sejfów",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nikt inny nie może teraz korzystać z tego sejfu, więc zostanie usunięty na zawsze razem z całą zawartością.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.",
 "Nobody here yet. Add people to share your vaults with them.": "Nikogo tu jeszcze nie ma. Dodaj osoby, aby udostępnić im swoje sejfy.",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "Nikt na {server} nie nazywa się „{name}”. Potrzebna jest dokładna nazwa użytkownika.",

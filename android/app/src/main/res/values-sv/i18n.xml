@@ -618,7 +618,7 @@
     <string name="t_4c6cfdfb7136">Ingen plats är ledig, och ditt team har ändrats under tiden: stäng det här och försök igen.</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
     <string name="t_7199f93c9cd9">Inga valv</string>
-    <string name="t_5983df8639fd">Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll.</string>
+    <string name="t_29c23c3bae11">Ingen annan kan använda det här valvet just nu, så det raderas för gott med allt innehåll.</string>
     <string name="t_26b6d7858054">Ingen har ett konto på den här servern än, så ditt blir dess administratör.</string>
     <string name="t_e2124c968e0c">Ingen här än. Lägg till personer för att dela dina valv med dem.</string>
     <string name="t_7f5db066a3e9">Inget av kontona som redan finns på telefonen var upplåst när du lade till det här, så det öppnas med sitt lösenord tills något av dem låses upp samtidigt. Efter det öppnas det som de andra.</string>

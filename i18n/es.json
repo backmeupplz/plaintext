@@ -1101,7 +1101,7 @@
  "No vaults": "Sin bóvedas",
  "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "No hay contraseñas débiles ni reutilizadas, y no hay credenciales sin verificación en dos pasos. Activa la búsqueda de filtraciones para buscar también contraseñas filtradas.",
  "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "No hay contraseñas débiles, reutilizadas ni filtradas, y no hay credenciales sin verificación en dos pasos. Watchtower sigue comprobando.",
- "Nobody else is in this vault, so it will be deleted for good, with everything in it.": "No hay nadie más en esta bóveda, así que se eliminará definitivamente con todo lo que contiene.",
+ "Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Nadie más puede usar esta bóveda ahora, así que se eliminará definitivamente con todo lo que contiene.",
  "Nobody has an account on this server yet, so yours becomes its admin.": "Nadie tiene todavía una cuenta en este servidor, así que la tuya será la de administrador.",
  "Nobody here yet. Add people to share your vaults with them.": "Aquí no hay nadie todavía. Añade personas para compartir tus bóvedas con ellas.",
  "Nobody on {server} is called “{name}”. It has to be their exact username.": "Nadie en {server} se llama “{name}”. Tiene que ser su nombre de usuario exacto.",

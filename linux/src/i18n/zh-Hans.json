@@ -679,7 +679,7 @@
 "No vaults": "无保险库",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "没有弱密码或重复使用的密码，也没有缺少双重验证的登录信息。开启泄露检查，还可以查找已泄露的密码。",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "没有弱密码、重复使用的密码或已泄露的密码，也没有缺少双重验证的登录信息。Watchtower 会持续检查。",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "此保险库中没有其他人，因此它会连同其中所有内容一起被永久删除。",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "目前没有其他人可以使用此保险库，因此它会连同其中所有内容一起被永久删除。",
 "Nobody has an account on this server yet, so yours becomes its admin.": "此服务器上还没有任何账户，所以你的账户将成为管理员。",
 "Nobody here yet. Add people to share your vaults with them.": "这里还没有人。添加用户，即可与他们共享你的保险库。",
 "Not given": "未授予",

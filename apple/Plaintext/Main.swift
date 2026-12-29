@@ -406,7 +406,7 @@ private struct LeaveDialog: ViewModifier {
         // A vault this device can't open has no name here: say which one by its id.
         var s = c.name == nil ? t("Vault {id}.", ["id": r.vault]) + " " : ""
         if r.deletes {
-            s += t("Nobody else is in this vault, so it will be deleted for good, with everything in it.")
+            s += t("Nobody else can use this vault now, so it will be deleted for good, with everything in it.")
         } else if let others = c.others {
             s += t("This takes you and your agents out of the vault. Everyone else in it keeps access: {names}.", ["names": others.joined(separator: ", ")])
         } else {

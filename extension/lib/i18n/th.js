@@ -642,7 +642,7 @@ export default {
 "No share links are open right now. To make one, open an item and choose Share.": "ตอนนี้ไม่มีลิงก์แชร์ที่เปิดได้ หากต้องการสร้างลิงก์ ให้เปิดรายการแล้วเลือก “แชร์”",
 "No username": "ไม่มีชื่อผู้ใช้",
 "No vaults": "ไม่มีตู้นิรภัย",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "ไม่มีใครอื่นอยู่ในตู้นิรภัยนี้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "ตอนนี้ไม่มีใครอื่นใช้ตู้นิรภัยนี้ได้ ตู้นิรภัยจึงจะถูกลบถาวรพร้อมทุกสิ่งข้างใน",
 "Nobody has an account on this server yet, so yours becomes its admin.": "ยังไม่มีใครมีบัญชีบนเซิร์ฟเวอร์นี้ บัญชีของคุณจึงจะเป็นผู้ดูแลระบบ",
 "Nobody here yet. Add people to share your vaults with them.": "ยังไม่มีใครที่นี่ เพิ่มบุคคลเพื่อแชร์ตู้นิรภัยของคุณกับพวกเขา",
 "Nobody on {server} is called “{name}”. It has to be their exact username.": "ไม่มีใครบน {server} ชื่อ “{name}” ต้องเป็นชื่อผู้ใช้ที่ตรงทุกตัวอักษร",

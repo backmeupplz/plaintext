@@ -68,7 +68,8 @@ struct VaultsView: View {
                         .disabled(busy)
                         .listRowBackground(Palette.surface)
                     // Its own for each account: in the iPad's and Mac's columns one takes another's place.
-                    NavigationLink { PeopleView(account: a.id).id(a.id) } label: { Label("People", systemImage: "person.2") }
+                    // Its own colour: the Mac turns a picked row's text white, over this list's light background.
+                    NavigationLink { PeopleView(account: a.id).id(a.id) } label: { Label { Text("People").foregroundStyle(Palette.fg) } icon: { Image(systemName: "person.2").foregroundStyle(Palette.accent) } }
                         .listRowBackground(Palette.surface)
                 } header: {
                     Text(model.accounts.count > 1 ? accountLabel(a) : t("Vaults"))

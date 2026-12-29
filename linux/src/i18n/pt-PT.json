@@ -697,7 +697,7 @@
 "No vaults": "Sem cofres",
 "No weak or reused passwords, and no logins missing two-factor. Turn on the breach check to look for breached passwords too.": "Não há palavras-passe fracas nem reutilizadas, nem credenciais sem autenticação de dois fatores. Ative a verificação de fugas de dados para procurar também palavras-passe comprometidas.",
 "No weak, reused or breached passwords, and no logins missing two-factor. Watchtower keeps checking.": "Não há palavras-passe fracas, reutilizadas nem comprometidas, nem credenciais sem autenticação de dois fatores. O Watchtower continua a verificar.",
-"Nobody else is in this vault, so it will be deleted for good, with everything in it.": "Não há mais ninguém neste cofre, por isso será apagado de vez, com tudo o que contém.",
+"Nobody else can use this vault now, so it will be deleted for good, with everything in it.": "Mais ninguém pode usar este cofre agora, por isso será apagado de vez, com tudo o que contém.",
 "Nobody has an account on this server yet, so yours becomes its admin.": "Ainda ninguém tem conta neste servidor, por isso a sua passa a ser a de administrador.",
 "Nobody here yet. Add people to share your vaults with them.": "Ainda não há ninguém aqui. Adicione pessoas para partilhar os seus cofres com elas.",
 "Not given": "Não atribuído",
