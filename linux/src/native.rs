@@ -1231,7 +1231,7 @@ fn list(names: &HashMap<String, String>, all: Vec<ItemSummary>, here: Vec<ItemSu
         let row = json!({
             "account": s.account_id, "account_name": names.get(&s.account_id).cloned().unwrap_or_default(), "vault": s.vault_id, "id": s.id,
             "vault_name": s.vault_name, "kind": s.kind, "title": s.title, "username": s.subtitle, "favorite": s.favorite, "here": mine,
-            "has_password": s.has_password, "has_totp": s.has_totp, "writable": false,
+            "has_password": s.has_password, "has_totp": s.has_totp, "sign_in": s.sign_in, "writable": false,
             "brand": s.brand, "passkeys": passkeys,
         });
         if up { first.push(row) } else { rest.push(row) }
@@ -1619,7 +1619,7 @@ mod tests {
     fn a_page_passkey_is_never_cut_off_the_list() {
         let item = |id: &str, title: String| ItemSummary {
             account_id: "a".into(), vault_id: "v".into(), vault_name: "Personal".into(), id: id.into(), kind: "login".into(), icon: String::new(), title, subtitle: String::new(), favorite: false, archived: false,
-            trashed: 0, has_username: false, has_password: false, has_totp: false, tags: vec![], updated: 0, brand: String::new(), icon_host: String::new(), placed: false,
+            trashed: 0, has_username: false, has_password: false, has_totp: false, tags: vec![], updated: 0, brand: String::new(), icon_host: String::new(), placed: false, sign_in: String::new(),
         };
         // More than fits, and the one with the passkey, which isn't a login for the page, last.
         let mut all: Vec<_> = (0..200).map(|i| item(&format!("i{i}"), "x".repeat(10_000))).collect();

@@ -608,6 +608,32 @@ globalThis.plaintextFields = (() => {
   const NOT_PASSKEY = /creat|\badd|set ?up|regist|manag|delet|remov|renam|learn|what|why|about|help|how |more info|erstell|hinzuf|einricht|verwalt|entfern|lösch|erfahr|was ist|créer|ajout|configur|gérer|supprim|savoir|crear|añad|agreg|gestion|elimin|más info|criar|adicion|geren|gerir|remover|saiba|crea|aggiung|gestis|rimuov|scopri|aanmaken|toevoeg|beheer|verwijder|utwórz|dodaj|zarządz|usuń|созда|добав|управл|удал|подробн|створ|дода|керува|видал|作成|追加|管理|削除|創建|创建|添加|新增|刪除|删除|만들|추가|관리|삭제|oluştur|ekle|yönet|kaldır|[?？]/iu
   const passkeyWay = (says) => says.length < 60 && PASSKEY.test(says) && !NOT_PASSKEY.test(says)
 
+  /** Whose account a site may sign in with (`core::signin::PROVIDERS`, in its order), each by the words for it on a button. */
+  const WAYS = Object.entries({ Google: 'google', Apple: 'apple', GitHub: 'github', Microsoft: 'microsoft|office ?365|azure|entra id', Amazon: 'amazon', Discord: 'discord', Facebook: 'facebook', GitLab: 'gitlab', LinkedIn: 'linked ?in', Okta: 'okta', Slack: 'slack', X: 'x|twitter' })
+    // (Not `\b`: Japanese and Korean put the next word right after the name. And a button that says only "X" closes something.)
+    .map(([name, words]) => ({ name, there: new RegExp(`(?<![a-z\\d])(${words})(?![a-z\\d])`, 'i'), alone: new RegExp(`^(${words.replace('x|', '')})$`, 'i'), english: new RegExp(`\\b((sign|log) ?(in|on|up)|continue|connect) (with|using|via|through) (your |my |an? )?(${words})(?![a-z\\d])`, 'i') }))
+  /** "Continue", "sign in" and the like in the other languages, anywhere in a button's words. */
+  const GO_ON =
+    /(?<!\p{L})(weiter|fortfahren|anmelden|einloggen|continuer|connect(er|ez)|connexion|continuar|iniciar sesi[oó]n|iniciar sessão|acceder|entrar|entra|continua|accedi|doorgaan|inloggen|aanmelden|kontynuuj|zaloguj|продолжить|войти|вход|продовжити|увійти|вхід|devam|giriş yap(ın)?|oturum aç(ın)?|fazer login|log ind|fortsæt|logg inn|fortsett|logga in|fortsätt|prijavi|nastavi|пријави|настави|bejelentkezés|belépés|folytatás|התחבר|התחברות|המשך|kirish|davom)(?!\p{L})|続ける|続行|ログイン|サインイン|로그인|계속|登[录錄入]|继续|繼續/iu
+  const NOT_WAY = /(?<![a-z\d])(learn|about|how|help|more|pay|wallet|authenticator|verify|enterprise|calendar|drive|can.?t|don.?t|trouble)(?![a-z\d])|google (play|maps)|app store/iu
+  /** A button that takes that way off or changes it, in settings ("Disable Sign in with Google"). */
+  const UNDOES = /(?<!\p{L})(remov|disabl|disconnect|unlink|revok|delet|turn(ed)? off|deactivat|stop|manag|switch|chang|trenn|entfern|deaktiv|entkoppel|verwalt|lösch|déconnect|dissoci|supprim|désactiv|retir|gér|desconect|desvincul|elimin|quitar|desactiv|desativ|remover|gestion|geren|scolleg|disconnett|rimuov|disattiv|gestis|ontkoppel|verwijder|uitschakel|beheer|odłącz|usuń|wyłącz|zarządz|отключ|отвяз|удал|управл|від.єдн|відключ|видал|керув|fjern|afbryd|frakobl|koble fra|administr|ta bort|inaktiver|koppla|hantera|isključ|uklon|odspoj|onemoguć|upravlj|искључ|уклон|онемогућ|kikapcsol|eltávol|letilt|leválaszt|kezel|töröl|törl|o.chir|הסר|נתק|השבת|ביטול)|bağlantısını kes|kaldır|kikapcsol|停用|关闭|關閉|取消|解除|削除|無効|管理|해제|삭제|관리|断开|斷開|解绑|解綁|删除|刪除|移除/iu
+  /** The page is about an account someone is signed in to (its settings, its security, its ways to sign in), so not itself a
+   *  sign-in though it may say "Login & security". */
+  const SETTLES = /(?<!\p{L})(settings?|preferences|security|profile|(sign|log)[ -]?[io]n (methods|options|details)|third.party (sign|log)[ -]?in|connections|(connected|linked) (accounts?|apps?|logins?)|einstellungen|sicherheit|profil|verknüpfte|méthodes de connexion|paramètres|préférences|sécurité|comptes (liés|associés)|ajustes|configuración|preferencias|seguridad|perfil|cuentas vinculadas|configurações|definições|preferências|segurança|contas (vinculadas|associadas)|impostazioni|preferenze|sicurezza|profilo|account collegati|instellingen|voorkeuren|beveiliging|profiel|ustawienia|bezpieczeństwo|настройки|безопасность|профиль|налаштування|безпека|профіль|ayarlar|güvenlik|indstillinger|sikkerhed|innstillinger|sikkerhet|inställningar|säkerhet|postavke|sigurnost|podešavanja|bezbednost|подешавања|безбедност|beállítások|biztonság|sozlamalar|xavfsizlik|ה?הגדרות|ו?אבטחה)(?!\p{L})|設定|セキュリティ|설정|보안|设置|設置|安全/iu
+  const settles = (says) => SETTLES.test(says)
+  /** A button or link that signs out, by its words or its address: whoever is on the page is signed in. */
+  const OUT = /^((sign|log) ?(out|off)|abmelden|ausloggen|se déconnecter|déconnexion|cerrar sesi[oó]n|salir|terminar sessão|encerrar sessão|sair|esci|disconnetti|uitloggen|afmelden|wyloguj|выйти|выход|вийти|вихід|çıkış|oturumu kapat|log ud|logg ut|logga ut|odjav|одјав|kijelentkez|התנתק|chiqish|ログアウト|サインアウト|로그아웃|退出|登出|注销)/iu
+  const signsOut = (says, path = '') => (says.length < 40 && OUT.test(says)) || /[/._-](sign|log)[-_]?(out|off)(?![a-z])/i.test(path)
+  /** Whose account a button signs in with ("Sign in with Google", "Weiter mit Apple"), or null. `alone`: one that says
+   *  only the name counts too. */
+  function signInWay(says, alone = false) {
+    if (!says || says.length >= 60 || NOT_WAY.test(says) || UNDOES.test(says)) return null
+    const named = WAYS.filter((w) => w.there.test(says))
+    const w = named.find((w) => w.english.test(says)) ?? (named.length === 1 && ((GO_ON.test(says) && !UP.test(says)) || (alone && named[0].alone.test(says))) ? named[0] : null)
+    return w?.name ?? null
+  }
+
   // ---------- A username field known only by what the person reads (content.js `usernameFor`) ----------
   const USERNAME =
     /user ?(name|id)|\be-?mail|\blog ?[io]n\b|benutzer(name|kennung)|nutzername|anmeldename|identifiant|nom d.utilisateur|usuario|usuário|nome utente|gebruikersnaam|użytkownik|логин|имя пользователя|логін|ім.я користувача|ユーザー|メールアドレス|用户名|邮箱|아이디|이메일/iu
@@ -620,5 +646,5 @@ globalThis.plaintextFields = (() => {
   /** Words that say it takes something else. */
   const saysNotUsername = (says) => NOT_USERNAME.test(says)
 
-  return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, passkeyWay, saysUsername, saysEitherName, saysNotUsername }
+  return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, passkeyWay, signInWay, settles, signsOut, WAYS: WAYS.map((w) => w.name), saysUsername, saysEitherName, saysNotUsername }
 })()

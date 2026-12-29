@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
@@ -50,6 +51,7 @@ import uniffi.plaintext_ffi.dateHint
 import uniffi.plaintext_ffi.dateShown
 import uniffi.plaintext_ffi.dateTyped
 import uniffi.plaintext_ffi.fillCardType
+import uniffi.plaintext_ffi.signInProviders
 import uniffi.plaintext_ffi.splitAddress
 import uniffi.plaintext_ffi.sshFill
 import uniffi.plaintext_ffi.totpCode
@@ -59,6 +61,7 @@ val fieldKinds get() = listOf(
     Triple("text", "Text", t("Text")), Triple("concealed", "Hidden", t("Hidden")), Triple("url", "Website", t("Website")),
     Triple("email", "Email", t("Email")), Triple("phone", "Phone", t("Phone")), Triple("date", "Date", t("Date")),
     Triple("month_year", "Month and year", t("Month and year")), Triple("otp", "One-time code", t("One-time code")),
+    Triple("sign_in", "Sign in with", t("Sign in with")),
     Triple("address", "Address", t("Address")), Triple("location", "Location", t("Location")),
     Triple("ssh_key", "SSH key", t("SSH key")),
 )
@@ -318,6 +321,16 @@ private fun SecretField(f: FieldData, options: @Composable () -> Unit, singleLin
     )
 }
 
+/** The well-known providers a login signs in with; its field takes any other name typed. */
+@Composable
+private fun Providers(onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.ArrowDropDown, t("Choose a provider"), tint = P.muted) }
+        DropdownMenu(open, { open = false }) { signInProviders().forEach { DropdownMenuItem({ Text(it) }, { open = false; onPick(it) }) } }
+    }
+}
+
 /** A section's name, with its own options. */
 @Composable
 private fun SectionHeading(name: String, onRename: () -> Unit, onRemove: () -> Unit) {
@@ -365,6 +378,10 @@ private fun SectionEditor(s: SectionData, site: String, scope: CoroutineScope, m
                         Field(fieldName(f.label, t("Location")), f.value, { set(f.copy(value = it)) }, trailing = options, placeholder = t("Address or coordinates"))
                         LocationTools(f.value) { set(f.copy(value = it)) }
                     }
+                    f.kind == "sign_in" -> Field(
+                        fieldName(f.label, t("Sign in with")), f.value, { set(f.copy(value = it)) },
+                        trailing = { Row { Providers { set(f.copy(value = it)) }; options() } },
+                    )
                     f.kind == "date" || f.kind == "month_year" -> DateField(f, options) { set(f.copy(value = it)) }
                     else -> Field(
                         fieldName(f.label), f.value, { set(f.copy(value = it)) },

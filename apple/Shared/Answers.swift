@@ -14,7 +14,7 @@ enum Answers {
             [
                 "account": s.accountId, "account_name": names[s.accountId] ?? "", "vault": s.vaultId, "id": s.id, "vault_name": s.vaultName, "kind": s.kind, "title": s.title, "brand": s.brand,
                 "username": s.subtitle, "favorite": s.favorite, "here": here.contains("\(s.accountId)/\(s.vaultId)/\(s.id)"),
-                "has_password": s.hasPassword, "has_totp": s.hasTotp, "writable": false,
+                "has_password": s.hasPassword, "has_totp": s.hasTotp, "sign_in": s.signIn, "writable": false,
             ]
         }
         var size = 1024

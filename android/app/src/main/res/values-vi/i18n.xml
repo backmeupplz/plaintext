@@ -147,6 +147,7 @@
     <string name="t_d705f4b42e28">Tác nhân con</string>
     <string name="t_3886b658ce31">Hãy chọn lại Nhập từ ứng dụng khác.</string>
     <string name="t_3763d64f3b9f">Chọn thông tin đăng nhập để thêm mã vào, rồi lưu.</string>
+    <string name="t_759c2eab54d2">Chọn nhà cung cấp</string>
     <string name="t_c86b6742e78c">Chọn một mục cài đặt để mở ở đây.</string>
     <string name="t_186e563ae46d">Chọn một mục để xem ở đây.</string>
     <string name="t_3fd5588a2f04">Chọn tệp…</string>
@@ -919,6 +920,7 @@
     <string name="t_ada2e9e96fa9">Đăng nhập</string>
     <string name="t_b0491da58d88">Đăng nhập thiết bị khác bằng cách quét mã của thiết bị đó, hoặc hiện mã của bạn</string>
     <string name="t_c466a514e1b7">Đăng nhập vào tài khoản của bạn</string>
+    <string name="t_95a5458d683d">Đăng nhập bằng</string>
     <string name="t_ceda84f306d6">Đăng nhập bằng khóa truy cập trong ứng dụng và trình duyệt</string>
     <string name="t_1e60c3a43e7d">Đăng nhập bằng bộ khẩn cấp</string>
     <string name="t_03f21abb2ac8">Đăng nhập {device}</string>

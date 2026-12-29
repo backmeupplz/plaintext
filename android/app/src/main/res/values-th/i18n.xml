@@ -147,6 +147,7 @@
     <string name="t_d705f4b42e28">เอเจนต์ย่อย</string>
     <string name="t_3886b658ce31">เลือก “นำเข้าจากแอปอื่น” อีกครั้ง</string>
     <string name="t_3763d64f3b9f">เลือกข้อมูลเข้าสู่ระบบที่จะเพิ่มรหัสนี้ แล้วบันทึก</string>
+    <string name="t_759c2eab54d2">เลือกผู้ให้บริการ</string>
     <string name="t_c86b6742e78c">เลือกการตั้งค่าเพื่อเปิดที่นี่</string>
     <string name="t_186e563ae46d">เลือกรายการเพื่อดูที่นี่</string>
     <string name="t_3fd5588a2f04">เลือกไฟล์…</string>
@@ -919,6 +920,7 @@
     <string name="t_ada2e9e96fa9">ลงชื่อเข้าใช้</string>
     <string name="t_b0491da58d88">ลงชื่อเข้าใช้อุปกรณ์อื่นโดยสแกนรหัสของอุปกรณ์นั้น หรือแสดงรหัสของคุณ</string>
     <string name="t_c466a514e1b7">ลงชื่อเข้าใช้บัญชีของคุณ</string>
+    <string name="t_95a5458d683d">ลงชื่อเข้าใช้ด้วย</string>
     <string name="t_ceda84f306d6">ลงชื่อเข้าใช้ด้วยพาสคีย์ในแอปและเบราว์เซอร์</string>
     <string name="t_1e60c3a43e7d">ลงชื่อเข้าใช้ด้วยชุดฉุกเฉิน</string>
     <string name="t_03f21abb2ac8">ให้ {device} ลงชื่อเข้าใช้</string>

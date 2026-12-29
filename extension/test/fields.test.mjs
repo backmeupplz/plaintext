@@ -394,3 +394,28 @@ test("a site's own way in with a passkey, and not one that makes or explains the
   for (const s of ['Create a passkey', 'Add passkey', 'Manage passkeys', 'What are passkeys?', 'Learn more about passkeys', 'Passkey erstellen', 'Créer une clé d’accès', 'パスキーを作成', 'Sign in', `Sign in with a passkey ${'and more '.repeat(9)}`])
     assert.ok(!passkeyWay(s), s)
 })
+
+test("a site's button for signing in with another account, by whose it is, and nothing else that names one (#1969)", () => {
+  const { signInWay, WAYS } = globalThis.plaintextFields
+  // The names the apps offer to pick are the ones known on a page.
+  const rust = readFileSync(new URL('../../core/src/signin.rs', import.meta.url), 'utf8')
+  assert.deepEqual(WAYS, JSON.parse(/PROVIDERS: &\[&str\] = &(\[.*?\]);/.exec(rust)[1]))
+  for (const [s, want] of [
+    ['Sign in with Google', 'Google'], ['Continue with your Google account', 'Google'], ['Log in with GitHub', 'GitHub'], ['Sign up with Apple', 'Apple'], ['Continue with Microsoft 365', 'Microsoft'],
+    ['Continue with X', 'X'], ['Log in with Twitter', 'X'], ['Continue with LinkedIn', 'LinkedIn'], ['Weiter mit Google', 'Google'], ['Mit Apple anmelden', 'Apple'], ['Continuer avec Google', 'Google'],
+    ['Se connecter avec GitHub', 'GitHub'], ['Continuar con Google', 'Google'], ['Continuar com o Google', 'Google'], ['Accedi con Facebook', 'Facebook'], ['Doorgaan met Google', 'Google'], ['Войти через Google', 'Google'],
+    ['Googleでログイン', 'Google'], ['Google로 계속하기', 'Google'], ['使用 Google 登录', 'Google'], ['Google ile devam et', 'Google'], ['Continue with GitHub (Microsoft)', 'GitHub'],
+  ]) assert.equal(signInWay(s), want, s)
+  for (const s of ['Google', 'GitHub', 'Sign in', 'Get it on Google Play', 'Download on the App Store', 'View on GitHub', 'Sign in to GitHub', 'Learn more about Sign in with Google', 'How to sign in with Apple', 'Follow us on Facebook', 'Continue with email', 'Mit Google registrieren', 'Weiter mit Google oder Apple', 'Continue with Googler', 'Continue with Apple Pay', 'Apple Payで続ける', 'Sign in with Amazon Pay', 'Continue with Google Authenticator', "Can't sign in with Google?", 'Sign in with GitHub Enterprise', `Sign in with Google ${'and more '.repeat(6)}`, ''])
+    assert.equal(signInWay(s), null, s)
+  // Settings that take that way off, and Italian's "Log in", which isn't Microsoft's Entra.
+  for (const s of ['Disable Sign in with Google', 'Turn off login with Google', 'Remove sign in with Google', 'Unlink: Sign in with Apple', 'Déconnecter la connexion Google', 'Google-Anmeldung entfernen', 'Google連携ログインを解除', 'Deaktiver log ind med Google', 'Fjern logg inn med Google', 'Ta bort Logga in med Google', 'Isključi: Prijavi se putem Google', 'Google bejelentkezés kikapcsolása', 'הסר התחברות עם Google', '停用 Google 登录', 'Entkoppeln: mit Google anmelden', 'Entra']) assert.equal(signInWay(s, true), null, s)
+  assert.deepEqual(['Entra con Google', 'Fazer login com o Google', 'Google ile oturum açın', 'Accedi con Microsoft', 'Sign in with Entra ID'].map((s) => signInWay(s)), ['Google', 'Google', 'Google', 'Microsoft', 'Microsoft'])
+  // A button that says only the name, where the caller takes those. "X" closes something.
+  assert.deepEqual(['Google', 'GitHub', 'Twitter', 'X', 'Google Maps'].map((s) => signInWay(s, true)), ['Google', 'GitHub', 'X', null, null])
+  const { settles, signsOut } = globalThis.plaintextFields
+  for (const s of ['Login & security', 'Login methods', 'Log in options', 'Account settings', 'Connected accounts', 'Sicherheit', 'Inloggning och säkerhet', 'Prijava i sigurnost', 'Bejelentkezés és biztonság', 'כניסה ואבטחה', 'Méthodes de connexion']) assert.ok(settles(s), s)
+  for (const s of ['Sign in', 'Log in to your account', 'Connect to Acme', 'Welcome back', 'Connexion', 'Accedi', 'account login']) assert.ok(!settles(s), s)
+  for (const [s, path] of [['Sign out'], ['Log out'], ['Abmelden'], ['Déconnexion'], ['Logga ut'], ['ログアウト'], ['', '/users/sign_out'], ['Kirjaudu ulos', '/logout']]) assert.ok(signsOut(s, path), s)
+  for (const [s, path] of [['Sign in', '/login'], ['Google', '/auth/google'], ['Read our blog', '/blog/logoutage'], ['Déconnecter Google']]) assert.ok(!signsOut(s, path), s)
+})

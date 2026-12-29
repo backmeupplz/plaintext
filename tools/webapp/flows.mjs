@@ -325,17 +325,18 @@ try {
   await until.fill(months ? '2031-07' : '7/31')
   // One nobody can read is kept as it was typed.
   if (!months) await ed.getByLabel('Valid from', { exact: true }).fill('last May')
-  for (const [type, name, value] of [['text', 'Sort code', '12-34-56'], ['date', 'Opened', '2027-12-05'], ['otp', 'Bank code', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60'], ['otp', 'Card code', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'], ['otp', 'Broken code', 'not base32!']]) {
+  for (const [type, name, value] of [['text', 'Sort code', '12-34-56'], ['date', 'Opened', '2027-12-05'], ['otp', 'Bank code', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60'], ['otp', 'Card code', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'], ['otp', 'Broken code', 'not base32!'], ['sign_in', 'Way in', 'apple']]) {
     await ed.getByLabel('Type of the new field').selectOption(type)
     await ed.getByRole('button', { name: 'Add field' }).click()
     await page.keyboard.type(name) // over the type's name, which is selected
     await ed.locator('.field-edit').last().locator('input').last().fill(value)
   }
+  check((await ed.locator('.field-edit').last().locator('input').last().evaluate((i) => [...i.list.options].map((o) => o.value).slice(0, 3).join())) === 'Google,Apple,GitHub', 'Sign in with offers the well-known providers')
   await page.getByRole('button', { name: 'Save' }).click()
   const shown = async () => (await page.locator('.item .field-view').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim())
   await page.locator('.item .field-view', { hasText: 'Sort code' }).first().waitFor()
   const rows = await shown()
-  check(['Sort code 12-34-56', 'Expiry date 07/2031', 'Opened 12/05/2027', ...(months ? [] : ['Valid from last May'])].every((r) => rows.some((x) => x.startsWith(r))), `a field shows by the name it was given, and dates as the browser writes them (${rows.join(' | ')})`)
+  check(['Sort code 12-34-56', 'Expiry date 07/2031', 'Opened 12/05/2027', 'Way in Apple', ...(months ? [] : ['Valid from last May'])].every((r) => rows.some((x) => x.startsWith(r))), `a field shows by the name it was given, and dates as the browser writes them (${rows.join(' | ')})`)
   // One-time codes in a section show the current code, each counting down by itself, never the setup (UI.md "Item detail").
   const codeRow = page.locator('.item .field-view', { hasText: 'Bank code' })
   const broken = rows.find((x) => x.startsWith('Broken code'))

@@ -27,7 +27,7 @@
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, passkeyAsked, passkeyOrder, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
-import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPasskeyWaiting, onPickerPort, pickerFrame } from './lib/auto.js'
+import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPasskeyWaiting, onPickerPort, pickerFrame, signInFromPopup } from './lib/auto.js'
 import { send } from './lib/net.js'
 import { generatedHistory } from './lib/generated.js'
 import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, loginPage, offerSave, pending, rememberFill, said, shownPending, signupField, siteFor, stale, tabPage, updates, words } from './lib/tabs.js'
@@ -585,6 +585,8 @@ async function fromPage(msg) {
     case 'fill':
       // The popup's Fill signs in: it presses the page's button and goes on through the next steps.
       return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
+    case 'signInWith':
+      return signInFromPopup((await list(msg.tabId, '')).rows, msg)
     case 'fillForm':
       // A card or an identity, picked in the popup: never the shortcut's or the page's doing.
       await fillForm(msg.tabId, await itemOf(msg.key, msg.vault, msg.id))

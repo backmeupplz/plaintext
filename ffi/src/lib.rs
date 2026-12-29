@@ -704,6 +704,9 @@ pub struct ItemSummary {
     /// It has a location with coordinates, so `nearby` can find it. Offer *Nearby* once an item in a list has.
     #[uniffi(default = false)]
     pub placed: bool,
+    /// Who signs in to this login (`core::signin`: "Google"), or "".
+    #[uniffi(default = "")]
+    pub sign_in: String,
 }
 
 /// An item near a position (`nearby`), and how far it is.
@@ -717,7 +720,7 @@ pub struct NearbyItem {
 pub struct FieldData {
     pub label: String,
     /// `text`, `concealed`, `url`, `email`, `phone`, `date`, `month_year`, `otp`,
-    /// `address`, `location`, `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
+    /// `address`, `location`, `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`, `sign_in`.
     pub kind: String,
     pub value: String,
     /// Unknown properties from newer apps, kept as they were. Pass back unchanged.
@@ -837,6 +840,8 @@ fn template_of(t: TemplateData) -> Template {
 }
 
 fn item_data(i: &Item) -> ItemData {
+    let mut sections = i.sections.clone();
+    core::signin::tidy(&mut sections);
     ItemData {
         kind: i.kind.clone(),
         icon: i.icon.clone(),
@@ -848,7 +853,7 @@ fn item_data(i: &Item) -> ItemData {
         totp: i.totp.clone(),
         notes: i.notes.clone(),
         conceal_notes: i.conceal_notes,
-        sections: sections_data(&i.sections),
+        sections: sections_data(&sections),
         tags: i.tags.clone(),
         favorite: i.favorite,
         archived: i.was_archived(),
@@ -1674,6 +1679,12 @@ pub fn split_address(kind: String, sections: Vec<SectionData>) -> Vec<SectionDat
     let mut own: Vec<Section> = sections.into_iter().map(section).collect();
     core::address::split(&kind, &mut own);
     sections_data(&own)
+}
+
+/// Who a field of type `sign_in` offers to pick: Google, Apple, GitHub and so on. Any other name can be typed.
+#[uniffi::export]
+pub fn sign_in_providers() -> Vec<String> {
+    core::signin::PROVIDERS.iter().map(|p| (*p).into()).collect()
 }
 
 /// Where an item link leads (`PlaintextApp::open_item_link`).
@@ -4131,6 +4142,7 @@ fn summary(r: &Row) -> ItemSummary {
         brand: site_icons::brand_of(i),
         icon_host: if r.trusted { site_icons::icon_host(&i.urls) } else { String::new() },
         placed: core::place::placed(i),
+        sign_in: core::signin::provider(i),
     }
 }
 

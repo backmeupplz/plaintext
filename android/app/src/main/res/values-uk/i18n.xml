@@ -153,6 +153,7 @@
     <string name="t_d705f4b42e28">Дочірні агенти</string>
     <string name="t_3886b658ce31">Знову виберіть «Імпортувати з іншого застосунку».</string>
     <string name="t_3763d64f3b9f">Виберіть логін, до якого його додати, і збережіть.</string>
+    <string name="t_759c2eab54d2">Вибрати провайдера</string>
     <string name="t_c86b6742e78c">Виберіть налаштування, щоб відкрити його тут.</string>
     <string name="t_186e563ae46d">Виберіть запис, щоб переглянути його тут.</string>
     <string name="t_3fd5588a2f04">Вибрати файл…</string>
@@ -973,6 +974,7 @@
     <string name="t_ada2e9e96fa9">Увійти</string>
     <string name="t_b0491da58d88">Увійдіть на іншому пристрої, відсканувавши його код, або покажіть свій</string>
     <string name="t_c466a514e1b7">Увійдіть у свій обліковий запис</string>
+    <string name="t_95a5458d683d">Вхід через</string>
     <string name="t_ceda84f306d6">Входити з ключами доступу в застосунках і браузерах</string>
     <string name="t_1e60c3a43e7d">Увійти з аварійним набором</string>
     <string name="t_03f21abb2ac8">Увійти на {device}</string>

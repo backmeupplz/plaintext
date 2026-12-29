@@ -2690,6 +2690,7 @@ mod tests {
     fn breach_staleness_ignores_order() {
         let item = |id: &str, updated| ItemSummary {
             placed: false,
+            sign_in: String::new(),
             account_id: "acc".into(),
             vault_id: "v".into(),
             vault_name: String::new(),
@@ -2718,6 +2719,7 @@ mod tests {
     fn kinds_in_picker_order_tags_by_name() {
         let item = |kind: &str, tags: &[&str]| ItemSummary {
             placed: false,
+            sign_in: String::new(),
             account_id: "acc".into(),
             vault_id: "v".into(),
             vault_name: String::new(),

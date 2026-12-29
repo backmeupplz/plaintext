@@ -5,7 +5,7 @@
 // login waiting to be saved (memory only, as in background.js). Signing in,
 // syncing and editing happen in the app; the popup can add a login, and fills
 // logins, cards and identities.
-import { best, fillAndGo, noteFill } from './auto.js'
+import { best, fillAndGo, noteFill, signInFromPopup } from './auto.js'
 import { dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, offerSave as keepOffer, pending, rememberFill, shownPending, signupField, siteFor, stale, tabPage, updates } from './tabs.js'
 
 /** The page messages answered by asking the app with `native(action, args)`;
@@ -74,6 +74,8 @@ export function appMode(native, copied) {
         return list(msg.tabId, msg.query ?? '')
       case 'fill':
         return fillAndGo(fill, msg.tabId, msg.key, msg.vault, msg.id)
+      case 'signInWith':
+        return signInFromPopup((await list(msg.tabId, '')).rows, msg)
       case 'fillForm':
         return fillItem(msg.tabId, msg.key, msg.vault, msg.id)
       case 'formKinds':

@@ -36,6 +36,7 @@ const appLog = join(tmp, 'app.log')
 writeFileSync(appLog, '')
 const many = join(tmp, 'many')
 const keys = join(tmp, 'keys')
+const ways = join(tmp, 'ways')
 if (PAIRED) {
   // The pairing's permission, which the settings page asks for, granted up front.
   const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'))
@@ -49,7 +50,7 @@ const browser = await puppeteer.launch({
   enableExtensions: true,
   pipe: !FIREFOX,
   userDataDir: FIREFOX ? undefined : profile,
-  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many, FAKE_APP_KEYS: keys },
+  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many, FAKE_APP_KEYS: keys, FAKE_APP_WAYS: ways },
   args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--proxy-server=https=127.0.0.1:${await providers()}`, '--ignore-certificate-errors', `--force-dark-mode=${theme === 'dark'}`],
   extraPrefsFirefox: {
     'extensions.webextensions.uuids': JSON.stringify({ 'plaintext@getplaintext.org': 'b7d3f0a2-1c4e-4f5a-9b8c-0d1e2f3a4b5c' }),
@@ -1439,18 +1440,47 @@ if (f) await pickRow(f, 'Continue with Google')
 check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 20000)) && codeOk(await got()), `Continue with Google: the button, the chooser, password and code by themselves (${(await got()) || site.url()})`)
 await site.screenshot({ path: `${shots}/07-google-done-${theme}.png` })
 
+// The same saved in the login (its *Sign in with*), in a browser that never went that way: a row of its own, and by
+// itself once it was picked.
+{
+  if (PAIRED) writeFileSync(ways, '')
+  else {
+    const { ok: vs } = await ask({ action: 'vaults' })
+    const id = { key: vs[0].key, vault: vs[0].id, id: (await ask({ action: 'newItemId' })).ok }
+    const item = { kind: 'login', title: 'Other site', username: 'alice@example.com', urls: [OTHER], created: 0, updated: 0, sections: [{ title: '', fields: [{ label: 'Sign in with', type: 'sign_in', value: 'google' }] }] }
+    const r = await ask({ action: 'putItem', ...id, fresh: true, item, was: null })
+    check(!r?.error, `a login that signs in with Google (${JSON.stringify(r?.error ?? 'saved')})`)
+  }
+  await forget()
+  await prefs({ auto: true, picker: true })
+  await site.goto(`${OTHER}/gsite`)
+  f = await picker()
+  const row = f && (await f.$eval('.pick', (b) => [b.querySelector('.title').textContent, b.querySelector('.sub').textContent, b.getAttribute('aria-label')].join(' | ')))
+  check(/^Other site \| Sign in with Google · alice@example\.com( · alice@\S+)? \| Sign in as alice@example\.com with Google$/.test(row), `the login says its way in (${row})`)
+  await sleep(400)
+  await site.screenshot({ path: `${shots}/08-picker-way-${theme}.png` })
+  if (f) await pickRow(f, 'Other site')
+  check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 20000)) && codeOk(await got()), `its pick: the button, the chooser, password and code by themselves (${(await got()) || site.url()})`)
+  await fresh()
+  await site.goto(`${OTHER}/gsite`)
+  check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 20000)) && codeOk(await got()), `and next time by itself (${(await got()) || site.url()})`)
+  if (PAIRED) rmSync(ways)
+  await forget()
+}
+
 // Google's consent page links "Sign in with Google" to its help: not a way in, there or (as "Learn more…") on a site,
-// even with Google remembered for it, as a click on that link used to do.
+// even with Google remembered for it, as a click on that link used to do. Nor by itself on a page that isn't a sign-in,
+// or whose button connects an account.
 if (!FIREFOX) {
   await prefs({ auto: true, picker: true })
-  for (const [host, key, says, opens] of [['accounts.google.com', 'google.com', 'Sign in with Google', 0], ['shop.example', 'shop.example', 'Learn more about Sign in with Google', 0], ['shop.example', 'shop.example', 'Sign in with Google', 1]]) {
+  for (const [host, key, says, opens, title = 'Sign in', out = '', within = ''] of [['accounts.google.com', 'google.com', 'Sign in with Google', 0], ['shop.example', 'shop.example', 'Learn more about Sign in with Google', 0], ['shop.example', 'shop.example', 'Sign in with Google', 1], ['shop.example', 'shop.example', 'Sign in with Google', 0, 'Settings'], ['shop.example', 'shop.example', 'Connect with Google', 0], ['shop.example', 'shop.example', 'Sign in with Google', 0, 'Login & security'], ['shop.example', 'shop.example', 'Sign in with Google', 1, 'Sign in | Shop Security'], ['shop.example', 'shop.example', 'Sign in with Google', 0, 'Sign in', 'Log out'], ['shop.example', 'shop.example', 'Sign in with Google', 1, 'Sign in', '', 'Welcome'], ['shop.example', 'shop.example', 'Sign in with Google', 0, 'Sign in', '', 'Login & security'], ['shop.example', 'shop.example', 'Disable Sign in with Google', 0]]) {
     await forget()
     await ext((key) => chrome.storage.local.set({ used: { [key]: { google: true } }, google: { [key]: { at: Date.now() } } }), key)
     const before = new Set(browser.targets())
-    await site.goto(`https://${host}/consent?says=${encodeURIComponent(says)}`)
+    await site.goto(`https://${host}/consent?title=${encodeURIComponent(title)}&says=${encodeURIComponent(says)}&out=${out}&in=${encodeURIComponent(within)}`)
     await sleep(3000)
     const tabs = browser.targets().filter((t) => !before.has(t) && t.type() === 'page' && t.url().endsWith('/help'))
-    check(tabs.length === opens, `"${says}" on ${host} is ${opens ? '' : 'not '}pressed (${tabs.length})`)
+    check(tabs.length === opens, `"${says}" on ${host} (${title}${out && `, ${out}`}${within && `, in a frame under ${within}`}) is ${opens ? '' : 'not '}pressed (${tabs.length})`)
     for (const t of tabs) await (await t.page()).close()
   }
   await forget()

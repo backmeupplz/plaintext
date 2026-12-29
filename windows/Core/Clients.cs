@@ -618,7 +618,7 @@ internal sealed partial class Clients(Model model, IClientPrompts prompts)
             {
                 ["account"] = s.AccountId, ["account_name"] = names.GetValueOrDefault(s.AccountId, ""), ["vault"] = s.VaultId, ["id"] = s.Id,
                 ["vault_name"] = s.VaultName, ["kind"] = s.Kind, ["title"] = s.Title, ["username"] = s.Subtitle, ["favorite"] = s.Favorite,
-                ["here"] = isHere, ["has_password"] = s.HasPassword, ["has_totp"] = s.HasTotp, ["writable"] = false,
+                ["here"] = isHere, ["has_password"] = s.HasPassword, ["has_totp"] = s.HasTotp, ["sign_in"] = s.SignIn, ["writable"] = false,
                 ["brand"] = s.Brand,
                 ["passkeys"] = new JsonArray([.. passkeys[(s.AccountId, s.VaultId, s.Id)].Select(k => (JsonNode?)new JsonObject { ["credential"] = Base64Url.EncodeToString(k.CredentialId), ["user"] = k.UserName, ["rp"] = k.RpId })]),
             };

@@ -153,6 +153,7 @@
     <string name="t_d705f4b42e28">Agenci podrzędni</string>
     <string name="t_3886b658ce31">Ponownie wybierz Importuj z innej aplikacji.</string>
     <string name="t_3763d64f3b9f">Wybierz dane logowania, do których chcesz go dodać, a potem zapisz.</string>
+    <string name="t_759c2eab54d2">Wybierz dostawcę</string>
     <string name="t_c86b6742e78c">Wybierz ustawienie, aby otworzyć je tutaj.</string>
     <string name="t_186e563ae46d">Wybierz element, aby go tu zobaczyć.</string>
     <string name="t_3fd5588a2f04">Wybierz plik…</string>
@@ -973,6 +974,7 @@
     <string name="t_ada2e9e96fa9">Zaloguj się</string>
     <string name="t_b0491da58d88">Zaloguj inne urządzenie, skanując jego kod, albo pokaż swój</string>
     <string name="t_c466a514e1b7">Zaloguj się na swoje konto</string>
+    <string name="t_95a5458d683d">Zaloguj się przez</string>
     <string name="t_ceda84f306d6">Loguj się kluczami dostępu w aplikacjach i przeglądarkach</string>
     <string name="t_1e60c3a43e7d">Zaloguj się zestawem awaryjnym</string>
     <string name="t_03f21abb2ac8">Zaloguj {device}</string>

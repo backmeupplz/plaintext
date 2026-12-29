@@ -149,6 +149,7 @@
     <string name="t_d705f4b42e28">Agenti figli</string>
     <string name="t_3886b658ce31">Scegli di nuovo Importa da un’altra app.</string>
     <string name="t_3763d64f3b9f">Scegli un login a cui aggiungerlo, poi salva.</string>
+    <string name="t_759c2eab54d2">Scegli un provider</string>
     <string name="t_c86b6742e78c">Scegli un’impostazione per aprirla qui.</string>
     <string name="t_186e563ae46d">Scegli un elemento per vederlo qui.</string>
     <string name="t_3fd5588a2f04">Scegli file…</string>
@@ -937,6 +938,7 @@
     <string name="t_ada2e9e96fa9">Accedi</string>
     <string name="t_b0491da58d88">Fai accedere un altro dispositivo scansionandone il codice, o mostra il tuo</string>
     <string name="t_c466a514e1b7">Accedi al tuo account</string>
+    <string name="t_95a5458d683d">Accedi con</string>
     <string name="t_ceda84f306d6">Accedi con le passkey in app e browser</string>
     <string name="t_1e60c3a43e7d">Accedi con il tuo kit di emergenza</string>
     <string name="t_03f21abb2ac8">Consenti l’accesso a {device}</string>

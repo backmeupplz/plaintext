@@ -309,7 +309,7 @@ fn part_address(d: ItemData) -> ItemData {
 
 /// Each type of field: its id, and the name it goes by in the menu and starts with (kept in English, like every
 /// built-in label).
-pub const FIELD_KINDS: [(&str, &str); 11] = [
+pub const FIELD_KINDS: [(&str, &str); 12] = [
     ("text", /* i18n */ "Text"),
     ("concealed", /* i18n */ "Hidden"),
     ("url", /* i18n */ "Website"),
@@ -318,6 +318,7 @@ pub const FIELD_KINDS: [(&str, &str); 11] = [
     ("date", /* i18n */ "Date"),
     ("month_year", /* i18n */ "Month and year"),
     ("otp", /* i18n */ "One-time code"),
+    ("sign_in", /* i18n */ "Sign in with"),
     ("address", /* i18n */ "Address"),
     ("location", /* i18n */ "Location"),
     ("ssh_key", /* i18n */ "SSH key"),
@@ -982,6 +983,20 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
                             type_from_number(dd, &rows.borrow());
                         }
                     });
+                    if f.kind == "sign_in" {
+                        // The well-known ones to pick, or any other name typed. Weak: the row holds this menu.
+                        let pick = |name: String| {
+                            let (e, to) = (e.downgrade(), name.clone());
+                            (name, Box::new(move || e.upgrade().into_iter().for_each(|e| e.set_text(&to))) as Box<dyn Fn()>)
+                        };
+                        let known = ui::menu_button("", plaintext_ffi::sign_in_providers().into_iter().map(pick).collect());
+                        known.set_icon_name("pan-down-symbolic");
+                        known.add_css_class("flat");
+                        known.set_valign(gtk::Align::Center);
+                        known.set_tooltip_text(Some(t("Choose a provider")));
+                        known.update_property(&[gtk::accessible::Property::Label(t("Choose a provider"))]);
+                        e.add_suffix(&known);
+                    }
                     e.add_suffix(&more);
                     v.add(&e);
                     if f.kind == "location" {

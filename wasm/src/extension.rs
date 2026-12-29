@@ -224,7 +224,7 @@ pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) 
                 "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind,
                 "subtitle": matches!(it.kind.as_str(), "card" | "identity").then(|| it.subtitle()),
                 "title": it.title, "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "brand": brand(it),
-                "here": here, "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "writable": writable,
+                "here": here, "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "sign_in": core::signin::provider(it), "writable": writable,
                 "passkeys": page.map(|p| crate::passkeys::on(it, p)).unwrap_or_default(),
             });
             out.push((here, it, row));
@@ -252,10 +252,16 @@ pub fn fill<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str, page: &str
     Ok(json!({ "username": it.username, "password": it.password }))
 }
 
+/// An item as the pages show and edit it (`core::signin::tidy`).
+fn shown(mut it: Item) -> Value {
+    core::signin::tidy(&mut it.sections);
+    serde_json::to_value(it).expect("serializable")
+}
+
 /// A whole item, for the item view and copy buttons in the extension's own pages.
 pub fn item<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str) -> Result<Value, Error> {
     let (_, _, it) = find(s, vault, id)?;
-    Ok(serde_json::to_value(it).expect("serializable"))
+    Ok(shown(it.clone()))
 }
 
 /// `Session::save_offer`.
@@ -837,7 +843,7 @@ pub fn history<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str) -> Resu
 pub fn version<T: AsyncTransport>(s: &Session<T>, vault: &str, id: &str, index: usize) -> Result<Value, Error> {
     let (_, _, it) = find(s, vault, id)?;
     let v = it.version(index).ok_or_else(|| Error::NotFound("that version".into()))?;
-    Ok(serde_json::to_value(v).expect("serializable"))
+    Ok(shown(v))
 }
 
 /// An item's passkeys, `{passkeys: [{credential_id, rp_id, user_name, created}], unreadable}`: the id in base64, as
@@ -3197,6 +3203,12 @@ pub fn item_brand(item: String) -> String {
 pub fn shown_sections(kind: String, sections: String) -> String {
     let s: Vec<core::item::Section> = serde_json::from_str(&sections).unwrap_or_default();
     json!(core::card::shown_sections(&kind, &s)).to_string()
+}
+
+/// `core::signin::PROVIDERS`: what a field of type `sign_in` offers to pick, JSON.
+#[wasm_bindgen(js_name = signInProviders)]
+pub fn sign_in_providers() -> String {
+    json!(core::signin::PROVIDERS).to_string()
 }
 
 /// `core::card::fill_type`: an item's sections (JSON) after its card's number changed in the editor.

@@ -18,6 +18,7 @@ pub mod notes;
 pub mod passkey;
 pub mod pin;
 pub mod place;
+pub mod signin;
 pub mod site;
 pub mod template;
 pub mod tools;

@@ -147,6 +147,7 @@
     <string name="t_d705f4b42e28">子代理程式</string>
     <string name="t_3886b658ce31">請再次選擇「從其他應用程式匯入」。</string>
     <string name="t_3763d64f3b9f">選擇要新增到的登入資料，然後儲存。</string>
+    <string name="t_759c2eab54d2">選擇供應商</string>
     <string name="t_c86b6742e78c">選擇一項設定，就能在這裡開啟。</string>
     <string name="t_186e563ae46d">選擇一個項目，就能在這裡查看。</string>
     <string name="t_3fd5588a2f04">選擇檔案…</string>
@@ -919,6 +920,7 @@
     <string name="t_ada2e9e96fa9">登入</string>
     <string name="t_b0491da58d88">掃描另一台裝置的代碼讓它登入，或顯示這台裝置的代碼</string>
     <string name="t_c466a514e1b7">登入你的帳號</string>
+    <string name="t_95a5458d683d">登入方式</string>
     <string name="t_ceda84f306d6">在應用程式和瀏覽器中使用密碼金鑰登入</string>
     <string name="t_1e60c3a43e7d">用緊急工具包登入</string>
     <string name="t_03f21abb2ac8">讓 {device} 登入</string>

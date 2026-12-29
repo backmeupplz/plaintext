@@ -18,7 +18,7 @@ sealed class Editor
     [
         ("text", /* i18n */ "Text"), ("concealed", /* i18n */ "Hidden"), ("url", /* i18n */ "Website"), ("email", /* i18n */ "Email"),
         ("phone", /* i18n */ "Phone"), ("date", /* i18n */ "Date"), ("month_year", /* i18n */ "Month and year"),
-        ("otp", /* i18n */ "One-time code"), ("address", /* i18n */ "Address"),
+        ("otp", /* i18n */ "One-time code"), ("sign_in", /* i18n */ "Sign in with"), ("address", /* i18n */ "Address"),
         ("location", /* i18n */ "Location"), ("ssh_key", /* i18n */ "SSH key"),
     ];
 
@@ -297,12 +297,24 @@ sealed class Editor
                 // Without it, a value of several lines (an import's) would be cut to its first.
                 if (f.Kind == "address" || f.Value.Contains('\n')) { box.AcceptsReturn = true; box.Text = f.Value; box.TextWrapping = TextWrapping.Wrap; }
                 boxes[(si, index)] = box;
-                editor = Spread(box, rename, remove);
+                editor = f.Kind == "sign_in" ? Spread(box, Providers(box), rename, remove) : Spread(box, rename, remove);
                 if (f.Kind == "location") editor = Col(6, editor, Location.Tools(model, box));
             }
             col.Children.Add(editor);
         }
         return col;
+    }
+
+    /// <summary>The well-known providers a login signs in with, to put in <paramref name="box"/>, which takes any other name typed.</summary>
+    static Button Providers(TextBox box)
+    {
+        var menu = new MenuFlyout();
+        foreach (var name in Ffi.SignInProviders()) menu.Items.Add(new MenuFlyoutItem { Text = name }.Also(i => i.Click += (_, _) => box.Text = name));
+        Button button = null!;
+        button = Icon(Symbol.More, L("Choose a provider"), () => menu.ShowAt(button));
+        button.Content = Glyph("\uE70D", 14);
+        button.VerticalAlignment = VerticalAlignment.Bottom;
+        return button;
     }
 
     /// <summary>The item's website, for the generator's history.</summary>

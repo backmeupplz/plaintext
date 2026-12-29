@@ -815,7 +815,12 @@ function kindName(kind = '') {
   return IMPORTED.get(k) ?? (k.includes('_') && /^[a-z\d_]+$/.test(k) ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : k || t('item'))
 }
 /** A login saved for the page, or a card or identity for the page's fields. */
-const canFill = (r) => (r.here && r.has_password) || pageKinds.has(r.kind)
+const canFill = (r) => (r.here && (r.has_password || knownWay(r))) || pageKinds.has(r.kind)
+/** It signs in with an account whose buttons Plaintext knows on a page (lib/fields.js, which lib/tabs.js loads). */
+const knownWay = (r) => globalThis.plaintextFields.WAYS.includes(r.sign_in)
+/** A login without a password, which another account signs in to: its button presses the page's for that. */
+const byProvider = (r) => Boolean(r.sign_in) && !r.has_password
+const fillSays = (r) => (byProvider(r) ? t('Sign in') : t('Fill'))
 /** The page under the popup is a web page (the list's `page`). A card's or identity's own view offers to fill it
  *  there even when the page's fields are in a frame of its own, which `pageKinds` doesn't look into. */
 let webPage = false
@@ -873,13 +878,13 @@ function draw(list, data) {
 }
 
 function row(r, data) {
-  const secondary = [r.username || r.subtitle, data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
+  const secondary = [r.username || r.subtitle, byProvider(r) && t('Sign in with {provider}', { provider: r.sign_in }), data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
   const actions = el('div', { class: 'row-actions' })
   if (r.username) actions.append(iconButton('user', t('Copy username for {title}', { title: r.title }), (e) => (e.stopPropagation(), copy(r.username, say))))
   if (r.has_password) actions.append(iconButton('copy', t('Copy password for {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
   if (r.has_totp) actions.append(iconButton('clock', t('Copy the one-time code of {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'totp', e.currentTarget))))
   // Last, so it stays put when pointing at the row brings up the copy buttons.
-  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, t('Fill')))
+  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, fillSays(r)))
   const div = el(
     'div',
     { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r, div) },
@@ -901,7 +906,7 @@ async function fillItem(r, from) {
   if (from.hasAttribute('aria-busy')) return
   busy(from, true)
   try {
-    await ask(r.kind === 'card' || r.kind === 'identity' ? 'fillForm' : 'fill', { tabId, key: r.account, vault: r.vault, id: r.id })
+    await ask(r.kind === 'card' || r.kind === 'identity' ? 'fillForm' : byProvider(r) ? 'signInWith' : 'fill', { tabId, key: r.account, vault: r.vault, id: r.id })
     close()
   } catch (e) {
     say(explain(e), 'error')
@@ -971,7 +976,7 @@ async function itemView(r, row) {
         { class: 'bar-actions' },
         // Logins only: their fields are all the editor here has (the full view edits the rest).
         !native && r.writable && it.kind === 'login' ? iconButton('pen-line', t('Edit'), () => editor(r)) : null,
-        canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, t('Fill')) : null,
+        canFillHere(r) ? el('button', { class: 'primary small', onclick: (e) => fillItem(r, e.currentTarget) }, fillSays(r)) : null,
       ),
     ),
     el('div', { class: 'item-head' }, monogram(it.title, r.brand), el('div', {}, el('h2', { class: 'item-title' }, it.title || t('Untitled')), el('div', { class: 'muted small-text' }, `${vaultName({ name: r.vault_name })} · ${kindName(it.kind)}`))),

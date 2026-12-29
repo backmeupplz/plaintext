@@ -15,7 +15,7 @@
 //                  the password)
 //
 // The page only ever learns that something filled and pressed its button, as when the person does. What it
-// reports (the step it's on, the email addresses it shows, whether it has a Google button) only steers the choice;
+// reports (the step it's on, the email addresses it shows, whose accounts its buttons sign in with) only steers the choice;
 // the login must still be saved for the page (`fillLogin` checks it with the browser's own address for the tab),
 // and its secrets go nowhere but into that page's fields.
 //
@@ -23,7 +23,8 @@
 //   local    autofill {auto, picker, v}   the two settings: Sign in automatically and the picker (both on; `v`
 //                                      2 once saved since Sign in automatically turned on by default). Safari has
 //                                      no settings page: there they're the Mac app's (`settingsFrom`).
-//            used {site: {key, vault, id} | {google: true}}   the login last signed in with on each site (ids only):
+//            used {site: {key, vault, id, way?} | {google: true}}   the login last signed in with on each site (ids only; `way`: with
+//                                      the provider saved in it, not its password):
 //                                      first in the picker, and the shortcut's when nothing else decides; neither read nor written in a private window (`lastUsed`)
 //            quiet {site: until}       sites where the person closed the picker with Not now, for a day (its cards,
 //                                      identities and new passwords under `card:<site>` and so on)
@@ -35,10 +36,10 @@
 //                                      account chooser) they went on with there
 //   session  filled:<tabId>            (tabs.js) the login chosen in the tab, which later steps of the same sign-in
 //                                      go on with, and when each step was submitted (the loop guard)
-//            picker:<tabId> {nonce, kind, emails, typed, mine, google, passkey, frame, at}   the picker offered in the tab;
+//            picker:<tabId> {nonce, kind, emails, typed, mine, ways, passkey, frame, at}   the picker offered in the tab;
 //                                      only a frame that names its nonce gets answers. `mine`: what the person typed
 //                                      in the username field since, which the list goes by. `passkey`: the page has a
-//                                      passkey button. `frame`: the payment provider's, whose card field it's for.
+//                                      passkey button. `ways`: whose accounts its buttons sign in with. `frame`: the payment provider's, whose card field it's for.
 //                                      `at`: the frame that has the step and the list, and its origin
 //            want:<tabId> {view, at}    what the picker's Generate a password or New login has the popup open on
 //            wait:<tabId> true          the tab asked to be signed in once Plaintext unlocks (the prompt shown on
@@ -98,6 +99,8 @@ export const setUsed = async (tabId, site, value) => {
 
 const same = (r, x) => Boolean(x) && r.account === x.key && r.vault === x.vault && r.id === x.id
 const lower = (s) => String(s ?? '').trim().toLowerCase()
+/** A login's email, if its username is one: the app gives one without a username its website there. */
+const mail = (r) => (lower(r.username).includes('@') ? lower(r.username) : '')
 
 /** The page's own logins (`list` matched them with site::matches, so never an https login on an http page). */
 const logins = (rows) => rows.filter((r) => r.here && r.kind === 'login')
@@ -115,8 +118,13 @@ async function passkeysFor(ops, tabId, at, rows, button) {
 /** Pages ask for their waiting passkeys as they load, which may be after their login step is found. */
 const PASSKEY_WAIT_MS = 1000
 /** Whether a login can do a step: a password, or for a code step a one-time code. */
-const fits = (kind) => (r) => (kind === 'code' ? r.has_totp : r.has_password)
+const fits = (kind) => (r) => (kind === 'code' ? r.has_totp : kind !== 'way' && r.has_password)
 const usable = (rows, kind) => logins(rows).filter(fits(kind))
+/** The page's logins that sign in with another account (`core::signin`: "Google"), of those the page has a button for. */
+const signedInBy = (rows, ways) => logins(rows).filter((r) => r.sign_in && ways.includes(r.sign_in)).map((r) => ({ ...r, way: r.sign_in }))
+/** `r`, which signs in with Google, may be as the Google account remembered for its site. */
+const sameGoogle = (r, google) => !mail(r) || !google.email || mail(r) === lower(google.email)
+const waysOf = (msg) => (Array.isArray(msg.ways) ? msg.ways : []).filter((w) => typeof w === 'string' && w.length < 30).slice(0, 20)
 
 /** The sign-in going on in the tab: its own filled:<tabId>, or, in a popup a page opened (Google's, say), the
  *  opener's. Gone after FILLED_FOR_MS, as `filledFirst` counts it. */
@@ -137,12 +145,15 @@ async function flowOf(tabId) {
  *  field), the one chosen on an earlier step of this sign-in, the page's only login, the one last used on the site
  *  (`last`: only for the shortcut, which a person presses; a page that opens never signs in with it, #1955).
  *  A username typed that no login has means the person is signing in as someone else, and a password or code step
- *  with no username field (`alone`) that names an email no login has is someone else's account: nothing then. */
+ *  with no username field (`alone`) that names an email no login has is someone else's account, as is a sign-in begun
+ *  for an account (`signInBy`) that isn't saved: nothing then. */
 export function choose(rows, { emails = [], typed = '', alone = false }, flow, last, ok = () => true) {
   const said = new Set([...emails, typed, flow?.email].map(lower).filter(Boolean))
   const named = rows.filter((r) => said.has(lower(r.username)))
   if (lower(typed) && !named.some((r) => lower(r.username) === lower(typed))) return null
-  if (alone && !named.length && emails.length && rows.every((r) => String(r.username ?? '').includes('@'))) return null
+  const mails = !named.length && rows.every((r) => String(r.username ?? '').includes('@'))
+  if (alone && mails && emails.length) return null
+  if (mails && looped(flow, 'way') && !flow.key && String(flow?.email ?? '').includes('@')) return null
   const pool = named.length ? named : rows
   const r = pool.find((r) => same(r, flow)) ?? (pool.length === 1 ? pool[0] : (pool.find((r) => same(r, last)) ?? null))
   return r && ok(r) ? r : null
@@ -151,7 +162,7 @@ export function choose(rows, { emails = [], typed = '', alone = false }, flow, l
 /** The picker's order: the one `choose` would take first, then those the page names, then the rest. */
 function ordered(rows, hints, flow, last) {
   const said = new Set([...(hints.emails ?? []), hints.typed, flow?.email].map(lower).filter(Boolean))
-  const score = (r) => (same(r, flow) ? 3 : 0) + (said.has(lower(r.username)) ? 2 : 0) + (same(r, last) ? 1 : 0)
+  const score = (r) => (same(r, flow) ? 3 : 0) + (said.has(lower(r.username)) ? 2 : 0) + (same(r, last) ? 1 : 0) + (same(r, last) && Boolean(r.way) === Boolean(last.way) ? 0.5 : 0)
   return [...rows].sort((a, b) => score(b) - score(a))
 }
 
@@ -187,11 +198,11 @@ async function offerNext(tabId, msg, at, frame) {
   const before = (await chrome.storage.session.get(`picker:${tabId}`))[`picker:${tabId}`]?.at
   if (before && before.frame !== at.frame) tell(tabId, 'gone', {}, before.frame)
   const emails = (Array.isArray(msg.emails) ? msg.emails : []).filter((e) => typeof e === 'string').slice(0, 20)
-  await chrome.storage.session.set({ [`picker:${tabId}`]: { nonce, kind: LISTS.has(msg.kind) || KINDS.has(msg.kind) ? msg.kind : 'password', emails, typed: String(msg.typed ?? '').slice(0, 256), mine: msg.mine === true ? String(msg.typed ?? '').slice(0, 256) : '', google: Boolean(msg.google), passkey: Boolean(msg.passkey), frame, at } })
+  await chrome.storage.session.set({ [`picker:${tabId}`]: { nonce, kind: LISTS.has(msg.kind) || KINDS.has(msg.kind) ? msg.kind : 'password', emails, typed: String(msg.typed ?? '').slice(0, 256), mine: msg.mine === true ? String(msg.typed ?? '').slice(0, 256) : '', ways: waysOf(msg), passkey: Boolean(msg.passkey), frame, at } })
   return nonce
 }
 
-const KINDS = new Set(['username', 'password', 'code', 'google', 'chooser', 'methods'])
+const KINDS = new Set(['username', 'password', 'code', 'way', 'chooser', 'methods'])
 /** The lists that aren't of logins: cards, identities, and a new password. */
 const LISTS = new Set(['card', 'identity', 'new'])
 /** After a click on Sign out (or Use another account), how long nothing signs in by itself on that site in that tab. */
@@ -202,8 +213,8 @@ export async function onSignedOut(tabId, page) {
   await chrome.storage.session.set({ [`out:${tabId}`]: { site: siteOf(hostOf(page)), at: Date.now() } })
 }
 
-/** A login step the page's content script found (`kind`: username, password, code; google, a page with only
- *  the site's Google button; chooser, an account chooser listing `emails`; methods, Google's list of ways to prove
+/** A login step the page's content script found (`kind`: username, password, code; way, a page with only
+ *  buttons that sign in with another account, `ways`; chooser, an account chooser listing `emails`; methods, Google's list of ways to prove
  *  it's you, with its Authenticator among them). Signs in by itself when the rules allow, else answers `{nonce}` to
  *  show the picker, `{choose}` to pick that account in a chooser, `{authenticator}` to pick that way, `{later}` where the
  *  page's own step goes before its frame's, or its page went elsewhere meanwhile, or null. `page` is the browser's word for the tab, `at` the frame and its
@@ -237,9 +248,14 @@ async function step(ops, tabId, page, msg, now) {
   const going = anew(flow, kind) ? null : flow
   // A login form in the page and one in a frame of its own: the page's goes first, until the person goes into the
   // frame's, and then nothing signs in there by itself, but for the next steps of a login they picked there.
-  if (at.frame && at.origin === new URL(page).origin && going?.frame !== at.frame && (await topHints(tabId))?.kind) {
-    if (msg.focused !== true) return { later: true }
-    msg = { ...msg, submit: false }
+  let around = [] // whose accounts the buttons of the page around that frame sign in with
+  if (at.frame && at.origin === new URL(page).origin && going?.frame !== at.frame) {
+    const top = await topHints(tabId)
+    if (top?.kind) {
+      if (msg.focused !== true) return { later: true }
+      msg = { ...msg, submit: false }
+    }
+    around = waysOf(top ?? {})
   }
   // A sign-in the person started from the picker (or "Continue with Google") goes on by itself, whatever the setting;
   // never right after the person signed out here (or went to switch accounts), and never without a button that says
@@ -267,32 +283,38 @@ async function step(ops, tabId, page, msg, now) {
     return { authenticator: true }
   }
 
-  const google = msg.google ? (await map('google'))[site] : null
+  const ways = kind === 'code' ? [] : waysOf(msg)
+  const google = ways.includes('Google') ? (await map('google'))[site] : null
   const last = await lastUsed(tabId, site)
   const quiet = await putOff(p, site)
   let all = []
   let keys = []
   let locked = false
   let button = false // a passkey button that comes later would add passkeys to the list
-  if (kind === 'google') {
-    // Only a Google button: nothing to do on a site where it wasn't used.
-    if (!google) return null
-  } else {
-    try {
-      const listed = (await ops.list(tabId)).rows
-      all = logins(listed)
-      // Only at the start of a sign-in: one the person began with a login goes on with it.
-      if (!going && kind !== 'code' && p.picker && !quiet && listed.some((r) => r.passkeys?.length)) {
-        for (const until = Date.now() + PASSKEY_WAIT_MS; ; await new Promise((r) => setTimeout(r, 100))) {
-          keys = await passkeysFor(ops, tabId, at, listed, now.passkey)
-          button = !keys.length && Boolean(await ops.passkeys?.here())
-          if (!button || Date.now() > until || !looking.has(now)) break
-        }
+  let by = [] // the logins one of its buttons signs in to
+  try {
+    const listed = (await ops.list(tabId)).rows
+    all = logins(listed)
+    by = signedInBy(all, ways)
+    // Only at the start of a sign-in: one the person began with a login goes on with it.
+    if (!going && kind !== 'code' && kind !== 'way' && p.picker && !quiet && listed.some((r) => r.passkeys?.length)) {
+      for (const until = Date.now() + PASSKEY_WAIT_MS; ; await new Promise((r) => setTimeout(r, 100))) {
+        keys = await passkeysFor(ops, tabId, at, listed, now.passkey)
+        button = !keys.length && Boolean(await ops.passkeys?.here())
+        if (!button || Date.now() > until || !looking.has(now)) break
       }
-    } catch (e) {
-      // The app not running counts as locked where the host can start it (`app_closed`): its Unlock does. With
-      // nothing to start it (`no_app`), the page shows nothing.
-      if (e.name !== 'locked' && e.name !== 'app_closed') return null
+    }
+  } catch (e) {
+    // The app not running counts as locked where the host can start it (`app_closed`): its Unlock does. With
+    // nothing to start it (`no_app`), the page shows nothing.
+    const shut = e.name === 'locked' || e.name === 'app_closed'
+    if (kind !== 'way') {
+      if (!shut) return null
+      locked = true
+    } else if (!google) {
+      // Only such buttons: any site may have them, so it asks to unlock only where a login was used before, on a page that signs in. (Google,
+      // remembered here, needs nothing unlocked.)
+      if (!shut || !last || msg.submit === false) return null
       locked = true
     }
   }
@@ -303,16 +325,31 @@ async function step(ops, tabId, page, msg, now) {
   // Someone typing signs in by hand.
   if (automatic && !locked && !keys.length && now.typed === null) {
     // Several logins and nothing that says which: the picker asks, whichever was used last (#1955).
-    const r = kind === 'google' ? null : choose(all, msg, going, null, fits(kind))
+    // A login with both a password and a provider goes by the way it was used last, and else asks too.
+    const uses = (l, r) => l.id === r.id && l.vault === r.vault && l.account === r.account
+    const only = by.length === 1 && all.every((r) => uses(by[0], r)) ? by[0] : null
+    const mine = only && same(only, last)
+    const pressed = looped(flow, 'way') // and the site came back to this
+    const r = choose(all, msg, going, null, fits(kind))
+    const either = r && [...by, ...signedInBy(all, around)].some((l) => uses(l, r)) && (!going || flow?.steps?.way) && !(same(r, last) && !last.way)
+    // The page names someone else: typed in its username field, or by the email a step without one shows (as `choose` has it).
+    const as = lower(only ? only.username : google?.email)
+    const said = [msg.typed, ...(msg.alone && as.includes('@') ? (msg.emails ?? []) : [])].map(lower).filter(Boolean)
+    const other = said.length > 0 && !said.includes(as)
     try {
-      if (r) {
+      if (r && !either) {
         await signIn(ops, tabId, page, r, kind, flow, true, at.frame)
         return null
       }
-      // Last time this site went through Google: through Google again (Google's own pages then follow the rules).
-      if (google && last?.google && !rows.length && p.auto) {
-        await viaGoogle(tabId, site, google, at.frame)
-        return { google: true }
+      // Last time this site went through that provider, or Google: again (Google's own pages then follow the rules).
+      if (!going && !pressed && !other && mine && last.way && p.auto) {
+        await signInBy(tabId, site, only, at.frame)
+        return null
+      }
+      // (Not as the login's account, if it was another one that went on with it.)
+      if (google && last?.google && !rows.length && !pressed && !other && p.auto && (!by.length || (only?.way === 'Google' && sameGoogle(only, google)))) {
+        await (only ? signInBy(tabId, site, only, at.frame) : viaGoogle(tabId, site, google, at.frame))
+        return null
       }
     } catch {
       // Refused (a hidden field, a form posting elsewhere) or gone: the picker asks instead.
@@ -329,7 +366,7 @@ async function step(ops, tabId, page, msg, now) {
   if (!p.picker || quiet) return null
   if (!looking.has(now)) return now.over ? { later: true } : null
   const more = button && { passkeys: true }
-  if (!rows.length && !google && !keys.length) return more || null
+  if (!rows.length && !by.length && !google && !keys.length) return more || null
   // The step of a page that's gone, which took its time: the list a frame of the next one has stays. (One still there,
   // whose address changed meanwhile, asks again once the person goes into its field, and then of the address it has.)
   const has = (await chrome.storage.session.get(`picker:${tabId}`))[`picker:${tabId}`]?.at
@@ -571,11 +608,40 @@ export async function onMark(tabId, page, msg, at, frame) {
  *  login used here last time, or pick the account remembered from Google's chooser. */
 async function viaGoogle(tabId, site, google, frame) {
   // A new sign-in: only its own steps count for the loop guard.
-  const steps = { google: Date.now() }
+  const steps = { way: Date.now() }
   await rememberFill(tabId, google.key, google.vault, google.id, { auto: true, steps, username: google.email ?? '', email: google.email ?? '' })
-  await chrome.storage.session.set({ [`idp:${tabId}`]: { site, at: Date.now() } })
+  // (A private window's sites aren't remembered.)
+  if (!(await isPrivate(tabId))) await chrome.storage.session.set({ [`idp:${tabId}`]: { site, at: Date.now() } })
   await setUsed(tabId, site, { google: true })
-  await tell(tabId, 'clickGoogle', {}, frame)
+  await tell(tabId, 'clickWay', { way: 'Google' }, frame)
+}
+
+/** Sign in to `r`, a login of this site, with the provider saved in it: through the site's own button in `frame`, and then on the
+ *  provider's pages as the account the login names, by the usual rules. */
+async function signInBy(tabId, site, r, frame) {
+  const email = mail(r)
+  if (r.way === 'Google') {
+    // With the Google login that went on with it last time, if that's the same account.
+    const known = (await map('google'))[site]
+    await viaGoogle(tabId, site, known && (!email || lower(known.email) === email) ? known : { email }, frame)
+  } else {
+    await rememberFill(tabId, undefined, undefined, undefined, { auto: true, steps: { way: Date.now() }, username: r.username, email: lower(r.username) })
+    await chrome.storage.session.remove(`idp:${tabId}`) // Google's button, clicked before this one
+    await tell(tabId, 'clickWay', { way: r.way }, frame)
+  }
+  await setUsed(tabId, site, { key: r.account, vault: r.vault, id: r.id, way: true })
+}
+
+/** The popup's *Sign in* on a login without a password, whose provider's button is on the page. */
+export async function signInFromPopup(rows, { tabId, key, vault, id }) {
+  const r = logins(rows).find((x) => x.sign_in && same(x, { key, vault, id }))
+  const page = r && (await tabPage(tabId))
+  if (!page) throw fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
+  // The page's own button, or else that of a frame with a login step.
+  const top = waysOf((await topHints(tabId)) ?? {}).includes(r.sign_in)
+  if (!top && !waysOf((await hintsOf(tabId)) ?? {}).includes(r.sign_in)) throw fail('refused', /* i18n */ 'This page has no {provider} button Plaintext knows.', { provider: r.sign_in })
+  await signInBy(tabId, siteOf(hostOf(page)), { ...r, way: r.sign_in }, top ? 0 : undefined)
+  return true
 }
 
 /** The content script's report of a click on the site's own "Sign in with Google": what's picked next, in this tab
@@ -642,15 +708,21 @@ export async function fromPicker(ops, tabId, msg) {
       return rowsFor(ops, tabId, page, rec)
     case 'pick': {
       const { rows } = await rowsFor(ops, tabId, page, rec)
-      const r = rows.find((x) => x.account === msg.key && x.vault === msg.vault && x.id === msg.id && x.credential === msg.credential)
+      const r = rows.find((x) => x.account === msg.key && x.vault === msg.vault && x.id === msg.id && x.credential === msg.credential && x.way === msg.way)
       if (!r) throw LISTS.has(rec.kind) ? fail('not_found', /* i18n */ 'This item is no longer here.') : fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
       if (LISTS.has(rec.kind)) await ops.fillItem(tabId, r.account, r.vault, r.id, [r.title, r.username].filter(Boolean).join(', ') || (rec.kind === 'card' ? 'Payment Card' : 'Identity'), rec.frame)
       else if (r.credential) {
         await ops.passkeys.sign(tabId, at, { account: r.account, vault: r.vault, id: r.id, credential: r.credential, seen: msg.seen === true }, r.waits)
         await setUsed(tabId, site, { key: r.account, vault: r.vault, id: r.id })
         await noteFill(tabId, page, r.account, r.vault, r.id, r.username)
+      } else if (r.way) {
+        // First, as the button may leave the page.
+        await chrome.storage.session.remove(k)
+        await tell(tabId, 'hide', { nonce })
+        await signInBy(tabId, site, r, at.frame)
+        return true
       } else {
-        const kind = rec.kind === 'google' ? 'password' : rec.kind
+        const kind = rec.kind
         const flow = await flowOf(tabId)
         if ((await prefs()).auto) await signIn(ops, tabId, page, r, kind, flow, false, at.frame)
         else {
@@ -674,7 +746,7 @@ export async function fromPicker(ops, tabId, msg) {
     }
     case 'google': {
       const google = (await map('google'))[site]
-      if (!rec.google || !google) throw fail('refused', /* i18n */ 'This page has no Google button Plaintext knows.')
+      if (!rec.ways.includes('Google') || !google) throw fail('refused', /* i18n */ 'This page has no {provider} button Plaintext knows.', { provider: 'Google' })
       await chrome.storage.session.remove(k)
       await tell(tabId, 'hide', { nonce })
       await viaGoogle(tabId, site, google, at.frame)
@@ -712,23 +784,26 @@ export async function fromPicker(ops, tabId, msg) {
  *  digits. */
 async function rowsFor(ops, tabId, page, rec) {
   const site = siteOf(hostOf(page))
-  const google = rec.google ? (await map('google'))[site] : null
+  let google = rec.ways.includes('Google') ? (await map('google'))[site] : null
   let rows = []
   let keys = []
   let several = false
   let locked = false
   try {
-    // (A page with only the site's Google button needs nothing unlocked.)
-    const all = rec.kind === 'google' ? { rows: [] } : await ops.list(tabId)
+    const all = await ops.list(tabId)
     several = Boolean(all.several)
     if (rec.kind === 'card' || rec.kind === 'identity') rows = ofKind(all.rows, rec.kind)
-    else if (rec.kind === 'username' || rec.kind === 'password' || rec.kind === 'code') {
-      rows = usable(all.rows, rec.kind)
-      if (rec.kind !== 'code') keys = await passkeysFor(ops, tabId, rec.at, all.rows, rec.passkey)
+    else if (['username', 'password', 'code', 'way'].includes(rec.kind)) {
+      const by = rec.kind === 'code' ? [] : signedInBy(all.rows, rec.ways)
+      rows = [...usable(all.rows, rec.kind), ...by]
+      // Saved in a login, it isn't offered a second time for being remembered here.
+      if (google && by.some((r) => r.way === 'Google' && sameGoogle(r, google))) google = null
+      if (rec.kind === 'username' || rec.kind === 'password') keys = await passkeysFor(ops, tabId, rec.at, all.rows, rec.passkey)
     }
   } catch (e) {
     if (e.name !== 'locked' && e.name !== 'no_app' && e.name !== 'app_closed') throw e
-    locked = true
+    // (Google, remembered for a page with only such buttons, needs nothing unlocked.)
+    locked = rec.kind !== 'way' || !google
   }
   if (!LISTS.has(rec.kind)) {
     const [flow, last] = [await flowOf(tabId), await lastUsed(tabId, site)]
@@ -745,7 +820,7 @@ async function rowsFor(ops, tabId, page, rec) {
     fills: !(await prefs()).auto,
     typed: rec.mine ?? '',
     unlock: Boolean(ops.unlock),
-    rows: rows.map((r) => ({ account: r.account, account_name: several ? r.account_name || r.account : null, vault: r.vault, id: r.id, title: r.title, username: r.username || r.subtitle, brand: r.brand, ...(r.credential && { credential: r.credential, waits: r.waits }) })),
+    rows: rows.map((r) => ({ account: r.account, account_name: several ? r.account_name || r.account : null, vault: r.vault, id: r.id, title: r.title, username: r.username || r.subtitle, brand: r.brand, ...(r.credential && { credential: r.credential, waits: r.waits }), ...(r.way && { way: r.way }) })),
     google: google ? { email: google.email ?? null } : null,
   }
 }

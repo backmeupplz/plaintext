@@ -147,6 +147,7 @@
     <string name="t_d705f4b42e28">子智能体</string>
     <string name="t_3886b658ce31">请再次选择“从其他应用导入”。</string>
     <string name="t_3763d64f3b9f">选择要添加到的登录信息，然后保存。</string>
+    <string name="t_759c2eab54d2">选择提供商</string>
     <string name="t_c86b6742e78c">选择一项设置，即可在这里打开。</string>
     <string name="t_186e563ae46d">选择一个项目，即可在这里查看。</string>
     <string name="t_3fd5588a2f04">选择文件…</string>
@@ -919,6 +920,7 @@
     <string name="t_ada2e9e96fa9">登录</string>
     <string name="t_b0491da58d88">扫描另一台设备的码让它登录，或显示此设备的码</string>
     <string name="t_c466a514e1b7">登录你的账户</string>
+    <string name="t_95a5458d683d">登录方式</string>
     <string name="t_ceda84f306d6">在应用和浏览器中使用通行密钥登录</string>
     <string name="t_1e60c3a43e7d">用紧急工具包登录</string>
     <string name="t_03f21abb2ac8">让 {device} 登录</string>

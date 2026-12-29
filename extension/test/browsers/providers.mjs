@@ -57,7 +57,9 @@ export async function providers() {
     if (u.pathname === '/auth-form') return res.end('<!doctype html><title>Plex</title><form method=post><label>Email or Username<input name=email type=email autocomplete="username email"></label><br><label>Password<input name=password type=password autocomplete=current-password></label><br><button type=submit>Sign In</button></form>')
     if (u.pathname === '/paypage') return res.end(paypage)
     if (u.pathname === '/address') return res.end(address)
-    if (u.pathname === '/consent') return res.end(`<!doctype html><title>Sign in</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>`)
+    // The same in a frame of the page's own, under its heading.
+    if (u.pathname === '/consent' && u.searchParams.get('in')) return res.end(`<!doctype html><title>Shop</title><h1>${u.searchParams.get('in').replace('&', '&amp;')}</h1><iframe src="/consent?says=${encodeURIComponent(u.searchParams.get('says'))}" width=460 height=300></iframe>`)
+    if (u.pathname === '/consent') return res.end(`<!doctype html><title>${u.searchParams.get('title') ?? 'Sign in'}</title><h1>You’re signing back in</h1><p><a target=_blank href="/help">${u.searchParams.get('says')}</a></p><button>Cancel</button><button>Continue</button>${u.searchParams.get('out') ? '<button hidden>Log out</button>' : ''}<h2 hidden>Cookie settings</h2>`)
     res.end(u.pathname === '/form' ? around : frame(u.pathname, u.searchParams.has('dark')))
   })
   rmSync(dir, { recursive: true, force: true })

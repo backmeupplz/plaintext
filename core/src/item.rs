@@ -139,7 +139,8 @@ pub struct Section {
 pub struct Field {
     pub label: String,
     /// `text`, `concealed`, `url`, `email`, `phone`, `date`, `month_year`, `otp`,
-    /// `address`, `location` (`place`), `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`.
+    /// `address`, `location` (`place`), `menu`, `card_number`, `card_type`, `ssh_key`, `boolean`, `sign_in`
+    /// (`signin`).
     #[serde(rename = "type", default)]
     pub kind: String,
     #[serde(default)]
@@ -756,6 +757,9 @@ impl Item {
         it.sections = next.sections.into_iter().filter(|s| !s.fields.is_empty()).collect();
         for f in it.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == crate::place::KIND) {
             f.value = crate::place::tidy(&f.value);
+        }
+        for f in it.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == crate::signin::KIND) {
+            f.value = crate::signin::named(&f.value);
         }
         it.tags = next.tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
         it.favorite = next.favorite;

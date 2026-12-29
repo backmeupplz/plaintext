@@ -108,15 +108,15 @@ async function load() {
   }
   const login = !['card', 'identity', 'new'].includes(r.kind)
   list = r.rows.map((x) => {
-    const pick = (doing) => (e) => working(e.currentTarget, doing, () => ask('pick', { key: x.account, vault: x.vault, id: x.id, credential: x.credential, seen: tells }))
+    const pick = (doing) => (e) => working(e.currentTarget, doing, () => ask('pick', { key: x.account, vault: x.vault, id: x.id, credential: x.credential, way: x.way, seen: tells }))
     // Several with the same title (an import calls them all "github.com"): the username tells them apart, so it leads.
     const alike = login && x.username && r.rows.some((y) => y.title === x.title && y.username !== x.username)
     const [name, other] = alike ? [x.username, x.title] : [x.title || x.username, x.username]
-    const sub = [x.credential && t('Passkey'), other, x.account_name].filter(Boolean).join(' · ') || (login ? t('No username') : '')
+    const sub = [x.credential && t('Passkey'), x.way && t('Sign in with {provider}', { provider: x.way }), other, x.account_name].filter(Boolean).join(' · ') || (login ? t('No username') : '')
     const who = x.username || x.title
-    const label = !login || (r.fills && !x.credential) ? t('Fill {title}', { title: [x.title, x.username].filter(Boolean).join(', ') }) : x.credential ? t('Sign in as {name} with a passkey', { name: who }) : t('Sign in as {name}', { name: who })
-    const li = row(monogram(x.title, x.brand), name || { card: t('Payment Card'), identity: t('Identity') }[r.kind] || t('Login'), sub, label, pick(!login || (r.fills && !x.credential) ? t('Filling') : t('Signing in')))
-    return { li, x, find: [x.title, x.username, x.account_name].join(' ').toLowerCase() }
+    const label = !login || (r.fills && !x.credential && !x.way) ? t('Fill {title}', { title: [x.title, x.username].filter(Boolean).join(', ') }) : x.credential ? t('Sign in as {name} with a passkey', { name: who }) : x.way ? t('Sign in as {name} with {provider}', { name: who, provider: x.way }) : t('Sign in as {name}', { name: who })
+    const li = row(monogram(x.title, x.brand), name || { card: t('Payment Card'), identity: t('Identity') }[r.kind] || t('Login'), sub, label, pick(!login || (r.fills && !x.credential && !x.way) ? t('Filling') : t('Signing in')))
+    return { li, x, find: [x.title, x.username, x.way, x.account_name].join(' ').toLowerCase() }
   })
   if (r.google) {
     after.push(row(monogram('Google', 'google'), t('Continue with Google'), r.google.email ?? t('As you did on {host} before', { host: r.host }), t('Continue with Google'), (e) => working(e.currentTarget, t('Opening Google'), () => ask('google'))))

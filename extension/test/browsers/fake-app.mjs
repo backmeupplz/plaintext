@@ -23,6 +23,9 @@ const ITEMS = [
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) ITEMS.push({ ...ITEMS[2], id: 'work', title: 'Work card', subtitle: 'Mastercard •••• 4444', sections: [[['Cardholder name', 'text', 'Bob Example'], ['Number', 'card_number', '5555 5555 5555 4444'], ['Expiry date', 'month_year', '2030-09']], [['Street address', 'text', '2 Work Rd'], ['City', 'text', 'Shelbyville'], ['State', 'text', 'IN'], ['Postal code', 'text', '46176']]].map((fields) => ({ title: '', fields: fields.map(([label, type, value]) => ({ label, type, value })) })) })
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) for (let n = 3; n < 10; n++) ITEMS.push({ ...ITEMS[1], id: `shop-${n}`, title: `Shop ${n}`, username: `user${n}@example.com` })
 const here = (page) => /^(http:\/\/localhost:8090|https:\/\/www\.plex\.tv|https:\/\/plex\.example)\//.test(page ?? '')
+// With $FAKE_APP_WAYS, a login of the other site's, which signs in with Google.
+if (existsSync(process.env.FAKE_APP_WAYS ?? '')) ITEMS.push({ ...ITEMS[1], id: 'other', title: 'Other site', username: 'alice@example.com', password: '', sign_in: 'Google' })
+const hereFor = (i, page) => (i.id === 'other' ? /^http:\/\/127\.0\.0\.1:8091\//.test(page ?? '') : here(page))
 const withKeys = () => existsSync(process.env.FAKE_APP_KEYS ?? '')
 const b64 = (x) => Buffer.from(x).toString('base64url')
 const KEYS = ['alice@example.com', 'alice-at-work'].map((user, n) => ({ credential: b64(`demo-key-${n}`), user, rp: 'localhost' }))
@@ -53,7 +56,7 @@ function answer(m) {
     case 'list':
       return {
         several: false,
-        rows: ITEMS.map((i) => ({ account: ACCOUNT, account_name: 'alice', vault: 'v', id: i.id, vault_name: 'Private', kind: i.kind, title: i.title, username: i.username || i.subtitle || '', favorite: false, here: i.kind === 'login' && here(m.page), has_password: Boolean(i.password), has_totp: Boolean(i.totp), writable: false, ...(withKeys() && i.id === 'demo' && here(m.page) && { passkeys: KEYS }) })),
+        rows: ITEMS.map((i) => ({ account: ACCOUNT, account_name: 'alice', vault: 'v', id: i.id, vault_name: 'Private', kind: i.kind, title: i.title, username: i.username || i.subtitle || '', favorite: false, here: i.kind === 'login' && hereFor(i, m.page), has_password: Boolean(i.password), has_totp: Boolean(i.totp), sign_in: i.sign_in ?? '', writable: false, ...(withKeys() && i.id === 'demo' && here(m.page) && { passkeys: KEYS }) })),
       }
     case 'fill':
       if (!it || it.kind !== 'login') throw { name: 'not_found', message: 'that item' }

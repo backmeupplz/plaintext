@@ -483,3 +483,36 @@ fn locations() {
     ok(&url, &key, &["edit", "Locker", "--remove-section", "place"]);
     assert!(find(&mut alice, &work, "Locker").unwrap().sections.is_empty());
 }
+
+/// `--sign-in-with` (DESIGN "Sign in with").
+#[test]
+fn sign_in_with() {
+    let url = server();
+    let (_, alice) = Session::signup(Http::new(&url), "alice", "correct horse", None, "test").unwrap();
+    let mut alice = alice.unwrap();
+    alice.sync().unwrap();
+    let work = alice.create_vault("Work").unwrap();
+    let level = |contents, changes| Policy { contents, changes, tags: vec![], ask: false, compare: false };
+    let (key, _) = alice.new_agent_with("helper", &[(work, level(Contents::See, Changes::Delete))], false, None, |e| e.to_string()).unwrap();
+    let (blind, _) = alice.new_agent_with("blind", &[(work, level(Contents::Names, Changes::Edit))], false, None, |e| e.to_string()).unwrap();
+    let mut says = |title: &str| {
+        let it = find(&mut alice, &work, title).unwrap();
+        it.sections.iter().flat_map(|s| &s.fields).map(|f| format!("{}/{}={}", f.label, f.kind, f.value)).collect::<Vec<_>>()
+    };
+    ok(&url, &key, &["add", "Notion", "--vault", "Work", "--username", "al@gmail.com", "--sign-in-with", "google"]);
+    assert_eq!(says("Notion"), ["Sign in with/sign_in=Google"]);
+    assert!(ok(&url, &key, &["get", "Notion"]).contains("Google"));
+    // Any other name, over what's there; then none.
+    ok(&url, &key, &["edit", "Notion", "--sign-in-with", "Acme SSO"]);
+    assert_eq!(says("Notion"), ["Sign in with/sign_in=Acme SSO"]);
+    ok(&url, &key, &["edit", "Notion", "--sign-in-with", ""]);
+    assert_eq!(says("Notion"), ["Sign in with/sign_in="]);
+    assert!(!cli(&url, &blind, &["edit", "Notion", "--sign-in-with", "Apple"]).0);
+    // A text field named so says it too: that one changes, instead of a second beside it.
+    ok(&url, &key, &["add", "Jira", "--vault", "Work", "--field", "Sign in with=Google"]);
+    ok(&url, &key, &["edit", "Jira", "--sign-in-with", "github"]);
+    assert_eq!(says("Jira"), ["Sign in with/sign_in=GitHub"]);
+    ok(&url, &key, &["edit", "Jira", "--field", "Other/Sign in with=Apple"]);
+    ok(&url, &key, &["edit", "Jira", "--sign-in-with", ""]);
+    assert_eq!(says("Jira"), ["Sign in with/sign_in=", "Sign in with/text="]);
+}

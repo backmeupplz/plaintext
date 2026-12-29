@@ -149,6 +149,7 @@
     <string name="t_d705f4b42e28">Subagents</string>
     <string name="t_3886b658ce31">Kies opnieuw Importeren uit een andere app.</string>
     <string name="t_3763d64f3b9f">Kies een login om hem aan toe te voegen en sla daarna op.</string>
+    <string name="t_759c2eab54d2">Kies een provider</string>
     <string name="t_c86b6742e78c">Kies een instelling om die hier te openen.</string>
     <string name="t_186e563ae46d">Kies een item om het hier te zien.</string>
     <string name="t_3fd5588a2f04">Kies bestand…</string>
@@ -937,6 +938,7 @@
     <string name="t_ada2e9e96fa9">Inloggen</string>
     <string name="t_b0491da58d88">Log een ander apparaat in door de code ervan te scannen, of toon die van jou</string>
     <string name="t_c466a514e1b7">Log in op je account</string>
+    <string name="t_95a5458d683d">Inloggen met</string>
     <string name="t_ceda84f306d6">Inloggen met toegangssleutels in apps en browsers</string>
     <string name="t_1e60c3a43e7d">Inloggen met je noodkit</string>
     <string name="t_03f21abb2ac8">{device} laten inloggen</string>

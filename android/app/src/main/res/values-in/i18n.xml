@@ -147,6 +147,7 @@
     <string name="t_d705f4b42e28">Agen turunan</string>
     <string name="t_3886b658ce31">Pilih Impor dari aplikasi lain lagi.</string>
     <string name="t_3763d64f3b9f">Pilih info masuk untuk menambahkannya, lalu simpan.</string>
+    <string name="t_759c2eab54d2">Pilih penyedia</string>
     <string name="t_c86b6742e78c">Pilih pengaturan untuk membukanya di sini.</string>
     <string name="t_186e563ae46d">Pilih item untuk melihatnya di sini.</string>
     <string name="t_3fd5588a2f04">Pilih file…</string>
@@ -919,6 +920,7 @@
     <string name="t_ada2e9e96fa9">Masuk</string>
     <string name="t_b0491da58d88">Bantu perangkat lain masuk dengan memindai kodenya, atau tampilkan kode Anda</string>
     <string name="t_c466a514e1b7">Masuk ke akun Anda</string>
+    <string name="t_95a5458d683d">Masuk dengan</string>
     <string name="t_ceda84f306d6">Masuk dengan kunci sandi di aplikasi dan browser</string>
     <string name="t_1e60c3a43e7d">Masuk dengan Kit Darurat Anda</string>
     <string name="t_03f21abb2ac8">Izinkan {device} masuk</string>

@@ -7,12 +7,13 @@ import { readFileSync } from 'node:fs'
 const stored = {}
 const urls = {} // the tabs' pages now
 const session = {}
+const told = [] // what the tabs' pages are told to do
 globalThis.chrome = {
-  storage: { session: { get: async (k) => ({ [k]: session[k] }), set: async (x) => void Object.assign(session, structuredClone(x)) }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
+  storage: { session: { get: async (k) => ({ [k]: session[k] }), remove: async (k) => void delete session[k], set: async (x) => void Object.assign(session, structuredClone(x)) }, local: { get: async (k) => ({ [k]: stored[k] }), set: async (x) => void Object.assign(stored, structuredClone(x)) }, onChanged: { addListener() {} } },
   // (Tab 4 was opened by tab 3.)
-  tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined, url: urls[id] }) },
+  tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined, url: urls[id] ?? 'https://example.com/login' }), sendMessage: async (id, msg) => (msg.action === 'hints' ? (id === 40 ? { kind: 'password', ways: ['Google'] } : undefined) : void told.push([id, msg.op, msg.way].filter(Boolean).join(' '))) },
 }
-const { choose, defaults, fromLoginPage, fromPicker, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
+const { choose, defaults, fromLoginPage, fromPicker, lastUsed, onCard, onStep, setUsed, signInFromPopup } = await import('../lib/auto.js')
 const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -152,7 +153,7 @@ test('a page that can take a saved passkey: the list, rather than the password b
   assert.equal(session['picker:25'].nonce, nonce)
   // A step in another frame of the tab doesn't.
   const inFrame = onStep(ops({ rpId: '', allow: [] }), 26, page, { kind: 'password', submit: true }, { frame: 7, origin: new URL(page).origin })
-  assert.equal(await step(26, ops(null), { kind: 'google' }), null)
+  assert.equal(await step(26, ops(null), { kind: 'way' }), null)
   assert.ok((await inFrame)?.nonce)
   assert.deepEqual(filled, [])
 })
@@ -183,12 +184,167 @@ test('a page that opens, with several logins: the picker asks, whichever was use
   flow({ password: ago, code: ago })
   assert.ok((await step('username'))?.nonce, 'the username typed by hand the first time')
   // Continue with Google: the account it goes on with, in the chooser or on the first page.
-  flow({ google: Date.now() })
+  flow({ way: Date.now() })
   assert.deepEqual(await step('chooser', 4, both, { emails: ['alice@gmail.com', 'bob@gmail.com'] }), { choose: 'alice@gmail.com' })
-  flow({ google: Date.now() })
+  flow({ way: Date.now() })
   assert.equal(await step('username', 4), null)
   assert.deepEqual(filled, ['1'])
   for (const k of Object.keys(session)) delete session[k]
+})
+
+test('a login that signs in with another account: offered by its button on the page, and by itself only once picked (#1969)', async () => {
+  const page = 'https://example.com/login'
+  const filled = []
+  const notion = { ...alice, title: 'Notion', here: true, kind: 'login', sign_in: 'Google' }
+  const ops = (...rows) => ({ list: async () => ({ rows }), fill: async (tab, key, vault, id) => void filled.push(id) })
+  const step = (o, more = {}, tab = 40) => onStep(o, tab, page, { kind: 'password', submit: true, ways: ['Google', 'Apple'], ...more })
+  const list = (o, nonce, tab = 40) => fromPicker(o, tab, { op: 'rows', nonce })
+  const forget = (tab = 40) => {
+    for (const k of Object.keys(session)) if (k.endsWith(`:${tab}`)) delete session[k]
+    told.length = 0
+  }
+  // Only where the page has that button: not for another provider's, nor on a code step.
+  const only = ops(notion)
+  assert.equal(await step(only, { ways: ['GitHub'] }), null)
+  assert.equal(await step(only, { kind: 'code' }), null)
+  assert.equal(await step(ops({ ...notion, here: false })), null)
+  for (const kind of ['way', 'username', 'password']) {
+    const { nonce } = await step(only, { kind })
+    assert.deepEqual((await list(only, nonce)).rows.map((r) => [r.id, r.way]), [['1', 'Google']], kind)
+    assert.deepEqual(told, [], 'nothing pressed by itself')
+  }
+  // A pick presses it, and Google's pages go on as that account.
+  const pick = { op: 'pick', nonce: session['picker:40'].nonce, key: 'a', vault: 'v', id: '1' }
+  await assert.rejects(fromPicker(only, 40, pick), { name: 'not_found' }, 'it has no password')
+  await fromPicker(only, 40, { ...pick, way: 'Google' })
+  assert.deepEqual(told.splice(0), ['40 hide', '40 clickWay Google'])
+  assert.equal(session['filled:40'].email, 'alice@gmail.com')
+  assert.deepEqual(await lastUsed(40, 'example.com'), { ...ids(alice), way: true })
+  // Back on this page right after: it's never pressed again by itself, nor is the login's password filled instead.
+  const both = { ...notion, has_password: true }
+  for (const o of [only, ops(both)]) assert.ok((await step(o))?.nonce)
+  assert.deepEqual([told, filled], [[], []])
+  // Next time, by itself; with *Sign in automatically* off, or another login to choose from, it asks.
+  forget()
+  assert.equal(await step(only, { kind: 'way' }), null)
+  assert.deepEqual(told.splice(0), ['40 clickWay Google'])
+  forget()
+  assert.equal(await step(ops(both)), null)
+  assert.deepEqual([told.splice(0), filled], [['40 clickWay Google'], []])
+  forget()
+  assert.ok((await step(ops(notion, { ...bob, here: true, kind: 'login', has_password: true })))?.nonce)
+  const other = { ...bob, here: true, kind: 'login', has_password: true }
+  for (const o of [ops(notion, other), ops(notion, { ...other, has_password: false, sign_in: 'GitHub' })]) assert.ok((await step(o, { kind: 'way' }))?.nonce)
+  // Nor by the button clicked by hand last time, with two logins that say Google. With one, as the account it names.
+  stored.used = { 'example.com': { google: true } }
+  stored.google = { 'example.com': { at: 1, email: 'someone@gmail.com' } }
+  assert.ok((await step(ops(notion, { ...other, has_password: false, sign_in: 'Google' }), { kind: 'way' }))?.nonce)
+  assert.deepEqual(told, [])
+  assert.ok((await step(only, { kind: 'way' }))?.nonce, 'it was someone else last time')
+  stored.google = { 'example.com': { at: 1, email: 'alice@gmail.com' } }
+  assert.equal(await step(only, { kind: 'way' }), null)
+  assert.deepEqual([told.splice(0), session['filled:40'].email], [['40 clickWay Google'], 'alice@gmail.com'])
+  // Never where the page names someone else, typed there or shown by a step without a username field.
+  const others = [{ kind: 'username', typed: 'bob@gmail.com' }, { alone: true, emails: ['bob@gmail.com'] }]
+  for (const used of [{ google: true }, { ...ids(alice), way: true }]) {
+    for (const more of others) {
+      forget()
+      stored.used = { 'example.com': used }
+      assert.ok((await step(only, more))?.nonce)
+      assert.deepEqual(told, [])
+    }
+    forget()
+    assert.equal(await step(only, { alone: true, emails: ['alice@gmail.com'] }), null)
+    assert.deepEqual(told.splice(0), ['40 clickWay Google'])
+  }
+  // Back after the loop guard's two minutes: the same sign-in still, so its password isn't sent instead.
+  session['filled:40'].steps.way -= 3 * 60_000
+  assert.ok((await step(ops(both)))?.nonce)
+  assert.deepEqual([told, filled], [[], []])
+  // In a private window, the site isn't noted for what's picked on Google's pages.
+  forget(2)
+  await fromPicker(only, 2, { ...pick, nonce: (await step(only, {}, 2)).nonce, way: 'Google' })
+  assert.deepEqual([told.splice(0), session['idp:2']], [['2 hide', '2 clickWay Google'], undefined])
+  forget(2)
+  delete stored.google
+  forget()
+  // Where the page doesn't say it signs in (settings that connect an account, a sign-up), or with it off.
+  assert.ok((await step(only, { kind: 'way', submit: false }))?.nonce)
+  stored.autofill = { auto: false, picker: true, v: 2 }
+  assert.ok((await step(only))?.nonce)
+  assert.deepEqual(told, [])
+  delete stored.autofill
+  // A login the page names is still filled, though another one here has a password and a provider.
+  assert.equal(await step(ops(both, other), { emails: [other.username] }), null)
+  assert.deepEqual([told, filled.splice(0)], [[], [other.id]])
+  // On the provider's pages, never as another account than the login names.
+  forget()
+  await fromPicker(only, 40, { ...pick, nonce: (await step(only)).nonce, way: 'Google' })
+  const google = (r) => onStep(ops({ ...r, here: true, kind: 'login', has_password: true }), 40, 'https://accounts.google.com/', { kind: 'username', submit: true })
+  assert.ok((await google({ ...bob, username: 'bob@gmail.com' }))?.nonce)
+  assert.deepEqual(filled, [])
+  assert.equal(await google({ ...alice, username: 'Alice@gmail.com' }), null)
+  assert.deepEqual(filled.splice(0), ['1'])
+  // With a password too: asked the first time, each way a row, and then the way it went last.
+  forget()
+  delete stored.used
+  const { nonce } = await step(ops(both))
+  assert.deepEqual((await list(ops(both), nonce)).rows.map((r) => r.way), [undefined, 'Google'])
+  await setUsed(40, 'example.com', ids(alice))
+  assert.equal(await step(ops(both)), null)
+  assert.deepEqual([told, filled.splice(0)], [[], ['1']])
+  // Remembered here before it was saved: not a second row for the same account, but one for another.
+  stored.google = { 'example.com': { at: 1, email: 'alice@gmail.com' } }
+  forget()
+  const seen = async () => (await list(only, (await step(only)).nonce)).google
+  delete stored.used
+  assert.equal(await seen(), null)
+  stored.google = { 'example.com': { at: 1, email: 'bob@gmail.com' } }
+  assert.deepEqual(await seen(), { email: 'bob@gmail.com' })
+  delete stored.google
+  // Locked, a page with only such buttons asks to unlock only where a login was used.
+  const locked = { list: async () => Promise.reject(Object.assign(new Error(), { name: 'locked' })) }
+  assert.equal(await step(locked, { kind: 'way' }), null)
+  assert.deepEqual(await step(locked), { unlock: true })
+  await setUsed(40, 'example.com', { ...ids(alice), way: true })
+  assert.deepEqual(await step(locked, { kind: 'way' }), { unlock: true })
+  assert.equal(await step(locked, { kind: 'way', submit: false }), null)
+  // Another provider's button, and the popup's Sign in, which says when the page has none.
+  forget()
+  const apple = { ...notion, sign_in: 'Apple' }
+  const at = { tabId: 40, key: 'a', vault: 'v', id: '1' }
+  session['idp:40'] = { site: 'example.com', at: Date.now() } // Google's button was clicked first
+  await fromPicker(ops(apple), 40, { ...pick, way: 'Apple', nonce: (await step(ops(apple, { ...bob, here: true, kind: 'login', has_password: true }))).nonce })
+  assert.deepEqual(told.splice(0), ['40 hide', '40 clickWay Apple'])
+  assert.equal(session['idp:40'], undefined, 'what comes next is not remembered as the Google login')
+  await assert.rejects(signInFromPopup([apple], at), { name: 'refused', vars: { provider: 'Apple' } })
+  assert.deepEqual(told, [])
+  assert.equal(await signInFromPopup([notion], at), true)
+  assert.deepEqual(told.splice(0), ['40 clickWay Google'])
+  await assert.rejects(signInFromPopup([{ ...notion, here: false }], at), { name: 'not_found' })
+  // The button pressed is that of the frame that has the step, or for the popup, the page's own.
+  const { sendMessage } = chrome.tabs
+  const sent = []
+  chrome.tabs.sendMessage = async (tab, m, to) => (m.op === 'clickWay' && sent.push(to?.frameId), sendMessage(tab, m))
+  await signInFromPopup([notion], at)
+  for (const tab of [46, 47]) assert.equal(await onStep(only, tab, page, { kind: 'way', ways: ['Google'], submit: true }, { frame: tab === 46 ? 0 : 7, origin: 'https://example.com' }), null)
+  delete stored.used
+  const framed = await onStep(only, 48, page, { kind: 'way', ways: ['Google'], submit: true }, { frame: 9, origin: 'https://example.com' })
+  await fromPicker(only, 48, { ...pick, nonce: framed.nonce, way: 'Google' })
+  assert.deepEqual(sent, [0, 0, 7, 9])
+  // A password form in a frame of a page whose own button it is: the login still goes the way it went last, or asks.
+  chrome.tabs.sendMessage = async (tab, m) => (m.action === 'hints' ? { kind: null, ways: ['Google'] } : void 0)
+  const inFrame = () => onStep(ops(both), 49, page, { kind: 'password', submit: true, ways: [] }, { frame: 5, origin: 'https://example.com' })
+  for (const used of [undefined, { ...ids(alice), way: true }]) {
+    stored.used = { 'example.com': used }
+    assert.ok((await inFrame())?.nonce)
+    assert.deepEqual(filled, [])
+  }
+  stored.used = { 'example.com': ids(alice) }
+  assert.equal(await inFrame(), null)
+  assert.deepEqual(filled.splice(0), ['1'])
+  chrome.tabs.sendMessage = sendMessage
+  for (const x of [stored, session]) for (const k of Object.keys(x)) delete x[k]
 })
 
 test("a login step in a frame of the page's own: filled there alone, and after the page's own step", async () => {

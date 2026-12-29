@@ -223,9 +223,10 @@ pub fn told(it: &Item, f: &Field) -> bool {
 }
 
 /// An item's sections as they're shown: a card's Type says its number's network where nothing else is (`shown_type`), in a
-/// field of its own before the number when it has none. Only to show, never to save.
+/// field of its own before the number when it has none; and `signin::tidy`. Only to show, never to save.
 pub fn shown_sections(kind: &str, sections: &[Section]) -> Vec<Section> {
     let mut out = sections.to_vec();
+    crate::signin::tidy(&mut out);
     let shown = shown_type(kind, sections);
     match (type_at(sections), number_at(sections)) {
         _ if kind != "card" => {}

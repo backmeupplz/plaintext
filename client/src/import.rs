@@ -14,7 +14,7 @@ use base64::Engine;
 use plaintext_core::address::{self, Address};
 use plaintext_core::api::{B64, Hex};
 use plaintext_core::item::{Field, Item, OldPassword, Passkey, Section, safe_file_name};
-use plaintext_core::new_item_id;
+use plaintext_core::{new_item_id, signin};
 use serde_json::{Value, json};
 
 /// One vault's worth of imported items, with attachment bytes to upload.
@@ -236,6 +236,8 @@ fn onepux_value(v: &Value) -> Option<(&'static str, String)> {
         ),
         // metadata.privateKey is PKCS#8 PEM; the top-level one varies in format.
         "sshKey" => ("ssh_key", x.pointer("/metadata/privateKey").or_else(|| x.get("privateKey")).map(text).unwrap_or_default()),
+        // Which other account signs in there (`onepux` takes the login of that account, which it may name).
+        "ssoLogin" => signin::exported(x).map_or_else(|| ("text", text(x)), |p| (signin::KIND, p)),
         // `onepux` takes these.
         "file" => return None,
         "reference" if x.is_string() => return None,
@@ -306,7 +308,7 @@ fn onepux_item(it: &Value) -> Item {
             }
             let mut label = s(f, "title");
             if label.is_empty() {
-                label = kind.replace('_', " ");
+                label = if kind == signin::KIND { signin::LABEL.into() } else { kind.replace('_', " ") };
             }
             fields.push(field(&label, kind, value));
         }
@@ -370,6 +372,9 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
         // The ids its items get, by their uuids. A linked item that isn't in the file gets one too, which then names
         // nothing: the import drops and counts it like a link into another vault (`Session::import_async`).
         let (mut ids, mut taken) = (BTreeMap::<String, Hex>::new(), BTreeSet::new());
+        // Each item's username by its uuid, and the logins that say they sign in with another's account (`signin`) but not
+        // as whom: `out`'s vault, the item in it, and the other's uuid.
+        let (mut names, mut nameless) = (BTreeMap::<String, String>::new(), vec![]);
         for vault in account.get("vaults").and_then(Value::as_array).into_iter().flatten() {
             let mut items = Vec::new();
             for it in vault.get("items").and_then(Value::as_array).into_iter().flatten() {
@@ -387,6 +392,9 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                         if let Some(other) = f.pointer("/value/reference").and_then(Value::as_str).filter(|r| !r.is_empty()) {
                             item.related.push(*ids.entry(other.into()).or_insert_with(new_item_id));
                         }
+                        if let Some(other) = f.pointer("/value/ssoLogin/item/itemUuid").and_then(Value::as_str).filter(|_| item.username.is_empty()) {
+                            nameless.push((out.len(), items.len(), other.to_string()));
+                        }
                     }
                 }
                 for id in doc_ids.iter().filter(|i| !i.is_empty()) {
@@ -396,10 +404,18 @@ pub fn onepux(zip_bytes: &[u8]) -> Result<Vec<Imported>, ImportError> {
                 }
                 // A uuid twice in the file is two items all the same: the second can't have the first's id.
                 let uuid = s(it, "uuid");
+                names.entry(uuid.clone()).or_insert_with(|| item.username.clone());
                 let id = if !uuid.is_empty() && taken.insert(uuid.clone()) { *ids.entry(uuid).or_insert_with(new_item_id) } else { new_item_id() };
                 items.push((item, attached, id));
             }
             out.push(Imported { name: s(&vault["attrs"], "name"), items, handed: false });
+        }
+        // The other account's username is whom it signs in as, which tells it apart in a list and in the provider's own.
+        for (vault, item, other) in nameless {
+            let it = &mut out[vault].items[item].0;
+            if it.username.is_empty() {
+                it.username = names.get(&other).cloned().unwrap_or_default();
+            }
         }
     }
     if out.is_empty() {
@@ -1906,5 +1922,39 @@ pub(crate) mod tests {
         assert_eq!(archived.password_history.len(), 2);
         assert_eq!(by("Identity").0.kind, "identity");
         assert_eq!(days_to_date(1451649660 / 86400), "2016-01-01");
+    }
+
+    /// 1Password's *Sign in with*: the provider as the field's value, and whom it signs in as from the login it names.
+    #[test]
+    fn onepux_sign_in_with() {
+        let sso = |uuid: &str, user: &str, value: &str| {
+            format!(
+                r#"{{"uuid":"{uuid}","categoryUuid":"001","overview":{{"title":"{uuid}"}},"details":{{"loginFields":[{{"designation":"username","value":"{user}"}}],"sections":[{{"title":"","fields":[{{"title":"","id":"sso","value":{{"ssoLogin":{value}}}}}]}}]}}}}"#
+            )
+        };
+        let google = r#"{"uuid":"g","categoryUuid":"001","overview":{"title":"Google"},"details":{"loginFields":[{"designation":"username","value":"al@gmail.com"}]}}"#;
+        let to = r#"{"provider":"google","item":{"itemUuid":"g","vaultUuid":"v2"}}"#;
+        let items = [
+            sso("notion", "", to),
+            sso("named", "me", to),
+            sso("gone", "", r#"{"provider":"github","item":{"itemUuid":"nope","vaultUuid":"v1"}}"#),
+            sso("alone", "", r#"{"provider":"acme_corp","item":null}"#),
+            sso("odd", "", r#"{"new":1}"#),
+        ];
+        // The login it names comes later, in another vault.
+        let data = format!(r#"{{"accounts":[{{"vaults":[{{"items":[{}]}},{{"items":[{google}]}}]}}]}}"#, items.join(","));
+        let v = onepux(&onepux_zip(&data)).unwrap();
+        let got: Vec<_> = v[0].items.iter().map(|(i, ..)| (i.title.as_str(), i.username.as_str(), i.sections[0].fields[0].label.as_str(), i.sections[0].fields[0].kind.as_str(), i.sections[0].fields[0].value.as_str())).collect();
+        assert_eq!(
+            got,
+            [
+                ("notion", "al@gmail.com", "Sign in with", "sign_in", "Google"),
+                ("named", "me", "Sign in with", "sign_in", "Google"),
+                ("gone", "", "Sign in with", "sign_in", "GitHub"),
+                ("alone", "", "Sign in with", "sign_in", "Acme corp"),
+                ("odd", "", "text", "text", r#"{"new":1}"#),
+            ]
+        );
+        assert!(v[0].items.iter().all(|(i, ..)| i.related.is_empty()));
     }
 }

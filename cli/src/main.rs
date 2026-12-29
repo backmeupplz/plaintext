@@ -22,7 +22,7 @@ use plaintext_client::plaintext_core::item::{self, Field, Item, Section};
 use plaintext_client::plaintext_core::findings::SiteBreaches;
 use plaintext_client::plaintext_core::template::{self, Template};
 use plaintext_client::plaintext_core::tools::{self, Recipe};
-use plaintext_client::plaintext_core::{Content, address, card, new_item_id, place};
+use plaintext_client::plaintext_core::{Content, address, card, new_item_id, place, signin};
 use plaintext_client::{Http, ImportStage, Session, generated, import, now, now_ms, organize, ssh};
 use state::{Config, Res, S};
 use zeroize::Zeroizing;
@@ -656,6 +656,10 @@ struct Fields {
     /// replaces the item's location, and "" clears it
     #[arg(long, value_name = "PLACE", allow_hyphen_values = true)]
     location: Option<String>,
+    /// Which other account signs in to this login: Google, Apple, GitHub or any other name. The browser extension then
+    /// offers that button on the site. It replaces what the item said, and "" clears it
+    #[arg(long, value_name = "PROVIDER")]
+    sign_in_with: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -781,7 +785,7 @@ enum TemplateCmd {
         #[arg(long)]
         icon: Option<String>,
         /// A field, as Label=type or Section/Label=type: text (the default), concealed, email, url, phone, date,
-        /// month_year, address, location, otp, card_number or ssh_key
+        /// month_year, address, location, otp, card_number, ssh_key or sign_in (Sign in with)
         #[arg(long, value_name = "LABEL=TYPE")]
         field: Vec<String>,
         #[arg(long)]
@@ -1101,7 +1105,7 @@ fn vault_opt(s: &S, v: &Option<String>) -> Res<Option<Hex>> {
 /// With names only, a value it chose could be compared with the others' (`find_duplicates`, a merge's "(from …)"
 /// fields and notes), so it may set only what it sees there, and a password only generated.
 fn chosen_password(s: &S, vid: &Hex, f: &Fields) -> Res<()> {
-    let chose = f.password || f.totp || f.import_key.is_some() || f.notes.is_some() || f.location.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
+    let chose = f.password || f.totp || f.import_key.is_some() || f.notes.is_some() || f.location.is_some() || f.sign_in_with.is_some() || !f.field.is_empty() || !f.concealed.is_empty();
     if chose && s.policy(vid).contents == Contents::Names {
         return Err(format!(
             "{} sees names only in {}: it may set the title, username, URLs and tags there, and --generate makes a password or an SSH key without it seeing it",
@@ -1168,12 +1172,21 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
             item.sections[s].fields[f].extra.remove(card::FROM_NUMBER);
         }
     }
-    if let Some(l) = &f.location {
-        match item.sections.iter_mut().flat_map(|s| &mut s.fields).find(|f| f.kind == place::KIND) {
-            Some(f) => f.value = l.clone(),
-            None if l.trim().is_empty() => {}
+    if f.sign_in_with.is_some() {
+        signin::tidy(&mut item.sections);
+    }
+    for (value, kind, label) in [(&f.location, place::KIND, "Location"), (&f.sign_in_with, signin::KIND, signin::LABEL)] {
+        let Some(v) = value else { continue };
+        let mut says = item.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == kind || (kind == signin::KIND && signin::says(f)));
+        match says.next() {
+            Some(f) => {
+                (f.kind, f.value) = (kind.into(), v.clone());
+                // Another that says so would still.
+                says.filter(|_| kind == signin::KIND).for_each(|f| f.value.clear());
+            }
+            None if v.trim().is_empty() => {}
             None => {
-                let field = Field { label: "Location".into(), kind: place::KIND.into(), value: l.clone(), ..Default::default() };
+                let field = Field { label: label.into(), kind: kind.into(), value: v.clone(), ..Default::default() };
                 match item.sections.iter_mut().find(|s| s.title.is_empty()) {
                     Some(s) => s.fields.push(field),
                     None => item.sections.push(Section { title: String::new(), fields: vec![field] }),
@@ -1183,6 +1196,9 @@ fn apply_fields(item: &mut Item, f: &Fields) -> Res<()> {
     }
     for f in item.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == place::KIND) {
         f.value = place::tidy(&f.value);
+    }
+    for f in item.sections.iter_mut().flat_map(|s| &mut s.fields).filter(|f| f.kind == signin::KIND) {
+        f.value = signin::named(&f.value);
     }
     if card::number(item) != number {
         card::fill_type(&item.kind, &mut item.sections);
@@ -1221,7 +1237,7 @@ fn same_name<'a>(vault: &str, name: &str, ids: impl Iterator<Item = &'a Hex>) ->
 }
 
 /// The types a template's field can have, as the apps' editors offer them.
-const FIELD_TYPES: &[&str] = &["text", "concealed", "email", "url", "phone", "date", "month_year", "address", place::KIND, "otp", "card_number", "ssh_key"];
+const FIELD_TYPES: &[&str] = &["text", "concealed", "email", "url", "phone", "date", "month_year", "address", place::KIND, "otp", "card_number", "ssh_key", signin::KIND];
 
 /// `template new` and `edit`: the fields to take off, then `Label=type` or `Section/Label=type` for each to add or change.
 fn template_fields(t: &mut Template, add: &[String], remove: &[String]) -> Res<()> {

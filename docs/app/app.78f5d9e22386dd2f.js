@@ -1,6 +1,6 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, splitAddress, sshFile, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, splitAddress, sshFile, signInProviders, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
 import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
@@ -2970,6 +2970,7 @@ const FIELD_TYPES = [
   ['address', /* i18n */ 'Address'],
   ['location', /* i18n */ 'Location'],
   ['otp', /* i18n */ 'One-time code'],
+  ['sign_in', /* i18n */ 'Sign in with'],
   ['ssh_key', /* i18n */ 'SSH key'],
 ]
 
@@ -3154,6 +3155,9 @@ function sectionEditor(it, sec, si, redraw, dirty) {
               : kind === 'date' || kind === 'month_year'
                 ? dateField(f, props)
                 : input({ ...props, placeholder: kind === 'location' ? t('Address or coordinates') : null, type: { email: 'email', url: 'url', phone: 'tel' }[kind] ?? 'text' })
+      // The well-known ones to pick from, or any other name typed.
+      const names = kind === 'sign_in' && el('datalist', { id: `providers-${si}-${fi}` }, JSON.parse(signInProviders()).map((value) => el('option', { value })))
+      if (names) control.setAttribute('list', names.id)
       // A built-in label shows in this language and is kept in English until someone changes it.
       const label = f.label
       return el(
@@ -3161,6 +3165,7 @@ function sectionEditor(it, sec, si, redraw, dirty) {
         { class: 'field-edit' },
         input({ class: 'label-input', value: label && t(label), 'aria-label': t('Field name'), oninput: (x) => (f.label = label && x.target.value === t(label) ? label : x.target.value) }),
         el('div', { class: 'inline' }, control, iconButton('x', f.label ? t('Remove {label}', { label: t(f.label) }) : t('Remove this field'), () => (sec.fields.splice(fi, 1), sec.fields.length || sec.title || it.sections.splice(si, 1), dirty(), redraw()))),
+        names,
         kind === 'location' && locationTools(f, control),
         kind === 'ssh_key' &&
           sshKeyTools(

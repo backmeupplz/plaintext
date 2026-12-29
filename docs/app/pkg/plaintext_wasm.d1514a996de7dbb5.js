@@ -4093,6 +4093,23 @@ export function shownSections(kind, sections) {
 }
 
 /**
+ * `core::signin::PROVIDERS`: what a field of type `sign_in` offers to pick, JSON.
+ * @returns {string}
+ */
+export function signInProviders() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.signInProviders();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
  * `core::address::split`: an item's sections (JSON) as an editor opens them, a card's address in separate fields.
  * @param {string} kind
  * @param {string} sections

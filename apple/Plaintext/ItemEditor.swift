@@ -500,7 +500,8 @@ struct FieldEditor: View {
     static let kinds: [(String, String, String)] = [
         ("text", "Text", t("Text")), ("concealed", "Password", t("Password")), ("email", "Email", t("Email")), ("url", "URL", t("URL")),
         ("phone", "Phone", t("Phone")), ("date", "Date", t("Date")), ("month_year", "Month and year", t("Month and year")),
-        ("address", "Address", t("Address")), ("location", "Location", t("Location")), ("otp", "One-time code", t("One-time code")), ("card_number", "Card number", t("Card number")),
+        ("address", "Address", t("Address")), ("location", "Location", t("Location")), ("otp", "One-time code", t("One-time code")),
+        ("sign_in", "Sign in with", t("Sign in with")), ("card_number", "Card number", t("Card number")),
         ("ssh_key", "SSH key", t("SSH key")),
     ]
 
@@ -584,6 +585,15 @@ struct FieldEditor: View {
                     Button { reveal.toggle() } label: { Image(systemName: reveal ? "eye.slash" : "eye") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(reveal ? t("Hide") : t("Reveal"))
+                }
+                if field.kind == "sign_in" {
+                    // The well-known ones to pick, or any other name typed.
+                    Menu {
+                        ForEach(signInProviders(), id: \.self) { name in Button(name) { field.value = name } }
+                    } label: { Image(systemName: "chevron.up.chevron.down").foregroundStyle(Palette.muted) }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .accessibilityLabel("Choose a provider")
                 }
                 if field.kind == "concealed", field.label.localizedCaseInsensitiveContains("password") {
                     GenerateOne(scope: .item, site: site) {
