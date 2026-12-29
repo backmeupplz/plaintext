@@ -485,9 +485,14 @@ mod tests {
                 assert_eq!(String::from_utf8(out).unwrap(), want, "in pieces of {pieces}");
             }
         }
-        let start = std::time::Instant::now();
-        mask(&b"\"key x ".repeat(200_000), &s);
-        assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
+        // Against the same work with three secrets: a busy machine slows both down.
+        let took = |s: &[String]| {
+            let start = std::time::Instant::now();
+            mask(&b"\"key x ".repeat(200_000), s);
+            start.elapsed()
+        };
+        let (many, few) = (0..3).map(|_| (took(&s), took(&s[..3]))).reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap();
+        assert!(many < few * 100, "{many:?}, and {few:?} with three secrets");
     }
 
     /// An output that is full for a moment loses no more than it must, and one that doesn't wait loses nothing.
