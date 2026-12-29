@@ -242,6 +242,7 @@
     <string name="t_7e45f4b0e89d">Deze link verwijderen?</string>
     <string name="t_92c86ed0c3c2">Deze kluis verwijderen?</string>
     <string name="t_2353995ecf35">Kluis verwijderen</string>
+    <string name="t_1164a628413c">{name} verwijderen</string>
     <string name="t_7fd57c94c8dc">{name} verwijderen?</string>
     <string name="t_7e48e97344a6">{team} verwijderen?</string>
     <string name="t_1828a843f74a">{title} definitief verwijderen?</string>
@@ -253,6 +254,8 @@
     <string name="t_df485c871329">Apparaten</string>
     <string name="t_2260ce493064">Cijfers</string>
     <string name="t_9a7d4e0687b1">Uitschakelen</string>
+    <string name="t_8cf787b11baa">{name} uitschakelen</string>
+    <string name="t_c553eeed3ee4">{name} uitschakelen?</string>
     <string name="t_f4f4473df8cb">Uitgeschakeld</string>
     <string name="t_fa8fc0432141">Wijzigingen weggooien</string>
     <string name="t_4cd0172b9fca">Je wijzigingen weggooien?</string>
@@ -285,9 +288,12 @@
     <string name="t_84add5b29527">E-mail</string>
     <string name="t_edd7b6fb8191">Noodkit</string>
     <string name="t_1ba3db159344">Noodkit opgeslagen</string>
+    <string name="t_20063ad90532">Inschakelen</string>
+    <string name="t_23fef77b95d2">{name} inschakelen</string>
     <string name="t_8f80528967bb">Geheime sleutel invoeren</string>
     <string name="t_fb102e317fbf">Voer het wachtwoord van dit account in om te bevestigen.</string>
     <string name="t_d206b24e5dc4">Voer je geheime sleutel in</string>
+    <string name="t_8a88a96c5346">Voer je eigen wachtwoord in, dat van {name}, om te bevestigen.</string>
     <string name="t_1378167d5266">Voer je wachtwoord in</string>
     <string name="t_ee0137b66e2b">Alle kluizen</string>
     <string name="t_87dfa7a708a1">Iedereen in deze kluis kan het gebruiken.</string>
@@ -400,10 +406,10 @@
     <string name="t_44caf74675ce">Inbox</string>
     <string name="t_d937d21f8115">Naar</string>
     <string name="t_b136609f0684">Uitnodigen</string>
-    <string name="t_21b2044eee61">Personen uitnodigen en uitschakelen</string>
     <string name="t_e91cf27d1adf">Uitnodigingscode</string>
     <string name="t_9768ea31dce2">Iemand uitnodigen</string>
     <string name="t_d674facf16b3">Uitnodigen voor je team</string>
+    <string name="t_9c3731f160b3">Personen uitnodigen, uitschakelen en verwijderen</string>
     <string name="t_53469df1c48f">Uitgenodigd</string>
     <string name="t_f09b5d564f83">{name} uitgenodigd.</string>
     <string name="t_478832afa8bb">Afgegeven op</string>
@@ -661,6 +667,7 @@
     <string name="t_26db1e94e3de">Of een herstelcode</string>
     <string name="t_9f45bca90edf">Of toon de code van dit apparaat. Kies op het nieuwe apparaat Je noodkit of een ander apparaat scannen.</string>
     <string name="t_8834f28507a4">Andere logins</string>
+    <string name="t_f9150d7868a4">Anderen gebruiken een kluis waarvan alleen deze persoon eigenaar is, of waarvoor niemand van de anderen ruimte heeft, dus er is niets verwijderd: schakel het account in en vraag diegene de kluis eerst over te dragen.</string>
     <string name="t_51e174d34b4b">Eigenaars kunnen geen vervaldatum hebben; geef ze in plaats daarvan bewerkrechten met een vervaldatum.</string>
     <string name="t_3adadd31e712">Pincode</string>
     <string name="t_d82fa4747abc">Toegangssleutel mogelijk</string>
@@ -1023,6 +1030,7 @@
     <string name="t_ca9c28f67e70">Dat is de code die een nieuw apparaat toont. Scan hem vanaf een apparaat dat al is ingelogd, onder Instellingen → je account → Apparaat toevoegen.</string>
     <string name="t_228432f42546">De Plaintext-server die jij of je gezin beheert. Ook daar komen je kluizen al versleuteld aan, dus niemand die inbreekt kan ze lezen.</string>
     <string name="t_90bfc0a2300c">De login van het account heeft je accountkluis op de server nog niet bereikt.</string>
+    <string name="t_515ebc061646">De agent kan dan niet meer inloggen. Je kunt die hier weer inschakelen of verwijderen.</string>
     <string name="t_4a139d801655">Het antwoord op deze code kwam niet van een apparaat dat hem heeft gescand: toon een nieuwe.</string>
     <string name="t_93dd243d5ed5">De goedkeuringspagina wordt nu geweigerd</string>
     <string name="t_b23803cbd935">De goedkeuringspagina werkt weer</string>
@@ -1061,6 +1069,7 @@
     <string name="t_05ee3d2eee30">Er is nog geen kluis waar je items aan kunt toevoegen.</string>
     <string name="t_882c02d5f99a">Er is geen andere kluis waar je het naartoe kunt verplaatsen.</string>
     <string name="t_fa58cd73cc33">Deze instellingen veranderen pas als ook een account dat al op deze telefoon stond, is ontgrendeld.</string>
+    <string name="t_84aef2c6b61d">Diegene kan dan op geen enkel apparaat meer inloggen of synchroniseren. Je kunt diegene hier weer inschakelen of het account verwijderen.</string>
     <string name="t_c10730e6be09">Diegene neemt deel via Team in diens eigen Plaintext.</string>
     <string name="t_e92547f65343">Diegene blijft door het team gedekt zolang die erin zat, tot 30 dagen, daarna geldt diens eigen plan. Diens items blijven van diegene.</string>
     <string name="t_34fd82543ae3">Diegene beheert het vanaf dan.</string>
@@ -1076,13 +1085,16 @@
     <string name="t_cbbc671779cd">Dit account heeft je beveiligingssleutel nodig om op dit apparaat in te loggen.</string>
     <string name="t_6e8bff3be1c8">Dit account weigert inlogpogingen die zijn goedgekeurd op de pagina van je server, dus alleen met je beveiligingssleutel of een van je herstelcodes kun je hier inloggen.</string>
     <string name="t_fd3aea962b92">Deze agent is niet geverifieerd, dus hij kan geen kluis krijgen.</string>
+    <string name="t_3c19109060eb">Hiermee eindigen ook een eigen team en het Stripe-abonnement van diegene, en worden de agents uitgeschakeld. Weer inschakelen brengt die niet terug.</string>
     <string name="t_74c8a373b050">De velden erin worden ook verwijderd.</string>
     <string name="t_ec13a0e8d2c0">Deze app kan geen toegangssleutels maken voor {site}.</string>
     <string name="t_2a6c2f86623d">Deze app kan geen toegangssleutels gebruiken voor {site}.</string>
     <string name="t_fe63a1238d2a">Dit kan niet ongedaan worden gemaakt.</string>
     <string name="t_062fa6fc6d2b">Deze code is verlopen: toon een nieuwe.</string>
     <string name="t_daa904b03baa">Deze gegevens klopten niet bij de controle: ze zijn onderweg beschadigd of gewijzigd.</string>
+    <string name="t_044627bb3a10">Hiermee wordt de agent {name} definitief verwijderd, dus de sleutel ervan werkt nooit meer. Niemand kan dit ongedaan maken.</string>
     <string name="t_67f3697e2d46">Hiermee wordt {account} definitief verwijderd, met de agents, Inbox en deellinks ervan, en elke kluis die niemand anders gebruikt. Kluizen die je deelt, blijven bij de andere leden. Niemand kan dit ongedaan maken of de gegevens herstellen.</string>
+    <string name="t_f91e0f546e9e">Hiermee wordt het account van {name} definitief verwijderd, met de agents, Inbox en deellinks ervan, en elke kluis die niemand anders gebruikt. Kluizen die diegene deelt, blijven bij de andere leden. Niemand kan dit ongedaan maken of de gegevens herstellen.</string>
     <string name="t_fa5a6dd9d249">Dit apparaat</string>
     <string name="t_c5afc2e76ee0">Dit apparaat vergeet het account en de kopieën ervan. Om opnieuw in te loggen heb je je noodkit nodig.</string>
     <string name="t_979e4a69b32d">Alleen dit apparaat heeft deze wijzigingen, dus als je ze weggooit, kunnen ze niet worden hersteld.</string>
@@ -1135,6 +1147,7 @@
     <string name="t_694da9ab3b5c">Deze telefoon kon de geheime sleutel van {name} niet bewaren, dus die blijft alleen bewaard tot Plaintext stopt. Bewaar nu de noodkit van dit account: je hebt hem nodig om hier opnieuw in te loggen.</string>
     <string name="t_cfc0a43526a8">Op deze telefoon kunnen apps automatisch invullen niet zelf aanzetten. Zoek naar Service voor automatisch invullen in de systeeminstellingen.</string>
     <string name="t_75ffd25a36bf">Op deze telefoon is geen ontgrendeling met vingerafdruk of gezicht ingesteld, dus je typt je wachtwoord om te ontgrendelen. Je kunt biometrisch ontgrendelen later aanzetten in Instellingen.</string>
+    <string name="t_71bec5d330a0">Deze server kan nog geen accounts van anderen verwijderen: werk de server eerst bij.</string>
     <string name="t_89984ebce380">Deze server kan nog geen lijst met deellinks tonen: de beheerder moet hem bijwerken.</string>
     <string name="t_0de6dfa13dcd">Deze server kan nog geen inlogcode tonen: de beheerder moet hem bijwerken.</string>
     <string name="t_6034682431a9">Dit inloggen is al afgerond.</string>
@@ -1345,6 +1358,7 @@
     <string name="t_bc9b5f0a6324">alleen de eigenaars van een kluis kunnen die aan een agent geven</string>
     <string name="t_08fd9d1f530b">alleen een agent maakt subagents (mensen maken agents)</string>
     <string name="t_a5dac9672f7a">alleen mensen maken, wijzigen en verwijderen sjablonen</string>
+    <string name="t_c6e22b49eb21">anderen gebruiken een kluis waarvan alleen deze persoon eigenaar is, of waarvoor niemand van de anderen ruimte heeft, dus er is niets verwijderd: schakel het account in en vraag diegene de kluis eerst over te dragen</string>
     <string name="t_a3404013c754">paspoort</string>
     <string name="t_5baa61e4c9b9">wachtwoord</string>
     <string name="t_36b848c24faf">kies minstens één item voor de subagent</string>
@@ -1378,6 +1392,7 @@
     <string name="t_293988805c88">dit item is gewijzigd sinds je de velden koos: kies ze opnieuw</string>
     <string name="t_6cf215fcc848">dit item staat in Recent verwijderd, dus het wachtwoord ervan kan niet worden gewijzigd</string>
     <string name="t_963ffcef2077">deze pagina heeft geen webadres om op te slaan</string>
+    <string name="t_c3209b4add93">deze server kan nog geen accounts van anderen verwijderen: werk de server eerst bij</string>
     <string name="t_a378c8a1b8d8">dit inloggen is al afgerond</string>
     <string name="t_314083f30828">de opgeslagen staat van dit inloggen is beschadigd; log opnieuw in</string>
     <string name="t_e5475ec9fbd8">deze kluis heeft al een sjabloon met die naam</string>
@@ -1411,6 +1426,7 @@
     <string name="t_e74eacd91bd9">{name} vraagt om {vault} te openen</string>
     <string name="t_3a57ca252e95">{name} kan een kluis openen in deze sessie</string>
     <string name="t_1d268f68286a">{name} kan {vault} openen in deze sessie</string>
+    <string name="t_bdc618870240">{name} kan weer inloggen.</string>
     <string name="t_8d99d6021392">{name} kan het nu bekijken</string>
     <string name="t_38174d212485">{name} in {vault}</string>
     <string name="t_eaf5dad16c3b">{name} staat uit, maar uit {vaults} halen is mislukt: probeer Verwijderen opnieuw</string>

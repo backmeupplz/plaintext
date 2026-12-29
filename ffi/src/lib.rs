@@ -3507,6 +3507,21 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.disable_user(&username)?))
     }
 
+    /// The admin turns a disabled account back on, only that one: its agents stay off.
+    pub fn enable_user(&self, account: String, username: String) -> Res<()> {
+        self.with(&account, |s| Ok(s.enable_user(&username)?))
+    }
+
+    /// The admin deletes a disabled account for good (UI.md "People"). `secret_key` and `password` are the admin's own.
+    pub fn delete_user(&self, account: String, username: String, secret_key: String, password: String) -> Res<()> {
+        let sk = SecretKey::parse(&secret_key)?;
+        let pw = Zeroizing::new(password);
+        self.with(&account, |s| match s.delete_user(&username, &derive(&pw, &sk)) {
+            Err(ClientError::Server(401, m)) if server_message(&m) == "re-enter your password" => Err(PlaintextError::WrongPassword),
+            r => Ok(r?),
+        })
+    }
+
     // ----- Teams (DESIGN "Teams", UI.md "Team") -----
 
     /// The account's team and the teams inviting it; `None` when its server has

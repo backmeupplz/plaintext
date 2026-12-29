@@ -1210,6 +1210,12 @@ pub async fn delete_account<T: AsyncTransport>(s: &mut Session<T>, password: &st
     s.delete_account_async(&crypto::derive(password, &sk)).await.map_err(from_server)
 }
 
+/// The admin deletes `username`'s disabled account for good, with the admin's own `password`.
+pub async fn delete_user<T: AsyncTransport>(s: &Session<T>, username: &str, password: &str, sealed: &[u8]) -> Result<(), Error> {
+    let sk = crypto::open_secret_key(password, sealed)?;
+    s.delete_user_async(username, &crypto::derive(password, &sk)).await.map_err(from_server)
+}
+
 // ---------- Sharing, people and the Inbox (UI.md "Vaults and sharing", "Inbox") ----------
 
 fn role_of(role: &str) -> Result<Role, Error> {
@@ -2539,6 +2545,25 @@ impl Account {
         let r = s.disable_user_async(&username).await;
         *self.0.borrow_mut() = Some(s);
         r.map_err(js_err)
+    }
+
+    /// The admin turns a disabled account back on, only that one: its agents stay off.
+    #[wasm_bindgen(js_name = enableUser)]
+    pub async fn enable_user(&self, username: String) -> Result<(), JsValue> {
+        let s = self.take()?;
+        let r = s.enable_user_async(&username).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(js_err)
+    }
+
+    /// The admin deletes a disabled account for good. `password` and `sealed` (base64) are the admin's own.
+    #[wasm_bindgen(js_name = deleteUser)]
+    pub async fn delete_user(&self, username: String, password: String, sealed: String) -> Result<(), JsValue> {
+        let sealed = b64(&sealed)?;
+        let s = self.take()?;
+        let r = delete_user(&s, &username, &password, &sealed).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map_err(password_err)
     }
 
     /// See `send_item` (`expires`: seconds since 1970, or null).

@@ -294,6 +294,11 @@ pub fn delete_account(d: &Derived, ts_ms: u64, host: &str) -> AccountDelete {
     AccountDelete { ts: ts_ms, sig: B64(d.auth.sign_raw(&account_delete_message(&d.account_id, ts_ms, host))), delete: vec![] }
 }
 
+/// Proof for `DELETE /v1/users/{username}` that whoever asks knows the admin's password.
+pub fn delete_user(d: &Derived, username: &str, ts_ms: u64, host: &str) -> AccountDelete {
+    AccountDelete { ts: ts_ms, sig: B64(d.auth.sign_raw(&crypto::user_delete_message(&d.account_id, username, ts_ms, host))), delete: vec![] }
+}
+
 /// `POST /v1/account/signin-keys`, signed by the login key for the server's host.
 pub fn signin_keys_change(d: &Derived, ts_ms: u64, host: &str, action: &api::SigninKeyAction) -> api::SigninKeysChange {
     let body = serde_json::to_vec(action).expect("serializable");

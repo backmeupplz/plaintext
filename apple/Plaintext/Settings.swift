@@ -314,6 +314,9 @@ struct AccountSettings: View {
     @State private var changing = false
     @State private var confirmSignOut = false
     @State private var deleting = false
+    /// Someone in People being disabled (asked first) or deleted.
+    @State private var disabling: UserData?
+    @State private var deletingUser: UserData?
     @State private var password = ""
     @State private var busy = false
     /// An unlock waiting for the account's security key, since this lock generation.
@@ -445,11 +448,20 @@ struct AccountSettings: View {
                         if info?.admin == true {
                             ForEach(users.filter { $0.username != known.username }, id: \.username) { u in
                                 HStack {
-                                    Text(u.username).foregroundStyle(u.disabled ? Palette.muted : Palette.fg)
-                                    if u.isAgent { Text(t("agent of {name}", ["name": u.owner ?? ""])).font(.caption).foregroundStyle(Palette.muted) }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(u.username).foregroundStyle(u.disabled ? Palette.muted : Palette.fg)
+                                        if u.isAgent { Text(t("agent of {name}", ["name": u.owner ?? ""])).font(.caption).foregroundStyle(Palette.muted) }
+                                        if u.disabled { Text("Disabled").font(.caption).foregroundStyle(Palette.muted) }
+                                    }
                                     Spacer()
-                                    if u.disabled { Text("Disabled").font(.caption).foregroundStyle(Palette.muted) } else {
-                                        Button("Disable", role: .destructive) { disable(u.username) }.buttonStyle(.borderless).disabled(busy)
+                                    if u.disabled {
+                                        Button("Enable") { enable(u.username) }.buttonStyle(.borderless).fixedSize().disabled(busy)
+                                            .accessibilityLabel(t("Enable {name}", ["name": u.username]))
+                                        Button("Delete", role: .destructive) { if secretKey() != nil { deletingUser = u } }.buttonStyle(.borderless).fixedSize().disabled(busy)
+                                            .accessibilityLabel(t("Delete {name}", ["name": u.username]))
+                                    } else {
+                                        Button("Disable", role: .destructive) { disabling = u }.buttonStyle(.borderless).fixedSize().disabled(busy)
+                                            .accessibilityLabel(t("Disable {name}", ["name": u.username]))
                                     }
                                 }
                             }
@@ -485,7 +497,17 @@ struct AccountSettings: View {
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         // Deleted: this screen has nothing left to show.
         .sheet(isPresented: $deleting, onDismiss: { if model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
+        .sheet(isPresented: Binding(get: { deletingUser != nil }, set: { if !$0 { deletingUser = nil } }), onDismiss: { Task { await load() } }) {
+            if let u = deletingUser { DeleteUser(known: known, user: u) }
+        }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
+        .confirmationDialog(t("Disable {name}?", ["name": disabling?.username ?? ""]), isPresented: Binding(get: { disabling != nil }, set: { if !$0 { disabling = nil } }), titleVisibility: .visible, presenting: disabling) { u in
+            Button("Disable", role: .destructive) { disable(u.username) }
+        } message: { u in
+            Text(u.isAgent ? t("The agent can’t sign in any more. You can enable it again here, or delete it.")
+                : t("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.") + "\n\n"
+                    + t("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back."))
+        }
         .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog(t("Sign out of {name}?", ["name": known.name]), isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
@@ -569,6 +591,14 @@ struct AccountSettings: View {
     private func disable(_ u: String) {
         run { [known] in
             try await model.call { try $0.disableUser(account: known.id, username: u) }
+            await load()
+        }
+    }
+
+    private func enable(_ u: String) {
+        run { [known] in
+            try await model.call { try $0.enableUser(account: known.id, username: u) }
+            model.flash(t("{name} can sign in again.", ["name": u]))
             await load()
         }
     }
@@ -831,6 +861,65 @@ struct DeleteAccount: View {
                 try await model.call { [known] in try $0.deleteAccount(account: known.id, secretKey: sk, password: pw) }
                 model.signOut(known.id, deleted: true)
                 model.flash(t("Deleted {name}", ["name": known.name]))
+                dismiss()
+            } catch { self.error = errorText(error) }
+        }
+    }
+}
+
+/// The admin deletes someone's disabled account for good (UI.md "People"), with the admin's own password.
+struct DeleteUser: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let known: KnownAccount
+    let user: UserData
+    @State private var password = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(user.isAgent ? t("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", ["name": user.username])
+                        : t("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", ["name": user.username]))
+                }
+                Section {
+                    SecureField("Password", text: $password).textContentType(.password).onSubmit(delete)
+                } footer: {
+                    Text(t("Enter your own password, the one for {name}, to confirm.", ["name": known.username]))
+                }
+                if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(t("Delete {name}?", ["name": user.username]))
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .destructive, action: delete) { Busy(busy, t("Deleting"), small: true) { Text("Delete") } }
+                        .disabled(busy || password.isEmpty)
+                }
+            }
+        }
+        // Not mid-deletion: whether it worked shows here.
+        .staysOpen(busy)
+        #if os(macOS)
+        .frame(width: 440, height: 360)
+        #endif
+    }
+
+    private func delete() {
+        guard !password.isEmpty, !busy else { return }
+        guard let sk = Keychain.secretKey(for: known) else { error = lostSecretKey; return }
+        let pw = password
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await model.call { [known, user] in try $0.deleteUser(account: known.id, username: user.username, secretKey: sk, password: pw) }
+                model.flash(t("Deleted {name}", ["name": user.username]))
                 dismiss()
             } catch { self.error = errorText(error) }
         }

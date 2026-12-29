@@ -242,6 +242,7 @@
     <string name="t_7e45f4b0e89d">Diesen Link löschen?</string>
     <string name="t_92c86ed0c3c2">Diesen Tresor löschen?</string>
     <string name="t_2353995ecf35">Tresor löschen</string>
+    <string name="t_1164a628413c">{name} löschen</string>
     <string name="t_7fd57c94c8dc">{name} löschen?</string>
     <string name="t_7e48e97344a6">{team} löschen?</string>
     <string name="t_1828a843f74a">{title} endgültig löschen?</string>
@@ -253,6 +254,8 @@
     <string name="t_df485c871329">Geräte</string>
     <string name="t_2260ce493064">Ziffern</string>
     <string name="t_9a7d4e0687b1">Deaktivieren</string>
+    <string name="t_8cf787b11baa">{name} deaktivieren</string>
+    <string name="t_c553eeed3ee4">{name} deaktivieren?</string>
     <string name="t_f4f4473df8cb">Deaktiviert</string>
     <string name="t_fa8fc0432141">Änderungen verwerfen</string>
     <string name="t_4cd0172b9fca">Änderungen verwerfen?</string>
@@ -285,9 +288,12 @@
     <string name="t_84add5b29527">E-Mail</string>
     <string name="t_edd7b6fb8191">Notfall-Kit</string>
     <string name="t_1ba3db159344">Notfall-Kit gespeichert</string>
+    <string name="t_20063ad90532">Aktivieren</string>
+    <string name="t_23fef77b95d2">{name} aktivieren</string>
     <string name="t_8f80528967bb">Geheimschlüssel eingeben</string>
     <string name="t_fb102e317fbf">Gib zur Bestätigung das Passwort dieses Kontos ein.</string>
     <string name="t_d206b24e5dc4">Gib deinen Geheimschlüssel ein</string>
+    <string name="t_8a88a96c5346">Gib zur Bestätigung dein eigenes Passwort ein, das für {name}.</string>
     <string name="t_1378167d5266">Gib dein Passwort ein</string>
     <string name="t_ee0137b66e2b">Alle Tresore</string>
     <string name="t_87dfa7a708a1">Alle in diesem Tresor können sie verwenden.</string>
@@ -400,10 +406,10 @@
     <string name="t_44caf74675ce">Posteingang</string>
     <string name="t_d937d21f8115">In</string>
     <string name="t_b136609f0684">Einladen</string>
-    <string name="t_21b2044eee61">Personen einladen und deaktivieren</string>
     <string name="t_e91cf27d1adf">Einladungscode</string>
     <string name="t_9768ea31dce2">Jemanden einladen</string>
     <string name="t_d674facf16b3">In dein Team einladen</string>
+    <string name="t_9c3731f160b3">Personen einladen, deaktivieren und löschen</string>
     <string name="t_53469df1c48f">Eingeladen</string>
     <string name="t_f09b5d564f83">{name} eingeladen.</string>
     <string name="t_478832afa8bb">Ausgestellt am</string>
@@ -661,6 +667,7 @@
     <string name="t_26db1e94e3de">Oder ein Wiederherstellungscode</string>
     <string name="t_9f45bca90edf">Oder zeig den Code dieses Geräts. Wähle auf dem neuen Gerät Notfall-Kit oder anderes Gerät scannen.</string>
     <string name="t_8834f28507a4">Andere Logins</string>
+    <string name="t_f9150d7868a4">Andere nutzen einen Tresor, der nur dieser Person gehört oder für den keiner der anderen genug Platz hat, daher wurde nichts gelöscht: Aktiviere das Konto und bitte die Person, ihn zuerst zu übergeben.</string>
     <string name="t_51e174d34b4b">Eigentümer können kein Ablaufdatum haben; gib ihnen stattdessen Bearbeitungszugriff mit Ablaufdatum.</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">Passkey verfügbar</string>
@@ -1023,6 +1030,7 @@
     <string name="t_ca9c28f67e70">Das ist der Code, den ein neues Gerät anzeigt. Scanne ihn mit einem Gerät, das bereits angemeldet ist, unter Einstellungen → dein Konto → Gerät hinzufügen.</string>
     <string name="t_228432f42546">Der Plaintext-Server, den du oder deine Familie betreibt. Auch dort kommen deine Tresore bereits verschlüsselt an, sodass niemand, der einbricht, sie lesen kann.</string>
     <string name="t_90bfc0a2300c">Das Login des Kontos ist noch nicht in deinem Konto-Tresor auf dem Server angekommen.</string>
+    <string name="t_515ebc061646">Der Agent kann sich dann nicht mehr anmelden. Du kannst ihn hier wieder aktivieren oder löschen.</string>
     <string name="t_4a139d801655">Die Antwort auf diesen Code kam nicht von einem Gerät, das ihn gescannt hat: Zeig einen neuen an.</string>
     <string name="t_93dd243d5ed5">Die Freigabeseite wird jetzt abgelehnt</string>
     <string name="t_b23803cbd935">Die Freigabeseite funktioniert wieder</string>
@@ -1061,6 +1069,7 @@
     <string name="t_05ee3d2eee30">Es gibt noch keinen Tresor, zu dem du Einträge hinzufügen kannst.</string>
     <string name="t_882c02d5f99a">Es gibt keinen anderen Tresor, in den du ihn verschieben kannst.</string>
     <string name="t_fa58cd73cc33">Diese Einstellungen lassen sich erst ändern, wenn auch ein Konto entsperrt ist, das schon vorher auf diesem Handy war.</string>
+    <string name="t_84aef2c6b61d">Die Person kann sich dann auf keinem Gerät mehr anmelden oder synchronisieren. Du kannst sie hier wieder aktivieren oder das Konto löschen.</string>
     <string name="t_c10730e6be09">Die Person tritt im eigenen Plaintext unter Team bei.</string>
     <string name="t_e92547f65343">Die Person bleibt so lange über das Team abgedeckt, wie sie dabei war, höchstens 30 Tage, danach gilt ihr eigener Tarif. Ihre Einträge bleiben ihre.</string>
     <string name="t_34fd82543ae3">Diese Person verwaltet es von da an.</string>
@@ -1076,13 +1085,16 @@
     <string name="t_cbbc671779cd">Dieses Konto braucht deinen Sicherheitsschlüssel, um sich auf diesem Gerät anzumelden.</string>
     <string name="t_6e8bff3be1c8">Dieses Konto lehnt Anmeldungen ab, die auf der Seite deines Servers freigegeben wurden. Anmelden kannst du dich hier deshalb nur mit deinem Sicherheitsschlüssel oder einem deiner Wiederherstellungscodes.</string>
     <string name="t_fd3aea962b92">Dieser Agent ist nicht verifiziert, deshalb kann er keinen Tresor bekommen.</string>
+    <string name="t_3c19109060eb">Damit enden auch ein Team, das ihr gehört, und ihr Stripe-Abo, und ihre Agenten werden ausgeschaltet. Erneutes Aktivieren bringt nichts davon zurück.</string>
     <string name="t_74c8a373b050">Damit werden auch die Felder darin entfernt.</string>
     <string name="t_ec13a0e8d2c0">Diese App kann keine Passkeys für {site} erstellen.</string>
     <string name="t_2a6c2f86623d">Diese App kann keine Passkeys für {site} verwenden.</string>
     <string name="t_fe63a1238d2a">Das lässt sich nicht rückgängig machen.</string>
     <string name="t_062fa6fc6d2b">Dieser Code ist abgelaufen: Zeig einen neuen an.</string>
     <string name="t_daa904b03baa">Diese Daten haben die Prüfung nicht bestanden: Sie wurden unterwegs beschädigt oder verändert.</string>
+    <string name="t_044627bb3a10">Damit wird der Agent {name} endgültig gelöscht, sein Schlüssel funktioniert also nie wieder. Niemand kann das rückgängig machen.</string>
     <string name="t_67f3697e2d46">Damit wird {account} endgültig gelöscht, samt Agenten, Posteingang und Freigabelinks sowie allen Tresoren, die niemand sonst nutzt. Geteilte Tresore bleiben bei den anderen Mitgliedern. Niemand kann das rückgängig machen oder die Daten wiederherstellen.</string>
+    <string name="t_f91e0f546e9e">Damit wird das Konto von {name} endgültig gelöscht, samt Agenten, Posteingang und Freigabelinks sowie allen Tresoren, die niemand sonst nutzt. Geteilte Tresore bleiben bei den anderen Mitgliedern. Niemand kann das rückgängig machen oder die Daten wiederherstellen.</string>
     <string name="t_fa5a6dd9d249">Dieses Gerät</string>
     <string name="t_c5afc2e76ee0">Dieses Gerät vergisst das Konto und seine Kopien. Um dich erneut anzumelden, brauchst du dein Notfall-Kit.</string>
     <string name="t_979e4a69b32d">Nur dieses Gerät hat diese Änderungen, deshalb lassen sie sich nach dem Verwerfen nicht wiederherstellen.</string>
@@ -1135,6 +1147,7 @@
     <string name="t_694da9ab3b5c">Dieses Handy konnte den Geheimschlüssel von {name} nicht speichern, deshalb wird er nur aufbewahrt, bis Plaintext beendet wird. Sichere jetzt das zugehörige Notfall-Kit: Du brauchst es, um dich hier erneut anzumelden.</string>
     <string name="t_cfc0a43526a8">Auf diesem Handy können Apps das automatische Ausfüllen nicht einschalten. Suche in den Systemeinstellungen nach „Autofill-Service“.</string>
     <string name="t_75ffd25a36bf">Auf diesem Handy ist kein Entsperren per Fingerabdruck oder Gesicht eingerichtet, deshalb gibst du zum Entsperren dein Passwort ein. Du kannst das biometrische Entsperren später in den Einstellungen einschalten.</string>
+    <string name="t_71bec5d330a0">Dieser Server kann noch keine Konten anderer Personen löschen: Aktualisiere ihn zuerst.</string>
     <string name="t_89984ebce380">Dieser Server kann Freigabelinks noch nicht auflisten: Wer ihn betreibt, muss ihn aktualisieren.</string>
     <string name="t_0de6dfa13dcd">Dieser Server kann noch keinen Anmeldecode anzeigen: Wer ihn betreibt, muss ihn aktualisieren.</string>
     <string name="t_6034682431a9">Diese Anmeldung ist bereits abgeschlossen.</string>
@@ -1345,6 +1358,7 @@
     <string name="t_bc9b5f0a6324">nur die Eigentümer eines Tresors können ihn einem Agenten geben</string>
     <string name="t_08fd9d1f530b">nur ein Agent erstellt Unteragenten (Menschen erstellen Agenten)</string>
     <string name="t_a5dac9672f7a">nur Menschen erstellen, ändern und löschen Vorlagen</string>
+    <string name="t_c6e22b49eb21">andere nutzen einen Tresor, der nur dieser Person gehört oder für den keiner der anderen genug Platz hat, daher wurde nichts gelöscht: Aktiviere das Konto und bitte die Person, ihn zuerst zu übergeben</string>
     <string name="t_a3404013c754">Reisepass</string>
     <string name="t_5baa61e4c9b9">Passwort</string>
     <string name="t_36b848c24faf">wähle mindestens einen Eintrag für den Unteragenten</string>
@@ -1378,6 +1392,7 @@
     <string name="t_293988805c88">dieser Eintrag wurde geändert, seit du seine Felder ausgewählt hast: wähle sie erneut aus</string>
     <string name="t_6cf215fcc848">dieser Eintrag ist in „Zuletzt gelöscht“, deshalb lässt sich sein Passwort nicht ändern</string>
     <string name="t_963ffcef2077">diese Seite hat keine Webadresse zum Speichern</string>
+    <string name="t_c3209b4add93">dieser Server kann noch keine Konten anderer Personen löschen: Aktualisiere ihn zuerst</string>
     <string name="t_a378c8a1b8d8">diese Anmeldung ist bereits abgeschlossen</string>
     <string name="t_314083f30828">der gespeicherte Stand dieser Anmeldung ist beschädigt; melde dich erneut an</string>
     <string name="t_e5475ec9fbd8">dieser Tresor hat schon eine Vorlage mit diesem Namen</string>
@@ -1411,6 +1426,7 @@
     <string name="t_e74eacd91bd9">{name} möchte {vault} öffnen</string>
     <string name="t_3a57ca252e95">{name} kann in dieser Sitzung einen Tresor öffnen</string>
     <string name="t_1d268f68286a">{name} kann {vault} in dieser Sitzung öffnen</string>
+    <string name="t_bdc618870240">{name} kann sich wieder anmelden.</string>
     <string name="t_8d99d6021392">{name} kann ihn jetzt ansehen</string>
     <string name="t_38174d212485">{name} in {vault}</string>
     <string name="t_eaf5dad16c3b">{name} ist abgeschaltet, aber das Entfernen aus {vaults} ist fehlgeschlagen: Versuch es noch einmal mit „Entfernen“</string>

@@ -1551,7 +1551,7 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     g
 }
 
-/// An admin's People (UI.md "Settings"): everyone else on the server, each with *Disable*, and *Invite someone*.
+/// An admin's People (UI.md "Settings"): everyone else on the server, and *Invite someone*.
 fn people_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let g = group(t("People"));
     g.set_description(Some(t("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.")));
@@ -1612,7 +1612,8 @@ fn people_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     g
 }
 
-/// One person in People: their name, what they are, and *Disable* (confirmed first: it can't be undone).
+/// One person in People (UI.md "People"): their name, what they are, and *Disable* (confirmed first), or *Enable* and
+/// *Delete* (which asks for the admin's password) once disabled.
 fn person_row(m: &Rc<Model>, k: &Known, p: plaintext_ffi::UserData, again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     row.set_title(&glib::markup_escape_text(&p.username));
@@ -1627,49 +1628,102 @@ fn person_row(m: &Rc<Model>, k: &Known, p: plaintext_ffi::UserData, again: &Rc<R
     if !about.is_empty() {
         row.set_subtitle(&glib::markup_escape_text(&about.join(" · ")));
     }
+    let name = p.username.clone();
+    let button = |text: &str, label: String, classes: &[&str]| {
+        let b = ui::button(text, classes);
+        b.set_valign(gtk::Align::Center);
+        b.update_property(&[gtk::accessible::Property::Label(&label)]);
+        row.add_suffix(&b);
+        b
+    };
+    let refill = |again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>| {
+        let g = again.borrow().clone();
+        if let Some(g) = g {
+            g();
+        }
+    };
     if p.disabled {
-        row.add_css_class("dim-label");
+        let on = button(t("Enable"), tf("Enable {name}", &[("name", &name)]), &["flat"]);
+        let (m2, id, n, again2) = (m.clone(), k.id.clone(), name.clone(), again.clone());
+        on.connect_clicked(move |b| switch_person(b, &m2, &id, &n, true, &again2));
+        let gone = button(t("Delete"), tf("Delete {name}", &[("name", &name)]), &["flat", "error"]);
+        let (m, k, again, agent) = (m.clone(), k.clone(), again.clone(), p.is_agent);
+        gone.connect_clicked(move |b| {
+            let (m2, kk, n, again) = (m.clone(), k.clone(), name.clone(), again.clone());
+            let run: PasswordRun = Rc::new(move |password| {
+                let (m, kk, n, again) = (m2.clone(), kk.clone(), n.clone(), again.clone());
+                Box::pin(async move {
+                    let sk = m.keys.secret_key(&kk.id).ok_or(t("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."))?.to_string();
+                    let (e, id, n2) = (m.epoch(), kk.id.clone(), n.clone());
+                    match m.call(move |c| c.delete_user(id, n2, sk, password.to_string())).await {
+                        Ok(()) => {
+                            m.toast(&tf("Deleted {name}", &[("name", &n)]));
+                            refill(&again);
+                            Ok(())
+                        }
+                        Err(x) if m.epoch() == e => Err(error_text(&x)),
+                        Err(_) => Ok(()),
+                    }
+                })
+            });
+            let text = if agent {
+                tf("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", &[("name", &name)])
+            } else {
+                tf("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", &[("name", &name)])
+            };
+            let text = format!("{text}\n\n{}", tf("Enter your own password, the one for {name}, to confirm.", &[("name", &k.username)]));
+            password_dialog(b, &tf("Delete {name}?", &[("name", &name)]), &text, None, t("Delete"), t("Deleting"), true, run);
+        });
         return row;
     }
-    let off = ui::button(t("Disable"), &["flat", "error"]);
-    off.set_valign(gtk::Align::Center);
-    off.update_property(&[gtk::accessible::Property::Label(&tf("Disable {name}", &[("name", &p.username)]))]);
-    let (m, id, name, again) = (m.clone(), k.id.clone(), p.username.clone(), again.clone());
+    let off = button(t("Disable"), tf("Disable {name}", &[("name", &name)]), &["flat", "error"]);
+    let (m, id, again, agent) = (m.clone(), k.id.clone(), again.clone(), p.is_agent);
     off.connect_clicked(move |b| {
-        let (m, id, name, again, bw) = (m.clone(), id.clone(), name.clone(), again.clone(), b.downgrade());
-        let body = t("They can’t sign in or sync any more, on any device. Plaintext can’t undo this.");
-        ui::confirm(b, &tf("Disable {name}?", &[("name", &name)]), body, t("Disable"), move || {
+        let body = if agent {
+            t("The agent can’t sign in any more. You can enable it again here, or delete it.").to_string()
+        } else {
+            format!(
+                "{}\n\n{}",
+                t("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account."),
+                t("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.")
+            )
+        };
+        let (m, id, n, again, bw) = (m.clone(), id.clone(), name.clone(), again.clone(), b.downgrade());
+        ui::confirm(b, &tf("Disable {name}?", &[("name", &name)]), &body, t("Disable"), move || {
             if let Some(b) = bw.upgrade() {
-                ui::busy(&b, t("Disabling"));
+                switch_person(&b, &m, &id, &n, false, &again);
             }
-            let (m, id, name, again, bw) = (m.clone(), id.clone(), name.clone(), again.clone(), bw.clone());
-            let e = m.epoch();
-            glib::spawn_future_local(async move {
-                let n = name.clone();
-                let r = m.call(move |c| c.disable_user(id, n)).await;
-                if m.epoch() != e {
-                    return;
-                }
-                match r {
-                    Ok(()) => {
-                        m.toast(&tf("Disabled {name}.", &[("name", &name)]));
-                        let g = again.borrow().clone();
-                        if let Some(g) = g {
-                            g();
-                        }
-                    }
-                    Err(x) => {
-                        if let Some(b) = bw.upgrade() {
-                            ui::unbusy(&b);
-                        }
-                        m.show(&x);
-                    }
-                }
-            });
         });
     });
-    row.add_suffix(&off);
     row
+}
+
+/// Turn `name`'s account on or off, then read the list again.
+fn switch_person(b: &gtk::Button, m: &Rc<Model>, id: &str, name: &str, on: bool, again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
+    ui::busy(b, if on { t("Enabling") } else { t("Disabling") });
+    let (m, id, name, again, bw, e) = (m.clone(), id.to_string(), name.to_string(), again.clone(), b.downgrade(), m.epoch());
+    glib::spawn_future_local(async move {
+        let n = name.clone();
+        let r = m.call(move |c| if on { c.enable_user(id, n) } else { c.disable_user(id, n) }).await;
+        if m.epoch() != e {
+            return;
+        }
+        match r {
+            Ok(()) => {
+                m.toast(&if on { tf("{name} can sign in again.", &[("name", &name)]) } else { tf("Disabled {name}.", &[("name", &name)]) });
+                let g = again.borrow().clone();
+                if let Some(g) = g {
+                    g();
+                }
+            }
+            Err(x) => {
+                if let Some(b) = bw.upgrade() {
+                    ui::unbusy(&b);
+                }
+                m.show(&x);
+            }
+        }
+    });
 }
 
 /// The devices in `l`, in place of what it showed.

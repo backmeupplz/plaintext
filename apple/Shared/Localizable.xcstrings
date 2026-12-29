@@ -33929,6 +33929,137 @@
         }
       }
     },
+    "Delete {name}": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف {name}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar a {name}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer {name}"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} को मिटाएं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus {name}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina {name}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}を削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} 삭제"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} verwijderen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń {name}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar {name}"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar {name}"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить {name}"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radera {name}"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบ {name}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} kişisini sil"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити {name}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa {name}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 {name}"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 {name}"
+          }
+        }
+      }
+    },
     "Delete {name}?": {
       "extractionState": "manual",
       "localizations": {
@@ -33995,7 +34126,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usunąć sejf {name}?"
+            "value": "Usunąć {name}?"
           }
         },
         "pt-BR": {
@@ -35497,6 +35628,268 @@
           "stringUnit": {
             "state": "translated",
             "value": "停用"
+          }
+        }
+      }
+    },
+    "Disable {name}": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعطيل {name}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} deaktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar a {name}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver {name}"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} को बंद करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nonaktifkan {name}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva {name}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}を無効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} 비활성화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} uitschakelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłącz {name}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar {name}"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar {name}"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключить {name}"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaktivera {name}"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดใช้งาน {name}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} hesabını devre dışı bırak"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкнути {name}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vô hiệu hóa {name}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用 {name}"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用 {name}"
+          }
+        }
+      }
+    },
+    "Disable {name}?": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هل تريد تعطيل {name}؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} deaktivieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desactivar a {name}?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver {name} ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} को बंद करें?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nonaktifkan {name}?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivare {name}?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}を無効にしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}을(를) 비활성화할까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} uitschakelen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłączyć {name}?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar {name}?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar {name}?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключить {name}?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaktivera {name}?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดใช้งาน {name} ใช่ไหม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} devre dışı bırakılsın mı?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкнути {name}?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vô hiệu hóa {name}?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用 {name}？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要停用 {name} 嗎？"
           }
         }
       }
@@ -40112,6 +40505,268 @@
         }
       }
     },
+    "Enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفعيل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चालू करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktifkan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "활성화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inschakelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivera"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดใช้งาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkinleştir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kích hoạt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用"
+          }
+        }
+      }
+    },
+    "Enable {name}": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفعيل {name}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} aktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar a {name}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer {name}"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} को चालू करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktifkan {name}"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva {name}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}を有効にする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} 활성화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} inschakelen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz {name}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar {name}"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar {name}"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить {name}"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivera {name}"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดใช้งาน {name}"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} kişisini etkinleştir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути {name}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kích hoạt {name}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 {name}"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 {name}"
+          }
+        }
+      }
+    },
     "Enter Secret Key": {
       "extractionState": "manual",
       "localizations": {
@@ -40501,6 +41156,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入你的秘密金鑰"
+          }
+        }
+      }
+    },
+    "Enter your own password, the one for {name}, to confirm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل كلمة مرورك أنت، كلمة مرور {name}، للتأكيد."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib zur Bestätigung dein eigenes Passwort ein, das für {name}."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe tu propia contraseña, la de {name}, para confirmar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez votre propre mot de passe, celui de {name}, pour confirmer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पुष्टि करने के लिए अपना खुद का पासवर्ड लिखें, यानी {name} का।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masukkan kata sandi Anda sendiri, yaitu untuk {name}, untuk mengonfirmasi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci la tua password, quella di {name}, per confermare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認のため、ご自身（{name}）のパスワードを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인하려면 본인의 비밀번호, 즉 {name}의 비밀번호를 입력하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer je eigen wachtwoord in, dat van {name}, om te bevestigen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz własne hasło, to do konta {name}, aby potwierdzić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite a sua própria senha, a de {name}, para confirmar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduza a sua própria palavra-passe, a de {name}, para confirmar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите свой собственный пароль, от аккаунта {name}, для подтверждения."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ange ditt eget lösenord, det för {name}, för att bekräfta."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ป้อนรหัสผ่านของคุณเอง คือของ {name} เพื่อยืนยัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onaylamak için kendi parolanızı, {name} hesabının parolasını girin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введіть власний пароль, від {name}, для підтвердження."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập mật khẩu của chính bạn, mật khẩu của {name}, để xác nhận."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入你自己（{name}）的密码以确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入你自己（{name}）的密碼以確認。"
           }
         }
       }
@@ -90882,6 +91668,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "或者顯示這台裝置的代碼。在新裝置上選擇「掃描緊急工具包或其他裝置」。\n\n這個代碼含有你的秘密金鑰，所以只能給你自己的裝置看。"
+          }
+        }
+      }
+    },
+    "Others use a vault that only this person owns, or that none of the others has room for, so nothing was deleted: enable the account and ask them to hand it over first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم آخرون خزنة لا يملكها إلا هذا الشخص، أو لا يملك أي من الآخرين مساحة لها، لذلك لم يُحذف شيء: فعّل الحساب واطلب منه تسليمها أولًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere nutzen einen Tresor, der nur dieser Person gehört oder für den keiner der anderen genug Platz hat, daher wurde nichts gelöscht: Aktiviere das Konto und bitte die Person, ihn zuerst zu übergeben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otras personas usan una bóveda que solo pertenece a esta persona, o para la que ninguna de las demás tiene espacio, así que no se eliminó nada: activa la cuenta y pídele que la ceda primero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’autres personnes utilisent un coffre dont seule cette personne est propriétaire, ou pour lequel aucune des autres n’a assez de place, donc rien n’a été supprimé : activez le compte et demandez-lui de le transmettre d’abord."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दूसरे लोग ऐसा वॉल्ट इस्तेमाल करते हैं जिसका मालिक सिर्फ़ यही व्यक्ति है, या जिसके लिए बाकी किसी के पास जगह नहीं है, इसलिए कुछ नहीं मिटाया गया: खाता चालू करें और उनसे कहें कि पहले उसे किसी और को सौंप दें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orang lain memakai brankas yang hanya dimiliki orang ini, atau yang tidak muat di penyimpanan siapa pun di antara mereka, jadi tidak ada yang dihapus: aktifkan akunnya dan minta pemiliknya menyerahkan brankas itu dulu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altre persone usano una cassaforte che appartiene solo a questa persona, o per la quale nessuna delle altre ha spazio, quindi non è stato eliminato nulla: attiva l’account e chiedile prima di cederla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사용자만 소유하고 있거나 다른 누구에게도 공간이 없는 보관함을 다른 사람들이 쓰고 있어서 아무것도 삭제하지 않았어요: 계정을 활성화하고 먼저 그 보관함을 넘겨 달라고 하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anderen gebruiken een kluis waarvan alleen deze persoon eigenaar is, of waarvoor niemand van de anderen ruimte heeft, dus er is niets verwijderd: schakel het account in en vraag diegene de kluis eerst over te dragen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras pessoas usam um cofre que só essa pessoa possui, ou para o qual nenhuma das outras tem espaço, então nada foi apagado: ative a conta e peça que ela passe o cofre adiante primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outras pessoas usam um cofre que só pertence a esta pessoa, ou para o qual nenhuma das outras tem espaço, por isso nada foi apagado: ative a conta e peça-lhe que o entregue primeiro."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие пользуются сейфом, которым владеет только этот пользователь или для которого ни у кого из остальных нет места, поэтому ничего не удалено: включите аккаунт и попросите сначала передать сейф."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีคนอื่นใช้ตู้นิรภัยที่ผู้นี้เป็นเจ้าของเพียงคนเดียว หรือที่ไม่มีใครในกลุ่มที่เหลือมีพื้นที่พอ จึงไม่ได้ลบอะไร: เปิดใช้งานบัญชีแล้วขอให้ผู้นั้นส่งมอบตู้นิรภัยก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başkaları yalnızca bu kişinin sahibi olduğu veya diğerlerinden hiçbirinde yeterli yer olmayan bir kasayı kullanıyor, bu yüzden hiçbir şey silinmedi: hesabı etkinleştirin ve önce kasayı devretmesini isteyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші користуються сейфом, яким володіє лише ця людина або для якого ні в кого з решти немає місця, тому нічого не видалено: увімкніть обліковий запис і попросіть спершу передати сейф."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Những người khác đang dùng một kho mà chỉ người này sở hữu, hoặc không ai trong số họ còn đủ chỗ chứa, nên chưa xóa gì cả: hãy kích hoạt tài khoản và nhờ họ bàn giao kho trước."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他人正在使用只归此人所有的保险库，或其余成员都没有足够空间接手的保险库，因此没有删除任何内容：请启用该账户，并请对方先移交保险库。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他人正在使用只屬於這個人的保險庫，或其餘成員都沒有足夠空間接手的保險庫，因此沒有刪除任何內容：請啟用該帳號，並請對方先移交保險庫。"
           }
         }
       }
@@ -144384,6 +145301,137 @@
         }
       }
     },
+    "The agent can’t sign in any more. You can enable it again here, or delete it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يستطيع الوكيل تسجيل الدخول بعد الآن. يمكنك تفعيله من جديد هنا، أو حذفه."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Agent kann sich dann nicht mehr anmelden. Du kannst ihn hier wieder aktivieren oder löschen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El agente ya no podrá iniciar sesión. Puedes volver a activarlo aquí o eliminarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agent ne pourra plus se connecter. Vous pouvez le réactiver ici, ou le supprimer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एजेंट फिर साइन इन नहीं कर सकेगा। आप उसे यहां फिर से चालू कर सकते हैं या मिटा सकते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agen ini tidak dapat lagi masuk. Anda dapat mengaktifkannya lagi di sini, atau menghapusnya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’agente non potrà più accedere. Puoi riattivarlo qui oppure eliminarlo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このエージェントは今後サインインできなくなります。ここでもう一度有効にするか、削除できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 에이전트는 더 이상 로그인할 수 없어요. 여기에서 다시 활성화하거나 삭제할 수 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De agent kan dan niet meer inloggen. Je kunt die hier weer inschakelen of verwijderen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent nie będzie już mógł się logować. Możesz go tu ponownie włączyć albo usunąć."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O agente não vai mais poder entrar. Você pode ativá-lo de novo aqui ou apagá-lo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O agente deixa de poder iniciar sessão. Pode voltar a ativá-lo aqui ou apagá-lo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Агент больше не сможет входить. Вы можете снова включить его здесь или удалить."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agenten kan inte längre logga in. Du kan aktivera den igen här eller radera den."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เอเจนต์จะลงชื่อเข้าใช้ไม่ได้อีก คุณเปิดใช้งานอีกครั้งหรือลบได้ที่นี่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajan artık oturum açamaz. Onu burada yeniden etkinleştirebilir veya silebilirsiniz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Агент більше не зможе входити. Ви можете знову ввімкнути його тут або видалити."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tác nhân sẽ không đăng nhập được nữa. Bạn có thể kích hoạt lại hoặc xóa tác nhân ở đây."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该智能体将无法再登录。你可以在这里重新启用或删除它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個代理程式將無法再登入。你可以在這裡重新啟用或刪除它。"
+          }
+        }
+      }
+    },
     "The answer to this code didn't come from a device that scanned it: show a new one.": {
       "extractionState": "manual",
       "localizations": {
@@ -149624,6 +150672,137 @@
         }
       }
     },
+    "They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يستطيع تسجيل الدخول أو المزامنة بعد الآن، على أي جهاز. يمكنك تفعيله من جديد هنا، أو حذف الحساب."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Person kann sich dann auf keinem Gerät mehr anmelden oder synchronisieren. Du kannst sie hier wieder aktivieren oder das Konto löschen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no podrá iniciar sesión ni sincronizar en ningún dispositivo. Puedes volver a activar a esta persona aquí o eliminar la cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne ne pourra plus se connecter ni synchroniser, sur aucun appareil. Vous pouvez la réactiver ici, ou supprimer le compte."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वे फिर किसी भी डिवाइस पर साइन इन या सिंक नहीं कर सकेंगे। आप उन्हें यहां फिर से चालू कर सकते हैं या खाता मिटा सकते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka tidak dapat lagi masuk atau menyinkronkan, di perangkat mana pun. Anda dapat mengaktifkannya lagi di sini, atau menghapus akunnya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa persona non potrà più accedere né sincronizzare, su nessun dispositivo. Puoi riattivarla qui oppure eliminare l’account."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後どのデバイスでもサインインや同期ができなくなります。ここでもう一度有効にするか、アカウントを削除できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어느 기기에서도 더 이상 로그인하거나 동기화할 수 없어요. 여기에서 다시 활성화하거나 계정을 삭제할 수 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diegene kan dan op geen enkel apparaat meer inloggen of synchroniseren. Je kunt diegene hier weer inschakelen of het account verwijderen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta osoba nie będzie już mogła się logować ani synchronizować na żadnym urządzeniu. Możesz ją tu ponownie włączyć albo usunąć konto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa pessoa não vai mais poder entrar nem sincronizar, em nenhum dispositivo. Você pode ativá-la de novo aqui ou apagar a conta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta pessoa deixa de poder iniciar sessão ou sincronizar, em qualquer dispositivo. Pode voltar a ativá-la aqui ou apagar a conta."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот пользователь больше не сможет входить и синхронизироваться ни на одном устройстве. Вы можете снова включить его здесь или удалить аккаунт."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen kan inte längre logga in eller synkronisera, på någon enhet. Du kan aktivera personen igen här eller radera kontot."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ผู้นั้นจะลงชื่อเข้าใช้หรือซิงค์ไม่ได้อีกบนทุกอุปกรณ์ คุณเปิดใช้งานอีกครั้งได้ที่นี่ หรือลบบัญชีได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kişi artık hiçbir cihazda oturum açamaz veya eşzamanlama yapamaz. Onu burada yeniden etkinleştirebilir veya hesabı silebilirsiniz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця людина більше не зможе входити чи синхронізуватися на жодному пристрої. Ви можете знову ввімкнути її тут або видалити обліковий запис."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Họ sẽ không đăng nhập hay đồng bộ được nữa, trên bất kỳ thiết bị nào. Bạn có thể kích hoạt lại họ ở đây hoặc xóa tài khoản."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方将无法再在任何设备上登录或同步。你可以在这里重新启用，或删除该账户。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對方將無法再在任何裝置上登入或同步。你可以在這裡重新啟用，或刪除該帳號。"
+          }
+        }
+      }
+    },
     "They join from Team in their own Plaintext.": {
       "extractionState": "manual",
       "localizations": {
@@ -151851,6 +153030,137 @@
         }
       }
     },
+    "This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينهي هذا أيضًا الفريق الذي يملكه واشتراكه عبر Stripe، ويوقف وكلاءه. وتفعيله من جديد لا يعيد أيًّا من ذلك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit enden auch ein Team, das ihr gehört, und ihr Stripe-Abo, und ihre Agenten werden ausgeschaltet. Erneutes Aktivieren bringt nichts davon zurück."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto también pone fin al equipo que le pertenezca y a su suscripción de Stripe, y desactiva sus agentes. Volver a activar a esta persona no los recupera."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela met aussi fin à l’équipe dont elle est propriétaire et à son abonnement Stripe, et désactive ses agents. La réactiver ne les rétablit pas."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इससे उनकी अपनी टीम और उनका Stripe सब्सक्रिप्शन भी खत्म हो जाता है, और उनके एजेंट बंद हो जाते हैं। उन्हें फिर से चालू करने पर ये वापस नहीं आते।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ini juga mengakhiri tim yang mereka miliki dan langganan Stripe mereka, serta mematikan agen mereka. Mengaktifkannya lagi tidak mengembalikan semua itu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo mette fine anche a un team di sua proprietà e al suo abbonamento Stripe, e disattiva i suoi agenti. Riattivarla non li ripristina."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有しているチームとStripeのサブスクリプションも終了し、エージェントもオフになります。もう一度有効にしても、これらは元に戻りません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사용자가 소유한 팀과 Stripe 구독도 끝나고, 에이전트도 꺼져요. 다시 활성화해도 이것들은 돌아오지 않아요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiermee eindigen ook een eigen team en het Stripe-abonnement van diegene, en worden de agents uitgeschakeld. Weer inschakelen brengt die niet terug."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kończy to też zespół, którego jest właścicielem, i jej subskrypcję w Stripe oraz wyłącza jej agentów. Ponowne włączenie tego nie przywraca."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso também encerra uma equipe que ela possui e a assinatura dela no Stripe, e desativa os agentes dela. Ativá-la de novo não traz nada disso de volta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto também termina uma equipa de que seja proprietária e a respetiva subscrição do Stripe, e desativa os seus agentes. Voltar a ativá-la não os repõe."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вместе с этим закроется команда, которой он владеет, прекратится его подписка Stripe и отключатся его агенты. Повторное включение их не вернет."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta avslutar även ett team som personen äger och personens Stripe-prenumeration, och stänger av personens agenter. Att aktivera personen igen återställer inte det."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การดำเนินการนี้จะยุติทีมที่ผู้นั้นเป็นเจ้าของและการสมัครใช้งาน Stripe ของผู้นั้นด้วย และปิดเอเจนต์ของผู้นั้น การเปิดใช้งานอีกครั้งจะไม่นำสิ่งเหล่านี้กลับมา"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu, sahibi olduğu ekibi ve Stripe aboneliğini de sona erdirir ve ajanlarını kapatır. Yeniden etkinleştirmek bunları geri getirmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це також припиняє команду, якою вона володіє, та її підписку Stripe і вимикає її агентів. Повторне ввімкнення цього не поверне."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này cũng chấm dứt nhóm họ sở hữu và gói đăng ký Stripe của họ, đồng thời tắt các tác nhân của họ. Kích hoạt lại không khôi phục những thứ đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这也会终止对方拥有的团队和 Stripe 订阅，并关闭对方的智能体。重新启用不会恢复这些内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這也會終止對方擁有的團隊和 Stripe 訂閱，並關閉對方的代理程式。重新啟用不會恢復這些內容。"
+          }
+        }
+      }
+    },
     "This also removes the fields in it.": {
       "extractionState": "manual",
       "localizations": {
@@ -152375,6 +153685,137 @@
         }
       }
     },
+    "This deletes the agent {name} for good, so its key never works again. Nobody can undo this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيحذف هذا الوكيل {name} نهائيًا، فلن يعمل مفتاحه مرة أخرى أبدًا. لا يستطيع أحد التراجع عن ذلك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit wird der Agent {name} endgültig gelöscht, sein Schlüssel funktioniert also nie wieder. Niemand kann das rückgängig machen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto elimina el agente {name} definitivamente, así que su clave no volverá a funcionar nunca. Nadie puede deshacerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette action supprime l’agent {name} définitivement : sa clé ne fonctionnera plus jamais. Personne ne peut annuler cette action."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इससे एजेंट {name} हमेशा के लिए मिट जाएगा, इसलिए उसकी कुंजी फिर कभी काम नहीं करेगी। कोई भी इसे पहले जैसा नहीं कर सकता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ini menghapus agen {name} secara permanen, sehingga kuncinya tidak akan pernah berfungsi lagi. Tidak ada yang dapat mengurungkan ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa operazione elimina l’agente {name} per sempre, quindi la sua chiave non funzionerà mai più. Nessuno può annullarla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェント{name}を完全に削除します。そのキーは二度と使えなくなります。この操作は誰にも取り消せません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 {name}이(가) 영구 삭제되어 그 키는 다시는 작동하지 않아요. 누구도 이 작업을 되돌릴 수 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiermee wordt de agent {name} definitief verwijderd, dus de sleutel ervan werkt nooit meer. Niemand kan dit ongedaan maken."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent {name} zostanie usunięty na zawsze, więc jego klucz już nigdy nie zadziała. Nikt nie może tego cofnąć."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso apaga o agente {name} de vez, então a chave dele nunca mais vai funcionar. Ninguém pode desfazer isso."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto apaga o agente {name} de vez, pelo que a sua chave nunca mais funcionará. Ninguém pode anular isto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Агент {name} будет удален навсегда, и его ключ больше никогда не сработает. Никто не может это отменить."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta raderar agenten {name} för gott, så dess nyckel fungerar aldrig igen. Ingen kan ångra detta."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การดำเนินการนี้จะลบเอเจนต์ {name} ถาวร คีย์ของเอเจนต์จึงจะใช้ไม่ได้อีกเลย ไม่มีใครย้อนกลับการดำเนินการนี้ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem {name} ajanını kalıcı olarak siler; anahtarı bir daha asla çalışmaz. Bunu hiç kimse geri alamaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це назавжди видалить агента {name}, тож його ключ більше ніколи не працюватиме. Ніхто не зможе це скасувати."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này xóa vĩnh viễn tác nhân {name}, nên khóa của nó sẽ không bao giờ hoạt động nữa. Không ai có thể hoàn tác việc này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会永久删除智能体 {name}，它的密钥将永远失效。没有人能撤销此操作。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這會永久刪除代理程式 {name}，它的金鑰將永遠失效。沒有人能復原這個動作。"
+          }
+        }
+      }
+    },
     "This deletes {account} for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults you share stay with the other members. Nobody can undo this or recover the data.": {
       "extractionState": "manual",
       "localizations": {
@@ -152502,6 +153943,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這會永久刪除 {account}，連同它的代理程式、收件匣、分享連結，以及所有沒有其他人使用的保險庫。你分享的保險庫會留給其他成員。沒有人能復原這個動作或救回這些資料。"
+          }
+        }
+      }
+    },
+    "This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيحذف هذا حساب {name} نهائيًا، مع وكلائه وصندوق الوارد وروابط المشاركة، وكل خزنة لا يستخدمها أحد غيره. أما الخزنات التي يشاركها فتبقى مع الأعضاء الآخرين. لا يستطيع أحد التراجع عن ذلك أو استعادة البيانات."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit wird das Konto von {name} endgültig gelöscht, samt Agenten, Posteingang und Freigabelinks sowie allen Tresoren, die niemand sonst nutzt. Geteilte Tresore bleiben bei den anderen Mitgliedern. Niemand kann das rückgängig machen oder die Daten wiederherstellen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto elimina la cuenta de {name} definitivamente, con sus agentes, su bandeja de entrada y sus enlaces para compartir, y todas las bóvedas que nadie más usa. Las bóvedas que comparte se quedan con los demás miembros. Nadie puede deshacerlo ni recuperar los datos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette action supprime le compte de {name} définitivement, avec ses agents, sa boîte de réception et ses liens de partage, ainsi que tous les coffres que personne d’autre n’utilise. Les coffres que cette personne partage restent aux autres membres. Personne ne peut annuler cette action ni récupérer les données."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इससे {name} का खाता हमेशा के लिए मिट जाएगा, उसके एजेंट, इनबॉक्स और शेयर लिंक के साथ, और हर वह वॉल्ट भी जिसे कोई और इस्तेमाल नहीं करता। उनके शेयर किए हुए वॉल्ट दूसरे सदस्यों के पास रहेंगे। कोई भी इसे पहले जैसा नहीं कर सकता या डेटा रिकवर नहीं कर सकता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ini menghapus akun {name} secara permanen, beserta agen, kotak masuk, dan tautan berbaginya, serta setiap brankas yang tidak dipakai orang lain. Brankas yang mereka bagikan tetap dimiliki anggota lain. Tidak ada yang dapat mengurungkan ini atau memulihkan datanya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa operazione elimina l’account di {name} per sempre, con i suoi agenti, la posta In arrivo e i link di condivisione, e ogni cassaforte che nessun altro usa. Le casseforti che condivide restano agli altri membri. Nessuno può annullare questa operazione né recuperare i dati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}のアカウントを完全に削除します。エージェント、受信トレイ、共有リンク、ほかに誰も使っていない保管庫もすべて削除されます。このユーザーが共有している保管庫はほかのメンバーの手元に残ります。この操作は誰にも取り消せず、データを復元することもできません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}의 계정이 에이전트, 수신함, 공유 링크, 그리고 다른 사람이 쓰지 않는 모든 보관함과 함께 영구 삭제돼요. 이 사용자가 공유한 보관함은 다른 멤버에게 남아요. 누구도 이 작업을 되돌리거나 데이터를 복구할 수 없어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiermee wordt het account van {name} definitief verwijderd, met de agents, Inbox en deellinks ervan, en elke kluis die niemand anders gebruikt. Kluizen die diegene deelt, blijven bij de andere leden. Niemand kan dit ongedaan maken of de gegevens herstellen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto użytkownika {name} zostanie usunięte na zawsze razem z jego agentami, skrzynką odbiorczą i linkami do udostępniania oraz każdym sejfem, z którego nikt inny nie korzysta. Udostępniane przez tę osobę sejfy zostaną u pozostałych członków. Nikt nie może tego cofnąć ani odzyskać danych."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso apaga a conta de {name} de vez, com os agentes, a caixa de entrada e os links de compartilhamento dela, e todo cofre que mais ninguém usa. Os cofres que essa pessoa compartilha ficam com os outros membros. Ninguém pode desfazer isso nem recuperar os dados."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto apaga a conta de {name} de vez, com os respetivos agentes, caixa de entrada e ligações de partilha, e todos os cofres que mais ninguém usa. Os cofres que esta pessoa partilha ficam com os outros membros. Ninguém pode anular isto nem recuperar os dados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт {name} будет удален навсегда вместе с его агентами, входящими, ссылками для доступа и всеми сейфами, которыми больше никто не пользуется. Сейфы, которыми этот пользователь делится, останутся у других участников. Никто не может это отменить или восстановить данные."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta raderar kontot för {name} för gott, med dess agenter, inkorg och delningslänkar och alla valv som ingen annan använder. Valv som personen delar stannar hos de andra medlemmarna. Ingen kan ångra detta eller återställa uppgifterna."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การดำเนินการนี้จะลบบัญชีของ {name} ถาวร พร้อมเอเจนต์ กล่องขาเข้า ลิงก์แชร์ และตู้นิรภัยทุกตู้ที่ไม่มีใครอื่นใช้ ตู้นิรภัยที่ผู้นั้นแชร์จะยังอยู่กับสมาชิกคนอื่น ไม่มีใครย้อนกลับการดำเนินการนี้หรือกู้คืนข้อมูลได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem {name} kişisinin hesabını; ajanları, gelen kutusu, paylaşım bağlantıları ve başka kimsenin kullanmadığı tüm kasalarıyla birlikte kalıcı olarak siler. Paylaştığı kasalar diğer üyelerde kalır. Bunu hiç kimse geri alamaz veya verileri kurtaramaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це назавжди видалить обліковий запис {name} разом з агентами, вхідними, посиланнями для доступу і кожним сейфом, яким більше ніхто не користується. Сейфи, якими ця людина ділиться, залишаться в інших учасників. Ніхто не зможе це скасувати чи відновити дані."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thao tác này xóa vĩnh viễn tài khoản của {name}, cùng các tác nhân, hộp thư đến, liên kết chia sẻ và mọi kho không ai khác dùng. Các kho họ chia sẻ vẫn ở lại với các thành viên khác. Không ai có thể hoàn tác việc này hay khôi phục dữ liệu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会永久删除 {name} 的账户，连同它的智能体、收件箱、共享链接，以及所有没有其他人使用的保险库。对方共享的保险库会留给其他成员。没有人能撤销此操作或恢复这些数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這會永久刪除 {name} 的帳號，連同它的代理程式、收件匣、分享連結，以及所有沒有其他人使用的保險庫。對方分享的保險庫會留給其他成員。沒有人能復原這個動作或救回這些資料。"
           }
         }
       }
@@ -158344,6 +159916,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "這把安全金鑰需要它的 PIN 碼：請在上方輸入。"
+          }
+        }
+      }
+    },
+    "This server can't delete other people's accounts yet: update it first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستطيع هذا الخادم حذف حسابات الآخرين بعد: حدّثه أولًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Server kann noch keine Konten anderer Personen löschen: Aktualisiere ihn zuerst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este servidor aún no puede eliminar cuentas de otras personas: actualízalo primero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce serveur ne peut pas encore supprimer les comptes d’autres personnes : mettez-le d’abord à jour."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह सर्वर अभी दूसरे लोगों के खाते नहीं मिटा सकता: पहले इसे अपडेट करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server ini belum dapat menghapus akun orang lain: perbarui dulu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo server non può ancora eliminare gli account di altre persone: prima aggiornalo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーはまだほかのユーザーのアカウントを削除できません：先にサーバーを更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 아직 다른 사람의 계정을 삭제할 수 없어요: 먼저 서버를 업데이트하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze server kan nog geen accounts van anderen verwijderen: werk de server eerst bij."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten serwer nie może jeszcze usuwać kont innych osób: najpierw go zaktualizuj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сервер пока не умеет удалять чужие аккаунты: сначала обновите его."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här servern kan inte radera andras konton än: uppdatera den först."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เซิร์ฟเวอร์นี้ยังลบบัญชีของคนอื่นไม่ได้: อัปเดตเซิร์ฟเวอร์ก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sunucu henüz başkalarının hesaplarını silemiyor: önce sunucuyu güncelleyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей сервер ще не вміє видаляти чужі облікові записи: спершу оновіть його."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máy chủ này chưa thể xóa tài khoản của người khác: hãy cập nhật máy chủ trước."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器还不能删除其他人的账户：请先更新服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部伺服器還不能刪除其他人的帳號：請先更新伺服器。"
           }
         }
       }
@@ -189971,6 +191674,137 @@
         }
       }
     },
+    "others use a vault that only this person owns, or that none of the others has room for, so nothing was deleted: enable the account and ask them to hand it over first": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم آخرون خزنة لا يملكها إلا هذا الشخص، أو لا يملك أي من الآخرين مساحة لها، لذلك لم يُحذف شيء: فعّل الحساب واطلب منه تسليمها أولًا"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "andere nutzen einen Tresor, der nur dieser Person gehört oder für den keiner der anderen genug Platz hat, daher wurde nichts gelöscht: Aktiviere das Konto und bitte die Person, ihn zuerst zu übergeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otras personas usan una bóveda que solo pertenece a esta persona, o para la que ninguna de las demás tiene espacio, así que no se eliminó nada: activa la cuenta y pídele que la ceda primero"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d’autres personnes utilisent un coffre dont seule cette personne est propriétaire, ou pour lequel aucune des autres n’a assez de place, donc rien n’a été supprimé : activez le compte et demandez-lui de le transmettre d’abord"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दूसरे लोग ऐसा वॉल्ट इस्तेमाल करते हैं जिसका मालिक सिर्फ़ यही व्यक्ति है, या जिसके लिए बाकी किसी के पास जगह नहीं है, इसलिए कुछ नहीं मिटाया गया: खाता चालू करें और उनसे कहें कि पहले उसे किसी और को सौंप दें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "orang lain memakai brankas yang hanya dimiliki orang ini, atau yang tidak muat di penyimpanan siapa pun di antara mereka, jadi tidak ada yang dihapus: aktifkan akunnya dan minta pemiliknya menyerahkan brankas itu dulu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "altre persone usano una cassaforte che appartiene solo a questa persona, o per la quale nessuna delle altre ha spazio, quindi non è stato eliminato nulla: attiva l’account e chiedile prima di cederla"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사용자만 소유하고 있거나 다른 누구에게도 공간이 없는 보관함을 다른 사람들이 쓰고 있어서 아무것도 삭제하지 않았어요: 계정을 활성화하고 먼저 그 보관함을 넘겨 달라고 하세요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "anderen gebruiken een kluis waarvan alleen deze persoon eigenaar is, of waarvoor niemand van de anderen ruimte heeft, dus er is niets verwijderd: schakel het account in en vraag diegene de kluis eerst over te dragen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "outras pessoas usam um cofre que só essa pessoa possui, ou para o qual nenhuma das outras tem espaço, então nada foi apagado: ative a conta e peça que ela passe o cofre adiante primeiro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "outras pessoas usam um cofre que só pertence a esta pessoa, ou para o qual nenhuma das outras tem espaço, por isso nada foi apagado: ative a conta e peça-lhe que o entregue primeiro"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "другие пользуются сейфом, которым владеет только этот пользователь или для которого ни у кого из остальных нет места, поэтому ничего не удалено: включите аккаунт и попросите сначала передать сейф"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีคนอื่นใช้ตู้นิรภัยที่ผู้นี้เป็นเจ้าของเพียงคนเดียว หรือที่ไม่มีใครในกลุ่มที่เหลือมีพื้นที่พอ จึงไม่ได้ลบอะไร: เปิดใช้งานบัญชีแล้วขอให้ผู้นั้นส่งมอบตู้นิรภัยก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "başkaları yalnızca bu kişinin sahibi olduğu veya diğerlerinden hiçbirinde yeterli yer olmayan bir kasayı kullanıyor, bu yüzden hiçbir şey silinmedi: hesabı etkinleştirin ve önce kasayı devretmesini isteyin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "інші користуються сейфом, яким володіє лише ця людина або для якого ні в кого з решти немає місця, тому нічого не видалено: увімкніть обліковий запис і попросіть спершу передати сейф"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "những người khác đang dùng một kho mà chỉ người này sở hữu, hoặc không ai trong số họ còn đủ chỗ chứa, nên chưa xóa gì cả: hãy kích hoạt tài khoản và nhờ họ bàn giao kho trước"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他人正在使用只归此人所有的保险库，或其余成员都没有足够空间接手的保险库，因此没有删除任何内容：请启用该账户，并请对方先移交保险库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他人正在使用只屬於這個人的保險庫，或其餘成員都沒有足夠空間接手的保險庫，因此沒有刪除任何內容：請啟用該帳號，並請對方先移交保險庫"
+          }
+        }
+      }
+    },
     "passport": {
       "extractionState": "manual",
       "localizations": {
@@ -195080,6 +196914,137 @@
         }
       }
     },
+    "this server can't delete other people's accounts yet: update it first": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يستطيع هذا الخادم حذف حسابات الآخرين بعد: حدّثه أولًا"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dieser Server kann noch keine Konten anderer Personen löschen: Aktualisiere ihn zuerst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "este servidor aún no puede eliminar cuentas de otras personas: actualízalo primero"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ce serveur ne peut pas encore supprimer les comptes d’autres personnes : mettez-le d’abord à jour"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह सर्वर अभी दूसरे लोगों के खाते नहीं मिटा सकता: पहले इसे अपडेट करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "server ini belum dapat menghapus akun orang lain: perbarui dulu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "questo server non può ancora eliminare gli account di altre persone: prima aggiornalo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーはまだほかのユーザーのアカウントを削除できません：先にサーバーを更新してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 아직 다른 사람의 계정을 삭제할 수 없어요: 먼저 서버를 업데이트하세요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deze server kan nog geen accounts van anderen verwijderen: werk de server eerst bij"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ten serwer nie może jeszcze usuwać kont innych osób: najpierw go zaktualizuj"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "этот сервер пока не умеет удалять чужие аккаунты: сначала обновите его"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "den här servern kan inte radera andras konton än: uppdatera den först"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เซิร์ฟเวอร์นี้ยังลบบัญชีของคนอื่นไม่ได้: อัปเดตเซิร์ฟเวอร์ก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bu sunucu henüz başkalarının hesaplarını silemiyor: önce sunucuyu güncelleyin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "цей сервер ще не вміє видаляти чужі облікові записи: спершу оновіть його"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "máy chủ này chưa thể xóa tài khoản của người khác: hãy cập nhật máy chủ trước"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器还不能删除其他人的账户：请先更新服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部伺服器還不能刪除其他人的帳號：請先更新伺服器"
+          }
+        }
+      }
+    },
     "this sign-in is finished already": {
       "extractionState": "manual",
       "localizations": {
@@ -199949,6 +201914,137 @@
           "stringUnit": {
             "state": "translated",
             "value": "{name} 可以在這個工作階段中開啟 {vault}"
+          }
+        }
+      }
+    },
+    "{name} can sign in again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستطيع {name} تسجيل الدخول من جديد."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} kann sich wieder anmelden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} ya puede volver a iniciar sesión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} peut de nouveau se connecter."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} अब फिर से साइन इन कर सकते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} dapat masuk lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} può accedere di nuovo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}は再びサインインできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}이(가) 다시 로그인할 수 있어요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} kan weer inloggen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} może się znowu zalogować."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} pode entrar de novo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} já pode voltar a iniciar sessão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} снова может войти."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} kan logga in igen."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} ลงชื่อเข้าใช้ได้อีกครั้งแล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} yeniden oturum açabilir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} знову може увійти."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} có thể đăng nhập lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} 可以重新登录了。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} 可以重新登入了。"
           }
         }
       }

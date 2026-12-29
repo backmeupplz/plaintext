@@ -478,6 +478,11 @@ pub fn account_delete_message(account_id: &Id, ts: u64, host: &str) -> Vec<u8> {
     [b"plaintext/v1/account-delete".as_slice(), account_id, &ts.to_be_bytes(), host.as_bytes()].concat()
 }
 
+/// Signed by the admin's login key to delete someone's disabled account, so a stolen session token alone can't.
+pub fn user_delete_message(admin_id: &Id, username: &str, ts: u64, host: &str) -> Vec<u8> {
+    [b"plaintext/v1/user-delete".as_slice(), admin_id, &ts.to_be_bytes(), &sha256(username.as_bytes()), host.as_bytes()].concat()
+}
+
 /// Signed by the login key to add or remove a security key for sign-in, or to
 /// replace the recovery codes, so a stolen session token (or an admin) can't.
 pub fn signin_keys_message(account_id: &Id, ts: u64, host: &str, action: &[u8]) -> Vec<u8> {

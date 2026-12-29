@@ -269,33 +269,71 @@ sealed class AccountPage
             var key = $"disable/{known.Id}/{u.Username}";
             var who = Col(0, T(u.Username, 15, u.Disabled ? P.Muted : null)).Also(c => c.VerticalAlignment = VerticalAlignment.Center);
             if (u.IsAgent) who.Children.Add(Muted(u.Owner is { } o ? Lf("Agent of {owner}", ("owner", o)) : L("Agent"), 12));
+            if (u.Disabled) who.Children.Add(Muted(L("Disabled"), 12));
+            Button Act(string label, string name, Microsoft.UI.Xaml.Media.Brush? color, Func<Task> run) => new Button
+            {
+                Content = T(label, 14, color),
+                IsEnabled = !model.Running.Contains(key),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+            }.Also(b => { AutomationProperties.SetName(b, name); b.Click += async (_, _) => await run(); });
+            void Switch(bool on) => model.Act(key, async () =>
+            {
+                try
+                {
+                    await model.Call(c => { if (on) c.EnableUser(known.Id, u.Username); else c.DisableUser(known.Id, u.Username); });
+                    if (on) model.Flash(Lf("{name} can sign in again.", ("name", u.Username)));
+                }
+                finally { await Load(); }
+            });
             var row = Spread(who, u.Disabled
-                ? Muted(L("Disabled"), 14).Also(t => { t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(0, 0, 12, 0); })
-                : new Button
-                {
-                    Content = T(L("Disable"), 14, P.Danger),
-                    IsEnabled = !model.Running.Contains(key),
-                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    BorderThickness = new Thickness(0),
-                }.Also(b =>
-                {
-                    AutomationProperties.SetName(b, Lf("Disable {name}", ("name", u.Username)));
-                    b.Click += async (_, _) =>
+                ? Row(0,
+                    Act(L("Enable"), Lf("Enable {name}", ("name", u.Username)), null, () => { Switch(true); return Task.CompletedTask; }),
+                    Act(L("Delete"), Lf("Delete {name}", ("name", u.Username)), P.Danger, () =>
                     {
-                        if (!await Confirm(host.XamlRoot, Lf("Disable {name}?", ("name", u.Username)),
-                            u.IsAgent ? L("The agent can't sign in any more, and its sessions end. This can't be undone.") : L("They can't sign in any more, their devices are signed out, and their agents are disabled with them. This can't be undone."),
-                            L("Disable"))) return;
-                        model.Act(key, async () =>
-                        {
-                            try { await model.Call(c => c.DisableUser(known.Id, u.Username)); }
-                            finally { await Load(); }
-                        });
-                    };
+                        if (model.Store.SecretKey(known.Id) == null) model.Say(Model.LostKey);
+                        else Dialogs.Run(model, () => DeleteUser(u));
+                        return Task.CompletedTask;
+                    }))
+                : Act(L("Disable"), Lf("Disable {name}", ("name", u.Username)), P.Danger, async () =>
+                {
+                    if (await Confirm(host.XamlRoot, Lf("Disable {name}?", ("name", u.Username)),
+                        u.IsAgent ? L("The agent can’t sign in any more. You can enable it again here, or delete it.")
+                            : L("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.") + "\n\n"
+                                + L("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back."),
+                        L("Disable"))) Switch(false);
                 }));
             row.MinHeight = 52;
             list.Children.Add(row);
         }
         col.Children.Add(Card(list, 12));
+    }
+
+    /// <summary>The admin deletes someone's disabled account for good (UI.md "People"), with the admin's own password.</summary>
+    async Task DeleteUser(UserData u)
+    {
+        var error = SharingPage.ErrorText();
+        var password = Password(L("Password"), "", _ => { });
+        var body = Col(12,
+            T(u.IsAgent ? Lf("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", ("name", u.Username))
+                : Lf("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", ("name", u.Username))),
+            password,
+            Muted(Lf("Enter your own password, the one for {name}, to confirm.", ("name", known.Username)), 12),
+            error);
+        body.MaxWidth = 440;
+        var d = SharingPage.Sheet(host.XamlRoot, Lf("Delete {name}?", ("name", u.Username)), body, L("Delete"), error, async () =>
+        {
+            var pw = password.Password;
+            var sk = model.Store.SecretKey(known.Id) ?? throw new UserError(Model.LostKey);
+            await model.Call(c => c.DeleteUser(known.Id, u.Username, sk, pw));
+            password.Password = "";
+            model.Flash(Lf("Deleted {name}", ("name", u.Username)));
+            _ = Load();
+            return true;
+        }, () => password.Password.Length > 0);
+        password.PasswordChanged += (_, _) => d.IsPrimaryButtonEnabled = password.Password.Length > 0;
+        password.Loaded += (_, _) => password.Focus(FocusState.Programmatic);
+        await d.ShowAsync();
     }
 
     /// <summary>

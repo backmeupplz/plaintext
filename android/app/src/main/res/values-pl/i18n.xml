@@ -250,7 +250,8 @@
     <string name="t_7e45f4b0e89d">Usunąć ten link?</string>
     <string name="t_92c86ed0c3c2">Usunąć ten sejf?</string>
     <string name="t_2353995ecf35">Usuń sejf</string>
-    <string name="t_7fd57c94c8dc">Usunąć sejf {name}?</string>
+    <string name="t_1164a628413c">Usuń {name}</string>
+    <string name="t_7fd57c94c8dc">Usunąć {name}?</string>
     <string name="t_7e48e97344a6">Usunąć zespół {team}?</string>
     <string name="t_1828a843f74a">Usunąć „{title}” na zawsze?</string>
     <string name="t_6ac1743ec1b5">Usunięte elementy trafiają do Ostatnio usuniętych</string>
@@ -261,6 +262,8 @@
     <string name="t_df485c871329">Urządzenia</string>
     <string name="t_2260ce493064">Cyfry</string>
     <string name="t_9a7d4e0687b1">Wyłącz</string>
+    <string name="t_8cf787b11baa">Wyłącz {name}</string>
+    <string name="t_c553eeed3ee4">Wyłączyć {name}?</string>
     <string name="t_f4f4473df8cb">Wyłączony</string>
     <string name="t_fa8fc0432141">Odrzuć zmiany</string>
     <string name="t_4cd0172b9fca">Odrzucić zmiany?</string>
@@ -295,9 +298,12 @@
     <string name="t_84add5b29527">E-mail</string>
     <string name="t_edd7b6fb8191">Zestaw awaryjny</string>
     <string name="t_1ba3db159344">Zapisano zestaw awaryjny</string>
+    <string name="t_20063ad90532">Włącz</string>
+    <string name="t_23fef77b95d2">Włącz {name}</string>
     <string name="t_8f80528967bb">Wpisz tajny klucz</string>
     <string name="t_fb102e317fbf">Wpisz hasło tego konta, aby potwierdzić.</string>
     <string name="t_d206b24e5dc4">Wpisz tajny klucz</string>
+    <string name="t_8a88a96c5346">Wpisz własne hasło, to do konta {name}, aby potwierdzić.</string>
     <string name="t_1378167d5266">Wpisz hasło</string>
     <string name="t_ee0137b66e2b">Wszystkie sejfy</string>
     <string name="t_87dfa7a708a1">Mogą go używać wszystkie osoby w tym sejfie.</string>
@@ -412,10 +418,10 @@
     <string name="t_44caf74675ce">Skrzynka odbiorcza</string>
     <string name="t_d937d21f8115">Sejf docelowy</string>
     <string name="t_b136609f0684">Zaproś</string>
-    <string name="t_21b2044eee61">Zapraszaj i wyłączaj osoby</string>
     <string name="t_e91cf27d1adf">Kod zaproszenia</string>
     <string name="t_9768ea31dce2">Zaproś kogoś</string>
     <string name="t_d674facf16b3">Zaproś do zespołu</string>
+    <string name="t_9c3731f160b3">Zapraszaj, wyłączaj i usuwaj osoby</string>
     <string name="t_53469df1c48f">Zaproszono</string>
     <string name="t_f09b5d564f83">Zaproszono {name}.</string>
     <string name="t_478832afa8bb">Data wydania</string>
@@ -687,6 +693,7 @@
     <string name="t_26db1e94e3de">Albo kod odzyskiwania</string>
     <string name="t_9f45bca90edf">Albo pokaż kod tego urządzenia. Na nowym wybierz Zeskanuj zestaw awaryjny lub inne urządzenie.</string>
     <string name="t_8834f28507a4">Inne dane logowania</string>
+    <string name="t_f9150d7868a4">Inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała.</string>
     <string name="t_51e174d34b4b">Właściciele nie mogą mieć daty wygaśnięcia; zamiast tego daj im prawo edycji z datą wygaśnięcia.</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">Dostępny klucz dostępu</string>
@@ -1071,6 +1078,7 @@
     <string name="t_ca9c28f67e70">To kod, który pokazuje nowe urządzenie. Zeskanuj go na urządzeniu, które jest już zalogowane, w Ustawienia → Twoje konto → Dodaj urządzenie.</string>
     <string name="t_228432f42546">Serwer Plaintext, który utrzymujesz Ty lub Twoja rodzina. Tu również sejfy trafiają już zaszyfrowane, więc nikt, kto się włamie, nie może ich odczytać.</string>
     <string name="t_90bfc0a2300c">Dane logowania konta nie dotarły jeszcze do Twojego sejfu konta na serwerze.</string>
+    <string name="t_515ebc061646">Agent nie będzie już mógł się logować. Możesz go tu ponownie włączyć albo usunąć.</string>
     <string name="t_4a139d801655">Odpowiedź na ten kod nie przyszła z urządzenia, które go zeskanowało: pokaż nowy.</string>
     <string name="t_93dd243d5ed5">Strona zatwierdzania jest teraz odrzucana</string>
     <string name="t_b23803cbd935">Strona zatwierdzania znów działa</string>
@@ -1109,6 +1117,7 @@
     <string name="t_05ee3d2eee30">Nie ma jeszcze sejfu, do którego możesz dodawać elementy.</string>
     <string name="t_882c02d5f99a">Nie ma innego sejfu, do którego można go przenieść.</string>
     <string name="t_fa58cd73cc33">Te ustawienia zmienią się dopiero wtedy, gdy zostanie odblokowane także konto, które było już na tym telefonie.</string>
+    <string name="t_84aef2c6b61d">Ta osoba nie będzie już mogła się logować ani synchronizować na żadnym urządzeniu. Możesz ją tu ponownie włączyć albo usunąć konto.</string>
     <string name="t_c10730e6be09">Ta osoba dołącza w sekcji Zespół w swoim Plaintext.</string>
     <string name="t_e92547f65343">Zespół opłaca plan tej osoby jeszcze przez tyle czasu, ile w nim była, maksymalnie 30 dni, a potem obowiązuje jej własny plan. Jej elementy pozostają jej.</string>
     <string name="t_34fd82543ae3">Od tej chwili ta osoba nim zarządza.</string>
@@ -1124,13 +1133,16 @@
     <string name="t_cbbc671779cd">To konto wymaga klucza bezpieczeństwa do logowania na tym urządzeniu.</string>
     <string name="t_6e8bff3be1c8">To konto odrzuca logowania zatwierdzone na stronie Twojego serwera, więc zalogować się tutaj można tylko kluczem bezpieczeństwa lub jednym z kodów odzyskiwania.</string>
     <string name="t_fd3aea962b92">Ten agent nie jest zweryfikowany, więc nie można mu przyznać dostępu do sejfu.</string>
+    <string name="t_3c19109060eb">Kończy to też zespół, którego jest właścicielem, i jej subskrypcję w Stripe oraz wyłącza jej agentów. Ponowne włączenie tego nie przywraca.</string>
     <string name="t_74c8a373b050">Spowoduje to też usunięcie pól, które się w niej znajdują.</string>
     <string name="t_ec13a0e8d2c0">Ta aplikacja nie może tworzyć kluczy dostępu dla {site}.</string>
     <string name="t_2a6c2f86623d">Ta aplikacja nie może używać kluczy dostępu dla {site}.</string>
     <string name="t_fe63a1238d2a">Tego nie można cofnąć.</string>
     <string name="t_062fa6fc6d2b">Ten kod wygasł: pokaż nowy.</string>
     <string name="t_daa904b03baa">Te dane nie przeszły weryfikacji: zostały uszkodzone lub zmienione po drodze.</string>
+    <string name="t_044627bb3a10">Agent {name} zostanie usunięty na zawsze, więc jego klucz już nigdy nie zadziała. Nikt nie może tego cofnąć.</string>
     <string name="t_67f3697e2d46">Konto {account} zostanie usunięte na zawsze razem z jego agentami, skrzynką odbiorczą i linkami do udostępniania oraz każdym sejfem, z którego nikt inny nie korzysta. Udostępniane sejfy zostaną u pozostałych członków. Nikt nie może tego cofnąć ani odzyskać danych.</string>
+    <string name="t_f91e0f546e9e">Konto użytkownika {name} zostanie usunięte na zawsze razem z jego agentami, skrzynką odbiorczą i linkami do udostępniania oraz każdym sejfem, z którego nikt inny nie korzysta. Udostępniane przez tę osobę sejfy zostaną u pozostałych członków. Nikt nie może tego cofnąć ani odzyskać danych.</string>
     <string name="t_fa5a6dd9d249">To urządzenie</string>
     <string name="t_c5afc2e76ee0">To urządzenie zapomni konto i jego kopie. Aby zalogować się ponownie, potrzebny będzie zestaw awaryjny.</string>
     <string name="t_979e4a69b32d">Jedyna kopia tych zmian jest na tym urządzeniu, więc po odrzuceniu nie da się ich odzyskać.</string>
@@ -1189,6 +1201,7 @@
     <string name="t_694da9ab3b5c">Ten telefon nie mógł zachować tajnego klucza konta {name}, więc jest przechowywany tylko, dopóki Plaintext działa. Zapisz teraz zestaw awaryjny tego konta: będzie potrzebny, aby znów się tu zalogować.</string>
     <string name="t_cfc0a43526a8">Ten telefon nie pozwala aplikacjom włączać autouzupełniania. Poszukaj opcji Usługa autouzupełniania w ustawieniach systemu.</string>
     <string name="t_75ffd25a36bf">Na tym telefonie nie skonfigurowano odblokowywania odciskiem palca ani twarzą, więc do odblokowania będziesz wpisywać hasło. Odblokowywanie biometryczne możesz włączyć później w Ustawieniach.</string>
+    <string name="t_71bec5d330a0">Ten serwer nie może jeszcze usuwać kont innych osób: najpierw go zaktualizuj.</string>
     <string name="t_89984ebce380">Ten serwer nie może jeszcze pokazać listy linków do udostępniania: osoba, która go utrzymuje, musi go zaktualizować.</string>
     <string name="t_0de6dfa13dcd">Ten serwer nie może jeszcze pokazać kodu logowania: osoba, która go utrzymuje, musi go zaktualizować.</string>
     <string name="t_6034682431a9">To logowanie zostało już zakończone.</string>
@@ -1403,6 +1416,7 @@
     <string name="t_bc9b5f0a6324">tylko właściciele sejfu mogą przyznać do niego dostęp agentowi</string>
     <string name="t_08fd9d1f530b">tylko agent tworzy agentów podrzędnych (ludzie tworzą agentów)</string>
     <string name="t_a5dac9672f7a">tylko ludzie tworzą, zmieniają i usuwają szablony</string>
+    <string name="t_c6e22b49eb21">inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała</string>
     <string name="t_a3404013c754">paszport</string>
     <string name="t_5baa61e4c9b9">hasło</string>
     <string name="t_36b848c24faf">wybierz co najmniej jeden element dla agenta podrzędnego</string>
@@ -1436,6 +1450,7 @@
     <string name="t_293988805c88">ten element zmienił się od czasu wybrania jego pól: wybierz je ponownie</string>
     <string name="t_6cf215fcc848">ten element jest w Ostatnio usuniętych, więc nie można zmienić jego hasła</string>
     <string name="t_963ffcef2077">ta strona nie ma adresu internetowego do zapisania</string>
+    <string name="t_c3209b4add93">ten serwer nie może jeszcze usuwać kont innych osób: najpierw go zaktualizuj</string>
     <string name="t_a378c8a1b8d8">to logowanie zostało już zakończone</string>
     <string name="t_314083f30828">zapisany stan tego logowania jest uszkodzony; zaloguj się ponownie</string>
     <string name="t_e5475ec9fbd8">w tym sejfie jest już szablon o tej nazwie</string>
@@ -1473,6 +1488,7 @@
     <string name="t_e74eacd91bd9">Agent {name} prosi o otwarcie sejfu {vault}</string>
     <string name="t_3a57ca252e95">Agent {name} może otworzyć sejf w tej sesji</string>
     <string name="t_1d268f68286a">Agent {name} może otworzyć sejf {vault} w tej sesji</string>
+    <string name="t_bdc618870240">{name} może się znowu zalogować.</string>
     <string name="t_8d99d6021392">{name} może teraz przeglądać ten sejf</string>
     <string name="t_38174d212485">{name} w sejfie {vault}</string>
     <string name="t_eaf5dad16c3b">Agent {name} jest wyłączony, ale nie udało się go usunąć z: {vaults}. Spróbuj ponownie użyć opcji Usuń</string>

@@ -4244,6 +4244,19 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("POST", &format!("/v1/users/{username}/enable"), NONE).await
     }
 
+    /// See `delete_user`.
+    pub async fn delete_user_async(&self, username: &str, d: &Derived) -> Result<()> {
+        let req = plaintext_core::delete_user(d, username, now_ms(), &self.t.login_host());
+        match self.call_async("DELETE", &format!("/v1/users/{username}"), Some(&req)).await {
+            Err(Error::Server(409, m)) if m.contains("others use a vault") => {
+                Err(Error::Refused("others use a vault that only this person owns, or that none of the others has room for, so nothing was deleted: enable the account and ask them to hand it over first".into()))
+            }
+            // A server from before this.
+            Err(Error::Server(405, _)) => Err(Error::Refused("this server can't delete other people's accounts yet: update it first".into())),
+            r => r,
+        }
+    }
+
     // ---------- Sharing one item ----------
 
     /// See `send`.
@@ -5157,6 +5170,12 @@ impl<T: Transport> Session<T> {
     /// Turn a disabled account back on (admins). Their agents stay off, and what disabling ended stays ended.
     pub fn enable_user(&self, username: &str) -> Result<()> {
         block_on(self.enable_user_async(username))
+    }
+
+    /// Delete a disabled account for good (admins), its agents and the vaults nobody else uses with it. `d`: the
+    /// admin's own password. Refused rather than taking a vault from people who still use it.
+    pub fn delete_user(&self, username: &str, d: &Derived) -> Result<()> {
+        block_on(self.delete_user_async(username, d))
     }
 
     /// See `people_async`.

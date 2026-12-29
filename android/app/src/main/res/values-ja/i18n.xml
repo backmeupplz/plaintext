@@ -238,6 +238,7 @@
     <string name="t_7e45f4b0e89d">このリンクを削除しますか？</string>
     <string name="t_92c86ed0c3c2">この保管庫を削除しますか？</string>
     <string name="t_2353995ecf35">保管庫を削除</string>
+    <string name="t_1164a628413c">{name}を削除</string>
     <string name="t_7fd57c94c8dc">{name}を削除しますか？</string>
     <string name="t_7e48e97344a6">{team}を削除しますか？</string>
     <string name="t_1828a843f74a">「{title}」を完全に削除しますか？</string>
@@ -249,6 +250,8 @@
     <string name="t_df485c871329">デバイス</string>
     <string name="t_2260ce493064">数字</string>
     <string name="t_9a7d4e0687b1">無効にする</string>
+    <string name="t_8cf787b11baa">{name}を無効にする</string>
+    <string name="t_c553eeed3ee4">{name}を無効にしますか？</string>
     <string name="t_f4f4473df8cb">無効</string>
     <string name="t_fa8fc0432141">変更を破棄</string>
     <string name="t_4cd0172b9fca">変更を破棄しますか？</string>
@@ -280,9 +283,12 @@
     <string name="t_84add5b29527">メール</string>
     <string name="t_edd7b6fb8191">緊急キット</string>
     <string name="t_1ba3db159344">緊急キットを保存しました</string>
+    <string name="t_20063ad90532">有効にする</string>
+    <string name="t_23fef77b95d2">{name}を有効にする</string>
     <string name="t_8f80528967bb">シークレットキーを入力</string>
     <string name="t_fb102e317fbf">確認のため、このアカウントのパスワードを入力してください。</string>
     <string name="t_d206b24e5dc4">シークレットキーを入力</string>
+    <string name="t_8a88a96c5346">確認のため、ご自身（{name}）のパスワードを入力してください。</string>
     <string name="t_1378167d5266">パスワードを入力</string>
     <string name="t_ee0137b66e2b">すべての保管庫</string>
     <string name="t_87dfa7a708a1">この保管庫の全員が使えます。</string>
@@ -394,10 +400,10 @@
     <string name="t_44caf74675ce">受信トレイ</string>
     <string name="t_d937d21f8115">読み込み先</string>
     <string name="t_b136609f0684">招待</string>
-    <string name="t_21b2044eee61">ユーザーを招待・無効化</string>
     <string name="t_e91cf27d1adf">招待コード</string>
     <string name="t_9768ea31dce2">招待する</string>
     <string name="t_d674facf16b3">チームに招待</string>
+    <string name="t_9c3731f160b3">ユーザーを招待・無効化・削除</string>
     <string name="t_53469df1c48f">招待済み</string>
     <string name="t_f09b5d564f83">{name}を招待しました。</string>
     <string name="t_478832afa8bb">発行日</string>
@@ -648,6 +654,7 @@
     <string name="t_26db1e94e3de">またはリカバリーコード</string>
     <string name="t_9f45bca90edf">または、このデバイスのコードを表示します。新しいデバイスで「緊急キットまたは別のデバイスをスキャン」を選んでください。</string>
     <string name="t_8834f28507a4">ほかのログイン</string>
+    <string name="t_f9150d7868a4">このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください。</string>
     <string name="t_51e174d34b4b">オーナーには有効期限を設定できません。代わりに、有効期限付きの編集権限を付与してください。</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">パスキーに対応</string>
@@ -999,6 +1006,7 @@
     <string name="t_ca9c28f67e70">それは新しいデバイスに表示されるコードです。サインイン済みのデバイスの「設定」→ 自分のアカウント →「デバイスを追加」からスキャンしてください。</string>
     <string name="t_228432f42546">あなたやご家族が運営するPlaintextサーバーです。こちらも保管庫は暗号化された状態で届くため、侵入した人が読むことはできません。</string>
     <string name="t_90bfc0a2300c">アカウントのログインがまだサーバー上のアカウント保管庫に届いていません。</string>
+    <string name="t_515ebc061646">このエージェントは今後サインインできなくなります。ここでもう一度有効にするか、削除できます。</string>
     <string name="t_4a139d801655">このコードへの応答は、コードをスキャンしたデバイスから届いたものではありません。新しいコードを表示してください。</string>
     <string name="t_93dd243d5ed5">承認ページは拒否されるようになりました</string>
     <string name="t_b23803cbd935">承認ページがもう一度使えるようになりました</string>
@@ -1037,6 +1045,7 @@
     <string name="t_05ee3d2eee30">アイテムを追加できる保管庫はまだありません。</string>
     <string name="t_882c02d5f99a">移動先にできる保管庫がほかにありません。</string>
     <string name="t_fa58cd73cc33">これらの設定は、このスマートフォンに以前からあるアカウントのロックも解除しないと変更できません。</string>
+    <string name="t_84aef2c6b61d">今後どのデバイスでもサインインや同期ができなくなります。ここでもう一度有効にするか、アカウントを削除できます。</string>
     <string name="t_c10730e6be09">相手は自分のPlaintextの「チーム」から参加します。</string>
     <string name="t_e92547f65343">在籍していた期間と同じ長さ（最大30日）はチームの支払いが続き、その後は本人のプランが適用されます。アイテムは引き続き本人のものです。</string>
     <string name="t_34fd82543ae3">以後はその人がチームを管理します。</string>
@@ -1052,13 +1061,16 @@
     <string name="t_cbbc671779cd">このアカウントでこのデバイスにサインインするには、セキュリティキーが必要です。</string>
     <string name="t_6e8bff3be1c8">このアカウントはサーバーのページで承認されたサインインを拒否しているため、ここでサインインできるのはセキュリティキーかリカバリーコードだけです。</string>
     <string name="t_fd3aea962b92">このエージェントは確認されていないため、保管庫を許可できません。</string>
+    <string name="t_3c19109060eb">所有しているチームとStripeのサブスクリプションも終了し、エージェントもオフになります。もう一度有効にしても、これらは元に戻りません。</string>
     <string name="t_74c8a373b050">セクション内のフィールドも削除されます。</string>
     <string name="t_ec13a0e8d2c0">このアプリは{site}のパスキーを作成できません。</string>
     <string name="t_2a6c2f86623d">このアプリは{site}のパスキーを使用できません。</string>
     <string name="t_fe63a1238d2a">この操作は取り消せません。</string>
     <string name="t_062fa6fc6d2b">このコードは期限切れです。新しいコードを表示してください。</string>
     <string name="t_daa904b03baa">このデータの検証に失敗しました。途中で破損したか、変更されています。</string>
+    <string name="t_044627bb3a10">エージェント{name}を完全に削除します。そのキーは二度と使えなくなります。この操作は誰にも取り消せません。</string>
     <string name="t_67f3697e2d46">{account}を完全に削除します。エージェント、受信トレイ、共有リンク、ほかに誰も使っていない保管庫もすべて削除されます。共有している保管庫はほかのメンバーの手元に残ります。この操作は誰にも取り消せず、データを復元することもできません。</string>
+    <string name="t_f91e0f546e9e">{name}のアカウントを完全に削除します。エージェント、受信トレイ、共有リンク、ほかに誰も使っていない保管庫もすべて削除されます。このユーザーが共有している保管庫はほかのメンバーの手元に残ります。この操作は誰にも取り消せず、データを復元することもできません。</string>
     <string name="t_fa5a6dd9d249">このデバイス</string>
     <string name="t_c5afc2e76ee0">このデバイスからアカウントとそのコピーが消去されます。もう一度サインインするには緊急キットが必要です。</string>
     <string name="t_979e4a69b32d">これらの変更はこのデバイスにしかないため、破棄すると復元できません。</string>
@@ -1108,6 +1120,7 @@
     <string name="t_694da9ab3b5c">このスマートフォンに{name}のシークレットキーを保存できなかったため、Plaintextが終了するまでしか保持されません。今すぐこのアカウントの緊急キットを保存してください。ここでもう一度サインインするときに必要になります。</string>
     <string name="t_cfc0a43526a8">このスマートフォンでは、アプリから自動入力をオンにできません。システム設定で「自動入力サービス」を探してください。</string>
     <string name="t_75ffd25a36bf">このスマートフォンには指紋や顔によるロック解除が設定されていないため、ロック解除にはパスワードを入力します。生体認証によるロック解除は、あとで「設定」からオンにできます。</string>
+    <string name="t_71bec5d330a0">このサーバーはまだほかのユーザーのアカウントを削除できません：先にサーバーを更新してください。</string>
     <string name="t_89984ebce380">このサーバーはまだ共有リンクを一覧表示できません。サーバーの運営者が更新する必要があります。</string>
     <string name="t_0de6dfa13dcd">このサーバーはまだサインインコードを表示できません。サーバーの運営者が更新する必要があります。</string>
     <string name="t_6034682431a9">このサインインはすでに完了しています。</string>
@@ -1316,6 +1329,7 @@
     <string name="t_bc9b5f0a6324">保管庫をエージェントに渡せるのは、その保管庫のオーナーだけです</string>
     <string name="t_08fd9d1f530b">子エージェントを作れるのはエージェントだけです（人が作るのはエージェントです）</string>
     <string name="t_a5dac9672f7a">テンプレートを作成、変更、削除できるのは人だけです</string>
+    <string name="t_c6e22b49eb21">このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください</string>
     <string name="t_a3404013c754">パスポート</string>
     <string name="t_5baa61e4c9b9">パスワード</string>
     <string name="t_36b848c24faf">子エージェントに渡すアイテムを1つ以上選んでください</string>
@@ -1349,6 +1363,7 @@
     <string name="t_293988805c88">フィールドを選んだあとにこのアイテムが変更されました。もう一度選んでください</string>
     <string name="t_6cf215fcc848">このアイテムは「最近削除した項目」にあるため、パスワードを変更できません</string>
     <string name="t_963ffcef2077">このページには保存するウェブアドレスがありません</string>
+    <string name="t_c3209b4add93">このサーバーはまだほかのユーザーのアカウントを削除できません：先にサーバーを更新してください</string>
     <string name="t_a378c8a1b8d8">このサインインはすでに完了しています</string>
     <string name="t_314083f30828">このサインインの保存された状態が破損しています。もう一度サインインしてください</string>
     <string name="t_e5475ec9fbd8">この保管庫には同じ名前のテンプレートがすでにあります</string>
@@ -1380,6 +1395,7 @@
     <string name="t_e74eacd91bd9">{name}が{vault}を開く許可を求めています</string>
     <string name="t_3a57ca252e95">{name}はこのセッションで保管庫を開けるようになりました</string>
     <string name="t_1d268f68286a">{name}はこのセッションで{vault}を開けるようになりました</string>
+    <string name="t_bdc618870240">{name}は再びサインインできます。</string>
     <string name="t_8d99d6021392">{name}が閲覧できるようになりました</string>
     <string name="t_38174d212485">{vault}の{name}</string>
     <string name="t_eaf5dad16c3b">{name}はオフになりましたが、{vaults}から外せませんでした。もう一度「削除」をお試しください</string>

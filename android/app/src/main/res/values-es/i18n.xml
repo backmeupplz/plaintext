@@ -242,6 +242,7 @@
     <string name="t_7e45f4b0e89d">¿Eliminar este enlace?</string>
     <string name="t_92c86ed0c3c2">¿Eliminar esta bóveda?</string>
     <string name="t_2353995ecf35">Eliminar bóveda</string>
+    <string name="t_1164a628413c">Eliminar a {name}</string>
     <string name="t_7fd57c94c8dc">¿Eliminar {name}?</string>
     <string name="t_7e48e97344a6">¿Eliminar {team}?</string>
     <string name="t_1828a843f74a">¿Eliminar {title} definitivamente?</string>
@@ -253,6 +254,8 @@
     <string name="t_df485c871329">Dispositivos</string>
     <string name="t_2260ce493064">Números</string>
     <string name="t_9a7d4e0687b1">Desactivar</string>
+    <string name="t_8cf787b11baa">Desactivar a {name}</string>
+    <string name="t_c553eeed3ee4">¿Desactivar a {name}?</string>
     <string name="t_f4f4473df8cb">Desactivado</string>
     <string name="t_fa8fc0432141">Descartar cambios</string>
     <string name="t_4cd0172b9fca">¿Descartar los cambios?</string>
@@ -285,9 +288,12 @@
     <string name="t_84add5b29527">Correo electrónico</string>
     <string name="t_edd7b6fb8191">Kit de emergencia</string>
     <string name="t_1ba3db159344">Kit de emergencia guardado</string>
+    <string name="t_20063ad90532">Activar</string>
+    <string name="t_23fef77b95d2">Activar a {name}</string>
     <string name="t_8f80528967bb">Escribir la clave secreta</string>
     <string name="t_fb102e317fbf">Escribe la contraseña de esta cuenta para confirmar.</string>
     <string name="t_d206b24e5dc4">Escribe tu clave secreta</string>
+    <string name="t_8a88a96c5346">Escribe tu propia contraseña, la de {name}, para confirmar.</string>
     <string name="t_1378167d5266">Escribe tu contraseña</string>
     <string name="t_ee0137b66e2b">Todas las bóvedas</string>
     <string name="t_87dfa7a708a1">Todas las personas de esta bóveda pueden usarla.</string>
@@ -400,10 +406,10 @@
     <string name="t_44caf74675ce">Bandeja de entrada</string>
     <string name="t_d937d21f8115">Destino</string>
     <string name="t_b136609f0684">Invitar</string>
-    <string name="t_21b2044eee61">Invitar y desactivar a personas</string>
     <string name="t_e91cf27d1adf">Código de invitación</string>
     <string name="t_9768ea31dce2">Invitar a alguien</string>
     <string name="t_d674facf16b3">Invitar a tu equipo</string>
+    <string name="t_9c3731f160b3">Invitar, desactivar y eliminar a personas</string>
     <string name="t_53469df1c48f">Invitado</string>
     <string name="t_f09b5d564f83">Se invitó a {name}.</string>
     <string name="t_478832afa8bb">Fecha de expedición</string>
@@ -661,6 +667,7 @@
     <string name="t_26db1e94e3de">O un código de recuperación</string>
     <string name="t_9f45bca90edf">O muestra el código de este dispositivo. En el nuevo, elige Escanear tu kit de emergencia u otro dispositivo.</string>
     <string name="t_8834f28507a4">Otras credenciales</string>
+    <string name="t_f9150d7868a4">Otras personas usan una bóveda que solo pertenece a esta persona, o para la que ninguna de las demás tiene espacio, así que no se eliminó nada: activa la cuenta y pídele que la ceda primero.</string>
     <string name="t_51e174d34b4b">Los propietarios no pueden tener fecha de caducidad; en su lugar, dales acceso de edición con fecha de caducidad.</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">Llave de acceso disponible</string>
@@ -1023,6 +1030,7 @@
     <string name="t_ca9c28f67e70">Ese es el código que muestra un dispositivo nuevo. Escanéalo desde un dispositivo que ya tenga la sesión iniciada, en Configuración → tu cuenta → Añadir un dispositivo.</string>
     <string name="t_228432f42546">El servidor de Plaintext que gestionas tú o tu familia. Tus bóvedas también le llegan ya cifradas, así que nadie que entre sin permiso puede leerlas.</string>
     <string name="t_90bfc0a2300c">La credencial de la cuenta aún no ha llegado a tu bóveda de la cuenta en el servidor.</string>
+    <string name="t_515ebc061646">El agente ya no podrá iniciar sesión. Puedes volver a activarlo aquí o eliminarlo.</string>
     <string name="t_4a139d801655">La respuesta a este código no vino de un dispositivo que lo escaneara: muestra uno nuevo.</string>
     <string name="t_93dd243d5ed5">La página de aprobación ahora está rechazada</string>
     <string name="t_b23803cbd935">La página de aprobación vuelve a funcionar</string>
@@ -1061,6 +1069,7 @@
     <string name="t_05ee3d2eee30">Todavía no hay ninguna bóveda a la que puedas añadir elementos.</string>
     <string name="t_882c02d5f99a">No hay otra bóveda a la que puedas moverlo.</string>
     <string name="t_fa58cd73cc33">Esta configuración solo cambia cuando también se desbloquea una cuenta que ya estaba en este teléfono.</string>
+    <string name="t_84aef2c6b61d">Ya no podrá iniciar sesión ni sincronizar en ningún dispositivo. Puedes volver a activar a esta persona aquí o eliminar la cuenta.</string>
     <string name="t_c10730e6be09">Se unen desde Equipo en su propio Plaintext.</string>
     <string name="t_e92547f65343">Conservan la cobertura del equipo durante el tiempo que estuvieron en él, hasta 30 días, y después se aplica su propio plan. Sus elementos siguen siendo suyos.</string>
     <string name="t_34fd82543ae3">A partir de entonces, lo administra esa persona.</string>
@@ -1076,13 +1085,16 @@
     <string name="t_cbbc671779cd">Esta cuenta necesita tu llave de seguridad para iniciar sesión en este dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta cuenta rechaza los inicios de sesión aprobados en la página de tu servidor, así que aquí solo sirven para iniciar sesión tu llave de seguridad o uno de tus códigos de recuperación.</string>
     <string name="t_fd3aea962b92">Este agente no está verificado, así que no se le puede dar una bóveda.</string>
+    <string name="t_3c19109060eb">Esto también pone fin al equipo que le pertenezca y a su suscripción de Stripe, y desactiva sus agentes. Volver a activar a esta persona no los recupera.</string>
     <string name="t_74c8a373b050">También se quitarán los campos que contiene.</string>
     <string name="t_ec13a0e8d2c0">Esta app no puede crear llaves de acceso para {site}.</string>
     <string name="t_2a6c2f86623d">Esta app no puede usar llaves de acceso para {site}.</string>
     <string name="t_fe63a1238d2a">No se puede deshacer.</string>
     <string name="t_062fa6fc6d2b">Este código caducó: muestra uno nuevo.</string>
     <string name="t_daa904b03baa">Estos datos no superaron la verificación: se dañaron o se modificaron por el camino.</string>
+    <string name="t_044627bb3a10">Esto elimina el agente {name} definitivamente, así que su clave no volverá a funcionar nunca. Nadie puede deshacerlo.</string>
     <string name="t_67f3697e2d46">Esto elimina {account} definitivamente, con sus agentes, su bandeja de entrada y sus enlaces para compartir, y todas las bóvedas que nadie más usa. Las bóvedas que compartes se quedan con los demás miembros. Nadie puede deshacerlo ni recuperar los datos.</string>
+    <string name="t_f91e0f546e9e">Esto elimina la cuenta de {name} definitivamente, con sus agentes, su bandeja de entrada y sus enlaces para compartir, y todas las bóvedas que nadie más usa. Las bóvedas que comparte se quedan con los demás miembros. Nadie puede deshacerlo ni recuperar los datos.</string>
     <string name="t_fa5a6dd9d249">Este dispositivo</string>
     <string name="t_c5afc2e76ee0">Este dispositivo olvida la cuenta y sus copias. Necesitarás tu kit de emergencia para volver a iniciar sesión.</string>
     <string name="t_979e4a69b32d">Este dispositivo tiene la única copia de estos cambios, así que no se pueden recuperar una vez descartados.</string>
@@ -1135,6 +1147,7 @@
     <string name="t_694da9ab3b5c">Este teléfono no pudo almacenar la clave secreta de {name}, así que solo se conserva hasta que Plaintext deje de ejecutarse. Guarda ahora su kit de emergencia: lo necesitarás para volver a iniciar sesión aquí.</string>
     <string name="t_cfc0a43526a8">Este teléfono no permite que las apps activen Autocompletar. Busca Servicio de autocompletado en la configuración del sistema.</string>
     <string name="t_75ffd25a36bf">Este teléfono no tiene configurado el desbloqueo con huella digital o rostro, así que escribirás tu contraseña para desbloquear. Puedes activar el desbloqueo biométrico más tarde en Configuración.</string>
+    <string name="t_71bec5d330a0">Este servidor aún no puede eliminar cuentas de otras personas: actualízalo primero.</string>
     <string name="t_89984ebce380">Este servidor todavía no puede mostrar la lista de enlaces para compartir: quien lo gestiona tiene que actualizarlo.</string>
     <string name="t_0de6dfa13dcd">Este servidor todavía no puede mostrar un código de inicio de sesión: quien lo gestiona tiene que actualizarlo.</string>
     <string name="t_6034682431a9">Este inicio de sesión ya terminó.</string>
@@ -1345,6 +1358,7 @@
     <string name="t_bc9b5f0a6324">solo los propietarios de una bóveda pueden dársela a un agente</string>
     <string name="t_08fd9d1f530b">solo un agente crea agentes hijos (las personas crean agentes)</string>
     <string name="t_a5dac9672f7a">solo las personas crean, cambian y eliminan plantillas</string>
+    <string name="t_c6e22b49eb21">otras personas usan una bóveda que solo pertenece a esta persona, o para la que ninguna de las demás tiene espacio, así que no se eliminó nada: activa la cuenta y pídele que la ceda primero</string>
     <string name="t_a3404013c754">pasaporte</string>
     <string name="t_5baa61e4c9b9">contraseña</string>
     <string name="t_36b848c24faf">elige al menos un elemento para el agente hijo</string>
@@ -1378,6 +1392,7 @@
     <string name="t_293988805c88">este elemento cambió después de que eligieras sus campos: vuelve a elegirlos</string>
     <string name="t_6cf215fcc848">este elemento está en Eliminados recientemente, así que su contraseña no se puede cambiar</string>
     <string name="t_963ffcef2077">esta página no tiene una dirección web que guardar</string>
+    <string name="t_c3209b4add93">este servidor aún no puede eliminar cuentas de otras personas: actualízalo primero</string>
     <string name="t_a378c8a1b8d8">este inicio de sesión ya terminó</string>
     <string name="t_314083f30828">el estado guardado de este inicio de sesión está dañado; vuelve a iniciar sesión</string>
     <string name="t_e5475ec9fbd8">esta bóveda ya tiene una plantilla con ese nombre</string>
@@ -1411,6 +1426,7 @@
     <string name="t_e74eacd91bd9">{name} pide abrir {vault}</string>
     <string name="t_3a57ca252e95">{name} puede abrir una bóveda en esta sesión</string>
     <string name="t_1d268f68286a">{name} puede abrir {vault} en esta sesión</string>
+    <string name="t_bdc618870240">{name} ya puede volver a iniciar sesión.</string>
     <string name="t_8d99d6021392">{name} ya puede verlo</string>
     <string name="t_38174d212485">{name} en {vault}</string>
     <string name="t_eaf5dad16c3b">{name} está desactivado, pero no se pudo sacar de {vaults}: vuelve a intentar Quitar</string>

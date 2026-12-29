@@ -18,7 +18,7 @@ use axum::{Json, Router};
 use plaintext_core::api::*;
 use plaintext_core::crypto::{
     Id, valid_pairing_pk, valid_sign_pk, verify_raw,
-    account_delete_message, insecure_url, login_message, password_change_message, rp_id, server_host, sha256, signin_key_add_challenge, signin_keys_message, verify,
+    account_delete_message, insecure_url, login_message, password_change_message, rp_id, server_host, sha256, signin_key_add_challenge, signin_keys_message, user_delete_message, verify,
 };
 use plaintext_core::identity::valid_username;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -1061,7 +1061,7 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/stats", get(stats))
         .route("/v1/count", post(count))
         .route("/v1/users", get(users))
-        .route("/v1/users/{name}", get(user))
+        .route("/v1/users/{name}", get(user).delete(delete_user))
         .route("/v1/users/{name}/disable", post(disable_user))
         .route("/v1/users/{name}/enable", post(enable_user))
         .route("/v1/users/{name}/plan", put(set_plan))
@@ -3102,11 +3102,7 @@ async fn delete_account(
     let customers = {
         let mut db = lock(&db);
         let c = caller(&db, &h)?;
-        let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
-        let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
-        if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| verify_raw(&auth, &account_delete_message(&id, req.ts, host), &req.sig.0).is_ok()) {
-            return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
-        }
+        password_signed(&db, &c, &hosts, &req, |id, host| account_delete_message(id, req.ts, host))?;
         let tx = db.transaction().map_err(db_err)?;
         key_let_in(&tx, &c)?;
         let others = format!("SELECT COUNT(*) FROM accounts WHERE NOT {}", in_set("username"));
@@ -3125,8 +3121,56 @@ async fn delete_account(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Whether the caller's password signed `req`, over `message` for one of this server's `hosts`.
+fn password_signed(db: &Connection, c: &Caller, hosts: &[String], req: &AccountDelete, message: impl Fn(&[u8; 16], &str) -> Vec<u8>) -> R<()> {
+    let auth: Vec<u8> = db.query_row("SELECT auth_key FROM accounts WHERE id = ?", [&c.id], |r| r.get(0)).map_err(db_err)?;
+    let id: [u8; 16] = c.id.as_slice().try_into().map_err(db_err)?;
+    if req.ts.abs_diff(now_ms()) > LOGIN_SKEW_MS || !hosts.iter().any(|host| verify_raw(&auth, &message(&id, host), &req.sig.0).is_ok()) {
+        return Err((StatusCode::UNAUTHORIZED, "re-enter your password"));
+    }
+    Ok(())
+}
+
+/// The admin deletes someone's account for good, one invited by mistake say (DESIGN "Deleting an account"). Only a
+/// disabled one, so it always takes two steps, and signed with the admin's password: a stolen session token can disable
+/// accounts, which can be undone, never delete them. Refused like `purge` rather than taking a vault from others.
+async fn delete_user(
+    State(db): State<Db>,
+    axum::Extension(cfg): axum::Extension<Config>,
+    h: HeaderMap,
+    Path(name): Path<String>,
+    Json(req): Json<AccountDelete>,
+) -> R<StatusCode> {
+    let hosts = own_hosts(&cfg, &h)?;
+    // The connection is let go before Stripe is called.
+    let customers = {
+        let mut db = lock(&db);
+        let c = caller(&db, &h)?;
+        if !c.admin || name == c.username {
+            return Err(DENIED);
+        }
+        password_signed(&db, &c, &hosts, &req, |id, host| user_delete_message(id, &name, req.ts, host))?;
+        let tx = db.transaction().map_err(db_err)?;
+        key_let_in(&tx, &c)?;
+        let row: Option<(Vec<u8>, bool)> = tx.query_row("SELECT id, disabled FROM accounts WHERE username = ?", [&name], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
+        let Some((id, disabled)) = row else { return Err((StatusCode::NOT_FOUND, "no such user")) };
+        if !disabled {
+            return Err((StatusCode::CONFLICT, "disable this account before deleting it"));
+        }
+        let customers = erase_account(&tx, &cfg, &id, &name, &|_| false, true).map_err(|e| match e.0 {
+            // Its own words speak to whoever leaves the vault.
+            StatusCode::CONFLICT => (StatusCode::CONFLICT, "others use a vault that only this account owns, or that none of them has room for"),
+            _ => e,
+        })?;
+        tx.commit().map_err(db_err)?;
+        customers
+    };
+    let _ = tokio::task::spawn_blocking(move || cancel_subscriptions(&cfg, customers, "the admin deleted its account")).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Deletes account `id` (`username`) and its agents for `delete_account`, or for
-/// `purge`: then refused (409) rather than deleting a vault others use when none
+/// `purge` and `delete_user`: then refused (409) rather than deleting a vault others use when none
 /// of them has room for it, so only the vaults nobody else uses go. `give_up`: the
 /// vaults they'd rather were deleted than be held to (`held_to`). Returns the
 /// Stripe customers to cancel once it's committed.

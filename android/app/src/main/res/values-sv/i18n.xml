@@ -242,6 +242,7 @@
     <string name="t_7e45f4b0e89d">Radera länken?</string>
     <string name="t_92c86ed0c3c2">Radera det här valvet?</string>
     <string name="t_2353995ecf35">Radera valv</string>
+    <string name="t_1164a628413c">Radera {name}</string>
     <string name="t_7fd57c94c8dc">Radera {name}?</string>
     <string name="t_7e48e97344a6">Radera {team}?</string>
     <string name="t_1828a843f74a">Radera {title} för gott?</string>
@@ -253,6 +254,8 @@
     <string name="t_df485c871329">Enheter</string>
     <string name="t_2260ce493064">Siffror</string>
     <string name="t_9a7d4e0687b1">Inaktivera</string>
+    <string name="t_8cf787b11baa">Inaktivera {name}</string>
+    <string name="t_c553eeed3ee4">Inaktivera {name}?</string>
     <string name="t_f4f4473df8cb">Inaktiverad</string>
     <string name="t_fa8fc0432141">Släng ändringar</string>
     <string name="t_4cd0172b9fca">Vill du slänga dina ändringar?</string>
@@ -285,9 +288,12 @@
     <string name="t_84add5b29527">E-post</string>
     <string name="t_edd7b6fb8191">Nödkit</string>
     <string name="t_1ba3db159344">Nödkitet har sparats</string>
+    <string name="t_20063ad90532">Aktivera</string>
+    <string name="t_23fef77b95d2">Aktivera {name}</string>
     <string name="t_8f80528967bb">Ange hemlig nyckel</string>
     <string name="t_fb102e317fbf">Ange kontots lösenord för att bekräfta.</string>
     <string name="t_d206b24e5dc4">Ange din hemliga nyckel</string>
+    <string name="t_8a88a96c5346">Ange ditt eget lösenord, det för {name}, för att bekräfta.</string>
     <string name="t_1378167d5266">Ange ditt lösenord</string>
     <string name="t_ee0137b66e2b">Alla valv</string>
     <string name="t_87dfa7a708a1">Alla i det här valvet kan använda den.</string>
@@ -400,10 +406,10 @@
     <string name="t_44caf74675ce">Inkorg</string>
     <string name="t_d937d21f8115">Till</string>
     <string name="t_b136609f0684">Bjud in</string>
-    <string name="t_21b2044eee61">Bjud in och inaktivera personer</string>
     <string name="t_e91cf27d1adf">Inbjudningskod</string>
     <string name="t_9768ea31dce2">Bjud in någon</string>
     <string name="t_d674facf16b3">Bjud in till ditt team</string>
+    <string name="t_9c3731f160b3">Bjud in, inaktivera och radera personer</string>
     <string name="t_53469df1c48f">Inbjuden</string>
     <string name="t_f09b5d564f83">{name} har bjudits in.</string>
     <string name="t_478832afa8bb">Utfärdat</string>
@@ -661,6 +667,7 @@
     <string name="t_26db1e94e3de">Eller en återställningskod</string>
     <string name="t_9f45bca90edf">Eller visa den här enhetens kod. Välj Skanna ditt nödkit eller en annan enhet på den nya.</string>
     <string name="t_8834f28507a4">Andra inloggningar</string>
+    <string name="t_f9150d7868a4">Andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först.</string>
     <string name="t_51e174d34b4b">Ägare kan inte ha ett utgångsdatum; ge dem i stället redigeringsåtkomst med ett utgångsdatum.</string>
     <string name="t_3adadd31e712">PIN-kod</string>
     <string name="t_d82fa4747abc">Lösennyckel finns</string>
@@ -1023,6 +1030,7 @@
     <string name="t_ca9c28f67e70">Det är koden som en ny enhet visar. Skanna den från en enhet som redan är inloggad, under Inställningar → ditt konto → Lägg till en enhet.</string>
     <string name="t_228432f42546">Plaintext-servern som du eller din familj driver. Dina valv når även den redan krypterade, så ingen som bryter sig in kan läsa dem.</string>
     <string name="t_90bfc0a2300c">Kontots inloggning har inte nått ditt kontovalv på servern än.</string>
+    <string name="t_515ebc061646">Agenten kan inte längre logga in. Du kan aktivera den igen här eller radera den.</string>
     <string name="t_4a139d801655">Svaret på koden kom inte från en enhet som skannade den: visa en ny.</string>
     <string name="t_93dd243d5ed5">Godkännandesidan nekas nu</string>
     <string name="t_b23803cbd935">Godkännandesidan fungerar igen</string>
@@ -1061,6 +1069,7 @@
     <string name="t_05ee3d2eee30">Det finns inget valv som du kan lägga till objekt i än.</string>
     <string name="t_882c02d5f99a">Det finns inget annat valv du kan flytta det till.</string>
     <string name="t_fa58cd73cc33">De här inställningarna ändras först när även ett konto som redan fanns på telefonen är upplåst.</string>
+    <string name="t_84aef2c6b61d">Personen kan inte längre logga in eller synkronisera, på någon enhet. Du kan aktivera personen igen här eller radera kontot.</string>
     <string name="t_c10730e6be09">Personen går med via Team i sin egen Plaintext.</string>
     <string name="t_e92547f65343">Teamet fortsätter att betala för personen lika länge som personen var med, upp till 30 dagar, sedan gäller personens eget abonnemang. Personens objekt förblir personens egna.</string>
     <string name="t_34fd82543ae3">Personen hanterar det därefter.</string>
@@ -1076,13 +1085,16 @@
     <string name="t_cbbc671779cd">Det här kontot behöver din säkerhetsnyckel för att logga in på den här enheten.</string>
     <string name="t_6e8bff3be1c8">Det här kontot nekar inloggningar som godkänts på din servers sida, så bara din säkerhetsnyckel eller en av dina återställningskoder kan logga in här.</string>
     <string name="t_fd3aea962b92">Agenten är inte verifierad, så den kan inte få något valv.</string>
+    <string name="t_3c19109060eb">Detta avslutar även ett team som personen äger och personens Stripe-prenumeration, och stänger av personens agenter. Att aktivera personen igen återställer inte det.</string>
     <string name="t_74c8a373b050">Fälten i avsnittet tas också bort.</string>
     <string name="t_ec13a0e8d2c0">Appen kan inte skapa lösennycklar för {site}.</string>
     <string name="t_2a6c2f86623d">Appen kan inte använda lösennycklar för {site}.</string>
     <string name="t_fe63a1238d2a">Det går inte att ångra.</string>
     <string name="t_062fa6fc6d2b">Koden har gått ut: visa en ny.</string>
     <string name="t_daa904b03baa">De här uppgifterna klarade inte kontrollen: de har skadats eller ändrats på vägen.</string>
+    <string name="t_044627bb3a10">Detta raderar agenten {name} för gott, så dess nyckel fungerar aldrig igen. Ingen kan ångra detta.</string>
     <string name="t_67f3697e2d46">Detta raderar {account} för gott, med dess agenter, inkorg och delningslänkar och alla valv som ingen annan använder. Valv som du delar stannar hos de andra medlemmarna. Ingen kan ångra detta eller återställa uppgifterna.</string>
+    <string name="t_f91e0f546e9e">Detta raderar kontot för {name} för gott, med dess agenter, inkorg och delningslänkar och alla valv som ingen annan använder. Valv som personen delar stannar hos de andra medlemmarna. Ingen kan ångra detta eller återställa uppgifterna.</string>
     <string name="t_fa5a6dd9d249">Den här enheten</string>
     <string name="t_c5afc2e76ee0">Den här enheten glömmer kontot och dess kopior. Du behöver ditt nödkit för att logga in igen.</string>
     <string name="t_979e4a69b32d">Den här enheten har den enda kopian av ändringarna, så de kan inte återställas när de har slängts.</string>
@@ -1135,6 +1147,7 @@
     <string name="t_694da9ab3b5c">Telefonen kunde inte lagra den hemliga nyckeln för {name}, så den sparas bara tills Plaintext slutar köras. Spara kontots nödkit nu: du behöver det för att logga in här igen.</string>
     <string name="t_cfc0a43526a8">Telefonen låter inte appar slå på autofyll. Leta efter Autofylltjänst i systeminställningarna.</string>
     <string name="t_75ffd25a36bf">Telefonen har ingen upplåsning med fingeravtryck eller ansikte konfigurerad, så du skriver ditt lösenord för att låsa upp. Du kan slå på biometrisk upplåsning senare i Inställningar.</string>
+    <string name="t_71bec5d330a0">Den här servern kan inte radera andras konton än: uppdatera den först.</string>
     <string name="t_89984ebce380">Den här servern kan inte lista delningslänkar än: den som driver den behöver uppdatera den.</string>
     <string name="t_0de6dfa13dcd">Den här servern kan inte visa en inloggningskod än: den som driver den behöver uppdatera den.</string>
     <string name="t_6034682431a9">Den här inloggningsprocessen är redan klar.</string>
@@ -1345,6 +1358,7 @@
     <string name="t_bc9b5f0a6324">bara ett valvs ägare kan ge det till en agent</string>
     <string name="t_08fd9d1f530b">bara en agent skapar underagenter (personer skapar agenter)</string>
     <string name="t_a5dac9672f7a">bara människor skapar, ändrar och raderar mallar</string>
+    <string name="t_c6e22b49eb21">andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först</string>
     <string name="t_a3404013c754">pass</string>
     <string name="t_5baa61e4c9b9">lösenord</string>
     <string name="t_36b848c24faf">välj minst ett objekt för underagenten</string>
@@ -1378,6 +1392,7 @@
     <string name="t_293988805c88">objektet har ändrats sedan du valde dess fält: välj dem igen</string>
     <string name="t_6cf215fcc848">objektet ligger i Nyligen raderade, så dess lösenord kan inte ändras</string>
     <string name="t_963ffcef2077">sidan har ingen webbadress att spara</string>
+    <string name="t_c3209b4add93">den här servern kan inte radera andras konton än: uppdatera den först</string>
     <string name="t_a378c8a1b8d8">den här inloggningsprocessen är redan klar</string>
     <string name="t_314083f30828">det sparade läget för den här inloggningsprocessen är skadat; logga in igen</string>
     <string name="t_e5475ec9fbd8">det här valvet har redan en mall med det namnet</string>
@@ -1411,6 +1426,7 @@
     <string name="t_e74eacd91bd9">{name} ber om att få öppna {vault}</string>
     <string name="t_3a57ca252e95">{name} kan öppna ett valv i den här sessionen</string>
     <string name="t_1d268f68286a">{name} kan öppna {vault} i den här sessionen</string>
+    <string name="t_bdc618870240">{name} kan logga in igen.</string>
     <string name="t_8d99d6021392">{name} kan nu visa det</string>
     <string name="t_38174d212485">{name} i {vault}</string>
     <string name="t_eaf5dad16c3b">{name} är avstängd, men det gick inte att ta bort den från {vaults}: välj Ta bort igen</string>

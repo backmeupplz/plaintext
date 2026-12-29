@@ -5220,7 +5220,7 @@ fn an_older_snapshot_drops_a_delete_the_server_already_applied() {
 #[test]
 fn stolen_session_damage_is_undone() {
     let (url, path) = server();
-    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
+    let (ask, mut alice) = join(Http::new(&url), "alice", "alice pw", Some("first-run-code"), "laptop");
     let code = alice.invite().unwrap();
     let (bsk, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "phone");
     bob.sync().unwrap();
@@ -5247,6 +5247,32 @@ fn stolen_session_damage_is_undone() {
     assert_eq!(status(alice.enable_user("bob-kid")), 409, "a child agent is off for good");
     assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username LIKE 'bob-%' AND disabled = 0"), 0);
     alice.enable_user("bob-bot").unwrap();
+
+    // Deleting one, invited by mistake say: only the admin, only a disabled account, and only with the admin's password.
+    let (_, mut dave) = join(Http::new(&url), "dave", "dave pw", Some(&alice.invite().unwrap()), "phone");
+    dave.sync().unwrap();
+    let (_, mut erin) = join(Http::new(&url), "erin", "erin pw", Some(&alice.invite().unwrap()), "phone");
+    erin.sync().unwrap();
+    dave.create_agent("dave-bot").unwrap().1.unwrap();
+    let admin = derive("alice pw", &ask);
+    assert_eq!(status(alice.delete_user("dave", &admin)), 409, "disabled first");
+    assert_eq!(status(erin.delete_user("dave", &derive("alice pw", &ask))), 403, "admins only");
+    assert_eq!(status(alice.delete_user("alice", &admin)), 403, "not their own, which has its own rules");
+    let club = dave.create_vault("Club").unwrap();
+    dave.share_vault(&club, "erin", Role::Writer, None).unwrap();
+    alice.disable_user("dave").unwrap();
+    assert_eq!(status(alice.delete_user("dave", &derive("guess", &ask))), 401, "a session alone isn't enough");
+    // A signature for someone else, or for deleting the admin's own account, deletes nobody.
+    let host = plaintext_core::crypto::server_host(&url);
+    for req in [plaintext_core::delete_user(&admin, "erin", now_ms(), &host), plaintext_core::delete_account(&admin, now_ms(), &host)] {
+        assert_eq!(status(alice.call::<()>("DELETE", "/v1/users/dave", Some(&req))), 401);
+    }
+    assert!(matches!(alice.delete_user("dave", &admin), Err(Error::Refused(_))), "erin uses a vault only dave owns");
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username LIKE 'dave%'"), 2, "nothing went");
+    erin.leave_vault(&club).unwrap();
+    alice.delete_user("dave", &admin).unwrap();
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM accounts WHERE username LIKE 'dave%'"), 0, "his agent went with him");
+    assert_eq!(status(alice.delete_user("dave", &admin)), 404);
 
     // Keyring bytes that don't open, however often a stolen session writes them, lock nobody out: the server kept
     // the copy from before that session first wrote, which the next save puts back.

@@ -1611,6 +1611,13 @@ const handlers = {
   disableUser({ key, username }) {
     return serial(() => change(key, (a) => a.disableUser(username)))
   },
+  enableUser({ key, username }) {
+    return serial(() => change(key, (a) => a.enableUser(username)))
+  },
+  /** Delete someone's disabled account for good (admins); `password` is the admin's own. */
+  deleteUser({ key, username, password }) {
+    return serial(() => change(key, (a) => a.deleteUser(username, password, sealedFor(accountsCache.find((x) => x.key === key), password))))
+  },
   sendItem({ key, vault, id, to, expires }) {
     return serial(() => change(key, (a) => a.sendItem(vault, id, to, expires ?? null)))
   },

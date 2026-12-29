@@ -238,6 +238,7 @@
     <string name="t_7e45f4b0e89d">删除此链接？</string>
     <string name="t_92c86ed0c3c2">删除此保险库？</string>
     <string name="t_2353995ecf35">删除保险库</string>
+    <string name="t_1164a628413c">删除 {name}</string>
     <string name="t_7fd57c94c8dc">删除“{name}”？</string>
     <string name="t_7e48e97344a6">删除“{team}”？</string>
     <string name="t_1828a843f74a">永久删除“{title}”？</string>
@@ -249,6 +250,8 @@
     <string name="t_df485c871329">设备</string>
     <string name="t_2260ce493064">数字</string>
     <string name="t_9a7d4e0687b1">停用</string>
+    <string name="t_8cf787b11baa">停用 {name}</string>
+    <string name="t_c553eeed3ee4">停用 {name}？</string>
     <string name="t_f4f4473df8cb">已停用</string>
     <string name="t_fa8fc0432141">放弃更改</string>
     <string name="t_4cd0172b9fca">放弃你的更改？</string>
@@ -280,9 +283,12 @@
     <string name="t_84add5b29527">电子邮件</string>
     <string name="t_edd7b6fb8191">紧急工具包</string>
     <string name="t_1ba3db159344">紧急工具包已保存</string>
+    <string name="t_20063ad90532">启用</string>
+    <string name="t_23fef77b95d2">启用 {name}</string>
     <string name="t_8f80528967bb">输入秘密密钥</string>
     <string name="t_fb102e317fbf">请输入此账户的密码以确认。</string>
     <string name="t_d206b24e5dc4">输入你的秘密密钥</string>
+    <string name="t_8a88a96c5346">请输入你自己（{name}）的密码以确认。</string>
     <string name="t_1378167d5266">输入你的密码</string>
     <string name="t_ee0137b66e2b">所有保险库</string>
     <string name="t_87dfa7a708a1">此保险库中的所有人都可以使用。</string>
@@ -394,10 +400,10 @@
     <string name="t_44caf74675ce">收件箱</string>
     <string name="t_d937d21f8115">导入到</string>
     <string name="t_b136609f0684">邀请</string>
-    <string name="t_21b2044eee61">邀请和停用用户</string>
     <string name="t_e91cf27d1adf">邀请码</string>
     <string name="t_9768ea31dce2">邀请他人</string>
     <string name="t_d674facf16b3">邀请加入你的团队</string>
+    <string name="t_9c3731f160b3">邀请、停用和删除用户</string>
     <string name="t_53469df1c48f">已邀请</string>
     <string name="t_f09b5d564f83">已邀请 {name}。</string>
     <string name="t_478832afa8bb">签发日期</string>
@@ -648,6 +654,7 @@
     <string name="t_26db1e94e3de">或使用恢复码</string>
     <string name="t_9f45bca90edf">或者显示此设备的码。在新设备上选择“扫描紧急工具包或其他设备”。</string>
     <string name="t_8834f28507a4">其他登录信息</string>
+    <string name="t_f9150d7868a4">其他人正在使用只归此人所有的保险库，或其余成员都没有足够空间接手的保险库，因此没有删除任何内容：请启用该账户，并请对方先移交保险库。</string>
     <string name="t_51e174d34b4b">所有者不能设置到期时间；请改为授予其带到期时间的编辑权限。</string>
     <string name="t_3adadd31e712">PIN 码</string>
     <string name="t_d82fa4747abc">可使用通行密钥</string>
@@ -999,6 +1006,7 @@
     <string name="t_ca9c28f67e70">这是新设备显示的码。请在已登录的设备上，从“设置”→你的账户→“添加设备”中扫描它。</string>
     <string name="t_228432f42546">由你或家人运行的 Plaintext 服务器。你的保险库到达服务器时同样已经加密，因此任何入侵者都无法读取。</string>
     <string name="t_90bfc0a2300c">该账户的登录信息尚未到达服务器上你的账户保险库。</string>
+    <string name="t_515ebc061646">该智能体将无法再登录。你可以在这里重新启用或删除它。</string>
     <string name="t_4a139d801655">对此码的响应并非来自扫描它的设备：请显示一个新码。</string>
     <string name="t_93dd243d5ed5">批准页面现已被拒绝</string>
     <string name="t_b23803cbd935">批准页面已恢复可用</string>
@@ -1037,6 +1045,7 @@
     <string name="t_05ee3d2eee30">还没有可以添加项目的保险库。</string>
     <string name="t_882c02d5f99a">没有其他可以移入的保险库。</string>
     <string name="t_fa58cd73cc33">只有当此手机上原有的某个账户也解锁后，这些设置才会更改。</string>
+    <string name="t_84aef2c6b61d">对方将无法再在任何设备上登录或同步。你可以在这里重新启用，或删除该账户。</string>
     <string name="t_c10730e6be09">对方在自己的 Plaintext 中通过“团队”加入。</string>
     <string name="t_e92547f65343">对方在团队中待了多久，就继续享有多久的团队付费，最多 30 天，之后改用其自己的方案。其项目仍归其所有。</string>
     <string name="t_34fd82543ae3">此后由对方管理。</string>
@@ -1052,13 +1061,16 @@
     <string name="t_cbbc671779cd">此账户需要你的安全密钥才能在此设备上登录。</string>
     <string name="t_6e8bff3be1c8">此账户拒绝在你的服务器页面上批准的登录，所以只能用你的安全密钥或某个恢复码在这里登录。</string>
     <string name="t_fd3aea962b92">此智能体未经验证，因此不能为它授予保险库。</string>
+    <string name="t_3c19109060eb">这也会终止对方拥有的团队和 Stripe 订阅，并关闭对方的智能体。重新启用不会恢复这些内容。</string>
     <string name="t_74c8a373b050">其中的字段也会一并移除。</string>
     <string name="t_ec13a0e8d2c0">此应用无法为 {site} 创建通行密钥。</string>
     <string name="t_2a6c2f86623d">此应用无法使用 {site} 的通行密钥。</string>
     <string name="t_fe63a1238d2a">此操作无法撤销。</string>
     <string name="t_062fa6fc6d2b">此码已过期：请显示一个新码。</string>
     <string name="t_daa904b03baa">此数据未通过校验：它在传输途中被损坏或更改了。</string>
+    <string name="t_044627bb3a10">这会永久删除智能体 {name}，它的密钥将永远失效。没有人能撤销此操作。</string>
     <string name="t_67f3697e2d46">这会永久删除 {account}，连同它的智能体、收件箱、共享链接，以及所有没有其他人使用的保险库。你共享的保险库会留给其他成员。没有人能撤销此操作或恢复这些数据。</string>
+    <string name="t_f91e0f546e9e">这会永久删除 {name} 的账户，连同它的智能体、收件箱、共享链接，以及所有没有其他人使用的保险库。对方共享的保险库会留给其他成员。没有人能撤销此操作或恢复这些数据。</string>
     <string name="t_fa5a6dd9d249">此设备</string>
     <string name="t_c5afc2e76ee0">此设备将忘记该账户及其副本。重新登录时需要你的紧急工具包。</string>
     <string name="t_979e4a69b32d">这些更改只存在于此设备上，一旦丢弃就无法恢复。</string>
@@ -1108,6 +1120,7 @@
     <string name="t_694da9ab3b5c">此手机无法存储 {name} 的秘密密钥，因此它只会保留到 Plaintext 停止运行为止。请立即保存该账户的紧急工具包：你需要它才能在这里重新登录。</string>
     <string name="t_cfc0a43526a8">此手机不允许应用开启自动填充。请在系统设置中查找“自动填充服务”。</string>
     <string name="t_75ffd25a36bf">此手机尚未设置指纹或人脸解锁，因此你需要输入密码来解锁。你可以稍后在“设置”中开启生物识别解锁。</string>
+    <string name="t_71bec5d330a0">此服务器还不能删除其他人的账户：请先更新服务器。</string>
     <string name="t_89984ebce380">此服务器还无法列出共享链接：需要由它的运营者更新服务器。</string>
     <string name="t_0de6dfa13dcd">此服务器还无法显示登录码：需要由它的运营者更新服务器。</string>
     <string name="t_6034682431a9">此次登录已完成。</string>
@@ -1316,6 +1329,7 @@
     <string name="t_bc9b5f0a6324">只有保险库的所有者才能将其交给智能体</string>
     <string name="t_08fd9d1f530b">只有智能体才能创建子智能体（人创建的是智能体）</string>
     <string name="t_a5dac9672f7a">只有人可以创建、更改和删除模板</string>
+    <string name="t_c6e22b49eb21">其他人正在使用只归此人所有的保险库，或其余成员都没有足够空间接手的保险库，因此没有删除任何内容：请启用该账户，并请对方先移交保险库</string>
     <string name="t_a3404013c754">护照</string>
     <string name="t_5baa61e4c9b9">密码</string>
     <string name="t_36b848c24faf">请为子智能体至少选择一个项目</string>
@@ -1349,6 +1363,7 @@
     <string name="t_293988805c88">你选择字段后，此项目已被更改，请重新选择</string>
     <string name="t_6cf215fcc848">此项目在“最近删除”中，因此无法更改其密码</string>
     <string name="t_963ffcef2077">此页面没有可保存的网址</string>
+    <string name="t_c3209b4add93">此服务器还不能删除其他人的账户：请先更新服务器</string>
     <string name="t_a378c8a1b8d8">此次登录已完成</string>
     <string name="t_314083f30828">此次登录保存的状态已损坏；请重新登录</string>
     <string name="t_e5475ec9fbd8">此保险库中已有同名模板</string>
@@ -1380,6 +1395,7 @@
     <string name="t_e74eacd91bd9">{name} 请求打开 {vault}</string>
     <string name="t_3a57ca252e95">{name} 可以在此会话中打开一个保险库</string>
     <string name="t_1d268f68286a">{name} 可以在此会话中打开 {vault}</string>
+    <string name="t_bdc618870240">{name} 可以重新登录了。</string>
     <string name="t_8d99d6021392">{name} 现在可以查看它了</string>
     <string name="t_38174d212485">{vault} 中的 {name}</string>
     <string name="t_eaf5dad16c3b">{name} 已关闭，但未能将它从 {vaults} 中移出：请再次点“移除”</string>

@@ -798,7 +798,8 @@ pub struct PasswordChange {
     pub sig: B64,
 }
 
-/// `DELETE /v1/account`, signed by the login key over `account_delete_message`.
+/// `DELETE /v1/account`, signed by the login key over `account_delete_message`, and
+/// `DELETE /v1/users/{name}`, signed by the admin's over `user_delete_message`.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct AccountDelete {
     pub ts: u64,

@@ -870,6 +870,9 @@ enum UserCmd {
     /// Turn a disabled account back on (admins). Its agents stay off; its
     /// cancelled subscriptions, team and child agents don't come back.
     Enable { user: String },
+    /// Delete a disabled account for good (admins), with its agents and the
+    /// vaults nobody else uses. Asks for your own password.
+    Delete { user: String },
     /// Set a person's plan on a hosted server (admins): once it lapses their
     /// account is read-only. --remove gives them the server's quota for good.
     Plan {
@@ -3639,6 +3642,14 @@ fn user_cmd(u: UserCmd) -> Res<()> {
             s.disable_user(&user)?;
             say!("Disabled {user}: they can't sign in any more.");
             say!("They still know the keys of vaults they were in; run `plaintext vault revoke VAULT {user}` to replace those keys.");
+        }
+        UserCmd::Delete { user } => {
+            let sk = state::secret_key(&state::load_config()?)?;
+            println!("This deletes {user}'s account for good, with its agents, inbox and share links, and every vault nobody else uses.");
+            println!("Vaults they share stay with the other members. Nobody can undo this or recover the data.");
+            let pw = Zeroizing::new(state::prompt_password(&format!("Your own password, for {}: ", s.username()))?);
+            s.delete_user(&user, &plaintext_client::plaintext_core::crypto::derive(&pw, &sk))?;
+            say!("Deleted {user}. The username is free again.");
         }
         UserCmd::Plan { user, name, quota_mb, expires, remove } => {
             let until = expires.as_deref().map(duration).transpose()?.map(|d| now() + d);

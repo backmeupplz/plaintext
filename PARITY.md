@@ -39,7 +39,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Send feedback | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Asks for a store rating | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — | Only the App Store's and Google Play's own dialogs, in the apps those stores installed (UI.md "Rating"). |
 | About: server version and post-quantum note | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every app (the extension in its full view) and the CLI (`whoami`) show each server's version. The extension's own version is in its settings page and its full view; the web app has none of its own. |
-| Admin: People (invite, disable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| Admin: People (invite, disable) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | A disabled account can be enabled again or deleted from the same list (UI.md "People"). |
 | Emergency Kit again from Settings | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI: `plaintext kit`. |
 | **Items** | | | | | | | | | | |
 | Item list with instant search | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |

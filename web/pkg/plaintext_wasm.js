@@ -373,6 +373,31 @@ export class Account {
         return ret;
     }
     /**
+     * The admin deletes a disabled account for good. `password` and `sealed` (base64) are the admin's own.
+     * @param {string} username
+     * @param {string} password
+     * @param {string} sealed
+     * @returns {Promise<void>}
+     */
+    deleteUser(username, password, sealed) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(sealed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_deleteUser(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
      * See `disable_agent`.
      * @param {string} name
      * @returns {Promise<void>}
@@ -449,6 +474,17 @@ export class Account {
             throw e;
         }
         const ret = wasm.account_downloadFile(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret;
+    }
+    /**
+     * The admin turns a disabled account back on, only that one: its agents stay off.
+     * @param {string} username
+     * @returns {Promise<void>}
+     */
+    enableUser(username) {
+        const ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_enableUser(this.__wbg_ptr, ptr0, len0);
         return ret;
     }
     /**

@@ -242,6 +242,7 @@
     <string name="t_7e45f4b0e89d">Apagar esta ligação?</string>
     <string name="t_92c86ed0c3c2">Apagar este cofre?</string>
     <string name="t_2353995ecf35">Apagar cofre</string>
+    <string name="t_1164a628413c">Apagar {name}</string>
     <string name="t_7fd57c94c8dc">Apagar {name}?</string>
     <string name="t_7e48e97344a6">Apagar {team}?</string>
     <string name="t_1828a843f74a">Apagar «{title}» de vez?</string>
@@ -253,6 +254,8 @@
     <string name="t_df485c871329">Dispositivos</string>
     <string name="t_2260ce493064">Algarismos</string>
     <string name="t_9a7d4e0687b1">Desativar</string>
+    <string name="t_8cf787b11baa">Desativar {name}</string>
+    <string name="t_c553eeed3ee4">Desativar {name}?</string>
     <string name="t_f4f4473df8cb">Desativado</string>
     <string name="t_fa8fc0432141">Descartar alterações</string>
     <string name="t_4cd0172b9fca">Descartar as alterações?</string>
@@ -285,9 +288,12 @@
     <string name="t_84add5b29527">Email</string>
     <string name="t_edd7b6fb8191">Kit de emergência</string>
     <string name="t_1ba3db159344">Kit de emergência guardado</string>
+    <string name="t_20063ad90532">Ativar</string>
+    <string name="t_23fef77b95d2">Ativar {name}</string>
     <string name="t_8f80528967bb">Introduzir chave secreta</string>
     <string name="t_fb102e317fbf">Introduza a palavra-passe desta conta para confirmar.</string>
     <string name="t_d206b24e5dc4">Introduza a sua chave secreta</string>
+    <string name="t_8a88a96c5346">Introduza a sua própria palavra-passe, a de {name}, para confirmar.</string>
     <string name="t_1378167d5266">Introduza a sua palavra-passe</string>
     <string name="t_ee0137b66e2b">Todos os cofres</string>
     <string name="t_87dfa7a708a1">Todas as pessoas neste cofre podem utilizá-lo.</string>
@@ -400,10 +406,10 @@
     <string name="t_44caf74675ce">Caixa de entrada</string>
     <string name="t_d937d21f8115">Para</string>
     <string name="t_b136609f0684">Convidar</string>
-    <string name="t_21b2044eee61">Convidar e desativar pessoas</string>
     <string name="t_e91cf27d1adf">Código de convite</string>
     <string name="t_9768ea31dce2">Convidar alguém</string>
     <string name="t_d674facf16b3">Convidar para a sua equipa</string>
+    <string name="t_9c3731f160b3">Convidar, desativar e apagar pessoas</string>
     <string name="t_53469df1c48f">Convidado</string>
     <string name="t_f09b5d564f83">{name} convidado.</string>
     <string name="t_478832afa8bb">Data de emissão</string>
@@ -661,6 +667,7 @@
     <string name="t_26db1e94e3de">Ou um código de recuperação</string>
     <string name="t_9f45bca90edf">Ou mostre o código deste dispositivo. No novo, escolha Digitalizar o seu kit de emergência ou outro dispositivo.</string>
     <string name="t_8834f28507a4">Outras credenciais</string>
+    <string name="t_f9150d7868a4">Outras pessoas usam um cofre que só pertence a esta pessoa, ou para o qual nenhuma das outras tem espaço, por isso nada foi apagado: ative a conta e peça-lhe que o entregue primeiro.</string>
     <string name="t_51e174d34b4b">Os proprietários não podem ter data de expiração; em vez disso, dê-lhes acesso de edição com data de expiração.</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">Chave de acesso disponível</string>
@@ -1023,6 +1030,7 @@
     <string name="t_ca9c28f67e70">Esse é o código que um novo dispositivo mostra. Digitalize-o a partir de um dispositivo que já tenha sessão iniciada, em Definições → a sua conta → Adicionar um dispositivo.</string>
     <string name="t_228432f42546">O servidor Plaintext gerido por si ou pela sua família. Os seus cofres também chegam lá já encriptados, por isso ninguém que o invada os consegue ler.</string>
     <string name="t_90bfc0a2300c">A credencial da conta ainda não chegou ao seu cofre da conta no servidor.</string>
+    <string name="t_515ebc061646">O agente deixa de poder iniciar sessão. Pode voltar a ativá-lo aqui ou apagá-lo.</string>
     <string name="t_4a139d801655">A resposta a este código não veio de um dispositivo que o tenha digitalizado: mostre um novo.</string>
     <string name="t_93dd243d5ed5">A página de aprovação está agora recusada</string>
     <string name="t_b23803cbd935">A página de aprovação voltou a funcionar</string>
@@ -1061,6 +1069,7 @@
     <string name="t_05ee3d2eee30">Ainda não há nenhum cofre ao qual possa adicionar itens.</string>
     <string name="t_882c02d5f99a">Não há outro cofre para onde o possa mover.</string>
     <string name="t_fa58cd73cc33">Estas definições só mudam quando uma conta que já estava neste telemóvel também for desbloqueada.</string>
+    <string name="t_84aef2c6b61d">Esta pessoa deixa de poder iniciar sessão ou sincronizar, em qualquer dispositivo. Pode voltar a ativá-la aqui ou apagar a conta.</string>
     <string name="t_c10730e6be09">A pessoa adere a partir de Equipa no seu próprio Plaintext.</string>
     <string name="t_e92547f65343">Mantém a cobertura da equipa durante o mesmo tempo que esteve nela, até 30 dias; depois aplica-se o seu próprio plano. Os itens continuam a ser seus.</string>
     <string name="t_34fd82543ae3">Passa a geri-la a partir daí.</string>
@@ -1076,13 +1085,16 @@
     <string name="t_cbbc671779cd">Esta conta precisa da sua chave de segurança para iniciar sessão neste dispositivo.</string>
     <string name="t_6e8bff3be1c8">Esta conta recusa inícios de sessão aprovados na página do seu servidor, por isso só a sua chave de segurança ou um dos seus códigos de recuperação inicia sessão aqui.</string>
     <string name="t_fd3aea962b92">Este agente não está verificado, por isso não lhe pode ser dado um cofre.</string>
+    <string name="t_3c19109060eb">Isto também termina uma equipa de que seja proprietária e a respetiva subscrição do Stripe, e desativa os seus agentes. Voltar a ativá-la não os repõe.</string>
     <string name="t_74c8a373b050">Os campos que contém também serão removidos.</string>
     <string name="t_ec13a0e8d2c0">Esta aplicação não pode criar chaves de acesso para {site}.</string>
     <string name="t_2a6c2f86623d">Esta aplicação não pode usar chaves de acesso para {site}.</string>
     <string name="t_fe63a1238d2a">Isto não pode ser anulado.</string>
     <string name="t_062fa6fc6d2b">Este código expirou: mostre um novo.</string>
     <string name="t_daa904b03baa">Estes dados não passaram a verificação: foram danificados ou alterados pelo caminho.</string>
+    <string name="t_044627bb3a10">Isto apaga o agente {name} de vez, pelo que a sua chave nunca mais funcionará. Ninguém pode anular isto.</string>
     <string name="t_67f3697e2d46">Isto apaga {account} de vez, com os respetivos agentes, caixa de entrada e ligações de partilha, e todos os cofres que mais ninguém usa. Os cofres que partilha ficam com os outros membros. Ninguém pode anular isto nem recuperar os dados.</string>
+    <string name="t_f91e0f546e9e">Isto apaga a conta de {name} de vez, com os respetivos agentes, caixa de entrada e ligações de partilha, e todos os cofres que mais ninguém usa. Os cofres que esta pessoa partilha ficam com os outros membros. Ninguém pode anular isto nem recuperar os dados.</string>
     <string name="t_fa5a6dd9d249">Este dispositivo</string>
     <string name="t_c5afc2e76ee0">Este dispositivo esquece a conta e as respetivas cópias. Vai precisar do seu kit de emergência para voltar a iniciar sessão.</string>
     <string name="t_979e4a69b32d">Este dispositivo tem a única cópia destas alterações, por isso não podem ser recuperadas depois de descartadas.</string>
@@ -1135,6 +1147,7 @@
     <string name="t_694da9ab3b5c">Este telemóvel não conseguiu guardar a chave secreta de {name}, por isso só fica guardada até o Plaintext deixar de estar em execução. Guarde já o kit de emergência dessa conta: vai precisar dele para voltar a iniciar sessão aqui.</string>
     <string name="t_cfc0a43526a8">Este telemóvel não permite que as aplicações ativem o preenchimento automático. Procure Preenchimento automático nas definições do sistema.</string>
     <string name="t_75ffd25a36bf">Este telemóvel não tem o desbloqueio por impressão digital ou reconhecimento facial configurado, por isso vai escrever a sua palavra-passe para desbloquear. Pode ativar o desbloqueio biométrico mais tarde nas Definições.</string>
+    <string name="t_71bec5d330a0">Este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro.</string>
     <string name="t_89984ebce380">Este servidor ainda não consegue listar ligações de partilha: quem o gere tem de o atualizar.</string>
     <string name="t_0de6dfa13dcd">Este servidor ainda não consegue mostrar um código de início de sessão: quem o gere tem de o atualizar.</string>
     <string name="t_6034682431a9">Este início de sessão já está concluído.</string>
@@ -1345,6 +1358,7 @@
     <string name="t_bc9b5f0a6324">só os proprietários de um cofre o podem dar a um agente</string>
     <string name="t_08fd9d1f530b">só um agente cria agentes filhos (as pessoas criam agentes)</string>
     <string name="t_a5dac9672f7a">só as pessoas criam, alteram e apagam modelos</string>
+    <string name="t_c6e22b49eb21">outras pessoas usam um cofre que só pertence a esta pessoa, ou para o qual nenhuma das outras tem espaço, por isso nada foi apagado: ative a conta e peça-lhe que o entregue primeiro</string>
     <string name="t_a3404013c754">passaporte</string>
     <string name="t_5baa61e4c9b9">palavra-passe</string>
     <string name="t_36b848c24faf">escolha pelo menos um item para o agente filho</string>
@@ -1378,6 +1392,7 @@
     <string name="t_293988805c88">este item mudou desde que escolheu os seus campos: escolha-os novamente</string>
     <string name="t_6cf215fcc848">este item está em Apagados recentemente, por isso a respetiva palavra-passe não pode ser alterada</string>
     <string name="t_963ffcef2077">esta página não tem um endereço web para guardar</string>
+    <string name="t_c3209b4add93">este servidor ainda não consegue apagar contas de outras pessoas: atualize-o primeiro</string>
     <string name="t_a378c8a1b8d8">este início de sessão já está concluído</string>
     <string name="t_314083f30828">o estado guardado deste início de sessão está danificado; inicie sessão novamente</string>
     <string name="t_e5475ec9fbd8">este cofre já tem um modelo com esse nome</string>
@@ -1411,6 +1426,7 @@
     <string name="t_e74eacd91bd9">{name} pede para abrir {vault}</string>
     <string name="t_3a57ca252e95">{name} pode abrir um cofre nesta sessão</string>
     <string name="t_1d268f68286a">{name} pode abrir {vault} nesta sessão</string>
+    <string name="t_bdc618870240">{name} já pode voltar a iniciar sessão.</string>
     <string name="t_8d99d6021392">{name} já o pode ver</string>
     <string name="t_38174d212485">{name} em {vault}</string>
     <string name="t_eaf5dad16c3b">{name} está desativado, mas não foi possível retirá-lo de {vaults}: experimente Remover novamente</string>

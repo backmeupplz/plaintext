@@ -238,6 +238,7 @@
     <string name="t_7e45f4b0e89d">이 링크를 삭제할까요?</string>
     <string name="t_92c86ed0c3c2">이 보관함을 삭제할까요?</string>
     <string name="t_2353995ecf35">보관함 삭제</string>
+    <string name="t_1164a628413c">{name} 삭제</string>
     <string name="t_7fd57c94c8dc">{name}을(를) 삭제할까요?</string>
     <string name="t_7e48e97344a6">{team}을(를) 삭제할까요?</string>
     <string name="t_1828a843f74a">{title}을(를) 영구 삭제할까요?</string>
@@ -249,6 +250,8 @@
     <string name="t_df485c871329">기기</string>
     <string name="t_2260ce493064">숫자</string>
     <string name="t_9a7d4e0687b1">비활성화</string>
+    <string name="t_8cf787b11baa">{name} 비활성화</string>
+    <string name="t_c553eeed3ee4">{name}을(를) 비활성화할까요?</string>
     <string name="t_f4f4473df8cb">비활성화됨</string>
     <string name="t_fa8fc0432141">변경 사항 버리기</string>
     <string name="t_4cd0172b9fca">변경 사항을 버릴까요?</string>
@@ -280,9 +283,12 @@
     <string name="t_84add5b29527">이메일</string>
     <string name="t_edd7b6fb8191">비상 키트</string>
     <string name="t_1ba3db159344">비상 키트 저장됨</string>
+    <string name="t_20063ad90532">활성화</string>
+    <string name="t_23fef77b95d2">{name} 활성화</string>
     <string name="t_8f80528967bb">비밀 키 입력</string>
     <string name="t_fb102e317fbf">확인하려면 이 계정의 비밀번호를 입력하세요.</string>
     <string name="t_d206b24e5dc4">비밀 키 입력</string>
+    <string name="t_8a88a96c5346">확인하려면 본인의 비밀번호, 즉 {name}의 비밀번호를 입력하세요.</string>
     <string name="t_1378167d5266">비밀번호 입력</string>
     <string name="t_ee0137b66e2b">모든 보관함</string>
     <string name="t_87dfa7a708a1">이 보관함의 모든 사람이 쓸 수 있어요.</string>
@@ -394,10 +400,10 @@
     <string name="t_44caf74675ce">수신함</string>
     <string name="t_d937d21f8115">대상</string>
     <string name="t_b136609f0684">초대</string>
-    <string name="t_21b2044eee61">사용자 초대 및 비활성화</string>
     <string name="t_e91cf27d1adf">초대 코드</string>
     <string name="t_9768ea31dce2">초대하기</string>
     <string name="t_d674facf16b3">팀에 초대</string>
+    <string name="t_9c3731f160b3">사용자 초대, 비활성화 및 삭제</string>
     <string name="t_53469df1c48f">초대됨</string>
     <string name="t_f09b5d564f83">{name}을(를) 초대했어요.</string>
     <string name="t_478832afa8bb">발급일</string>
@@ -648,6 +654,7 @@
     <string name="t_26db1e94e3de">또는 복구 코드</string>
     <string name="t_9f45bca90edf">또는 이 기기의 코드를 표시하세요. 새 기기에서 비상 키트 또는 다른 기기 스캔을 선택하면 돼요.</string>
     <string name="t_8834f28507a4">다른 로그인 정보</string>
+    <string name="t_f9150d7868a4">이 사용자만 소유하고 있거나 다른 누구에게도 공간이 없는 보관함을 다른 사람들이 쓰고 있어서 아무것도 삭제하지 않았어요: 계정을 활성화하고 먼저 그 보관함을 넘겨 달라고 하세요.</string>
     <string name="t_51e174d34b4b">소유자에게는 만료를 설정할 수 없어요. 대신 만료가 있는 편집 권한을 주세요.</string>
     <string name="t_3adadd31e712">PIN</string>
     <string name="t_d82fa4747abc">패스키 사용 가능</string>
@@ -999,6 +1006,7 @@
     <string name="t_ca9c28f67e70">새 기기에 표시되는 코드예요. 이미 로그인된 기기의 설정 → 내 계정 → 기기 추가에서 스캔하세요.</string>
     <string name="t_228432f42546">나 또는 가족이 운영하는 Plaintext 서버예요. 이 경우에도 보관함은 이미 암호화된 상태로 도착하므로 침입한 누구도 읽을 수 없어요.</string>
     <string name="t_90bfc0a2300c">계정의 로그인 정보가 아직 서버의 계정 보관함에 도달하지 않았어요.</string>
+    <string name="t_515ebc061646">이 에이전트는 더 이상 로그인할 수 없어요. 여기에서 다시 활성화하거나 삭제할 수 있어요.</string>
     <string name="t_4a139d801655">이 코드에 대한 응답이 코드를 스캔한 기기에서 오지 않았어요. 새 코드를 표시하세요.</string>
     <string name="t_93dd243d5ed5">이제 승인 페이지가 거부돼요</string>
     <string name="t_b23803cbd935">승인 페이지가 다시 작동해요</string>
@@ -1037,6 +1045,7 @@
     <string name="t_05ee3d2eee30">아직 항목을 추가할 수 있는 보관함이 없어요.</string>
     <string name="t_882c02d5f99a">옮길 수 있는 다른 보관함이 없어요.</string>
     <string name="t_fa58cd73cc33">이 설정은 이 휴대폰에 원래 있던 계정도 잠금 해제해야 바뀌어요.</string>
+    <string name="t_84aef2c6b61d">어느 기기에서도 더 이상 로그인하거나 동기화할 수 없어요. 여기에서 다시 활성화하거나 계정을 삭제할 수 있어요.</string>
     <string name="t_c10730e6be09">초대받은 사람은 자신의 Plaintext에서 팀으로 가서 참여해요.</string>
     <string name="t_e92547f65343">팀에 있었던 기간만큼, 최대 30일 동안 팀의 혜택이 유지되고, 그 후에는 본인의 요금제가 적용돼요. 항목은 그대로 본인 것이에요.</string>
     <string name="t_34fd82543ae3">이후에는 새 소유자가 팀을 관리해요.</string>
@@ -1052,13 +1061,16 @@
     <string name="t_cbbc671779cd">이 기기에서 로그인하려면 이 계정에는 보안 키가 필요해요.</string>
     <string name="t_6e8bff3be1c8">이 계정은 서버 페이지에서 승인된 로그인을 거부해요. 그래서 여기서는 보안 키나 복구 코드로만 로그인할 수 있어요.</string>
     <string name="t_fd3aea962b92">이 에이전트는 확인되지 않아서 보관함을 줄 수 없어요.</string>
+    <string name="t_3c19109060eb">이 사용자가 소유한 팀과 Stripe 구독도 끝나고, 에이전트도 꺼져요. 다시 활성화해도 이것들은 돌아오지 않아요.</string>
     <string name="t_74c8a373b050">섹션에 있는 필드도 함께 제거돼요.</string>
     <string name="t_ec13a0e8d2c0">이 앱은 {site}의 패스키를 만들 수 없어요.</string>
     <string name="t_2a6c2f86623d">이 앱은 {site}의 패스키를 사용할 수 없어요.</string>
     <string name="t_fe63a1238d2a">되돌릴 수 없어요.</string>
     <string name="t_062fa6fc6d2b">이 코드는 만료되었어요. 새 코드를 표시하세요.</string>
     <string name="t_daa904b03baa">이 데이터를 검증하지 못했어요. 전송 중에 손상되었거나 변경되었어요.</string>
+    <string name="t_044627bb3a10">에이전트 {name}이(가) 영구 삭제되어 그 키는 다시는 작동하지 않아요. 누구도 이 작업을 되돌릴 수 없어요.</string>
     <string name="t_67f3697e2d46">{account}이(가) 에이전트, 수신함, 공유 링크, 그리고 다른 사람이 쓰지 않는 모든 보관함과 함께 영구 삭제돼요. 공유한 보관함은 다른 멤버에게 남아요. 누구도 이 작업을 되돌리거나 데이터를 복구할 수 없어요.</string>
+    <string name="t_f91e0f546e9e">{name}의 계정이 에이전트, 수신함, 공유 링크, 그리고 다른 사람이 쓰지 않는 모든 보관함과 함께 영구 삭제돼요. 이 사용자가 공유한 보관함은 다른 멤버에게 남아요. 누구도 이 작업을 되돌리거나 데이터를 복구할 수 없어요.</string>
     <string name="t_fa5a6dd9d249">이 기기</string>
     <string name="t_c5afc2e76ee0">이 기기에서 계정과 그 사본이 지워져요. 다시 로그인하려면 비상 키트가 필요해요.</string>
     <string name="t_979e4a69b32d">이 변경 사항은 이 기기에만 있어서 버리면 복구할 수 없어요.</string>
@@ -1108,6 +1120,7 @@
     <string name="t_694da9ab3b5c">이 휴대폰에 {name}의 비밀 키를 저장하지 못해서, Plaintext가 실행을 멈출 때까지만 보관돼요. 지금 이 계정의 비상 키트를 저장하세요. 여기서 다시 로그인할 때 필요해요.</string>
     <string name="t_cfc0a43526a8">이 휴대폰에서는 앱이 자동 완성을 켤 수 없어요. 시스템 설정에서 “자동완성 서비스”를 찾으세요.</string>
     <string name="t_75ffd25a36bf">이 휴대폰에 지문이나 얼굴 잠금 해제가 설정되어 있지 않아서, 잠금 해제할 때 비밀번호를 입력하게 돼요. 생체 인식 잠금 해제는 나중에 설정에서 켤 수 있어요.</string>
+    <string name="t_71bec5d330a0">이 서버는 아직 다른 사람의 계정을 삭제할 수 없어요: 먼저 서버를 업데이트하세요.</string>
     <string name="t_89984ebce380">이 서버는 아직 공유 링크 목록을 표시할 수 없어요. 서버 운영자가 업데이트해야 해요.</string>
     <string name="t_0de6dfa13dcd">이 서버는 아직 로그인 코드를 표시할 수 없어요. 서버 운영자가 업데이트해야 해요.</string>
     <string name="t_6034682431a9">이 로그인은 이미 끝났어요.</string>
@@ -1316,6 +1329,7 @@
     <string name="t_bc9b5f0a6324">보관함 소유자만 보관함을 에이전트에게 줄 수 있어요</string>
     <string name="t_08fd9d1f530b">하위 에이전트는 에이전트만 만들 수 있어요 (에이전트는 사람이 만들어요)</string>
     <string name="t_a5dac9672f7a">템플릿은 사람만 만들고 바꾸고 삭제해요</string>
+    <string name="t_c6e22b49eb21">이 사용자만 소유하고 있거나 다른 누구에게도 공간이 없는 보관함을 다른 사람들이 쓰고 있어서 아무것도 삭제하지 않았어요: 계정을 활성화하고 먼저 그 보관함을 넘겨 달라고 하세요</string>
     <string name="t_a3404013c754">여권</string>
     <string name="t_5baa61e4c9b9">비밀번호</string>
     <string name="t_36b848c24faf">하위 에이전트에게 줄 항목을 하나 이상 고르세요</string>
@@ -1349,6 +1363,7 @@
     <string name="t_293988805c88">필드를 선택한 뒤 이 항목이 변경되었어요. 다시 선택하세요</string>
     <string name="t_6cf215fcc848">이 항목은 최근 삭제된 항목에 있어서 비밀번호를 변경할 수 없어요</string>
     <string name="t_963ffcef2077">이 페이지에는 저장할 웹 주소가 없어요</string>
+    <string name="t_c3209b4add93">이 서버는 아직 다른 사람의 계정을 삭제할 수 없어요: 먼저 서버를 업데이트하세요</string>
     <string name="t_a378c8a1b8d8">이 로그인은 이미 끝났어요</string>
     <string name="t_314083f30828">이 로그인의 저장된 상태가 손상되었어요. 다시 로그인하세요</string>
     <string name="t_e5475ec9fbd8">이 보관함에 같은 이름의 템플릿이 이미 있어요</string>
@@ -1380,6 +1395,7 @@
     <string name="t_e74eacd91bd9">{name}이(가) {vault}을(를) 열려고 해요</string>
     <string name="t_3a57ca252e95">{name}이(가) 이 세션에서 보관함을 열 수 있어요</string>
     <string name="t_1d268f68286a">{name}이(가) 이 세션에서 {vault}을(를) 열 수 있어요</string>
+    <string name="t_bdc618870240">{name}이(가) 다시 로그인할 수 있어요.</string>
     <string name="t_8d99d6021392">이제 {name}이(가) 볼 수 있어요</string>
     <string name="t_38174d212485">{vault}의 {name}</string>
     <string name="t_eaf5dad16c3b">{name}은(는) 꺼졌지만 {vaults}에서 빼지 못했어요. 제거를 다시 시도하세요</string>

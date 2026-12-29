@@ -4839,11 +4839,11 @@ const withSecretKey = (a, title, why) => withPassword(a, title, why, (password) 
 
 /** Ask for the account's password and run `act` with it: what it gives, or null if the sheet was closed.
  *  A refusal shows in the sheet, which stays for another try. */
-function withPassword(a, title, why, act, label = t('Continue')) {
+function withPassword(a, title, why, act, label = t('Continue'), cls = 'primary') {
   return new Promise((resolve) => {
     const pw = passwordField({ autocomplete: 'current-password' })
     const err = el('p', { class: 'error', role: 'alert' })
-    const go = el('button', { class: 'primary', type: 'submit' }, label)
+    const go = el('button', { class: cls, type: 'submit' }, label)
     let done = false
     const form = el(
       'form',
@@ -5183,8 +5183,8 @@ function recoveryCodes(codes) {
   )
 }
 
-/** Your fingerprint, and People (UI.md "Settings"): admins see everyone, with Disable, and invite; on open
- *  servers everyone can invite. */
+/** Your fingerprint, and People (UI.md "People"): admins see everyone, with Disable, then Enable or Delete, and
+ *  invite; on open servers everyone can invite. */
 async function drawPeople(mine, box, a) {
   let me, info
   try {
@@ -5233,22 +5233,34 @@ async function drawPeople(mine, box, a) {
       ...ps
         .filter((p) => p.username !== me.username)
         .map((p) => {
-          const off = !p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': t('Disable {name}', { name: p.username }) }, t('Disable'))
-          if (off)
-            off.onclick = async () => {
-              if (!confirm(t('Disable {name}? They can’t sign in or sync any more, on any device. Plaintext can’t undo this.', { name: p.username }))) return
-              busy(off, true)
-              try {
-                await ask('disableUser', { key: a.key, username: p.username })
-                say(t('Disabled {name}.', { name: p.username }))
-                draw()
-              } catch (x) {
-                say(explain(x))
-                busy(off, false)
-              }
+          const name = p.username
+          const act = async (b, action, said) => {
+            busy(b, true)
+            try {
+              await ask(action, { key: a.key, username: name })
+              say(said)
+              draw()
+            } catch (x) {
+              say(explain(x))
+              busy(b, false)
             }
+          }
+          const off = !p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': t('Disable {name}', { name }), onclick: () => {
+            const what = p.agent
+              ? t('The agent can’t sign in any more. You can enable it again here, or delete it.')
+              : `${t('They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.')}\n\n${t('This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.')}`
+            if (confirm(`${t('Disable {name}?', { name })}\n\n${what}`)) act(off, 'disableUser', t('Disabled {name}.', { name }))
+          } }, t('Disable'))
+          const on = p.disabled && el('button', { type: 'button', 'aria-label': t('Enable {name}', { name }), onclick: () => act(on, 'enableUser', t('{name} can sign in again.', { name })) }, t('Enable'))
+          const gone = p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': t('Delete {name}', { name }), onclick: async () => {
+            const why = p.agent
+              ? t('This deletes the agent {name} for good, so its key never works again. Nobody can undo this.', { name })
+              : t('This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.', { name })
+            const done = await withPassword(a, t('Delete {name}?', { name }), why, (password) => ask('deleteUser', { key: a.key, username: name, password }).then(() => true), t('Delete'), 'primary danger-fill')
+            if (done) (say(t('Deleted {account}.', { account: name })), draw())
+          } }, t('Delete'))
           const about = [p.agent && t('agent of {name}', { name: p.owner }), p.admin && t('admin'), p.disabled && t('disabled')].filter(Boolean).join(' · ')
-          return el('li', {}, el('span', { class: 'person' }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, el('strong', {}, p.username), about && el('span', { class: 'note' }, cap(about)))), p.verified && verifiedBadge(), off)
+          return el('li', {}, el('span', { class: 'person' }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, el('strong', {}, p.username), about && el('span', { class: 'note' }, cap(about)))), p.verified && !p.disabled && verifiedBadge(), on, gone, off)
         }),
     )
   }
