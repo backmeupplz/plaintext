@@ -155,6 +155,9 @@ test("an item's values: cards, identities, and nothing else", () => {
   assert.equal(value('street-address', line, { tag: 'input' }), '1 Main St')
   assert.equal(value('street-address', line, { tag: 'textarea' }), '1 Main St, Springfield, IL, 62701, US')
   assert.equal(value('address-line1', line), '1 Main St')
+  // Its other parts too, as a card imported from 1Password keeps them, a line break in the street included.
+  const parts = (a) => [a.street, a.line2, a.city, a.state, a.postal, a.country]
+  assert.deepEqual(parts(line), ['1 Main St', '', 'Springfield', 'IL', '62701', 'US'])
   // The Identity template's one Address field on several lines, as the apps edit it.
   const multi = (text) => profile({ kind: 'identity', sections: [{ fields: [{ label: 'Address', type: 'address', value: text }] }] }).values
   const us = multi('1 Main St\nSpringfield, IL 62701\nUSA')
@@ -164,9 +167,18 @@ test("an item's values: cards, identities, and nothing else", () => {
   const de = multi('2 Work Rd\r\nApt 4\r\n62702 Springfield\r\nGermany')
   assert.deepEqual([de.street, de.line2, de.city, de.state, de.postal, de.country], ['2 Work Rd', 'Apt 4', 'Springfield', '', '62702', 'Germany'])
   assert.equal(value('street-address', de, { tag: 'input' }), '2 Work Rd, Apt 4')
-  // A town line it can't read (a UK postcode): only the street, nothing guessed.
-  const uk = multi('10 Downing St\nLondon\nSW1A 2AA')
-  assert.deepEqual([uk.street, uk.line2, uk.city, uk.postal, uk.country], ['10 Downing St', '', '', '', ''])
+  // The same as core/src/address.rs reads them (`reads_an_address`).
+  for (const [text, want] of [
+    ['510 Townsend St, San Francisco, California, 94103, us', ['510 Townsend St', '', 'San Francisco', 'California', '94103', 'us']],
+    ['1 Main St\nApt 4, Springfield, IL, 62701, us', ['1 Main St', 'Apt 4', 'Springfield', 'IL', '62701', 'us']],
+    ['1 Main St, Rear flat, Springfield, 62701', ['1 Main St', 'Rear flat', 'Springfield', '', '62701', '']],
+    ['55 Water St, Vancouver, BC, V6B1A1, ca', ['55 Water St', '', 'Vancouver', 'BC', 'V6B1A1', 'ca']],
+    ['10 Downing St\nLondon\nSW1A 2AA', ['10 Downing St', '', 'London', '', 'SW1A 2AA', '']],
+    ['1 Hauptstr, D-10115 Berlin', ['1 Hauptstr', '', 'Berlin', '', '10115', 'Germany']],
+    ['1 Ring, CH-3000 Bern', ['1 Ring', '', 'Bern', '', '3000', 'CH']],
+  ]) assert.deepEqual(parts(multi(text)), want, text)
+  // No town to tell: only the street, nothing guessed.
+  assert.deepEqual([multi('1 Main St, Springfield, USA').street, multi('1 Main St, Springfield, USA').city], ['1 Main St', ''])
   // A street with a long house number isn't taken for the town; two lines that read as towns guess nothing. Dutch
   // postcodes, a "D-" prefix.
   const acme = multi('Acme Inc\n1600 Amphitheatre Pkwy\nMountain View, CA 94043\nUSA')

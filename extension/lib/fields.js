@@ -250,13 +250,14 @@ globalThis.plaintextFields = (() => {
    *  of its own, what can be read off the address's own lines. The Identity template keeps one Address field, often
    *  on several lines ("1 Main St\nSpringfield, IL 62701\nUSA"): line 1 is the street, and a later line that reads
    *  as a town ("Springfield, IL 62701", "10115 Berlin") gives the city, state and postcode, the lines between it
-   *  and the street line 2, and one digit-free line after it the country. Anything less clear is left empty. One
-   *  line ("1 Main St, Springfield, 62701", as imports keep it) gives its first part as the street. */
+   *  and the street line 2, and one digit-free line after it the country. Else, and on one line ("1 Main St, Springfield,
+   *  IL, 62701, us", as imports from 1Password kept a card's), what `parted` reads; anything less clear is left empty, but
+   *  for the street, the first part. */
   function address(text, separate) {
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
     if (lines.length < 2) {
       const one = !separate && text.includes(',')
-      return { street: one ? text.split(',')[0].trim() : text.trim(), full: one ? text.trim() : '' }
+      return { street: one ? text.split(',')[0].trim() : text.trim(), full: one ? text.trim() : '', ...(one && parted(text)) }
     }
     const out = { street: lines[0], full: lines.join('\n') }
     // The town is the last line, or the one before a digit-free country, and the only line after the street that
@@ -264,8 +265,29 @@ globalThis.plaintextFields = (() => {
     const last = lines.length - 1
     const at = !/\d/.test(lines[last]) ? last - 1 : last
     const towns = lines.filter((l, n) => n > 0 && town(l)).length
-    if (separate || at < 1 || towns !== 1 || !town(lines[at])) return out
+    if (separate || towns > 1) return out
+    if (at < 1 || !town(lines[at])) return { ...out, ...parted(text) }
     return { ...out, ...town(lines[at]), line2: lines.slice(1, at).join(', '), country: at < last ? lines[last] : '' }
+  }
+  /** An address's parts, its commas and its line breaks taken alike, as core/src/address.rs `read` has them, or null
+   *  when no town can be told: "City, state, postcode", "City, state postcode", or the town in one part, and after it at most
+   *  a country. */
+  function parted(text) {
+    const p = text.split(/[,\n]/).map((x) => x.trim()).filter(Boolean)
+    for (const n of [3, 2, 1]) {
+      for (let i = 1; i + n <= p.length; i++) {
+        const rest = p.slice(i + n)
+        if (rest.length > 1 || /\d/.test(rest[0] ?? '')) continue
+        if (n === 3 && p[i + 1].length > 3 && !stateCode(p[i + 1])) continue
+        const found = town(n === 3 ? `${p[i]}, ${p[i + 1]} ${p[i + 2]}` : p.slice(i, i + n).join(', '))
+        if (!found) continue
+        // "D-10115 Berlin" says its country before the postcode.
+        const letters = n === 1 ? (/^([A-Z]{1,2})-\d/.exec(p[i])?.[1] ?? '') : ''
+        const country = rest[0] ?? { A: 'Austria', B: 'Belgium', D: 'Germany', E: 'Spain', F: 'France', I: 'Italy', L: 'Luxembourg' }[letters] ?? letters
+        return { street: p[0], line2: p.slice(1, i).join(', '), ...found, country }
+      }
+    }
+    return null
   }
   /** "Springfield, IL 62701", "Springfield, 62701-1234", "10115 Berlin", "D-10115 Berlin", "1015 CJ Amsterdam",
    *  "Vancouver, BC V6B 1A1" or "London SW1A 2AA" → its parts, else null. */

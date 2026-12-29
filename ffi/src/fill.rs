@@ -398,8 +398,14 @@ mod tests {
         assert_eq!(value("street-address", &line, &input), "1 Main St");
         assert_eq!(value("street-address", &line, &area), "1 Main St, Springfield, IL, 62701, US");
         assert_eq!(value("address-line1", &line, &input), "1 Main St");
-
+        // Its other parts too, as a card imported from 1Password keeps them, a line break in the street included.
         let keys = ["street", "line2", "city", "state", "postal", "country"];
+        assert_eq!(parts(&line, &keys), ["1 Main St", "", "Springfield", "IL", "62701", "US"]);
+        assert_eq!(parts(&multi("510 Townsend St, San Francisco, California, 94103, us"), &keys), ["510 Townsend St", "", "San Francisco", "California", "94103", "us"]);
+        assert_eq!(parts(&multi("1 Main St\nApt 4, Springfield, IL, 62701, us"), &keys), ["1 Main St", "Apt 4", "Springfield", "IL", "62701", "us"]);
+        // No town to tell: only the street, nothing guessed.
+        assert_eq!(parts(&multi("1 Main St, Springfield, USA"), &keys), ["1 Main St", "", "", "", "", ""]);
+
         let us = multi("1 Main St\nSpringfield, IL 62701\nUSA");
         assert_eq!(parts(&us, &keys), ["1 Main St", "", "Springfield", "IL", "62701", "USA"]);
         assert_eq!(value("street-address", &us, &input), "1 Main St");
@@ -408,7 +414,7 @@ mod tests {
         assert_eq!(parts(&de, &keys), ["2 Work Rd", "Apt 4", "Springfield", "", "62702", "Germany"]);
         assert_eq!(value("street-address", &de, &input), "2 Work Rd, Apt 4");
         let uk = multi("10 Downing St\nLondon\nSW1A 2AA");
-        assert_eq!(parts(&uk, &["street", "line2", "city", "postal", "country"]), ["10 Downing St", "", "", "", ""]);
+        assert_eq!(parts(&uk, &["street", "line2", "city", "postal", "country"]), ["10 Downing St", "", "London", "SW1A 2AA", ""]);
         let acme = multi("Acme Inc\n1600 Amphitheatre Pkwy\nMountain View, CA 94043\nUSA");
         assert_eq!(parts(&acme, &["street", "line2", "city", "postal", "country"]), ["Acme Inc", "1600 Amphitheatre Pkwy", "Mountain View", "94043", "USA"]);
         assert_eq!(multi("1 Main St\n10115 Berlin\n80331 Munich")["city"], "");

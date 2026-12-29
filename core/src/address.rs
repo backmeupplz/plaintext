@@ -21,28 +21,38 @@ pub struct Address {
 }
 
 /// `fields.js`'s `address`: the street, the whole address, and, when the item keeps no city or postcode of its own
-/// (`separate`), what a later line that reads as a town gives (see there).
+/// (`separate`), what a later line that reads as a town gives, or else `read` (see there).
 pub fn parse(text: &str, separate: bool) -> Address {
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     if lines.len() < 2 {
         let one = !separate && text.contains(',');
-        return Address {
+        let out = Address {
             street: if one { text.split(',').next().unwrap_or_default().trim().to_string() } else { text.trim().to_string() },
             full: if one { text.trim().to_string() } else { String::new() },
             ..Default::default()
         };
+        return if one { or_read(out, text) } else { out };
     }
     let mut out = Address { street: lines[0].to_string(), full: lines.join("\n"), ..Default::default() };
     let last = lines.len() - 1;
     let at = if lines[last].chars().any(|c| c.is_ascii_digit()) { last } else { last - 1 };
     let towns = lines.iter().skip(1).filter(|l| town(l).is_some()).count();
-    let Some((city, state, postal)) = (if separate || at < 1 || towns != 1 { None } else { town(lines[at]) }) else { return out };
+    if separate || towns > 1 {
+        return out;
+    }
+    let Some((city, state, postal)) = (if at < 1 { None } else { town(lines[at]) }) else { return or_read(out, text) };
     out.city = city;
     out.state = state;
     out.postal = postal;
     out.line2 = lines[1..at].join(", ");
     out.country = if at < last { lines[last].to_string() } else { String::new() };
     out
+}
+
+/// What `read` tells of `text` when it finds a town there, else `out`.
+fn or_read(out: Address, text: &str) -> Address {
+    let a = read(text);
+    if a.city.is_empty() { out } else { Address { full: out.full, ..a } }
 }
 
 /// A postcode with letters, whole: Canada's ("V6B 1A1") or the United Kingdom's ("SW1A 2AA").
