@@ -8,8 +8,9 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// Vaults and sharing: each account's vaults and Invite someone. A vault opens its members (role, expiry, verified or a
-/// Verify button), Share vault and Remove for the people who manage it, and its activity. Verify opens here too.
+/// Vaults and sharing: each account's vaults and Invite someone. A vault opens its people: Add someone, each member's role
+/// (changed where it stands by whoever manages the vault), expiry, verified or a Verify button, and Remove, and its
+/// activity. The bar over a vault's list opens it too. Verify opens here too.
 /// </summary>
 sealed class SharingPage
 {
@@ -18,6 +19,9 @@ sealed class SharingPage
     /// <summary>The vault shown, or null for the list of vaults.</summary>
     (string Account, string Id)? open;
     MemberInfo[]? members;
+    /// <summary>The open vault's page: its top and its members are drawn again as they change; Add someone between them
+    /// stays, with what's typed in it.</summary>
+    (UIElement Page, Border Head, AddSomeone Add, Border Body)? vaultPage;
     AuditData[] audit = [];
     string? membersError;
     /// <summary>The Verify page, kept while it's open so a sync redrawing doesn't stop its camera.</summary>
@@ -50,10 +54,12 @@ sealed class SharingPage
         if (open is var (a, id) && model.Vault(a, id) == null) { open = null; members = null; } // left, or the account locked
         var now = string.Join("|", model.Vaults.Select(v => $"{v.AccountId}/{v.Id}/{v.Name}/{v.Role}/{v.ItemCount}/{string.Join(",", v.Members)}"))
             + $"|{open}|{membersError}|{(members == null ? "-" : string.Join(",", members.Select(m => $"{m.Username}{m.Role}{m.Verified}{m.Expires}")))}|{audit.Length}|{string.Join(",", openServers)}"
-            + string.Join(",", model.Running.Where(r => r.StartsWith("revoke/")));
+            + string.Join(",", model.Running.Where(r => r.StartsWith("revoke/") || r.StartsWith("raise/")));
         if (now == shown) return;
         shown = now;
-        host.Child = open == null ? Vaults() : VaultView(open.Value.Account, open.Value.Id);
+        if (open == null) { host.Child = Vaults(); return; }
+        FillVault(open.Value.Account, open.Value.Id);
+        if (host.Child != vaultPage!.Value.Page) host.Child = vaultPage.Value.Page;
     }
 
     void Open((string Account, string Id) v)
@@ -63,6 +69,9 @@ sealed class SharingPage
         membersError = null;
         audit = [];
         shown = "";
+        var add = new AddSomeone(model, v.Account, v.Id, () => { if (open == v) _ = Load(v.Account, v.Id); });
+        var (head, body) = (new Border(), new Border());
+        vaultPage = (Page(Col(12, head, add.View, body), 680), head, add, body);
         Refresh();
         _ = Load(v.Account, v.Id);
     }
@@ -78,6 +87,8 @@ sealed class SharingPage
             var log = owner ? await model.Call(c => { try { return c.Audit(account, id); } catch (PlaintextException) { return []; } }) : [];
             if (open != (account, id)) return;
             (members, audit, membersError) = (m, log, null);
+            // Someone who joined isn't offered any more; someone who left is again.
+            if (vaultPage is { } page) _ = page.Add.Offer();
         }
         catch (Exception e)
         {
@@ -161,19 +172,28 @@ sealed class SharingPage
         catch (Exception) { model.Say(L("The invite couldn't be shown. Make another one.")); } // another dialog was open
     }
 
-    UIElement VaultView(string account, string id)
+    /// <summary>Whether you can add people to a vault and change their access. Never the Account vault: it holds the account's login.</summary>
+    public static bool Shareable(VaultInfo v) => v.Role == Role.Owner && !v.IsAccount;
+
+    void FillVault(string account, string id)
     {
         var v = model.Vault(account, id)!;
         var owner = v.Role == Role.Owner;
+        var manages = Shareable(v);
+        var (_, head, add, body) = vaultPage!.Value;
+        add.View.Visibility = manages ? Visibility.Visible : Visibility.Collapsed;
+        // Someone's access changing: the vault's key too when it's lowered or taken away.
+        var rekeying = model.Running.Any(r => r.StartsWith($"revoke/{account}/{id}/"));
+        var busy = rekeying || model.Running.Any(r => r.StartsWith($"raise/{account}/{id}/"));
         var col = Col(12);
         col.Children.Add(Icon(BackSymbol, L("Vaults and sharing"), Back).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
         col.Children.Add(Title(Text.VaultName(v), 26));
         col.Children.Add(Muted(Lf("{n} items", ("n", v.ItemCount)) + " · " + Text.RoleName(v.Role)));
-        if (owner && !v.IsAccount) col.Children.Add(Primary(L("Share vault"), () => _ = ShareVault(model, host.XamlRoot, account, id, () => { if (open == (account, id)) _ = Load(account, id); })).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 160; }));
         if (owner && v.IsAccount) col.Children.Add(Muted(L("This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.")));
-        if (model.Running.Any(r => r.StartsWith($"revoke/{account}/{id}/")))
-            col.Children.Add(Working(L("Replacing the vault key…")));
+        if (rekeying) col.Children.Add(Working(L("Replacing the vault key…")));
+        head.Child = col;
 
+        col = Col(12);
         col.Children.Add(Label(L("Members")).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
         if (membersError != null) col.Children.Add(ErrorNote(membersError));
         else if (members == null) col.Children.Add(Skeleton($"members/{account}/{id}"));
@@ -184,16 +204,20 @@ sealed class SharingPage
             {
                 var name = Row(6, T(m.Username + (m.IsMe ? " " + L("(you)") : ""), 15, semibold: true),
                     m.Verified && !m.IsMe ? Glyph("", 14, P.Accent).Also(g => { g.VerticalAlignment = VerticalAlignment.Center; AutomationProperties.SetName(g, L("Verified")); }) : null);
-                var role = Muted(Text.RoleName(m.Role) + (m.Expires is ulong e ? ", " + Lf("until {date}", ("date", Text.Day(e))) : ""), 12);
+                var access = manages && !m.IsMe;
+                var says = string.Join(", ", new[] { access ? null : Text.RoleName(m.Role), m.Expires is ulong e ? Lf("until {date}", ("date", Text.Day(e))) : null }.Where(x => x != null));
+                var role = says.Length > 0 ? Muted(says, 12) : null;
                 var unverified = !m.Verified && !m.IsMe ? T(L("Not verified yet"), 12, P.Warn) : null;
                 var actions = Row(4);
                 if (!m.IsMe && !m.Verified) actions.Children.Add(Link(L("Verify"), () => ShowVerify(account, m.Username)));
+                if (access) actions.Children.Add(RoleBox(account, id, m, Text.VaultName(v), !busy));
                 if (!m.IsMe && owner)
-                    actions.Children.Add(Link(L("Remove"), () => _ = Remove(account, id, m.Username)).Also(b => { b.Foreground = P.Danger; b.IsEnabled = !model.Running.Any(r => r.StartsWith($"revoke/{account}/{id}/")); }));
+                    actions.Children.Add(Link(L("Remove"), () => _ = Remove(account, id, m.Username)).Also(b => { b.Foreground = P.Danger; b.IsEnabled = !busy; }));
                 actions.VerticalAlignment = VerticalAlignment.Center;
                 list.Children.Add(Spread(Col(2, name, role, unverified), actions).Also(g => g.Padding = new Thickness(12, 8, 4, 8)));
             }
             col.Children.Add(Card(list, 4));
+            if (manages && members.Length > 1) col.Children.Add(Muted(L("Lowering someone’s access replaces the vault key, as removing them does."), 12));
         }
         if (owner && audit.Length > 0)
         {
@@ -205,7 +229,35 @@ sealed class SharingPage
         }
         col.Children.Add(new Border { Height = 24 });
         AutomationProperties.SetName(col, Text.VaultName(v));
-        return Page(col, 680);
+        body.Child = col;
+    }
+
+    /// <summary>What a member may do, as a choice that changes it.</summary>
+    ComboBox RoleBox(string account, string id, MemberInfo m, string vault, bool enabled)
+    {
+        var box = new ComboBox { ItemsSource = AddSomeone.Roles.Select(r => Text.RoleName(r)).ToList(), SelectedIndex = Array.IndexOf(AddSomeone.Roles, m.Role), IsEnabled = enabled, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, Lf("Access for {name}", ("name", m.Username)));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex < 0 || AddSomeone.Roles[box.SelectedIndex] is var role && role == m.Role) return;
+            var what = box.SelectedIndex < Array.IndexOf(AddSomeone.Roles, m.Role) ? "revoke" : "raise";
+            // Drawn again either way: with the new role, or (refused) the one they have.
+            model.Act($"{what}/{account}/{id}/{m.Username}", async () =>
+            {
+                try
+                {
+                    // When it ends stays as it was, but an owner's access never does.
+                    await model.Call(c => c.ShareVault(account, id, m.Username, role, role == Role.Owner ? null : m.Expires));
+                    model.Flash(AddSomeone.NowCan(m.Username, role, vault));
+                }
+                finally
+                {
+                    model.Reload();
+                    if (open == (account, id)) await Load(account, id);
+                }
+            });
+        };
+        return box;
     }
 
     async Task Remove(string account, string id, string username)
@@ -238,85 +290,19 @@ sealed class SharingPage
         host.Child = verify.View;
     }
 
-    /// <summary>
-    /// Find a person by exact username (or pick them from everyone on the server), pick a role and an expiry.
-    /// <paramref name="shared"/> runs once they're in. Account → Team's Team vault opens it too.
-    /// </summary>
-    public static async Task ShareVault(Model model, XamlRoot root, string account, string vault, Action? shared = null)
+    /// <summary>Add someone in a dialog of its own, for a vault just made from Account → Team.</summary>
+    public static async Task ShareVault(Model model, XamlRoot root, string account, string vault)
     {
-        string? found = null;
-        var error = ErrorText();
-        var username = new TextBox { Header = L("Their username"), PlaceholderText = L("username"), CornerRadius = new CornerRadius(8), MinWidth = 320 };
-        var who = Col(6);
-        var role = Choice(L("Role"), [Role.Reader, Role.Writer, Role.Owner], r => Text.RoleName(r));
-        var expiry = Choice(L("Expires"), Model.Expiries, e => e.Name);
-        var details = Col(12, who, role.Box, expiry.Box).Also(c => c.Visibility = Visibility.Collapsed);
-        role.Box.SelectionChanged += (_, _) => expiry.Box.Visibility = role.Value == Role.Owner ? Visibility.Collapsed : Visibility.Visible; // managers can't be given an expiry
-        // Selecting picks someone (as the keyboard and screen readers do), but moving the focus with the arrows doesn't.
-        var people = new ListView { SelectionMode = ListViewSelectionMode.Single, SingleSelectionFollowsFocus = false, MaxHeight = 220 };
-        AutomationProperties.SetName(people, L("Everyone on this server"));
-        var peopleBox = Col(4, Label(L("Everyone on this server")), people).Also(c => c.Visibility = Visibility.Collapsed);
-        var d = Sheet(root, L("Share vault"), Col(12, username, peopleBox, details, error), L("Share"), error, async () =>
+        ContentDialog? d = null;
+        var add = new AddSomeone(model, account, vault, () => d?.Hide());
+        d = new ContentDialog
         {
-            // Read here: the controls belong to this thread, the call runs on another.
-            var (person, r) = (found, role.Value);
-            if (person == null) return false;
-            var until = r == Role.Owner ? null : Model.ExpiresAt(expiry.Value.Seconds);
-            await model.Call(c => c.ShareVault(account, vault, person, r, until));
-            model.Reload();
-            model.Flash(Lf("Shared with {name}", ("name", person)));
-            shared?.Invoke();
-            return true;
-        }, () => found != null);
-        async Task Find(string u)
-        {
-            u = u.Trim().ToLowerInvariant();
-            if (u.Length == 0) return;
-            error.Text = "";
-            try
-            {
-                await model.Call(c => c.Fingerprint(account, u)); // pins their key on first sight
-                var verified = await model.Call(c => c.IsVerified(account, u));
-                if (username.Text.Trim().ToLowerInvariant() != u) return; // the field changed meanwhile: this answer is about someone else
-                found = u;
-                who.Children.Clear();
-                who.Children.Add(Row(6, T(u, 15, semibold: true), verified ? Glyph("", 14, P.Accent).Also(g => AutomationProperties.SetName(g, L("Verified"))) : T(L("Not verified yet"), 12, P.Warn).Also(t => t.VerticalAlignment = VerticalAlignment.Center)));
-                details.Visibility = Visibility.Visible;
-                peopleBox.Visibility = Visibility.Collapsed;
-                d.IsPrimaryButtonEnabled = true;
-            }
-            catch (Exception e) { if (username.Text.Trim().ToLowerInvariant() == u) error.Text = Text.Error(e); }
-        }
-        username.TextChanged += (_, _) =>
-        {
-            if (found != null && username.Text.Trim().ToLowerInvariant() == found) return; // picked from the list: already found
-            found = null;
-            if (people.SelectedItem is ListViewItem { Tag: string picked } && picked != username.Text.Trim().ToLowerInvariant()) people.SelectedItem = null; // so picking them again works
-            details.Visibility = Visibility.Collapsed;
-            peopleBox.Visibility = people.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            d.IsPrimaryButtonEnabled = false;
-        };
-        username.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter && found == null) { e.Handled = true; _ = Find(username.Text); } };
-        username.Header = Spread(T(L("Their username")), Link(L("Find"), () => _ = Find(username.Text)).Also(l => l.Padding = new Thickness(4, 0, 4, 0)));
-        AutomationProperties.SetName(username, L("Their username"));
-        people.SelectionChanged += (_, _) => { if (people.SelectedItem is ListViewItem { Tag: string u }) { username.Text = u; _ = Find(u); } };
-        username.Loaded += (_, _) => username.Focus(FocusState.Programmatic);
-        _ = LoadPeople();
-        async Task LoadPeople()
-        {
-            UserData[] all;
-            try { all = await model.Call(c => c.Users(account)); }
-            catch (Exception) { return; } // finding by username still works
-            var me = model.Account(account)?.Username;
-            foreach (var u in all.Where(u => !u.Disabled && u.Username != me))
-            {
-                var row = Row(6, T(u.Username), u.Verified ? Glyph("", 14, P.Accent) : null, u.IsAgent ? Muted(u.Owner is { } o ? Lf("agent of {name}", ("name", o)) : L("agent"), 12) : null);
-                var item = new ListViewItem { Content = row, Tag = u.Username };
-                AutomationProperties.SetName(item, u.Username + (u.Verified ? ", " + Lower(L("Verified")) : "") + (u.IsAgent ? ", " + L("agent") : ""));
-                people.Items.Add(item);
-            }
-            if (found == null && people.Items.Count > 0) peopleBox.Visibility = Visibility.Visible;
-        }
+            XamlRoot = root,
+            Title = L("Share vault"),
+            Content = new ScrollViewer { Content = add.View, MinWidth = 360, MinHeight = 320 },
+            CloseButtonText = L("Cancel"),
+        }.Localized();
+        d.Closing += (_, e) => { if (add.Busy && !model.Locked) e.Cancel = true; };
         await d.ShowAsync();
     }
 
@@ -371,6 +357,134 @@ sealed class SharingPage
     {
         var c = new ComboBox { Header = header, ItemsSource = options.Select(name).ToList(), SelectedIndex = options.Length > 0 ? 0 : -1, MinWidth = 220 };
         return new Picker<T>(c, options);
+    }
+}
+
+/// <summary>
+/// Adding someone to a vault: names to pick (your team, the people of your other vaults) or an exact username, then their
+/// role and an expiry. <paramref name="shared"/> runs once they're in.
+/// </summary>
+sealed class AddSomeone
+{
+    /// <summary>The roles, least first, as every choice of one lists them.</summary>
+    public static readonly Role[] Roles = [Role.Reader, Role.Writer, Role.Owner];
+
+    readonly Model model;
+    readonly string account, vault;
+    readonly Action shared;
+    readonly TextBox username = new() { PlaceholderText = L("username"), CornerRadius = new CornerRadius(8), MinWidth = 320 };
+    readonly StackPanel people = Col(0), who = Col(6), details;
+    readonly TextBlock error = SharingPage.ErrorText();
+    readonly SharingPage.Picker<Role> role = SharingPage.Choice(L("Role"), Roles, r => Text.RoleName(r));
+    readonly SharingPage.Picker<(long Seconds, string Name)> expiry = SharingPage.Choice(L("Expires"), Model.Expiries, e => e.Name);
+    readonly Button share;
+    UserData[] names = [];
+    string? found;
+
+    public UIElement View { get; }
+    public bool Busy { get; private set; }
+
+    public AddSomeone(Model model, string account, string vault, Action shared)
+    {
+        (this.model, this.account, this.vault, this.shared) = (model, account, vault, shared);
+        role.Box.SelectedIndex = 1;
+        role.Box.SelectionChanged += (_, _) => expiry.Box.Visibility = role.Value == Role.Owner ? Visibility.Collapsed : Visibility.Visible; // managers can't be given an expiry
+        share = Primary(L("Share"), () => _ = Share()).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Left; b.MinWidth = 160; });
+        details = Col(12, who, role.Box, expiry.Box, share).Also(c => c.Visibility = Visibility.Collapsed);
+        username.Header = Spread(T(L("Their username")), Link(L("Find"), () => _ = Find(username.Text)).Also(l => l.Padding = new Thickness(4, 0, 4, 0)));
+        AutomationProperties.SetName(username, L("Their username"));
+        username.TextChanged += (_, _) =>
+        {
+            if (found != null && Typed == found) return; // picked from the names: already found
+            found = null;
+            error.Text = "";
+            Draw();
+        };
+        username.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            _ = found == null ? Find(username.Text) : Share();
+        };
+        View = Col(12, Label(L("Add someone")), username, people, details, error);
+        _ = Offer();
+    }
+
+    string Typed => username.Text.Trim().ToLowerInvariant();
+
+    /// <summary>What someone may do in a vault from now on, in a toast.</summary>
+    public static string NowCan(string name, Role role, string vault) => role switch
+    {
+        Role.Reader => Lf("{name} can view {vault} now.", ("name", name), ("vault", vault)),
+        Role.Writer => Lf("{name} can edit {vault} now.", ("name", name), ("vault", vault)),
+        _ => Lf("{name} can manage {vault} now.", ("name", name), ("vault", vault)),
+    };
+
+    /// <summary>Reads again whom to offer. Without them (offline, a server that lists nobody), finding by username still works.</summary>
+    public async Task Offer()
+    {
+        try { names = await model.Call(c => c.PeopleToAdd(account, vault)); }
+        catch (Exception) { return; }
+        Draw();
+    }
+
+    /// <summary>The names that fit what's typed, until someone is found; then what they get.</summary>
+    void Draw()
+    {
+        details.Visibility = found != null ? Visibility.Visible : Visibility.Collapsed;
+        people.Children.Clear();
+        if (found != null) return;
+        foreach (var u in names.Where(u => u.Username.Contains(Typed)).Take(5))
+        {
+            var row = Row(10, Glyph("\uE77B", 16, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center), T(u.Username, 15), u.Verified ? Glyph("\uE8FB", 14, P.Accent).Also(g => g.VerticalAlignment = VerticalAlignment.Center) : null);
+            people.Children.Add(SharingPage.RowButton(row, u.Username + (u.Verified ? ", " + Lower(L("Verified")) : ""), () => { username.Text = u.Username; _ = Find(u.Username); }));
+        }
+    }
+
+    async Task Find(string name)
+    {
+        var u = name.Trim().ToLowerInvariant();
+        if (u.Length == 0 || Busy) return;
+        error.Text = "";
+        try
+        {
+            await model.Call(c => c.Fingerprint(account, u)); // pins their key on first sight
+            var verified = await model.Call(c => c.IsVerified(account, u));
+            if (Typed != u) return; // the field changed meanwhile: this answer is about someone else
+            found = u;
+            who.Children.Clear();
+            who.Children.Add(Row(6, T(u, 15, semibold: true), verified ? Glyph("\uE8FB", 14, P.Accent).Also(g => AutomationProperties.SetName(g, L("Verified"))) : T(L("Not verified yet"), 12, P.Warn).Also(t => t.VerticalAlignment = VerticalAlignment.Center)));
+            Draw();
+        }
+        catch (Exception e) { if (Typed == u) error.Text = Text.Error(e); }
+    }
+
+    async Task Share()
+    {
+        if (found is not { } person || Busy) return;
+        // Read here: the controls belong to this thread, the call runs on another.
+        var r = role.Value;
+        var until = r == Role.Owner ? null : Model.ExpiresAt(expiry.Value.Seconds);
+        Busy = true;
+        error.Text = "";
+        username.IsEnabled = false;
+        Ui.Busy(share, L("Sharing"), DateTime.UtcNow);
+        try
+        {
+            await model.Call(c => c.ShareVault(account, vault, person, r, until));
+            Busy = false;
+            username.Text = "";
+            model.Reload();
+            model.Flash(NowCan(person, r, model.Vault(account, vault) is { } v ? Text.VaultName(v) : L("Vault")));
+            shared();
+        }
+        catch (Exception e) { error.Text = Text.Error(e); }
+        finally
+        {
+            Busy = false;
+            username.IsEnabled = true;
+            Unbusy(share);
+        }
     }
 }
 

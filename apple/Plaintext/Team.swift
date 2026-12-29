@@ -100,7 +100,7 @@ struct TeamView: View {
         // Here, not on the member's row: the row goes once they're out of the team, and a retry goes on from there.
         .sheet(item: $removing) { r in RemoveSheet(account: account, removal: r) { Task { await load() } } }
         .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil } })) {
-            ShareVaultSheet(account: account, vault: sharing ?? "")
+            VaultSheet(account: account, vault: sharing ?? "")
         }
         .alert("New team vault", isPresented: $naming) {
             TextField("Name", text: $vaultName)

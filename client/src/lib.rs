@@ -3976,6 +3976,24 @@ impl<T: AsyncTransport> Session<T> {
         Ok(out)
     }
 
+    /// Who a vault's Share panel offers by name: the people this account may browse, those in its team and those in its
+    /// other vaults, without agents (their page gives them vaults) and without anyone in this vault already. Verified
+    /// people first, then by name. Offline, it's whoever this device knows of.
+    pub async fn people_to_add_async(&self, id: &Hex) -> Result<Vec<Person>> {
+        let here = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?.roster.as_ref();
+        let mut out: std::collections::BTreeMap<String, Person> = self.people_async().await.unwrap_or_default().into_iter().map(|p| (p.username.clone(), p)).collect();
+        let team = self.team_async().await.ok().and_then(|t| t.team);
+        let team = team.iter().flat_map(|t| t.members.iter().map(|m| &m.username).chain([&t.owner]));
+        let shared = self.vaults.values().filter_map(|v| v.roster.as_ref()).flat_map(|r| &r.members).filter(|m| m.policy.is_none()).map(|m| &m.username);
+        for name in team.chain(shared) {
+            let person = || Person { username: name.clone(), is_agent: false, owner: None, admin: false, disabled: false, verified: self.is_verified(name) };
+            out.entry(name.clone()).or_insert_with(person);
+        }
+        let mut out: Vec<Person> = out.into_values().filter(|p| !p.is_agent && !p.disabled && p.username != self.username() && !here.is_some_and(|r| r.members.iter().any(|m| m.username == p.username))).collect();
+        out.sort_by_key(|p| !p.verified);
+        Ok(out)
+    }
+
     /// See `invite`.
     pub async fn invite_async(&mut self) -> Result<String> {
         self.invite_code_async(false).await
@@ -5181,6 +5199,11 @@ impl<T: Transport> Session<T> {
     /// See `people_async`.
     pub fn people(&self) -> Result<Vec<Person>> {
         block_on(self.people_async())
+    }
+
+    /// See `people_to_add_async`.
+    pub fn people_to_add(&self, id: &Hex) -> Result<Vec<Person>> {
+        block_on(self.people_to_add_async(id))
     }
 
     /// See `person_fingerprint_async`.

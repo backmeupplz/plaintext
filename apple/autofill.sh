@@ -27,6 +27,8 @@
 # two copies of a login and dismisses a two-factor finding in Watchtower and on the item, with Undo and Show again.
 # With SELECT=1 it selects two items and deletes them with one Undo, merges two from two vaults, filters by a kind and
 # a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
+# With SHARE=1 it shares an empty vault from the bar over its list with bob, offered by name, changes his role where he's
+# listed and removes him.
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
@@ -195,6 +197,11 @@ else
   if [ "${RATE:-}" = 1 ]; then
     for i in $(seq 8); do pt add "Site $i" --username alice --url "https://site$i.example" --generate >/dev/null; done
   fi
+  if [ "${SHARE:-}" = 1 ]; then
+    invite=$(pt user invite | grep -o -- '--invite [^ ]*' | cut -d' ' -f2 | tr -d '\r')
+    env PT_PW="$pw" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username bob --invite "$invite" >/dev/null
+    pt vault create Family >/dev/null
+  fi
   if [ "${SELECT:-}" = 1 ]; then
     pt add GitHub --username octo --url https://github.com --generate --tag work >/dev/null
     pt add Figma --username alice --url https://figma.com --generate --tag work >/dev/null
@@ -227,6 +234,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
 [ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
 [ "${SELECT:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSelectMany
+[ "${SHARE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSharesAVault
 [ "${LINK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testShareLinkFields
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${RATE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRatingDialog

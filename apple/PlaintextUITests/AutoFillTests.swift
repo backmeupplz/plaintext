@@ -245,6 +245,49 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(history.exists)
     }
 
+    /// A vault's people (SHARE=1), on iPhone and iPad: *Share* over an empty vault's list, bob offered by name, his role
+    /// changed where he's listed, then removed.
+    func testSharesAVault() throws {
+        try signIn(autoFill: false)
+        let menu = app.buttons["Vault: All items"]
+        if menu.waitForExistence(timeout: 5) {
+            menu.tap()
+            wait(app.buttons["Family"].firstMatch).tap()
+        } else {
+            sidebar("Family")
+        }
+        _ = wait(app.staticTexts["Can manage · 1 member"])
+        shot("vault-bar")
+        wait(app.buttons["Share"].firstMatch).tap()
+        let bob = wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'bob'")).firstMatch)
+        shot("add-someone")
+        bob.tap()
+        // His invite verified him: found, with what he gets still to choose.
+        _ = wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Role'")).firstMatch)
+        shot("found")
+        wait(app.buttons.matching(NSPredicate(format: "label == 'Share'")).allElementsBoundByIndex.last ?? app.buttons["Share"]).tap()
+        let access = wait(app.buttons["Access for bob"].firstMatch)
+        XCTAssertEqual(access.value as? String, "Can edit")
+        shot("shared")
+        for role in ["Can view", "Can manage"] {
+            access.tap()
+            wait(app.buttons[role].firstMatch).tap()
+            expectation(for: NSPredicate(format: "value == %@", role), evaluatedWith: access)
+            waitForExpectations(timeout: 20)
+        }
+        shot("role-changed")
+        access.tap()
+        shot("role-menu")
+        wait(app.buttons["Remove from vault"].firstMatch).tap()
+        wait(app.buttons["Remove"].firstMatch).tap()
+        XCTAssertTrue(access.waitForNonExistence(timeout: 20))
+        // Offered again, since he's out.
+        _ = wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'bob'")).firstMatch)
+        shot("removed")
+        app.buttons["Done"].tap()
+        _ = wait(app.staticTexts["Can manage · 1 member"])
+    }
+
     /// Selecting many, kinds and tags (SELECT=1), on iPhone and iPad: *Select* two items, delete them with one Undo,
     /// show the Wi-Fi kind and the tag work from the vault menu (the iPad's sidebar), and rename the tag.
     func testSelectMany() throws {

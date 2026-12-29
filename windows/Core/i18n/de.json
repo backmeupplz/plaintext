@@ -22,6 +22,7 @@
 "About": "Über",
 "Access": "Zugriff",
 "Access ended": "Zugriff beendet",
+"Access for {name}": "Zugriff für {name}",
 "Account": "Konto",
 "Account number": "Kontonummer",
 "Accounts": "Konten",
@@ -39,6 +40,7 @@
 "Add new items": "Neue Einträge hinzufügen",
 "Add related item": "Zugehörigen Eintrag hinzufügen",
 "Add section": "Abschnitt hinzufügen",
+"Add someone": "Jemanden hinzufügen",
 "Add to Favorites": "Zu Favoriten hinzufügen",
 "Add website": "Website hinzufügen",
 "Add your first login, or import from 1Password or Bitwarden.": "Füge dein erstes Login hinzu oder importiere aus 1Password oder Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Logins",
 "Look again": "Noch einmal suchen",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Kleinbuchstaben, Ziffern, Punkte, Bindestriche oder Unterstriche. Unter diesem Namen teilen andere Tresore mit dir.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Wenn du jemandem weniger Zugriff gibst, wird der Tresorschlüssel ersetzt, genau wie beim Entfernen.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Von einer älteren Version von Plaintext erstellt, daher ist unbekannt, was er zeigt.",
 "Mail": "Post",
 "Main menu": "Hauptmenü",
@@ -951,7 +954,7 @@
 "Share vault": "Tresor teilen",
 "Share {title}": "{title} teilen",
 "Shared with {names}": "Geteilt mit {names}",
-"Shared with {name}": "Geteilt mit {name}",
+"Sharing": "Wird geteilt",
 "Shortcut": "Tastenkombination",
 "Show QR code": "QR-Code anzeigen",
 "Show a code to scan": "Code zum Scannen anzeigen",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "eine Vorlage braucht einen Namen",
 "a vault needs a name": "ein Tresor braucht einen Namen",
 "adds items": "fügt Einträge hinzu",
-"agent": "Agent",
-"agent of {name}": "Agent von {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "ein anderes Gerät hat gerade einen Tresor geändert, deshalb wurde nichts gelöscht: versuch es noch einmal",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "ein anderes Gerät hat ihn geändert, während er verschoben wurde, deshalb ist er jetzt in beiden Tresoren: der hier hat die neueste Änderung",
 "api_credential": "API-Zugangsdaten",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} möchte einen Tresor öffnen",
 "{name} asks to open {vault}": "{name} möchte {vault} öffnen",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} möchte sich mit einem Passkey aus Plaintext anmelden.",
+"{name} can edit {vault} now.": "{name} kann {vault} jetzt bearbeiten.",
+"{name} can manage {vault} now.": "{name} kann {vault} jetzt verwalten.",
 "{name} can open a vault in this session": "{name} kann in dieser Sitzung einen Tresor öffnen",
 "{name} can open {vault} in this session": "{name} kann {vault} in dieser Sitzung öffnen",
 "{name} can sign in again.": "{name} kann sich wieder anmelden.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} Eintrag war schon dort.",
 "other": "{n} Einträge waren schon dort."
+},
+"{n} members": {
+"one": "{n} Mitglied",
+"other": "{n} Mitglieder"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} Passkey konnte nicht importiert werden.",

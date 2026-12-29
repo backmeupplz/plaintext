@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,9 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -35,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +65,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -66,6 +78,7 @@ import uniffi.plaintext_ffi.MemberInfo
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.SharePart
 import uniffi.plaintext_ffi.SharedLink
+import uniffi.plaintext_ffi.VaultInfo
 
 fun roleName(r: Role?) = when (r) {
     Role.OWNER -> t("Can manage")
@@ -178,16 +191,45 @@ fun ActivityScreen(account: String, vault: String) {
     }
 }
 
+/** Whether you can add people to a vault and change their access. Never the Account vault: it holds the account's login. */
+val VaultInfo.shareable get() = role == Role.OWNER && !isAccount
+
+/** Over a vault's list: who's in it, and *Share* (or *Members*, when you can only see them), which opens its people. */
+@Composable
+fun VaultBar(v: VaultInfo) {
+    val model = LocalContext.current.model
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (v.members.size > 1) Avatars(v.members)
+        Text("${t("{n} members", "n" to v.members.size)} · ${roleName(v.role)}", color = P.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        FilledTonalButton(onClick = { model.open(Route.Vault(v.accountId, v.id)) }) {
+            Icon(if (v.shareable) Icons.Rounded.PersonAdd else Icons.Rounded.Group, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(if (v.shareable) t("Share") else t("Members"))
+        }
+    }
+}
+
+/** What someone may do in a vault from now on, in a toast. */
+private fun nowCan(name: String, role: Role, vault: String) = when (role) {
+    Role.READER -> t("{name} can view {vault} now.", "name" to name, "vault" to vaultName(vault))
+    Role.WRITER -> t("{name} can edit {vault} now.", "name" to name, "vault" to vaultName(vault))
+    Role.OWNER -> t("{name} can manage {vault} now.", "name" to name, "vault" to vaultName(vault))
+}
+
+/** A vault's people (UI.md "Share vault"): whoever manages it adds someone at the top, and changes each member's access
+ *  or removes them below. Its activity and leaving it come last. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultScreen(account: String, id: String) {
     val model = LocalContext.current.model
     val v = model.vault(account, id)
     var members by remember { mutableStateOf<List<MemberInfo>>(emptyList()) }
-    var sharing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(v?.name ?: "") }
     var removing by remember { mutableStateOf<MemberInfo?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // The change going on replaces the vault key: removing someone, or lowering their access.
+    var lowering by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     val owner = v?.role == Role.OWNER
     suspend fun load() {
@@ -201,9 +243,9 @@ fun VaultScreen(account: String, id: String) {
         actions = { if (owner) TextButton(onClick = { renaming = true; name = v.name }) { Text(t("Rename")) } },
     ) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (owner && !v.isAccount) PrimaryButton(t("Share vault"), { sharing = true })
+            if (v.shareable) AddSomeone(v, members, busy, { busy = it }) { load() }
             if (owner && v.isAccount) Text(t("This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key."), color = P.muted)
-            if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (busy && lowering) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(t("Replacing the vault key…"), color = P.muted)
             }
             Text(t("Members"), color = P.muted, style = MaterialTheme.typography.labelLarge)
@@ -216,22 +258,38 @@ fun VaultScreen(account: String, id: String) {
                                 Text(mem.username + if (mem.isMe) " " + t("(you)") else "", color = P.fg, fontWeight = FontWeight.Medium)
                                 if (mem.verified && !mem.isMe) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
                             }
-                            Text(roleName(mem.role) + (mem.expires?.let { ", " + t("until {date}", "date" to dayText(it.toLong())) } ?: ""), color = P.muted, style = MaterialTheme.typography.bodySmall)
+                            val access = v.shareable && !mem.isMe
+                            val until = mem.expires?.let { t("until {date}", "date" to dayText(it.toLong())) }
+                            listOfNotNull(if (access) null else roleName(mem.role), until).joinToString(", ").ifEmpty { null }?.let { Text(it, color = P.muted, style = MaterialTheme.typography.bodySmall) }
                             if (!mem.verified && !mem.isMe) Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (!mem.isMe) {
-                            if (!mem.verified) TextButton(onClick = { model.push(Route.Verify(account, mem.username)) }) { Text(t("Verify")) }
-                            if (owner) TextButton(onClick = { removing = mem }, enabled = !busy) { Text(t("Remove"), color = P.danger) }
+                            // Under the name, wrapping, so a long word in any language fits a phone.
+                            if (!mem.isMe && (access || owner || !mem.verified)) FlowRow(Modifier.offset(x = (-12).dp), verticalArrangement = Arrangement.Center) {
+                                if (access) RoleMenu(mem, !busy) { role ->
+                                    lowering = role < mem.role
+                                    busy = true
+                                    model.act {
+                                        try {
+                                            // When it ends stays as it was, but an owner's access never does.
+                                            model.call { it.shareVault(account, id, mem.username, role, if (role == Role.OWNER) null else mem.expires) }
+                                            model.reload()
+                                            load()
+                                            model.flash(nowCan(mem.username, role, v.name))
+                                        } finally { busy = false }
+                                    }
+                                }
+                                if (!mem.verified) TextButton(onClick = { model.push(Route.Verify(account, mem.username)) }) { Text(t("Verify")) }
+                                if (owner) TextButton(onClick = { removing = mem }, enabled = !busy) { Text(t("Remove"), color = P.danger) }
+                            }
                         }
                     }
                 }
             }
+            if (v.shareable && members.size > 1) Text(t("Lowering someone’s access replaces the vault key, as removing them does."), color = P.muted, style = MaterialTheme.typography.bodySmall)
             if (owner) Group { NavRow(t("Activity"), t("Who read it, saved or deleted items, and changed who has access")) { model.push(Route.Activity(account, id)) } }
             // Not the default vault: new items go there.
             if (!v.isDefault) TextButton(onClick = { model.askLeave(account, id) }) { Text(if (v.members.size == 1) t("Delete vault") else t("Leave vault"), color = P.danger) }
         }
     }
-    if (sharing) ShareVaultSheet(account, id) { sharing = false }
     if (renaming) AlertDialog(
         onDismissRequest = { renaming = false },
         title = { Text(t("Rename vault")) },
@@ -253,6 +311,7 @@ fun VaultScreen(account: String, id: String) {
             confirmButton = {
                 TextButton(onClick = {
                     removing = null
+                    lowering = true
                     busy = true
                     model.act {
                         try {
@@ -269,21 +328,42 @@ fun VaultScreen(account: String, id: String) {
     }
 }
 
-/** Find a person by exact username, pick a role and expiry. */
+/** What a member may do, as a menu that changes it. */
+@Composable
+private fun RoleMenu(m: MemberInfo, enabled: Boolean, onChange: (Role) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = t("Access for {name}", "name" to m.username)
+    Box {
+        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.semantics { contentDescription = "$label, ${roleName(m.role)}" }) {
+            Text(roleName(m.role)); Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
+        }
+        DropdownMenu(open, { open = false }) {
+            listOf(Role.READER, Role.WRITER, Role.OWNER).forEach { r ->
+                DropdownMenuItem({ Text(roleName(r)) }, { open = false; if (r != m.role) onChange(r) }, trailingIcon = { if (r == m.role) Icon(Icons.Rounded.Check, null, tint = P.accent) }, modifier = Modifier.semantics { selected = r == m.role })
+            }
+        }
+    }
+}
+
+/** The top of a vault's people: names to pick (your team, the people of your other vaults) or an exact username, then
+ *  what they get. [busy]: a change to the vault is running; one at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareVaultSheet(account: String, vault: String, onDismiss: () -> Unit) {
+private fun AddSomeone(v: VaultInfo, members: List<MemberInfo>, busy: Boolean, setBusy: (Boolean) -> Unit, done: suspend () -> Unit) {
     val model = LocalContext.current.model
+    val (account, vault) = v.accountId to v.id
     var username by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    var role by remember { mutableStateOf(Role.READER) }
+    var role by remember { mutableStateOf(Role.WRITER) }
     var expiry by remember { mutableStateOf(0L) }
     var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val people = remember { mutableStateOf<List<uniffi.plaintext_ffi.UserData>>(emptyList()) }
-    LaunchedEffect(Unit) { people.value = runCatching { model.call { it.users(account) } }.getOrDefault(emptyList()).filter { !it.disabled && it.username != model.account(account)?.username } }
+    var sharing by remember { mutableStateOf(false) }
+    var people by remember { mutableStateOf<List<uniffi.plaintext_ffi.UserData>>(emptyList()) }
+    // Without them (offline, a server that lists nobody), an exact username still works.
+    LaunchedEffect(account, vault, members.map { it.username }) { people = runCatching { model.call { it.peopleToAdd(account, vault) } }.getOrDefault(emptyList()) }
     val finding = "find/$account" in model.running
     fun find(u: String) {
+        if (u.isEmpty()) return
         error = null
         model.track("find/$account") {
             try {
@@ -294,55 +374,56 @@ fun ShareVaultSheet(account: String, vault: String, onDismiss: () -> Unit) {
             } catch (e: Exception) { if (username.trim() == u) { error = errorText(e); found = null } }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!busy && !finding) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy || finding }) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(t("Share vault"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
-            Field(t("Their username"), username, { username = it.lowercase(); found = null }, kind = Input.Username, onDone = { if (!finding) find(username.trim()) },
-                trailing = {
-                    if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
-                    else TextButton(onClick = { find(username.trim()) }, enabled = username.isNotBlank()) { Text(t("Find")) }
-                })
-            if (people.value.isNotEmpty() && found == null) {
-                Text(t("Everyone on this server"), color = P.muted, style = MaterialTheme.typography.labelLarge)
-                people.value.take(30).forEach { u ->
-                    Row(Modifier.fillMaxWidth().clickable(enabled = !finding) { username = u.username; find(u.username) }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(u.username, color = P.fg, modifier = Modifier.weight(1f), style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-                        if (u.verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
-                    }
-                }
+    Text(t("Add someone"), color = P.muted, style = MaterialTheme.typography.labelLarge)
+    Field(t("Their username"), username, { username = it.lowercase(); found = null; error = null }, kind = Input.Username, onDone = { if (!finding) find(username.trim()) },
+        trailing = {
+            if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
+            else TextButton(onClick = { find(username.trim()) }, enabled = username.isNotBlank()) { Text(t("Find")) }
+        })
+    val some = if (found == null) people.filter { it.username.contains(username.trim()) }.take(5) else emptyList()
+    if (some.isNotEmpty()) Group {
+        some.forEach { u ->
+            Row(Modifier.fillMaxWidth().clickable(enabled = !finding && !busy) { username = u.username; find(u.username) }.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Person, null, tint = P.muted)
+                Text(u.username, color = P.fg, modifier = Modifier.weight(1f), style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
+                if (u.verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
             }
-            found?.let { (u, verified) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(u, color = P.fg, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-                    if (verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
-                    else Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
-                }
-                Text(t("Role"), color = P.muted, style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(Role.READER, Role.WRITER, Role.OWNER).forEachIndexed { i, r ->
-                        SegmentedButton(role == r, { role = r; if (r == Role.OWNER) expiry = 0L }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(roleName(r)) }
-                    }
-                }
-                // People who can manage a vault can't be given an expiry.
-                if (role != Role.OWNER) {
-                    Text(t("Expires"), color = P.muted, style = MaterialTheme.typography.labelLarge)
-                    ExpiryPicker(expiry) { expiry = it }
-                }
-                PrimaryButton(t("Share"), {
-                    busy = true
-                    model.act {
-                        try {
-                            model.call { it.shareVault(account, vault, u, role, expiresAt(expiry)) }
-                            model.reload()
-                            model.flash(t("Shared with {name}", "name" to u))
-                            onDismiss()
-                        } catch (e: Exception) { error = errorText(e) } finally { busy = false }
-                    }
-                }, busy = busy)
-            }
-            ErrorNote(error)
         }
     }
+    found?.let { (u, verified) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(u, color = P.fg, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
+            if (verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
+            else Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(Role.READER, Role.WRITER, Role.OWNER).forEachIndexed { i, r ->
+                SegmentedButton(role == r, { role = r; if (r == Role.OWNER) expiry = 0L }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(roleName(r)) }
+            }
+        }
+        // People who can manage a vault can't be given an expiry.
+        if (role != Role.OWNER) {
+            Text(t("Expires"), color = P.muted, style = MaterialTheme.typography.labelLarge)
+            ExpiryPicker(expiry) { expiry = it }
+        }
+        PrimaryButton(t("Share"), {
+            if (!busy) {
+                setBusy(true)
+                sharing = true
+                model.act {
+                    try {
+                        model.call { it.shareVault(account, vault, u, role, expiresAt(expiry)) }
+                        model.reload()
+                        username = ""
+                        found = null
+                        done()
+                        model.flash(nowCan(u, role, v.name))
+                    } catch (e: Exception) { error = errorText(e) } finally { sharing = false; setBusy(false) }
+                }
+            }
+        }, busy = sharing, enabled = !busy, icon = Icons.Rounded.PersonAdd)
+    }
+    ErrorNote(error)
 }
 
 @Composable

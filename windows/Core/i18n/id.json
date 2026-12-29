@@ -22,6 +22,7 @@
 "About": "Tentang",
 "Access": "Akses",
 "Access ended": "Akses berakhir",
+"Access for {name}": "Akses untuk {name}",
 "Account": "Akun",
 "Account number": "Nomor rekening",
 "Accounts": "Akun",
@@ -39,6 +40,7 @@
 "Add new items": "Tambah item baru",
 "Add related item": "Tambahkan item terkait",
 "Add section": "Tambahkan bagian",
+"Add someone": "Tambahkan seseorang",
 "Add to Favorites": "Tambahkan ke Favorit",
 "Add website": "Tambahkan situs web",
 "Add your first login, or import from 1Password or Bitwarden.": "Tambahkan info masuk pertama Anda, atau impor dari 1Password atau Bitwarden.",
@@ -523,6 +525,7 @@
 "Logins": "Info Masuk",
 "Look again": "Cari lagi",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Huruf kecil, angka, titik, tanda hubung, atau garis bawah. Orang lain membagikan brankas kepada Anda dengan nama ini.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Menurunkan akses seseorang akan mengganti kunci brankas, sama seperti saat mengeluarkannya.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Dibuat oleh versi Plaintext yang lebih lama, jadi isi yang ditampilkannya tidak diketahui.",
 "Mail": "Surat",
 "Main menu": "Menu utama",
@@ -931,7 +934,7 @@
 "Share vault": "Bagikan brankas",
 "Share {title}": "Bagikan {title}",
 "Shared with {names}": "Dibagikan dengan {names}",
-"Shared with {name}": "Dibagikan dengan {name}",
+"Sharing": "Membagikan",
 "Shortcut": "Pintasan",
 "Show QR code": "Tampilkan kode QR",
 "Show a code to scan": "Tampilkan kode untuk dipindai",
@@ -1333,8 +1336,6 @@
 "a template needs a name": "templat memerlukan nama",
 "a vault needs a name": "brankas memerlukan nama",
 "adds items": "menambah item",
-"agent": "agen",
-"agent of {name}": "agen milik {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "perangkat lain baru saja mengubah sebuah brankas, jadi tidak ada yang dihapus: coba lagi",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "perangkat lain mengubahnya saat sedang dipindahkan, jadi sekarang item ini ada di kedua brankas: yang di sini memiliki perubahan terbaru",
 "api_credential": "kredensial API",
@@ -1439,6 +1440,8 @@
 "{name} asks to open a vault": "{name} meminta izin membuka brankas",
 "{name} asks to open {vault}": "{name} meminta izin membuka {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} meminta izin masuk dengan kunci sandi dari Plaintext.",
+"{name} can edit {vault} now.": "{name} kini bisa mengedit {vault}.",
+"{name} can manage {vault} now.": "{name} kini bisa mengelola {vault}.",
 "{name} can open a vault in this session": "{name} dapat membuka brankas di sesi ini",
 "{name} can open {vault} in this session": "{name} dapat membuka {vault} di sesi ini",
 "{name} can sign in again.": "{name} dapat masuk lagi.",
@@ -1488,6 +1491,9 @@
 },
 "{n} items were already there.": {
 "other": "{n} item sudah ada di sana."
+},
+"{n} members": {
+"other": "{n} anggota"
 },
 "{n} passkeys couldn't be imported.": {
 "other": "{n} kunci sandi tidak dapat diimpor."

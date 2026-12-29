@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Acerca de</string>
     <string name="t_2f81a22de0af">Acesso</string>
     <string name="t_42533893eaba">Acesso terminado</string>
+    <string name="t_25aeb1f2db14">Acesso de {name}</string>
     <string name="t_85dfa32c97d8">Conta</string>
     <string name="t_25d74dd58e6d">Número de conta</string>
     <string name="t_36bae31694f8">Contas</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Adicionar novos itens</string>
     <string name="t_9a817cb097b6">Adicionar item relacionado</string>
     <string name="t_f2cd7c777e16">Adicionar secção</string>
+    <string name="t_36d1115300fb">Adicionar alguém</string>
     <string name="t_5dfbd9ba8ed9">Adicionar aos favoritos</string>
     <string name="t_cb9082a114f4">Adicionar site</string>
     <string name="t_15dc550a5f8e">Adicione a sua primeira credencial ou importe do 1Password ou do Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Procurar a morada…</string>
     <string name="t_93066042b061">Procurar esta morada?</string>
     <string name="t_595d824f5a07">Letras minúsculas, algarismos, pontos, hífenes ou traços de sublinhado. É com este nome que as pessoas partilham cofres consigo.</string>
+    <string name="t_cc2d406929d0">Reduzir o acesso de alguém substitui a chave do cofre, tal como removê-lo.</string>
     <string name="t_2cacb9081128">Criada por uma versão mais antiga do Plaintext, por isso não se sabe o que mostra.</string>
     <string name="t_92379cbb8ecf">Correio</string>
     <string name="t_5835f188d452">Criar uma equipa</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Palavras-passe reutilizadas</string>
     <string name="t_277b4877e557">Revelar {label}</string>
     <string name="t_ce9d6d3ba9cd">Rever…</string>
-    <string name="t_c3f104d13657">Função</string>
     <string name="t_5121976f4568">Número de encaminhamento</string>
     <string name="t_d30372e755e4">Chave SSH</string>
     <string name="t_ef935b31ecef">Chaves SSH</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Partilhar</string>
     <string name="t_dbcc1e50dcbe">Partilhar convite</string>
     <string name="t_efb6d4014a72">Ligações de partilha</string>
-    <string name="t_cb9031d10b19">Partilhar cofre</string>
     <string name="t_c5d39978d81e">Partilhar {title}</string>
     <string name="t_3a8ea503e4bf">Partilhado com {names}</string>
-    <string name="t_a7bb9e6a7ff2">Partilhado com {name}</string>
     <string name="t_24897bc1ceb8">Partilhar…</string>
     <string name="t_d97d1ee339e4">Mostrar</string>
     <string name="t_2df2dd29d7b9">Mostrar código QR</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} já tem acesso a todos os cofres que pode partilhar.\n\nPara alterar o que o agente pode fazer, partilhe novamente esse cofre com ele a partir dos Membros do cofre.</string>
     <string name="t_1b34dc020ee2">{name} pede para abrir um cofre</string>
     <string name="t_e74eacd91bd9">{name} pede para abrir {vault}</string>
+    <string name="t_539dc88dde20">{name} já pode editar {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} já pode gerir {vault}.</string>
     <string name="t_3a57ca252e95">{name} pode abrir um cofre nesta sessão</string>
     <string name="t_1d268f68286a">{name} pode abrir {vault} nesta sessão</string>
     <string name="t_bdc618870240">{name} já pode voltar a iniciar sessão.</string>
     <string name="t_8d99d6021392">{name} já o pode ver</string>
+    <string name="t_ff74c130a0e4">{name} já pode ver {vault}.</string>
     <string name="t_38174d212485">{name} em {vault}</string>
     <string name="t_eaf5dad16c3b">{name} está desativado, mas não foi possível retirá-lo de {vaults}: experimente Remover novamente</string>
     <string name="t_45ea5aa37d53">{name} saiu da sua equipa e dos respetivos cofres.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} item já lá estava.</item>
         <item quantity="other">{n} itens já lá estavam.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} membro</item>
+        <item quantity="other">{n} membros</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">Não foi possível importar {n} chave de acesso.</item>

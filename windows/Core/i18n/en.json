@@ -155,6 +155,10 @@
 "one": "{n} item was already there.",
 "other": "{n} items were already there."
 },
+"{n} members": {
+"one": "{n} member",
+"other": "{n} members"
+},
 "{n} passkeys couldn't be imported.": {
 "one": "{n} passkey couldn't be imported.",
 "other": "{n} passkeys couldn't be imported."

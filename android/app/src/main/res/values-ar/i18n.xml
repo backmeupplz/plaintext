@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">حول</string>
     <string name="t_2f81a22de0af">الوصول</string>
     <string name="t_42533893eaba">انتهى الوصول</string>
+    <string name="t_25aeb1f2db14">وصول {name}</string>
     <string name="t_85dfa32c97d8">الحساب</string>
     <string name="t_25d74dd58e6d">رقم الحساب</string>
     <string name="t_36bae31694f8">الحسابات</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">إضافة عناصر جديدة</string>
     <string name="t_9a817cb097b6">إضافة عنصر مرتبط</string>
     <string name="t_f2cd7c777e16">إضافة قسم</string>
+    <string name="t_36d1115300fb">إضافة شخص</string>
     <string name="t_5dfbd9ba8ed9">إضافة إلى المفضلة</string>
     <string name="t_cb9082a114f4">إضافة موقع</string>
     <string name="t_15dc550a5f8e">أضف أول بيانات تسجيل دخول، أو استورد من 1Password أو Bitwarden.</string>
@@ -548,6 +550,7 @@
     <string name="t_159664a5cb5f">البحث عن موقع العنوان…</string>
     <string name="t_93066042b061">هل تريد البحث عن موقع هذا العنوان؟</string>
     <string name="t_595d824f5a07">أحرف لاتينية صغيرة وأرقام ونقاط وشرطات وشرطات سفلية. يشاركك الآخرون الخزنات بهذا الاسم.</string>
+    <string name="t_cc2d406929d0">خفض صلاحية وصول شخص ما يستبدل مفتاح الخزنة، كما تفعل إزالته.</string>
     <string name="t_2cacb9081128">أنشأه إصدار أقدم من Plaintext، لذا فإن ما يعرضه غير معروف.</string>
     <string name="t_92379cbb8ecf">بريد</string>
     <string name="t_5835f188d452">إنشاء فريق</string>
@@ -878,7 +881,6 @@
     <string name="t_e6fde54b2329">كلمات المرور المكرّرة</string>
     <string name="t_277b4877e557">إظهار {label}</string>
     <string name="t_ce9d6d3ba9cd">مراجعة…</string>
-    <string name="t_c3f104d13657">الدور</string>
     <string name="t_5121976f4568">رقم التوجيه</string>
     <string name="t_d30372e755e4">مفتاح SSH</string>
     <string name="t_ef935b31ecef">مفاتيح SSH</string>
@@ -968,10 +970,8 @@
     <string name="t_09ca55ca52d2">مشاركة</string>
     <string name="t_dbcc1e50dcbe">مشاركة الدعوة</string>
     <string name="t_efb6d4014a72">روابط المشاركة</string>
-    <string name="t_cb9031d10b19">مشاركة الخزنة</string>
     <string name="t_c5d39978d81e">مشاركة {title}</string>
     <string name="t_3a8ea503e4bf">مشتركة مع {names}</string>
-    <string name="t_a7bb9e6a7ff2">تمت المشاركة مع {name}</string>
     <string name="t_24897bc1ceb8">مشاركة…</string>
     <string name="t_d97d1ee339e4">عرض</string>
     <string name="t_2df2dd29d7b9">إظهار رمز QR</string>
@@ -1548,10 +1548,13 @@
     <string name="t_3216b4c3b451">لدى {name} وصول بالفعل إلى كل خزنة يمكنك مشاركتها.\n\nلتغيير ما يمكنه فعله، شارك تلك الخزنة معه مجددًا من «الأعضاء» في الخزنة.</string>
     <string name="t_1b34dc020ee2">يطلب {name} فتح خزنة</string>
     <string name="t_e74eacd91bd9">يطلب {name} فتح {vault}</string>
+    <string name="t_539dc88dde20">يمكن لـ {name} الآن تعديل {vault}.</string>
+    <string name="t_f5d71ff1628e">يمكن لـ {name} الآن إدارة {vault}.</string>
     <string name="t_3a57ca252e95">يمكن لـ {name} فتح خزنة في هذه الجلسة</string>
     <string name="t_1d268f68286a">يمكن لـ {name} فتح {vault} في هذه الجلسة</string>
     <string name="t_bdc618870240">يستطيع {name} تسجيل الدخول من جديد.</string>
     <string name="t_8d99d6021392">يمكن لـ {name} عرضها الآن</string>
+    <string name="t_ff74c130a0e4">يمكن لـ {name} الآن عرض {vault}.</string>
     <string name="t_38174d212485">{name} في {vault}</string>
     <string name="t_eaf5dad16c3b">أُوقف {name}، لكن تعذّر إخراجه من {vaults}: جرّب «إزالة» مجددًا</string>
     <string name="t_45ea5aa37d53">خرج {name} من فريقك ومن خزناته.</string>
@@ -1632,6 +1635,14 @@
         <item quantity="other">كان {n} عنصر هناك من قبل.</item>
         <item quantity="two">كان عنصران هناك من قبل.</item>
         <item quantity="zero">لم يكن أي عنصر هناك من قبل.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="few">{n} أعضاء</item>
+        <item quantity="many">{n} عضوًا</item>
+        <item quantity="one">عضو واحد</item>
+        <item quantity="other">{n} عضو</item>
+        <item quantity="two">عضوان</item>
+        <item quantity="zero">لا أعضاء</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="few">تعذّر استيراد {n} مفاتيح مرور.</item>

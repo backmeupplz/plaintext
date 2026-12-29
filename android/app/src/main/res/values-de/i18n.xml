@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Über</string>
     <string name="t_2f81a22de0af">Zugriff</string>
     <string name="t_42533893eaba">Zugriff beendet</string>
+    <string name="t_25aeb1f2db14">Zugriff für {name}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Kontonummer</string>
     <string name="t_36bae31694f8">Konten</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Neue Einträge hinzufügen</string>
     <string name="t_9a817cb097b6">Zugehörigen Eintrag hinzufügen</string>
     <string name="t_f2cd7c777e16">Abschnitt hinzufügen</string>
+    <string name="t_36d1115300fb">Jemanden hinzufügen</string>
     <string name="t_5dfbd9ba8ed9">Zu Favoriten hinzufügen</string>
     <string name="t_cb9082a114f4">Website hinzufügen</string>
     <string name="t_15dc550a5f8e">Füge dein erstes Login hinzu oder importiere aus 1Password oder Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Adresse nachschlagen…</string>
     <string name="t_93066042b061">Diese Adresse nachschlagen?</string>
     <string name="t_595d824f5a07">Kleinbuchstaben, Ziffern, Punkte, Bindestriche oder Unterstriche. Unter diesem Namen teilen andere Tresore mit dir.</string>
+    <string name="t_cc2d406929d0">Wenn du jemandem weniger Zugriff gibst, wird der Tresorschlüssel ersetzt, genau wie beim Entfernen.</string>
     <string name="t_2cacb9081128">Von einer älteren Version von Plaintext erstellt, daher ist unbekannt, was er zeigt.</string>
     <string name="t_92379cbb8ecf">Post</string>
     <string name="t_5835f188d452">Team erstellen</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Mehrfach verwendete Passwörter</string>
     <string name="t_277b4877e557">{label} anzeigen</string>
     <string name="t_ce9d6d3ba9cd">Prüfen…</string>
-    <string name="t_c3f104d13657">Rolle</string>
     <string name="t_5121976f4568">Bankleitzahl</string>
     <string name="t_d30372e755e4">SSH-Schlüssel</string>
     <string name="t_ef935b31ecef">SSH-Schlüssel</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Teilen</string>
     <string name="t_dbcc1e50dcbe">Einladung teilen</string>
     <string name="t_efb6d4014a72">Freigabelinks</string>
-    <string name="t_cb9031d10b19">Tresor teilen</string>
     <string name="t_c5d39978d81e">{title} teilen</string>
     <string name="t_3a8ea503e4bf">Geteilt mit {names}</string>
-    <string name="t_a7bb9e6a7ff2">Geteilt mit {name}</string>
     <string name="t_24897bc1ceb8">Teilen…</string>
     <string name="t_d97d1ee339e4">Anzeigen</string>
     <string name="t_2df2dd29d7b9">QR-Code anzeigen</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} hat bereits Zugriff auf alle Tresore, die du teilen kannst.\n\nUm zu ändern, was der Agent darf, teile den Tresor über dessen Mitglieder erneut mit ihm.</string>
     <string name="t_1b34dc020ee2">{name} möchte einen Tresor öffnen</string>
     <string name="t_e74eacd91bd9">{name} möchte {vault} öffnen</string>
+    <string name="t_539dc88dde20">{name} kann {vault} jetzt bearbeiten.</string>
+    <string name="t_f5d71ff1628e">{name} kann {vault} jetzt verwalten.</string>
     <string name="t_3a57ca252e95">{name} kann in dieser Sitzung einen Tresor öffnen</string>
     <string name="t_1d268f68286a">{name} kann {vault} in dieser Sitzung öffnen</string>
     <string name="t_bdc618870240">{name} kann sich wieder anmelden.</string>
     <string name="t_8d99d6021392">{name} kann ihn jetzt ansehen</string>
+    <string name="t_ff74c130a0e4">{name} kann {vault} jetzt ansehen.</string>
     <string name="t_38174d212485">{name} in {vault}</string>
     <string name="t_eaf5dad16c3b">{name} ist abgeschaltet, aber das Entfernen aus {vaults} ist fehlgeschlagen: Versuch es noch einmal mit „Entfernen“</string>
     <string name="t_45ea5aa37d53">{name} ist nicht mehr in deinem Team und seinen Tresoren.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} Eintrag war schon dort.</item>
         <item quantity="other">{n} Einträge waren schon dort.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} Mitglied</item>
+        <item quantity="other">{n} Mitglieder</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">{n} Passkey konnte nicht importiert werden.</item>

@@ -327,7 +327,7 @@ sealed class TeamSection
         await d.ShowAsync();
     }
 
-    /// <summary>A vault for the team: made, then its Share sheet, to add members with a role.</summary>
+    /// <summary>A vault for the team: made, then Add someone, to add a member with a role.</summary>
     async Task TeamVault()
     {
         var error = SharingPage.ErrorText();

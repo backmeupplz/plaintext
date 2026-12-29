@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Plaintextについて</string>
     <string name="t_2f81a22de0af">アクセス権</string>
     <string name="t_42533893eaba">アクセス終了</string>
+    <string name="t_25aeb1f2db14">{name}のアクセス権</string>
     <string name="t_85dfa32c97d8">アカウント</string>
     <string name="t_25d74dd58e6d">口座番号</string>
     <string name="t_36bae31694f8">アカウント</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">新しいアイテムを追加</string>
     <string name="t_9a817cb097b6">関連アイテムを追加</string>
     <string name="t_f2cd7c777e16">セクションを追加</string>
+    <string name="t_36d1115300fb">人を追加</string>
     <string name="t_5dfbd9ba8ed9">お気に入りに追加</string>
     <string name="t_cb9082a114f4">ウェブサイトを追加</string>
     <string name="t_15dc550a5f8e">最初のログインを追加するか、1PasswordやBitwardenから読み込んでください。</string>
@@ -508,6 +510,7 @@
     <string name="t_159664a5cb5f">住所を調べる…</string>
     <string name="t_93066042b061">この住所を調べますか？</string>
     <string name="t_595d824f5a07">小文字の英字、数字、ドット、ハイフン、アンダースコアが使えます。ほかの人はこの名前であなたと保管庫を共有します。</string>
+    <string name="t_cc2d406929d0">アクセス権を下げると、メンバーを外したときと同じように保管庫の鍵が置き換えられます。</string>
     <string name="t_2cacb9081128">以前のバージョンのPlaintextで作成されたため、表示される内容は不明です。</string>
     <string name="t_92379cbb8ecf">メール</string>
     <string name="t_5835f188d452">チームを作成</string>
@@ -793,7 +796,6 @@
     <string name="t_e6fde54b2329">使い回しのパスワード</string>
     <string name="t_277b4877e557">{label}を表示</string>
     <string name="t_ce9d6d3ba9cd">確認…</string>
-    <string name="t_c3f104d13657">役割</string>
     <string name="t_5121976f4568">ルーティング番号</string>
     <string name="t_d30372e755e4">SSHキー</string>
     <string name="t_ef935b31ecef">SSHキー</string>
@@ -878,10 +880,8 @@
     <string name="t_09ca55ca52d2">共有</string>
     <string name="t_dbcc1e50dcbe">招待を共有</string>
     <string name="t_efb6d4014a72">共有リンク</string>
-    <string name="t_cb9031d10b19">保管庫を共有</string>
     <string name="t_c5d39978d81e">{title}を共有</string>
     <string name="t_3a8ea503e4bf">{names}と共有中</string>
-    <string name="t_a7bb9e6a7ff2">{name}と共有しました</string>
     <string name="t_24897bc1ceb8">共有…</string>
     <string name="t_d97d1ee339e4">表示</string>
     <string name="t_2df2dd29d7b9">QRコードを表示</string>
@@ -1393,10 +1393,13 @@
     <string name="t_3216b4c3b451">{name}は、共有できるすべての保管庫にすでにアクセスできます。\n\nできることを変更するには、保管庫の「メンバー」からその保管庫をもう一度共有してください。</string>
     <string name="t_1b34dc020ee2">{name}が保管庫を開く許可を求めています</string>
     <string name="t_e74eacd91bd9">{name}が{vault}を開く許可を求めています</string>
+    <string name="t_539dc88dde20">{name}が{vault}を編集できるようになりました。</string>
+    <string name="t_f5d71ff1628e">{name}が{vault}を管理できるようになりました。</string>
     <string name="t_3a57ca252e95">{name}はこのセッションで保管庫を開けるようになりました</string>
     <string name="t_1d268f68286a">{name}はこのセッションで{vault}を開けるようになりました</string>
     <string name="t_bdc618870240">{name}は再びサインインできます。</string>
     <string name="t_8d99d6021392">{name}が閲覧できるようになりました</string>
+    <string name="t_ff74c130a0e4">{name}が{vault}を閲覧できるようになりました。</string>
     <string name="t_38174d212485">{vault}の{name}</string>
     <string name="t_eaf5dad16c3b">{name}はオフになりましたが、{vaults}から外せませんでした。もう一度「削除」をお試しください</string>
     <string name="t_45ea5aa37d53">{name}をチームとチームの保管庫から外しました。</string>
@@ -1437,6 +1440,9 @@
     </plurals>
     <plurals name="t_326c4781ebe0">
         <item quantity="other">{n}件のアイテムはすでに移動先にありました。</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="other">メンバー{n}人</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="other">{n}件のパスキーを読み込めませんでした。</item>

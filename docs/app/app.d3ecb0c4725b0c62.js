@@ -3278,6 +3278,11 @@ const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) =
 const vaultOf = (key, id) => ui.vaults?.find((a) => a.key === key)?.vaults.find((v) => v.id === id)
 const members = (n) => t('{n} members', { n })
 
+/** Whether you can add people to a vault and change their access. */
+const manages = (v) => v.role === 'owner' && !v.account
+/** A vault's *Share*, or *Members* when you can only see who's in it: both open its people. */
+const peopleButton = (key, v) => el('button', { type: 'button', onclick: () => vaultSheet(key, v.id) }, icon(manages(v) ? 'user-plus' : 'users'), manages(v) ? t('Share') : t('Members'))
+
 /** What's above the list when one vault is picked: its name, your role and its people; with a tag, *Rename* and
  *  *Remove*, which change every item that has it. */
 function renderVaultBar() {
@@ -3302,13 +3307,11 @@ function renderVaultBar() {
   const v = ui.which === 'all' && ui.vault && vaultOf(ui.key, ui.vault)
   vaultBar.hidden = !v
   if (!v) return vaultBar.replaceChildren()
-  const shareable = v.role === 'owner' && !v.account
   fill(
     vaultBar,
     el('span', { class: 'row-text' }, el('span', { class: 'title', title: vaultName(v) }, vaultName(v)), el('span', { class: 'sub' }, `${ROLES[v.role] ?? t('No access')} · ${members(v.members)}`)),
-    // Icons alone, as the tag's: with their names, three don't fit a 300px list in any language.
-    shareable && iconButton('user-plus', t('Share'), () => shareSheet(ui.key, v.id)),
-    iconButton('users', t('Members'), () => vaultSheet(ui.key, v.id)),
+    // One button for its people, with its name; the rest are icons alone, as the tag's, to fit a 300px list.
+    peopleButton(ui.key, v),
     v.writable && iconButton('folder-input', t('Import into {name}…', { name: vaultName(v) }), () => importSheet()),
   )
 }
@@ -3366,7 +3369,7 @@ function nameSheet(title, value, go, run) {
 }
 
 /** Vaults and sharing (UI.md "Vaults and sharing"): each account's vaults with your role, their members and items,
- *  *Share* and *Members* for each, and *New vault*. */
+ *  *Share* (or *Members*) for each, and *New vault*. */
 let sharingDrawn
 function sharingPage() {
   const list = ui.vaults ?? []
@@ -3386,8 +3389,7 @@ function sharingPage() {
             'li',
             {},
             el('button', { type: 'button', class: 'person open-vault', onclick: () => go({ which: 'all', key: a.key, vault: v.id }) }, icon(v.writable ? 'folder' : 'eye'), el('span', {}, el('strong', {}, vaultName(v)), el('span', { class: 'note' }, [ROLES[v.role] ?? t('No access'), members(v.members), t('{n} items', { n: v.items })].join(' · ')))),
-            v.role === 'owner' && !v.account && el('button', { type: 'button', onclick: () => shareSheet(a.key, v.id, { done: renderSide }) }, icon('user-plus'), t('Share')),
-            el('button', { type: 'button', onclick: () => vaultSheet(a.key, v.id) }, icon('users'), t('Members')),
+            peopleButton(a.key, v),
           ),
         ),
       ),
@@ -3405,12 +3407,15 @@ function newVault(a) {
   })
 }
 
-/** A vault's members, with Verify, Remove, Share, Rename and Leave. */
+/** A vault's people (UI.md "Share vault"), in one sheet: whoever manages it adds someone at the top, by a name offered
+ *  or an exact username, and changes each member's access or removes them below. Everyone gets Verify, and Leave. */
 function vaultSheet(key, id) {
   const v = vaultOf(key, id)
   if (!v) return
   const owner = v.role === 'owner'
+  const manage = manages(v)
   const list = el('ul', { class: 'people' })
+  const lowering = el('p', { class: 'note', hidden: true }, t('Lowering someone’s access replaces the vault key, as removing them does.'))
   const status = el('p', { class: 'note', role: 'status' })
   const err = el('p', { class: 'error', role: 'alert' })
   const title = el('span', {}, vaultName(v))
@@ -3421,14 +3426,93 @@ function vaultSheet(key, id) {
     } catch (x) {
       return (err.textContent = explain(x))
     }
-    if (d.isConnected) list.replaceChildren(...ms.map(row))
+    if (!d.isConnected) return
+    list.replaceChildren(...ms.map(row))
+    lowering.hidden = !owner || ms.length < 2
+    outIs(ms.length)
+    offer()
   }
-  /** Nothing else in the sheet while a removal or leaving runs: one change to the vault at a time. */
+  /** Nothing else in the sheet while a change to the vault runs: one at a time. */
   const freeze = (on) => {
     d.hold(on)
-    for (const b of d.querySelectorAll('button')) b.disabled = on
+    for (const b of d.querySelectorAll('button, select, input')) b.disabled = on
+    if (!on) roleSel.onchange()
   }
+  /** Give someone access, or change what they have. */
+  const grant = async (username, role, expires) => {
+    freeze(true)
+    err.textContent = ''
+    try {
+      await ask('shareVault', { key, vault: id, username, role, expires })
+      await draw()
+      renderSide()
+      const said = { name: username, vault: vaultName(v) }
+      say(role === 'reader' ? t('{name} can view {vault} now.', said) : role === 'writer' ? t('{name} can edit {vault} now.', said) : t('{name} can manage {vault} now.', said))
+      return true
+    } catch (x) {
+      err.textContent = explain(x)
+    } finally {
+      freeze(false)
+      status.textContent = ''
+    }
+  }
+
+  // Adding someone: the names offered, until one is found; then what they get.
+  let people = []
+  const share = el('button', { class: 'primary', type: 'submit' }, icon('user-plus'), t('Share'))
+  const roleSel = choose(Object.entries(ROLES), 'writer', t('Access'))
+  const exp = choose(EXPIRY, '', t('Access ends'))
+  // An owner's access never ends (the roster refuses an expiring one).
+  roleSel.onchange = () => (exp.disabled = roleSel.value === 'owner') && (exp.value = '')
+  const access = el('div', { hidden: true }, el('div', { class: 'two' }, field(t('Access'), roleSel), field(t('Access ends'), exp)), el('div', { class: 'actions' }, share))
+  const names = el('div', { class: 'stack targets' })
+  const showNames = () => {
+    const q = find.input.value.trim().toLowerCase()
+    const some = find.found ? [] : people.filter((p) => p.username.includes(q)).slice(0, 6)
+    names.replaceChildren(...some.map((p) => el('button', { type: 'button', class: 'target', onclick: () => ((find.input.value = p.username), find.look()) }, icon('user'), el('span', {}, p.username), p.verified ? verifiedBadge() : '')))
+    names.hidden = !some.length
+  }
+  const find = finder(key, (p) => {
+    access.hidden = !p
+    showNames()
+  })
+  find.input.addEventListener('input', showNames)
+  const offer = () =>
+    manage &&
+    ask('peopleToAdd', { key, vault: id }).then(
+      (ps) => ((people = ps), showNames()),
+      () => {}, // an exact username still works
+    )
+  const add = el(
+    'form',
+    {
+      onsubmit: async (e) => {
+        e.preventDefault()
+        if (!find.found) return
+        busy(share, true)
+        const done = await grant(find.found.username, roleSel.value, until(exp))
+        busy(share, false)
+        if (!done) return
+        find.input.value = ''
+        find.input.oninput()
+        showNames()
+      },
+    },
+    find,
+    names,
+    access,
+  )
+
   const row = (m) => {
+    const roles = manage && !m.me && choose(Object.entries(ROLES), m.role, t('Access for {name}', { name: m.username }))
+    if (roles)
+      roles.onchange = async () => {
+        const role = roles.value
+        const order = Object.keys(ROLES)
+        if (order.indexOf(role) < order.indexOf(m.role)) status.textContent = t('Replacing the vault key…')
+        // When it ends stays as it was, but an owner's access never does.
+        if (!(await grant(m.username, role, role === 'owner' ? null : m.expires))) roles.value = m.role
+      }
     const remove = owner && !m.me && el('button', { type: 'button', class: 'danger', 'aria-label': t('Remove {name}', { name: m.username }) }, t('Remove'))
     if (remove)
       remove.onclick = async () => {
@@ -3453,8 +3537,9 @@ function vaultSheet(key, id) {
     return el(
       'li',
       {},
-      el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, m.username, m.me ? ` ${t('(you)')}` : ''), el('span', { class: 'note' }, [ROLES[m.role], m.expires && (m.expires > Date.now() / 1000 ? t('until {date}', { date: day(m.expires) }) : t('expired {date}', { date: day(m.expires) }))].filter(Boolean).join(' · ')))),
+      el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, m.username, m.me ? ` ${t('(you)')}` : ''), el('span', { class: 'note' }, [!roles && ROLES[m.role], m.expires && (m.expires > Date.now() / 1000 ? t('until {date}', { date: day(m.expires) }) : t('expired {date}', { date: day(m.expires) }))].filter(Boolean).join(' · ')))),
       m.me ? null : m.verified ? verifiedBadge() : el('button', { type: 'button', class: 'warn', 'aria-label': t('Verify {name}', { name: m.username }), onclick: () => verifySheet(key, m.username, draw) }, t('Verify')),
+      roles,
       remove,
     )
   }
@@ -3506,31 +3591,37 @@ function vaultSheet(key, id) {
       freeze(false)
     }
   }
+  // Leaving a vault nobody else is in deletes it.
+  const out = el('button', { type: 'button', class: 'danger', onclick: () => leave(out) })
+  const outIs = (n) => out.replaceChildren(icon(n === 1 ? 'trash-2' : 'log-out'), n === 1 ? t('Delete vault') : t('Leave vault'))
+  outIs(v.members)
   const d = sheet(
     title,
     el('p', { class: 'note' }, `${ROLES[v.role] ?? t('No access')} · ${t('{n} items', { n: v.items })}`),
     v.account && el('p', { class: 'note' }, t('This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.')),
-    el('h3', {}, t('Members')),
-    list,
+    manage && el('h3', {}, t('Add someone')),
+    manage && add,
     status,
     err,
+    el('h3', {}, t('Members')),
+    list,
+    lowering,
     el(
       'div',
       { class: 'actions' },
-      owner && !v.account && el('button', { type: 'button', class: 'primary', onclick: () => shareSheet(key, id, { done: draw }) }, icon('user-plus'), t('Share vault')),
       owner && el('button', { type: 'button', onclick: rename }, icon('pen-line'), t('Rename')),
-      !v.default && el('button', { type: 'button', class: 'danger', onclick: (e) => leave(e.currentTarget) }, icon(v.members === 1 ? 'trash-2' : 'log-out'), v.members === 1 ? t('Delete vault') : t('Leave vault')),
+      !v.default && out,
       el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Done')),
     ),
   )
   draw()
 }
 
-/** Find someone by exact username, as Share vault and Send to a person do: shows who was found and
+/** Find someone by exact username, as a vault's people and Send to a person do: shows who was found and
  *  whether they're verified. `onFound(person or null)` runs whenever that changes. */
-function finder(key, onFound, value = '') {
+function finder(key, onFound) {
   const a = ui.accounts.find((x) => x.key === key)
-  const name = input({ autocapitalize: 'none', placeholder: t('Their username'), value })
+  const name = input({ autocapitalize: 'none', placeholder: t('Their username') })
   const who = el('div', { class: 'found', 'aria-live': 'polite' })
   const go = el('button', { type: 'button' }, icon('search'), t('Find'))
   const set = (p) => ((box.found = p), onFound(p))
@@ -3581,74 +3672,6 @@ function finder(key, onFound, value = '') {
   box.input = name
   box.found = null
   return box
-}
-
-/** Share a vault (UI.md "Share vault"): find someone, or pick them from the people this account may
- *  browse, then a role and an optional expiry. `username`/`role`: what's filled in (an agent's request). */
-function shareSheet(key, vault, { username = '', role = 'writer', done } = {}) {
-  const v = vaultOf(key, vault)
-  const me = ui.accounts.find((x) => x.key === key)?.username
-  const share = el('button', { class: 'primary', type: 'submit', disabled: true }, t('Share'))
-  const f = finder(key, (p) => (share.disabled = !p), username)
-  const roleSel = choose(Object.entries(ROLES), role, t('Access'))
-  const exp = choose(EXPIRY, '', t('Access ends'))
-  // An owner's access never ends (the roster refuses an expiring one).
-  roleSel.onchange = () => (exp.disabled = roleSel.value === 'owner') && (exp.value = '')
-  roleSel.onchange()
-  const browse = el('div')
-  const err = el('p', { class: 'error', role: 'alert' })
-  ask('people', { key }).then(
-    (ps) => {
-      const pick = ps.filter((p) => p.username !== me && !p.disabled)
-      if (!pick.length || !d.isConnected) return
-      browse.replaceChildren(
-        el(
-          'details',
-          { class: 'history' },
-          el('summary', {}, t('People on this server')),
-          el('div', { class: 'stack targets' }, pick.map((p) => el('button', { type: 'button', class: 'target', onclick: () => ((f.input.value = p.username), f.look()) }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, p.username, p.agent && el('span', { class: 'note' }, t('agent of {name}', { name: p.owner })))))),
-        ),
-      )
-    },
-    () => {},
-  )
-  const form = el(
-    'form',
-    {
-      onsubmit: async (e) => {
-        e.preventDefault()
-        const p = f.found
-        if (!p) return
-        busy(share, true)
-        d.hold(true)
-        err.textContent = ''
-        try {
-          await ask('shareVault', { key, vault, username: p.username, role: roleSel.value, expires: until(exp) })
-          d.hold(false)
-          d.close()
-          const said = { name: p.username, vault: v?.name ?? t('the vault') }
-          say(roleSel.value === 'reader' ? t('{name} can view {vault} now.', said) : roleSel.value === 'writer' ? t('{name} can edit {vault} now.', said) : t('{name} can manage {vault} now.', said))
-          renderSide()
-          done?.()
-        } catch (x) {
-          err.textContent = explain(x)
-        } finally {
-          d.hold(false)
-          busy(share, false)
-          share.disabled = !f.found
-        }
-      },
-    },
-    f,
-    browse,
-    el('div', { class: 'two' }, field(t('Access'), roleSel), field(t('Access ends'), exp)),
-    el('p', { class: 'note' }, t('Lowering someone’s access replaces the vault key, as removing them does.')),
-    err,
-    el('div', { class: 'actions' }, share, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Cancel'))),
-  )
-  const d = sheet(v?.name ? t('Share {vault}', { vault: v.name }) : t('Share vault'), form)
-  f.input.focus()
-  if (username) f.look()
 }
 
 /** Verify someone (UI.md "Verify"): both fingerprints and your code; scanning theirs, or saying the numbers
@@ -5525,13 +5548,13 @@ async function removeFromTeam(a, username, done) {
   )
 }
 
-/** A vault for the team: made, then its Share sheet, to add members with a role. */
+/** A vault for the team: made, then its people, to add the team's members with a role. */
 function teamVault(a) {
   nameSheet(t('New team vault'), '', t('Create'), async (name) => {
     const id = await ask('createVault', { key: a.key, name })
     ui.vaults = await ask('vaults')
     renderSide()
-    shareSheet(a.key, id)
+    vaultSheet(a.key, id)
   })
 }
 
@@ -5860,7 +5883,7 @@ function checklist(vaults, organizer, onTick) {
 
 /** The vaults of account `a` it can give an agent: its own, never Account (it holds the account's own login), as the
  *  client knows them after its last sync (see agentsPage). */
-const shareable = (list, a) => list.find((x) => x.key === a.key)?.vaults.filter((v) => v.role === 'owner' && !v.account) ?? []
+const shareable = (list, a) => list.find((x) => x.key === a.key)?.vaults.filter(manages) ?? []
 
 /** Every unlocked account's agents, with their access, last activity and an off switch; New agent; and a vault's activity. */
 function agentsPage() {

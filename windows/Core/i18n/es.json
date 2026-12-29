@@ -22,6 +22,7 @@
 "About": "Acerca de",
 "Access": "Acceso",
 "Access ended": "El acceso terminó",
+"Access for {name}": "Acceso de {name}",
 "Account": "Cuenta",
 "Account number": "Número de cuenta",
 "Accounts": "Cuentas",
@@ -39,6 +40,7 @@
 "Add new items": "Añadir elementos nuevos",
 "Add related item": "Añadir elemento relacionado",
 "Add section": "Añadir sección",
+"Add someone": "Añadir a alguien",
 "Add to Favorites": "Añadir a Favoritos",
 "Add website": "Añadir sitio web",
 "Add your first login, or import from 1Password or Bitwarden.": "Añade tu primera credencial o importa desde 1Password o Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Credenciales",
 "Look again": "Buscar de nuevo",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Letras minúsculas, números, puntos, guiones o guiones bajos. Otras personas comparten bóvedas contigo con este nombre.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Reducir el acceso de alguien reemplaza la clave de la bóveda, igual que quitarlo.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Lo creó una versión anterior de Plaintext, así que no se sabe qué muestra.",
 "Mail": "Correo",
 "Main menu": "Menú principal",
@@ -951,7 +954,7 @@
 "Share vault": "Compartir bóveda",
 "Share {title}": "Compartir {title}",
 "Shared with {names}": "Compartida con {names}",
-"Shared with {name}": "Se compartió con {name}",
+"Sharing": "Compartiendo",
 "Shortcut": "Atajo",
 "Show QR code": "Mostrar código QR",
 "Show a code to scan": "Mostrar un código para escanear",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "una plantilla necesita un nombre",
 "a vault needs a name": "una bóveda necesita un nombre",
 "adds items": "añade elementos",
-"agent": "agente",
-"agent of {name}": "agente de {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "otro dispositivo acaba de cambiar una bóveda, así que no se eliminó nada: vuelve a intentarlo",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "otro dispositivo lo cambió mientras se movía, así que ahora está en ambas bóvedas: el de aquí tiene el último cambio",
 "api_credential": "credencial de API",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} pide abrir una bóveda",
 "{name} asks to open {vault}": "{name} pide abrir {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} pide iniciar sesión con una llave de acceso de Plaintext.",
+"{name} can edit {vault} now.": "{name} ya puede editar {vault}.",
+"{name} can manage {vault} now.": "{name} ya puede administrar {vault}.",
 "{name} can open a vault in this session": "{name} puede abrir una bóveda en esta sesión",
 "{name} can open {vault} in this session": "{name} puede abrir {vault} en esta sesión",
 "{name} can sign in again.": "{name} ya puede volver a iniciar sesión.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} elemento ya estaba allí.",
 "other": "{n} elementos ya estaban allí."
+},
+"{n} members": {
+"one": "{n} miembro",
+"other": "{n} miembros"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "No se pudo importar {n} llave de acceso.",

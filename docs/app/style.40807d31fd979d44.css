@@ -353,6 +353,7 @@ video.scan { display: block; width: 100%; max-height: 50vh; border-radius: 10px;
 .target { justify-content: flex-start; gap: 10px; text-align: start; }
 .target > span { display: flex; flex-direction: column; }
 .target .note { margin: 0; }
+.target > .verified { flex-direction: row; margin-inline-start: auto; }
 dialog.sheet { max-height: calc(100dvh - 32px); overflow-y: auto; }
 dialog.sheet h2 + .note, dialog.sheet form > .note:first-child { margin: 8px 0 14px; }
 
@@ -398,12 +399,13 @@ dialog.sheet .generated-list { padding: 0; }
 .vault-bar .sub { color: var(--muted); font-size: 13px; }
 .vault-bar button { min-height: 40px; flex: none; }
 .vault-bar > .icon { flex: none; color: var(--muted); }
-/* Vaults and sharing: a vault opens its list; Share and Members beside it. */
+/* Vaults and sharing: a vault opens its list; Share (or Members) beside it. */
 .sharing .open-vault { border: 0; background: none; padding: 0; min-height: 44px; justify-content: flex-start; text-align: start; color: var(--fg); }
 .sharing .open-vault strong { font-weight: 600; }
 .sharing .new-vault { margin-top: 12px; }
 .people { list-style: none; padding: 0; margin: 0; }
 .people li, .messages li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.people li select { width: auto; }
 .person { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; }
 .person > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .person .note { margin: 0; }

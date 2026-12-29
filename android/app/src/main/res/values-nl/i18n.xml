@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Over</string>
     <string name="t_2f81a22de0af">Toegang</string>
     <string name="t_42533893eaba">Toegang beëindigd</string>
+    <string name="t_25aeb1f2db14">Toegang voor {name}</string>
     <string name="t_85dfa32c97d8">Account</string>
     <string name="t_25d74dd58e6d">Rekeningnummer</string>
     <string name="t_36bae31694f8">Accounts</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Nieuwe items toevoegen</string>
     <string name="t_9a817cb097b6">Gerelateerd item toevoegen</string>
     <string name="t_f2cd7c777e16">Sectie toevoegen</string>
+    <string name="t_36d1115300fb">Iemand toevoegen</string>
     <string name="t_5dfbd9ba8ed9">Toevoegen aan favorieten</string>
     <string name="t_cb9082a114f4">Website toevoegen</string>
     <string name="t_15dc550a5f8e">Voeg je eerste login toe, of importeer uit 1Password of Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Adres opzoeken…</string>
     <string name="t_93066042b061">Dit adres opzoeken?</string>
     <string name="t_595d824f5a07">Kleine letters, cijfers, punten, streepjes of underscores. Met deze naam delen anderen kluizen met je.</string>
+    <string name="t_cc2d406929d0">Als je iemands toegang verlaagt, wordt de kluissleutel vervangen, net als bij verwijderen.</string>
     <string name="t_2cacb9081128">Gemaakt door een oudere versie van Plaintext, dus wat hij laat zien is onbekend.</string>
     <string name="t_92379cbb8ecf">Post</string>
     <string name="t_5835f188d452">Team maken</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Hergebruikte wachtwoorden</string>
     <string name="t_277b4877e557">{label} tonen</string>
     <string name="t_ce9d6d3ba9cd">Bekijken…</string>
-    <string name="t_c3f104d13657">Rol</string>
     <string name="t_5121976f4568">Routingnummer</string>
     <string name="t_d30372e755e4">SSH-sleutel</string>
     <string name="t_ef935b31ecef">SSH-sleutels</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Delen</string>
     <string name="t_dbcc1e50dcbe">Uitnodiging delen</string>
     <string name="t_efb6d4014a72">Deellinks</string>
-    <string name="t_cb9031d10b19">Kluis delen</string>
     <string name="t_c5d39978d81e">{title} delen</string>
     <string name="t_3a8ea503e4bf">Gedeeld met {names}</string>
-    <string name="t_a7bb9e6a7ff2">Gedeeld met {name}</string>
     <string name="t_24897bc1ceb8">Delen…</string>
     <string name="t_d97d1ee339e4">Weergeven</string>
     <string name="t_2df2dd29d7b9">QR-code tonen</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} heeft al toegang tot alle kluizen die je kunt delen.\n\nWil je wijzigen wat de agent mag, deel die kluis dan opnieuw met de agent via Leden van de kluis.</string>
     <string name="t_1b34dc020ee2">{name} vraagt om een kluis te openen</string>
     <string name="t_e74eacd91bd9">{name} vraagt om {vault} te openen</string>
+    <string name="t_539dc88dde20">{name} kan {vault} nu bewerken.</string>
+    <string name="t_f5d71ff1628e">{name} kan {vault} nu beheren.</string>
     <string name="t_3a57ca252e95">{name} kan een kluis openen in deze sessie</string>
     <string name="t_1d268f68286a">{name} kan {vault} openen in deze sessie</string>
     <string name="t_bdc618870240">{name} kan weer inloggen.</string>
     <string name="t_8d99d6021392">{name} kan het nu bekijken</string>
+    <string name="t_ff74c130a0e4">{name} kan {vault} nu bekijken.</string>
     <string name="t_38174d212485">{name} in {vault}</string>
     <string name="t_eaf5dad16c3b">{name} staat uit, maar uit {vaults} halen is mislukt: probeer Verwijderen opnieuw</string>
     <string name="t_45ea5aa37d53">{name} zit niet meer in je team en de kluizen ervan.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} item stond er al.</item>
         <item quantity="other">{n} items stonden er al.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} lid</item>
+        <item quantity="other">{n} leden</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">{n} toegangssleutel kon niet worden geïmporteerd.</item>

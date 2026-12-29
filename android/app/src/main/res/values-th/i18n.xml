@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">เกี่ยวกับ</string>
     <string name="t_2f81a22de0af">สิทธิ์เข้าถึง</string>
     <string name="t_42533893eaba">สิทธิ์เข้าถึงสิ้นสุดแล้ว</string>
+    <string name="t_25aeb1f2db14">สิทธิ์เข้าถึงของ {name}</string>
     <string name="t_85dfa32c97d8">บัญชี</string>
     <string name="t_25d74dd58e6d">เลขที่บัญชี</string>
     <string name="t_36bae31694f8">บัญชี</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">เพิ่มรายการใหม่</string>
     <string name="t_9a817cb097b6">เพิ่มรายการที่เกี่ยวข้อง</string>
     <string name="t_f2cd7c777e16">เพิ่มส่วน</string>
+    <string name="t_36d1115300fb">เพิ่มบุคคล</string>
     <string name="t_5dfbd9ba8ed9">เพิ่มในรายการโปรด</string>
     <string name="t_cb9082a114f4">เพิ่มเว็บไซต์</string>
     <string name="t_15dc550a5f8e">เพิ่มข้อมูลเข้าสู่ระบบรายการแรก หรือนำเข้าจาก 1Password หรือ Bitwarden</string>
@@ -508,6 +510,7 @@
     <string name="t_159664a5cb5f">ค้นหาตำแหน่งของที่อยู่…</string>
     <string name="t_93066042b061">ค้นหาตำแหน่งของที่อยู่นี้ใช่ไหม</string>
     <string name="t_595d824f5a07">ตัวอักษรพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง ผู้อื่นจะแชร์ตู้นิรภัยกับคุณผ่านชื่อนี้</string>
+    <string name="t_cc2d406929d0">การลดสิทธิ์เข้าถึงของใครสักคนจะเปลี่ยนคีย์ตู้นิรภัย เช่นเดียวกับการนำเขาออก</string>
     <string name="t_2cacb9081128">สร้างด้วย Plaintext เวอร์ชันเก่า จึงไม่ทราบว่าลิงก์แสดงอะไร</string>
     <string name="t_92379cbb8ecf">จดหมาย</string>
     <string name="t_5835f188d452">สร้างทีม</string>
@@ -793,7 +796,6 @@
     <string name="t_e6fde54b2329">รหัสผ่านที่ใช้ซ้ำ</string>
     <string name="t_277b4877e557">แสดง {label}</string>
     <string name="t_ce9d6d3ba9cd">ตรวจสอบ…</string>
-    <string name="t_c3f104d13657">บทบาท</string>
     <string name="t_5121976f4568">หมายเลข Routing</string>
     <string name="t_d30372e755e4">คีย์ SSH</string>
     <string name="t_ef935b31ecef">คีย์ SSH</string>
@@ -878,10 +880,8 @@
     <string name="t_09ca55ca52d2">แชร์</string>
     <string name="t_dbcc1e50dcbe">แชร์คำเชิญ</string>
     <string name="t_efb6d4014a72">ลิงก์แชร์</string>
-    <string name="t_cb9031d10b19">แชร์ตู้นิรภัย</string>
     <string name="t_c5d39978d81e">แชร์ {title}</string>
     <string name="t_3a8ea503e4bf">แชร์กับ {names}</string>
-    <string name="t_a7bb9e6a7ff2">แชร์กับ {name} แล้ว</string>
     <string name="t_24897bc1ceb8">แชร์…</string>
     <string name="t_d97d1ee339e4">แสดง</string>
     <string name="t_2df2dd29d7b9">แสดงรหัส QR</string>
@@ -1393,10 +1393,13 @@
     <string name="t_3216b4c3b451">{name} มีสิทธิ์เข้าถึงทุกตู้นิรภัยที่คุณแชร์ได้อยู่แล้ว\n\nหากต้องการเปลี่ยนสิ่งที่เอเจนต์ทำได้ ให้แชร์ตู้นิรภัยนั้นกับเอเจนต์อีกครั้งจาก “สมาชิก” ของตู้นิรภัย</string>
     <string name="t_1b34dc020ee2">{name} ขอเปิดตู้นิรภัย</string>
     <string name="t_e74eacd91bd9">{name} ขอเปิด {vault}</string>
+    <string name="t_539dc88dde20">ตอนนี้ {name} แก้ไข {vault} ได้แล้ว</string>
+    <string name="t_f5d71ff1628e">ตอนนี้ {name} จัดการ {vault} ได้แล้ว</string>
     <string name="t_3a57ca252e95">{name} เปิดตู้นิรภัยได้ในเซสชันนี้</string>
     <string name="t_1d268f68286a">{name} เปิด {vault} ได้ในเซสชันนี้</string>
     <string name="t_bdc618870240">{name} ลงชื่อเข้าใช้ได้อีกครั้งแล้ว</string>
     <string name="t_8d99d6021392">ตอนนี้ {name} ดูรายการนี้ได้แล้ว</string>
+    <string name="t_ff74c130a0e4">ตอนนี้ {name} ดู {vault} ได้แล้ว</string>
     <string name="t_38174d212485">{name} ใน {vault}</string>
     <string name="t_eaf5dad16c3b">ปิด {name} แล้ว แต่นำออกจาก {vaults} ไม่สำเร็จ ลอง “นำออก” อีกครั้ง</string>
     <string name="t_45ea5aa37d53">{name} ออกจากทีมของคุณและตู้นิรภัยของทีมแล้ว</string>
@@ -1437,6 +1440,9 @@
     </plurals>
     <plurals name="t_326c4781ebe0">
         <item quantity="other">มี {n} รายการอยู่ที่นั่นแล้ว</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="other">สมาชิก {n} คน</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="other">นำเข้าพาสคีย์ {n} รายการไม่ได้</item>

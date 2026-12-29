@@ -69,7 +69,6 @@ fun TeamScreen(account: String) {
     var joining by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var removeVaults by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    var shareVault by rememberSaveable { mutableStateOf<String?>(null) }
     suspend fun load() {
         try {
             state = model.call { it.team(account) }
@@ -217,7 +216,6 @@ fun TeamScreen(account: String) {
     removing?.let { u ->
         RemoveFromTeamDialog(account, u, removeVaults, onRemoved = { model.track(key("load")) { load() } }) { removing = null }
     }
-    shareVault?.let { ShareVaultSheet(account, it) { shareVault = null } }
     when (ask) {
         "make" -> {
             var name by rememberSaveable { mutableStateOf("") }
@@ -278,8 +276,8 @@ fun TeamScreen(account: String) {
             TeamForm(t("New team vault"), t("Create"), name.isNotBlank(), close, {
                 val id = model.call { it.createVault(account, name.trim()) }
                 model.reload()
-                // Then its Share sheet, to add members with a role.
-                shareVault = id
+                // Then its people, to add the team's members with a role.
+                model.push(Route.Vault(account, id))
             }) { Field(t("Name"), name, { name = it }) }
         }
         "seats" -> if (team != null) {

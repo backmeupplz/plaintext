@@ -22,6 +22,7 @@
 "About": "जानकारी",
 "Access": "एक्सेस",
 "Access ended": "एक्सेस खत्म हो गया",
+"Access for {name}": "{name} का एक्सेस",
 "Account": "खाता",
 "Account number": "खाता संख्या",
 "Accounts": "खाते",
@@ -39,6 +40,7 @@
 "Add new items": "नए आइटम जोड़ें",
 "Add related item": "संबंधित आइटम जोड़ें",
 "Add section": "सेक्शन जोड़ें",
+"Add someone": "किसी को जोड़ें",
 "Add to Favorites": "पसंदीदा में जोड़ें",
 "Add website": "वेबसाइट जोड़ें",
 "Add your first login, or import from 1Password or Bitwarden.": "अपना पहला लॉगिन जोड़ें, या 1Password या Bitwarden से इंपोर्ट करें।",
@@ -532,6 +534,7 @@
 "Logins": "लॉगिन",
 "Look again": "फिर से खोजें",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "छोटे अक्षर, अंक, डॉट, डैश या अंडरस्कोर। लोग इसी नाम से आपके साथ वॉल्ट शेयर करते हैं।",
+"Lowering someone’s access replaces the vault key, as removing them does.": "किसी का एक्सेस कम करने पर वॉल्ट की कुंजी बदल जाती है, जैसे उन्हें हटाने पर होता है।",
 "Made by an older version of Plaintext, so what it shows is unknown.": "इसे Plaintext के पुराने वर्शन ने बनाया था, इसलिए पता नहीं कि इसमें क्या दिखता है।",
 "Mail": "मेल",
 "Main menu": "मुख्य मेन्यू",
@@ -951,7 +954,7 @@
 "Share vault": "वॉल्ट शेयर करें",
 "Share {title}": "{title} शेयर करें",
 "Shared with {names}": "{names} के साथ शेयर किया गया",
-"Shared with {name}": "{name} के साथ शेयर किया गया",
+"Sharing": "शेयर हो रहा है",
 "Shortcut": "शॉर्टकट",
 "Show QR code": "QR कोड दिखाएं",
 "Show a code to scan": "स्कैन करने के लिए कोड दिखाएं",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "टेम्पलेट का नाम होना ज़रूरी है",
 "a vault needs a name": "वॉल्ट का नाम होना ज़रूरी है",
 "adds items": "आइटम जोड़ता है",
-"agent": "एजेंट",
-"agent of {name}": "{name} का एजेंट",
 "another device changed a vault just now, so nothing was deleted: try again": "किसी दूसरे डिवाइस ने अभी-अभी एक वॉल्ट बदला है, इसलिए कुछ नहीं मिटाया गया: फिर से कोशिश करें",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "ले जाते समय किसी दूसरे डिवाइस ने इसे बदल दिया, इसलिए अब यह दोनों वॉल्ट में है: यहां वाले में सबसे नया बदलाव है",
 "api_credential": "API क्रेडेंशियल",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} कोई वॉल्ट खोलने की अनुमति मांग रहा है",
 "{name} asks to open {vault}": "{name} {vault} खोलने की अनुमति मांग रहा है",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} Plaintext की किसी पासकी से साइन इन करने को कह रहा है।",
+"{name} can edit {vault} now.": "{name} अब {vault} बदल सकते हैं।",
+"{name} can manage {vault} now.": "{name} अब {vault} मैनेज कर सकते हैं।",
 "{name} can open a vault in this session": "{name} इस सेशन में कोई वॉल्ट खोल सकता है",
 "{name} can open {vault} in this session": "{name} इस सेशन में {vault} खोल सकता है",
 "{name} can sign in again.": "{name} अब फिर से साइन इन कर सकते हैं।",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} आइटम पहले से वहां था।",
 "other": "{n} आइटम पहले से वहां थे।"
+},
+"{n} members": {
+"one": "{n} सदस्य",
+"other": "{n} सदस्य"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} पासकी इंपोर्ट नहीं हो सकी।",

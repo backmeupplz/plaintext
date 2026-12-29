@@ -22,6 +22,7 @@
 "About": "À propos",
 "Access": "Accès",
 "Access ended": "Accès terminé",
+"Access for {name}": "Accès de {name}",
 "Account": "Compte",
 "Account number": "Numéro de compte",
 "Accounts": "Comptes",
@@ -39,6 +40,7 @@
 "Add new items": "Ajouter de nouveaux éléments",
 "Add related item": "Ajouter un élément associé",
 "Add section": "Ajouter une section",
+"Add someone": "Ajouter quelqu’un",
 "Add to Favorites": "Ajouter aux favoris",
 "Add website": "Ajouter un site web",
 "Add your first login, or import from 1Password or Bitwarden.": "Ajoutez votre premier identifiant, ou importez-les depuis 1Password ou Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Identifiants",
 "Look again": "Chercher à nouveau",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Lettres minuscules, chiffres, points, tirets ou tirets bas. C’est avec ce nom que l’on partage des coffres avec vous.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Réduire l’accès d’une personne remplace la clé du coffre, comme le fait son retrait.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Créé par une ancienne version de Plaintext, donc on ne sait pas ce qu’il montre.",
 "Mail": "Courrier",
 "Main menu": "Menu principal",
@@ -951,7 +954,7 @@
 "Share vault": "Partager le coffre",
 "Share {title}": "Partager {title}",
 "Shared with {names}": "Partagé avec {names}",
-"Shared with {name}": "Partagé avec {name}",
+"Sharing": "Partage",
 "Shortcut": "Raccourci",
 "Show QR code": "Afficher le code QR",
 "Show a code to scan": "Afficher un code à scanner",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "un modèle a besoin d’un nom",
 "a vault needs a name": "un coffre a besoin d’un nom",
 "adds items": "ajoute des éléments",
-"agent": "agent",
-"agent of {name}": "agent de {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "un autre appareil vient de modifier un coffre, rien n’a donc été supprimé : réessayez",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "un autre appareil l’a modifié pendant son déplacement, il est donc maintenant dans les deux coffres : celui d’ici contient la dernière modification",
 "api_credential": "accès API",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} demande à ouvrir un coffre",
 "{name} asks to open {vault}": "{name} demande à ouvrir {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} demande à se connecter avec une clé d’accès de Plaintext.",
+"{name} can edit {vault} now.": "{name} peut désormais modifier {vault}.",
+"{name} can manage {vault} now.": "{name} peut désormais gérer {vault}.",
 "{name} can open a vault in this session": "{name} peut ouvrir un coffre dans cette session",
 "{name} can open {vault} in this session": "{name} peut ouvrir {vault} dans cette session",
 "{name} can sign in again.": "{name} peut de nouveau se connecter.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} élément s’y trouvait déjà.",
 "other": "{n} éléments s’y trouvaient déjà."
+},
+"{n} members": {
+"one": "{n} membre",
+"other": "{n} membres"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} clé d’accès n’a pas pu être importée.",

@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Informacje</string>
     <string name="t_2f81a22de0af">Dostęp</string>
     <string name="t_42533893eaba">Dostęp zakończony</string>
+    <string name="t_25aeb1f2db14">Dostęp: {name}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Numer konta</string>
     <string name="t_36bae31694f8">Konta</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Dodawaj nowe elementy</string>
     <string name="t_9a817cb097b6">Dodaj powiązany element</string>
     <string name="t_f2cd7c777e16">Dodaj sekcję</string>
+    <string name="t_36d1115300fb">Dodaj kogoś</string>
     <string name="t_5dfbd9ba8ed9">Dodaj do ulubionych</string>
     <string name="t_cb9082a114f4">Dodaj stronę</string>
     <string name="t_15dc550a5f8e">Dodaj pierwsze dane logowania albo zaimportuj je z 1Password lub Bitwarden.</string>
@@ -532,6 +534,7 @@
     <string name="t_159664a5cb5f">Wyszukaj adres…</string>
     <string name="t_93066042b061">Wyszukać ten adres?</string>
     <string name="t_595d824f5a07">Małe litery, cyfry, kropki, myślniki lub podkreślenia. Pod tą nazwą inni udostępniają Ci sejfy.</string>
+    <string name="t_cc2d406929d0">Obniżenie czyjegoś dostępu wymienia klucz sejfu, tak samo jak usunięcie tej osoby.</string>
     <string name="t_2cacb9081128">Utworzony przez starszą wersję Plaintext, więc nie wiadomo, co pokazuje.</string>
     <string name="t_92379cbb8ecf">Poczta</string>
     <string name="t_5835f188d452">Utwórz zespół</string>
@@ -844,7 +847,6 @@
     <string name="t_e6fde54b2329">Powtórzone hasła</string>
     <string name="t_277b4877e557">Odsłoń: {label}</string>
     <string name="t_ce9d6d3ba9cd">Przejrzyj…</string>
-    <string name="t_c3f104d13657">Rola</string>
     <string name="t_5121976f4568">Numer rozliczeniowy</string>
     <string name="t_d30372e755e4">Klucz SSH</string>
     <string name="t_ef935b31ecef">Klucze SSH</string>
@@ -932,10 +934,8 @@
     <string name="t_09ca55ca52d2">Udostępnij</string>
     <string name="t_dbcc1e50dcbe">Udostępnij zaproszenie</string>
     <string name="t_efb6d4014a72">Linki do udostępniania</string>
-    <string name="t_cb9031d10b19">Udostępnij sejf</string>
     <string name="t_c5d39978d81e">Udostępnij „{title}”</string>
     <string name="t_3a8ea503e4bf">Udostępniono: {names}</string>
-    <string name="t_a7bb9e6a7ff2">Udostępniono: {name}</string>
     <string name="t_24897bc1ceb8">Udostępnij…</string>
     <string name="t_d97d1ee339e4">Pokaż</string>
     <string name="t_2df2dd29d7b9">Pokaż kod QR</string>
@@ -1486,10 +1486,13 @@
     <string name="t_3216b4c3b451">Agent {name} ma już dostęp do każdego sejfu, który możesz udostępnić.\n\nAby zmienić, co może robić, udostępnij mu ten sejf ponownie w sekcji Członkowie tego sejfu.</string>
     <string name="t_1b34dc020ee2">Agent {name} prosi o otwarcie sejfu</string>
     <string name="t_e74eacd91bd9">Agent {name} prosi o otwarcie sejfu {vault}</string>
+    <string name="t_539dc88dde20">{name} może teraz edytować: {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} może teraz zarządzać: {vault}.</string>
     <string name="t_3a57ca252e95">Agent {name} może otworzyć sejf w tej sesji</string>
     <string name="t_1d268f68286a">Agent {name} może otworzyć sejf {vault} w tej sesji</string>
     <string name="t_bdc618870240">{name} może się znowu zalogować.</string>
     <string name="t_8d99d6021392">{name} może teraz przeglądać ten sejf</string>
+    <string name="t_ff74c130a0e4">{name} może teraz przeglądać: {vault}.</string>
     <string name="t_38174d212485">{name} w sejfie {vault}</string>
     <string name="t_eaf5dad16c3b">Agent {name} jest wyłączony, ale nie udało się go usunąć z: {vaults}. Spróbuj ponownie użyć opcji Usuń</string>
     <string name="t_45ea5aa37d53">{name} nie należy już do Twojego zespołu ani jego sejfów.</string>
@@ -1554,6 +1557,12 @@
         <item quantity="many">{n} elementów już tam było.</item>
         <item quantity="one">{n} element już tam był.</item>
         <item quantity="other">{n} elementu już tam było.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="few">{n} członków</item>
+        <item quantity="many">{n} członków</item>
+        <item quantity="one">{n} członek</item>
+        <item quantity="other">{n} członka</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="few">Nie udało się zaimportować {n} kluczy dostępu.</item>

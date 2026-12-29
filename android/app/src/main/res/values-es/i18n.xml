@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Acerca de</string>
     <string name="t_2f81a22de0af">Acceso</string>
     <string name="t_42533893eaba">El acceso terminó</string>
+    <string name="t_25aeb1f2db14">Acceso de {name}</string>
     <string name="t_85dfa32c97d8">Cuenta</string>
     <string name="t_25d74dd58e6d">Número de cuenta</string>
     <string name="t_36bae31694f8">Cuentas</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Añadir elementos nuevos</string>
     <string name="t_9a817cb097b6">Añadir elemento relacionado</string>
     <string name="t_f2cd7c777e16">Añadir sección</string>
+    <string name="t_36d1115300fb">Añadir a alguien</string>
     <string name="t_5dfbd9ba8ed9">Añadir a Favoritos</string>
     <string name="t_cb9082a114f4">Añadir sitio web</string>
     <string name="t_15dc550a5f8e">Añade tu primera credencial o importa desde 1Password o Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Buscar la dirección…</string>
     <string name="t_93066042b061">¿Buscar esta dirección?</string>
     <string name="t_595d824f5a07">Letras minúsculas, números, puntos, guiones o guiones bajos. Otras personas comparten bóvedas contigo con este nombre.</string>
+    <string name="t_cc2d406929d0">Reducir el acceso de alguien reemplaza la clave de la bóveda, igual que quitarlo.</string>
     <string name="t_2cacb9081128">Lo creó una versión anterior de Plaintext, así que no se sabe qué muestra.</string>
     <string name="t_92379cbb8ecf">Correo</string>
     <string name="t_5835f188d452">Crear un equipo</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Contraseñas reutilizadas</string>
     <string name="t_277b4877e557">Mostrar {label}</string>
     <string name="t_ce9d6d3ba9cd">Revisar…</string>
-    <string name="t_c3f104d13657">Rol</string>
     <string name="t_5121976f4568">Número de ruta</string>
     <string name="t_d30372e755e4">Clave SSH</string>
     <string name="t_ef935b31ecef">Claves SSH</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Compartir</string>
     <string name="t_dbcc1e50dcbe">Compartir invitación</string>
     <string name="t_efb6d4014a72">Enlaces para compartir</string>
-    <string name="t_cb9031d10b19">Compartir bóveda</string>
     <string name="t_c5d39978d81e">Compartir {title}</string>
     <string name="t_3a8ea503e4bf">Compartida con {names}</string>
-    <string name="t_a7bb9e6a7ff2">Se compartió con {name}</string>
     <string name="t_24897bc1ceb8">Compartir…</string>
     <string name="t_d97d1ee339e4">Mostrar</string>
     <string name="t_2df2dd29d7b9">Mostrar código QR</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} ya tiene acceso a todas las bóvedas que puedes compartir.\n\nPara cambiar lo que puede hacer, vuelve a compartirle esa bóveda desde Miembros de la bóveda.</string>
     <string name="t_1b34dc020ee2">{name} pide abrir una bóveda</string>
     <string name="t_e74eacd91bd9">{name} pide abrir {vault}</string>
+    <string name="t_539dc88dde20">{name} ya puede editar {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} ya puede administrar {vault}.</string>
     <string name="t_3a57ca252e95">{name} puede abrir una bóveda en esta sesión</string>
     <string name="t_1d268f68286a">{name} puede abrir {vault} en esta sesión</string>
     <string name="t_bdc618870240">{name} ya puede volver a iniciar sesión.</string>
     <string name="t_8d99d6021392">{name} ya puede verlo</string>
+    <string name="t_ff74c130a0e4">{name} ya puede ver {vault}.</string>
     <string name="t_38174d212485">{name} en {vault}</string>
     <string name="t_eaf5dad16c3b">{name} está desactivado, pero no se pudo sacar de {vaults}: vuelve a intentar Quitar</string>
     <string name="t_45ea5aa37d53">{name} ya no está en tu equipo ni en sus bóvedas.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} elemento ya estaba allí.</item>
         <item quantity="other">{n} elementos ya estaban allí.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} miembro</item>
+        <item quantity="other">{n} miembros</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">No se pudo importar {n} llave de acceso.</item>

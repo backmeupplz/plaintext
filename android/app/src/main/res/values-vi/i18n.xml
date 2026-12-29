@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Giới thiệu</string>
     <string name="t_2f81a22de0af">Quyền truy cập</string>
     <string name="t_42533893eaba">Đã hết quyền truy cập</string>
+    <string name="t_25aeb1f2db14">Quyền truy cập của {name}</string>
     <string name="t_85dfa32c97d8">Tài khoản</string>
     <string name="t_25d74dd58e6d">Số tài khoản</string>
     <string name="t_36bae31694f8">Tài khoản</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Thêm mục mới</string>
     <string name="t_9a817cb097b6">Thêm mục liên quan</string>
     <string name="t_f2cd7c777e16">Thêm phần</string>
+    <string name="t_36d1115300fb">Thêm một người</string>
     <string name="t_5dfbd9ba8ed9">Thêm vào mục ưa thích</string>
     <string name="t_cb9082a114f4">Thêm trang web</string>
     <string name="t_15dc550a5f8e">Thêm thông tin đăng nhập đầu tiên, hoặc nhập từ 1Password hay Bitwarden.</string>
@@ -508,6 +510,7 @@
     <string name="t_159664a5cb5f">Tra cứu địa chỉ…</string>
     <string name="t_93066042b061">Tra cứu địa chỉ này?</string>
     <string name="t_595d824f5a07">Chữ thường, chữ số, dấu chấm, gạch ngang hoặc gạch dưới. Mọi người chia sẻ kho với bạn qua tên này.</string>
+    <string name="t_cc2d406929d0">Hạ quyền truy cập của ai đó sẽ thay khóa kho, giống như khi gỡ họ.</string>
     <string name="t_2cacb9081128">Được tạo bằng phiên bản Plaintext cũ hơn nên không rõ liên kết hiển thị những gì.</string>
     <string name="t_92379cbb8ecf">Thư</string>
     <string name="t_5835f188d452">Tạo nhóm</string>
@@ -793,7 +796,6 @@
     <string name="t_e6fde54b2329">Mật khẩu dùng lại</string>
     <string name="t_277b4877e557">Hiện {label}</string>
     <string name="t_ce9d6d3ba9cd">Xem lại…</string>
-    <string name="t_c3f104d13657">Vai trò</string>
     <string name="t_5121976f4568">Mã định tuyến</string>
     <string name="t_d30372e755e4">Khóa SSH</string>
     <string name="t_ef935b31ecef">Khóa SSH</string>
@@ -878,10 +880,8 @@
     <string name="t_09ca55ca52d2">Chia sẻ</string>
     <string name="t_dbcc1e50dcbe">Chia sẻ lời mời</string>
     <string name="t_efb6d4014a72">Liên kết chia sẻ</string>
-    <string name="t_cb9031d10b19">Chia sẻ kho</string>
     <string name="t_c5d39978d81e">Chia sẻ {title}</string>
     <string name="t_3a8ea503e4bf">Đã chia sẻ với {names}</string>
-    <string name="t_a7bb9e6a7ff2">Đã chia sẻ với {name}</string>
     <string name="t_24897bc1ceb8">Chia sẻ…</string>
     <string name="t_d97d1ee339e4">Hiển thị</string>
     <string name="t_2df2dd29d7b9">Hiện mã QR</string>
@@ -1393,10 +1393,13 @@
     <string name="t_3216b4c3b451">{name} đã có quyền truy cập mọi kho bạn có thể chia sẻ.\n\nĐể thay đổi những gì tác nhân có thể làm, hãy chia sẻ lại kho đó với nó từ mục Thành viên của kho.</string>
     <string name="t_1b34dc020ee2">{name} yêu cầu mở một kho</string>
     <string name="t_e74eacd91bd9">{name} yêu cầu mở {vault}</string>
+    <string name="t_539dc88dde20">Giờ {name} có thể sửa {vault}.</string>
+    <string name="t_f5d71ff1628e">Giờ {name} có thể quản lý {vault}.</string>
     <string name="t_3a57ca252e95">{name} có thể mở một kho trong phiên này</string>
     <string name="t_1d268f68286a">{name} có thể mở {vault} trong phiên này</string>
     <string name="t_bdc618870240">{name} có thể đăng nhập lại.</string>
     <string name="t_8d99d6021392">Giờ {name} có thể xem kho đó</string>
+    <string name="t_ff74c130a0e4">Giờ {name} có thể xem {vault}.</string>
     <string name="t_38174d212485">{name} trong {vault}</string>
     <string name="t_eaf5dad16c3b">Đã tắt {name}, nhưng không gỡ được khỏi {vaults}: hãy thử Gỡ lại</string>
     <string name="t_45ea5aa37d53">{name} đã rời khỏi nhóm của bạn và các kho của nhóm.</string>
@@ -1437,6 +1440,9 @@
     </plurals>
     <plurals name="t_326c4781ebe0">
         <item quantity="other">{n} mục đã ở đó rồi.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="other">{n} thành viên</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="other">Không nhập được {n} khóa truy cập.</item>

@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Om</string>
     <string name="t_2f81a22de0af">Åtkomst</string>
     <string name="t_42533893eaba">Åtkomsten har upphört</string>
+    <string name="t_25aeb1f2db14">Åtkomst för {name}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Kontonummer</string>
     <string name="t_36bae31694f8">Konton</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Lägg till nya objekt</string>
     <string name="t_9a817cb097b6">Lägg till relaterat objekt</string>
     <string name="t_f2cd7c777e16">Lägg till avsnitt</string>
+    <string name="t_36d1115300fb">Lägg till någon</string>
     <string name="t_5dfbd9ba8ed9">Lägg till i favoriter</string>
     <string name="t_cb9082a114f4">Lägg till webbplats</string>
     <string name="t_15dc550a5f8e">Lägg till din första inloggning eller importera från 1Password eller Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Slå upp adressen…</string>
     <string name="t_93066042b061">Slå upp den här adressen?</string>
     <string name="t_595d824f5a07">Gemener, siffror, punkter, bindestreck eller understreck. Andra delar valv med dig via det här namnet.</string>
+    <string name="t_cc2d406929d0">Att sänka någons åtkomst byter valvets nyckel, precis som att ta bort personen.</string>
     <string name="t_2cacb9081128">Skapad av en äldre version av Plaintext, så det är okänt vad den visar.</string>
     <string name="t_92379cbb8ecf">Post</string>
     <string name="t_5835f188d452">Skapa ett team</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Återanvända lösenord</string>
     <string name="t_277b4877e557">Visa {label}</string>
     <string name="t_ce9d6d3ba9cd">Granska…</string>
-    <string name="t_c3f104d13657">Roll</string>
     <string name="t_5121976f4568">Clearingnummer</string>
     <string name="t_d30372e755e4">SSH-nyckel</string>
     <string name="t_ef935b31ecef">SSH-nycklar</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Dela</string>
     <string name="t_dbcc1e50dcbe">Dela inbjudan</string>
     <string name="t_efb6d4014a72">Delningslänkar</string>
-    <string name="t_cb9031d10b19">Dela valv</string>
     <string name="t_c5d39978d81e">Dela {title}</string>
     <string name="t_3a8ea503e4bf">Delat med {names}</string>
-    <string name="t_a7bb9e6a7ff2">Delat med {name}</string>
     <string name="t_24897bc1ceb8">Dela…</string>
     <string name="t_d97d1ee339e4">Visa</string>
     <string name="t_2df2dd29d7b9">Visa QR-kod</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} har redan åtkomst till alla valv som du kan dela.\n\nOm du vill ändra vad den kan göra delar du valvet med den igen från valvets Medlemmar.</string>
     <string name="t_1b34dc020ee2">{name} ber om att få öppna ett valv</string>
     <string name="t_e74eacd91bd9">{name} ber om att få öppna {vault}</string>
+    <string name="t_539dc88dde20">{name} kan nu redigera {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} kan nu hantera {vault}.</string>
     <string name="t_3a57ca252e95">{name} kan öppna ett valv i den här sessionen</string>
     <string name="t_1d268f68286a">{name} kan öppna {vault} i den här sessionen</string>
     <string name="t_bdc618870240">{name} kan logga in igen.</string>
     <string name="t_8d99d6021392">{name} kan nu visa det</string>
+    <string name="t_ff74c130a0e4">{name} kan nu visa {vault}.</string>
     <string name="t_38174d212485">{name} i {vault}</string>
     <string name="t_eaf5dad16c3b">{name} är avstängd, men det gick inte att ta bort den från {vaults}: välj Ta bort igen</string>
     <string name="t_45ea5aa37d53">{name} är inte längre med i ditt team eller dess valv.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} objekt fanns redan där.</item>
         <item quantity="other">{n} objekt fanns redan där.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} medlem</item>
+        <item quantity="other">{n} medlemmar</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">{n} lösennyckel kunde inte importeras.</item>

@@ -22,6 +22,7 @@
 "About": "Om",
 "Access": "Åtkomst",
 "Access ended": "Åtkomsten har upphört",
+"Access for {name}": "Åtkomst för {name}",
 "Account": "Konto",
 "Account number": "Kontonummer",
 "Accounts": "Konton",
@@ -39,6 +40,7 @@
 "Add new items": "Lägg till nya objekt",
 "Add related item": "Lägg till relaterat objekt",
 "Add section": "Lägg till avsnitt",
+"Add someone": "Lägg till någon",
 "Add to Favorites": "Lägg till i favoriter",
 "Add website": "Lägg till webbplats",
 "Add your first login, or import from 1Password or Bitwarden.": "Lägg till din första inloggning eller importera från 1Password eller Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Inloggningar",
 "Look again": "Leta igen",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Gemener, siffror, punkter, bindestreck eller understreck. Andra delar valv med dig via det här namnet.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Att sänka någons åtkomst byter valvets nyckel, precis som att ta bort personen.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Skapad av en äldre version av Plaintext, så det är okänt vad den visar.",
 "Mail": "Post",
 "Main menu": "Huvudmeny",
@@ -951,7 +954,7 @@
 "Share vault": "Dela valv",
 "Share {title}": "Dela {title}",
 "Shared with {names}": "Delat med {names}",
-"Shared with {name}": "Delat med {name}",
+"Sharing": "Delar",
 "Shortcut": "Kortkommando",
 "Show QR code": "Visa QR-kod",
 "Show a code to scan": "Visa en kod att skanna",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "en mall behöver ett namn",
 "a vault needs a name": "ett valv behöver ett namn",
 "adds items": "lägger till objekt",
-"agent": "agent",
-"agent of {name}": "agent för {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "en annan enhet ändrade ett valv nyss, så inget raderades: försök igen",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "en annan enhet ändrade det medan det flyttades, så det finns i båda valven nu: det här har den senaste ändringen",
 "api_credential": "API-inloggningsuppgifter",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} ber om att få öppna ett valv",
 "{name} asks to open {vault}": "{name} ber om att få öppna {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} ber om att få logga in med en lösennyckel från Plaintext.",
+"{name} can edit {vault} now.": "{name} kan nu redigera {vault}.",
+"{name} can manage {vault} now.": "{name} kan nu hantera {vault}.",
 "{name} can open a vault in this session": "{name} kan öppna ett valv i den här sessionen",
 "{name} can open {vault} in this session": "{name} kan öppna {vault} i den här sessionen",
 "{name} can sign in again.": "{name} kan logga in igen.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} objekt fanns redan där.",
 "other": "{n} objekt fanns redan där."
+},
+"{n} members": {
+"one": "{n} medlem",
+"other": "{n} medlemmar"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} lösennyckel kunde inte importeras.",

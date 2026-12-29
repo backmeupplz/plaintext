@@ -22,6 +22,7 @@
 "About": "Informazioni",
 "Access": "Accesso",
 "Access ended": "Accesso terminato",
+"Access for {name}": "Accesso di {name}",
 "Account": "Account",
 "Account number": "Numero di conto",
 "Accounts": "Account",
@@ -39,6 +40,7 @@
 "Add new items": "Aggiungi nuovi elementi",
 "Add related item": "Aggiungi elemento correlato",
 "Add section": "Aggiungi sezione",
+"Add someone": "Aggiungi qualcuno",
 "Add to Favorites": "Aggiungi ai preferiti",
 "Add website": "Aggiungi sito web",
 "Add your first login, or import from 1Password or Bitwarden.": "Aggiungi il tuo primo login, oppure importa da 1Password o Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Login",
 "Look again": "Cerca di nuovo",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Lettere minuscole, cifre, punti, trattini o trattini bassi. Le persone condividono le casseforti con te tramite questo nome.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Ridurre l’accesso di qualcuno sostituisce la chiave della cassaforte, proprio come rimuoverlo.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Creato da una versione precedente di Plaintext, quindi non si sa cosa mostra.",
 "Mail": "Posta",
 "Main menu": "Menu principale",
@@ -951,7 +954,7 @@
 "Share vault": "Condividi cassaforte",
 "Share {title}": "Condividi {title}",
 "Shared with {names}": "Condivisa con {names}",
-"Shared with {name}": "Condivisa con {name}",
+"Sharing": "Condivisione",
 "Shortcut": "Scorciatoia",
 "Show QR code": "Mostra codice QR",
 "Show a code to scan": "Mostra un codice da scansionare",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "un modello ha bisogno di un nome",
 "a vault needs a name": "una cassaforte ha bisogno di un nome",
 "adds items": "aggiunge elementi",
-"agent": "agente",
-"agent of {name}": "agente di {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "un altro dispositivo ha appena modificato una cassaforte, quindi non è stato eliminato nulla: riprova",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "un altro dispositivo l’ha modificato mentre veniva spostato, quindi ora è in entrambe le casseforti: quello qui ha la modifica più recente",
 "api_credential": "credenziale API",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} chiede di aprire una cassaforte",
 "{name} asks to open {vault}": "{name} chiede di aprire {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} chiede di accedere con una passkey di Plaintext.",
+"{name} can edit {vault} now.": "Ora {name} può modificare {vault}.",
+"{name} can manage {vault} now.": "Ora {name} può gestire {vault}.",
 "{name} can open a vault in this session": "{name} può aprire una cassaforte in questa sessione",
 "{name} can open {vault} in this session": "{name} può aprire {vault} in questa sessione",
 "{name} can sign in again.": "{name} può accedere di nuovo.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} elemento era già lì.",
 "other": "{n} elementi erano già lì."
+},
+"{n} members": {
+"one": "{n} membro",
+"other": "{n} membri"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "Non è stato possibile importare {n} passkey.",

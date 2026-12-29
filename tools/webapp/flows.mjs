@@ -2046,9 +2046,12 @@ try {
   await share.getByRole('button', { name: 'Find' }).click()
   await share.getByText('Nobody on').waitFor()
   check(!/false|null/.test(await share.locator('.found').textContent()), 'a name nobody has says so, and nothing stray')
-  check(await share.getByRole('button', { name: 'Share', exact: true }).isDisabled(), 'Share waits until someone is found')
-  await share.getByLabel('Username', { exact: true }).fill('bob')
-  await share.getByRole('button', { name: 'Find' }).click()
+  check(!(await share.getByRole('button', { name: 'Share', exact: true }).isVisible()), 'Share waits until someone is found')
+  // Bob is offered by name, whatever part of it is typed.
+  await share.getByLabel('Username', { exact: true }).fill('zz')
+  check(!(await share.locator('.targets').isVisible()), 'a name that fits nobody offers nobody')
+  await share.getByLabel('Username', { exact: true }).fill('bo')
+  await share.locator('.target', { hasText: 'bob' }).click()
   await share.getByText('Not verified').waitFor()
   await shot(al, '20-share-vault')
   await share.getByRole('button', { name: 'Verify bob' }).click()
@@ -2067,10 +2070,19 @@ try {
   await al.getByText('bob can edit Family now').waitFor()
   await al.locator('.vault-bar').getByText('2 members').waitFor()
   check(true, 'the vault is shared with bob')
-  await al.locator('.vault-bar').getByRole('button', { name: 'Members' }).click()
-  const mem = al.locator('dialog[open]')
-  await mem.locator('.people li', { hasText: 'bob' }).waitFor()
-  check(await mem.locator('.people li', { hasText: 'bob' }).getByText('Verified').isVisible() && (await mem.locator('.people li', { hasText: 'bob' }).getByText('Can edit').isVisible()), 'members show bob’s role and that he’s verified')
+  // The same sheet lists him now, and changes his role where it stands.
+  const mem = share
+  const bobRow = mem.locator('.people li', { hasText: 'bob' })
+  const bobRole = bobRow.getByLabel('Access for bob')
+  await bobRow.waitFor()
+  check((await bobRow.getByText('Verified').isVisible()) && (await bobRole.inputValue()) === 'writer', 'members show bob’s role and that he’s verified')
+  check((await share.getByLabel('Username', { exact: true }).inputValue()) === '' && !(await share.locator('.target', { hasText: 'bob' }).count()), 'the field is ready for the next person, and bob isn’t offered again')
+  await bobRole.selectOption('reader')
+  await al.getByText('bob can view Family now').waitFor()
+  await bobRole.selectOption('writer')
+  await al.getByText('bob can edit Family now').waitFor()
+  check((await bobRole.inputValue()) === 'writer', 'a role changes in place, both ways')
+  check(await mem.getByRole('button', { name: 'Leave vault' }).isVisible(), 'with someone in it, the vault can be left, not deleted')
   await mem.getByRole('button', { name: 'Rename' }).click()
   await al.locator('dialog[open]').last().getByLabel('Name').fill('Family vault')
   await al.locator('dialog[open]').last().getByRole('button', { name: 'Save' }).click()
@@ -2097,7 +2109,7 @@ try {
       const buttons = [...document.querySelectorAll('.vault-bar button')].map((b) => b.getBoundingClientRect())
       return { n: buttons.length, inside: buttons.every((r) => r.left >= box('.vault-bar .title').right && r.right <= box('.pane').right), title: box('.vault-bar .title').width, search: box('.search input').width }
     })
-    check(fit.n === 3 && fit.inside && fit.title > 100 && fit.search > 80, `at ${width}px, the vault’s bar and the search fit the list ${JSON.stringify(fit)}`)
+    check(fit.n === 2 && fit.inside && fit.title > 100 && fit.search > 80, `at ${width}px, the vault’s bar and the search fit the list ${JSON.stringify(fit)}`)
   }
   await al.setViewportSize(was)
   // Notes: Markdown shows as such, and nothing else in them does anything (DESIGN "Notes").
@@ -2312,7 +2324,7 @@ try {
 
   // Removing bob replaces the key: his next sync drops the vault.
   await al.getByRole('button', { name: /^Family vault/ }).click()
-  await al.locator('.vault-bar').getByRole('button', { name: 'Members' }).click()
+  await al.locator('.vault-bar').getByRole('button', { name: 'Share' }).click()
   await mem.getByRole('button', { name: 'Remove bob' }).click()
   await al.getByText('Removed bob').waitFor()
   await mem.locator('.people li', { hasText: 'bob' }).waitFor({ state: 'detached' })
@@ -2344,7 +2356,7 @@ try {
   await al.locator('dialog[open]').getByLabel('Name').fill('Scratch')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
   await al.locator('.vault-bar', { hasText: 'Scratch' }).waitFor()
-  await al.locator('.vault-bar').getByRole('button', { name: 'Members' }).click()
+  await al.locator('.vault-bar').getByRole('button', { name: 'Share' }).click()
   await al.locator('dialog[open]').getByRole('button', { name: 'Delete vault' }).click()
   await al.getByText('Deleted Scratch').waitFor()
   await al.getByRole('button', { name: /^Scratch/ }).waitFor({ state: 'detached' })
@@ -2397,16 +2409,16 @@ try {
   check(await brow.getByText('Verified').isVisible() && (await team.locator('li', { hasText: 'alice' }).getByText('You, the owner').isVisible()), 'the owner sees bob joined, verified')
   await team.getByRole('button', { name: 'Delete team' }).scrollIntoViewIfNeeded()
   await shot(al, '25-team-owner')
-  // A team vault for him: made from Team, then shared from its Share sheet.
+  // A team vault for him: made from Team, then shared from its people sheet.
   await team.getByRole('button', { name: 'Team vault' }).click()
   await al.locator('dialog[open]').getByLabel('Name').fill('Fam vault')
   await al.locator('dialog[open]').getByRole('button', { name: 'Create' }).click()
-  const tshare = al.locator('dialog[open]', { hasText: 'Access' })
-  await tshare.getByLabel('Username', { exact: true }).fill('bob')
-  await tshare.getByRole('button', { name: 'Find' }).click()
+  const tshare = al.locator('dialog[open]', { hasText: 'Add someone' })
+  await tshare.locator('.target', { hasText: 'bob' }).click()
   await tshare.locator('.found .verified').waitFor()
   await tshare.getByRole('button', { name: 'Share', exact: true }).click()
   await al.getByText(/bob can .* Fam vault now/).waitFor()
+  await tshare.getByRole('button', { name: 'Done' }).click()
   check(true, 'a team vault is made and shared from Team')
   // Removing him offers that vault too, ticked: he's out of both, the vault with a new key.
   await alTeam()

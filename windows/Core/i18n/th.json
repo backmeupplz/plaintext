@@ -22,6 +22,7 @@
 "About": "เกี่ยวกับ",
 "Access": "สิทธิ์เข้าถึง",
 "Access ended": "สิทธิ์เข้าถึงสิ้นสุดแล้ว",
+"Access for {name}": "สิทธิ์เข้าถึงของ {name}",
 "Account": "บัญชี",
 "Account number": "เลขที่บัญชี",
 "Accounts": "บัญชี",
@@ -39,6 +40,7 @@
 "Add new items": "เพิ่มรายการใหม่",
 "Add related item": "เพิ่มรายการที่เกี่ยวข้อง",
 "Add section": "เพิ่มส่วน",
+"Add someone": "เพิ่มบุคคล",
 "Add to Favorites": "เพิ่มในรายการโปรด",
 "Add website": "เพิ่มเว็บไซต์",
 "Add your first login, or import from 1Password or Bitwarden.": "เพิ่มข้อมูลเข้าสู่ระบบรายการแรก หรือนำเข้าจาก 1Password หรือ Bitwarden",
@@ -523,6 +525,7 @@
 "Logins": "ข้อมูลเข้าสู่ระบบ",
 "Look again": "หาอีกครั้ง",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "ตัวอักษรพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง ผู้อื่นจะแชร์ตู้นิรภัยกับคุณผ่านชื่อนี้",
+"Lowering someone’s access replaces the vault key, as removing them does.": "การลดสิทธิ์เข้าถึงของใครสักคนจะเปลี่ยนคีย์ตู้นิรภัย เช่นเดียวกับการนำเขาออก",
 "Made by an older version of Plaintext, so what it shows is unknown.": "สร้างด้วย Plaintext เวอร์ชันเก่า จึงไม่ทราบว่าลิงก์แสดงอะไร",
 "Mail": "จดหมาย",
 "Main menu": "เมนูหลัก",
@@ -931,7 +934,7 @@
 "Share vault": "แชร์ตู้นิรภัย",
 "Share {title}": "แชร์ {title}",
 "Shared with {names}": "แชร์กับ {names}",
-"Shared with {name}": "แชร์กับ {name} แล้ว",
+"Sharing": "กำลังแชร์",
 "Shortcut": "แป้นพิมพ์ลัด",
 "Show QR code": "แสดงรหัส QR",
 "Show a code to scan": "แสดงรหัสให้สแกน",
@@ -1333,8 +1336,6 @@
 "a template needs a name": "เทมเพลตต้องมีชื่อ",
 "a vault needs a name": "ตู้นิรภัยต้องมีชื่อ",
 "adds items": "เพิ่มรายการ",
-"agent": "เอเจนต์",
-"agent of {name}": "เอเจนต์ของ {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "อุปกรณ์อื่นเพิ่งเปลี่ยนตู้นิรภัย จึงไม่มีการลบสิ่งใด ลองอีกครั้ง",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "อุปกรณ์อื่นเปลี่ยนรายการนี้ระหว่างที่กำลังย้าย ตอนนี้จึงมีอยู่ในทั้งสองตู้นิรภัย รายการที่นี่มีการเปลี่ยนแปลงล่าสุด",
 "api_credential": "ข้อมูลรับรอง API",
@@ -1439,6 +1440,8 @@
 "{name} asks to open a vault": "{name} ขอเปิดตู้นิรภัย",
 "{name} asks to open {vault}": "{name} ขอเปิด {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} ขอลงชื่อเข้าใช้ด้วยพาสคีย์จาก Plaintext",
+"{name} can edit {vault} now.": "ตอนนี้ {name} แก้ไข {vault} ได้แล้ว",
+"{name} can manage {vault} now.": "ตอนนี้ {name} จัดการ {vault} ได้แล้ว",
 "{name} can open a vault in this session": "{name} เปิดตู้นิรภัยได้ในเซสชันนี้",
 "{name} can open {vault} in this session": "{name} เปิด {vault} ได้ในเซสชันนี้",
 "{name} can sign in again.": "{name} ลงชื่อเข้าใช้ได้อีกครั้งแล้ว",
@@ -1488,6 +1491,9 @@
 },
 "{n} items were already there.": {
 "other": "มี {n} รายการอยู่ที่นั่นแล้ว"
+},
+"{n} members": {
+"other": "สมาชิก {n} คน"
 },
 "{n} passkeys couldn't be imported.": {
 "other": "นำเข้าพาสคีย์ {n} รายการไม่ได้"

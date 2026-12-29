@@ -243,6 +243,7 @@ fun ItemsScreen() {
                     }
                 }
                 SearchField()
+                if (!model.selecting) (model.filter as? Filter.Vault)?.let { model.vault(it.account, it.id) }?.let { VaultBar(it) }
             }
         },
         bottomBar = {

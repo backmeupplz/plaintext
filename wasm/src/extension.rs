@@ -1281,8 +1281,16 @@ pub fn me<T: AsyncTransport>(s: &Session<T>) -> Value {
 
 /// The people this account may browse (`Session::people_async`).
 pub async fn people<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
-    let list = s.people_async().await?;
-    Ok(json!(list.iter().map(|p| json!({"username": p.username, "agent": p.is_agent, "owner": p.owner, "admin": p.admin, "disabled": p.disabled, "verified": p.verified})).collect::<Vec<_>>()))
+    Ok(people_json(&s.people_async().await?))
+}
+
+/// Who to offer by name for a vault (`Session::people_to_add_async`), as `people` lists them.
+pub async fn people_to_add<T: AsyncTransport>(s: &Session<T>, vault: &str) -> Result<Value, Error> {
+    Ok(people_json(&s.people_to_add_async(&vault_id(vault)?).await?))
+}
+
+fn people_json(list: &[plaintext_client::Person]) -> Value {
+    json!(list.iter().map(|p| json!({"username": p.username, "agent": p.is_agent, "owner": p.owner, "admin": p.admin, "disabled": p.disabled, "verified": p.verified})).collect::<Vec<_>>())
 }
 
 /// An invite link (admins; anyone on open servers) that carries `server` and
@@ -2526,6 +2534,15 @@ impl Account {
     pub async fn people(&self) -> Result<String, JsValue> {
         let s = self.take()?;
         let r = people(&s).await;
+        *self.0.borrow_mut() = Some(s);
+        r.map(|v| v.to_string()).map_err(js_err)
+    }
+
+    /// See `people_to_add`, as JSON.
+    #[wasm_bindgen(js_name = peopleToAdd)]
+    pub async fn people_to_add(&self, vault: String) -> Result<String, JsValue> {
+        let s = self.take()?;
+        let r = people_to_add(&s, &vault).await;
         *self.0.borrow_mut() = Some(s);
         r.map(|v| v.to_string()).map_err(js_err)
     }

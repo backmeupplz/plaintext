@@ -173,6 +173,9 @@ pub fn home(model: &Rc<Model>) -> Home {
     syncing.set_margin_end(12);
     syncing.set_margin_bottom(6);
     list_tv.add_top_bar(&syncing);
+    // In one vault: who's in it, and Share (or Members), over the list and in its empty place.
+    let people_bars = [people_bar(), people_bar()];
+    list_tv.add_top_bar(&people_bars[0].0);
     list_tv.set_content(Some(&list_stack));
     // Several selected while list and item are one page at a time: what the item pane offers, under the list.
     let many_bar = gtk::ActionBar::new();
@@ -320,6 +323,7 @@ pub fn home(model: &Rc<Model>) -> Home {
     span_toggle.set_tooltip_text(Some(t("Vaults")));
     span_header.pack_start(&span_toggle);
     span_tv.add_top_bar(&span_header);
+    span_tv.add_top_bar(&people_bars[1].0);
     let span_setup = Setup::new(model);
     let span_body = vbox(0);
     span_body.append(&span_setup.root);
@@ -610,7 +614,7 @@ pub fn home(model: &Rc<Model>) -> Home {
         let (empty_again, near_note, near_rough, near_again) = (empty_again.clone(), near_note.clone(), near_rough.clone(), near_again.clone());
         let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
-        let (syncing, limit, more) = (syncing.clone(), limit.clone(), more.clone());
+        let (syncing, limit, more, people_bars) = (syncing.clone(), limit.clone(), more.clone(), people_bars.clone());
         // The list and search the rows were drawn for: another starts from the first `PAGE` again. This and the maps
         // below are shared by every clone of this closure: the fold handler's are taken before the first draw, and with
         // maps of their own they added every row again beside the ones shown.
@@ -787,6 +791,19 @@ pub fn home(model: &Rc<Model>) -> Home {
             add_import.set_tooltip_text(Some(&into));
             add_import.update_property(&[gtk::accessible::Property::Label(&into)]);
             list_title.set_subtitle(&sub);
+            let vault = match &filter {
+                Filter::Vault(a, v) => m.vault(a, v),
+                _ => None,
+            };
+            for (bar, text, button) in &people_bars {
+                bar.set_visible(vault.is_some());
+                let Some(v) = &vault else { continue };
+                // The count first: a narrow list cuts off the end.
+                text.set_text(&format!("{} · {}", tf("{n} members", &[("n", &v.members.len())]), crate::sharing::role_name(v.role)));
+                let share = crate::sharing::shareable(v);
+                button.set_icon_name(if share { "contact-new-symbolic" } else { "system-users-symbolic" });
+                button.set_label(if share { t("Share") } else { t("Members") });
+            }
             let searching = !m.query.borrow().is_empty();
             // An empty list (no search) takes the item pane's place too: there's nothing to show beside it.
             // Not while the search has the keyboard (Ctrl+F there): that stays until Escape or another list.
@@ -891,6 +908,15 @@ pub fn home(model: &Rc<Model>) -> Home {
             m.reload();
         })
     };
+
+    for (_, _, b) in &people_bars {
+        let (m, open) = (model.clone(), open.clone());
+        b.parent().and_downcast::<gtk::Button>().expect("its button").connect_clicked(move |_| {
+            let Filter::Vault(a, v) = m.filter.borrow().clone() else { return };
+            *m.people_of.borrow_mut() = Some((a, v));
+            open(Some(Page::Sharing));
+        });
+    }
 
     // An item link's item, or one related to the item shown: in this list if it's there, else in all items, Archive or
     // Recently Deleted.
@@ -3196,6 +3222,26 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, act: WatchAct) -> gt
         }
     }
     row
+}
+
+/// The bar over a vault's list: your role and how many are in it, and the button to its people (its icon and name are
+/// the last one).
+fn people_bar() -> (gtk::Box, gtk::Label, adw::ButtonContent) {
+    let bar = hbox(8);
+    bar.set_margin_start(12);
+    bar.set_margin_end(8);
+    bar.set_margin_bottom(6);
+    let text = label("", &["muted"]);
+    text.set_hexpand(true);
+    text.set_valign(gtk::Align::Center);
+    text.set_wrap(false);
+    text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    let content = adw::ButtonContent::new();
+    let button = gtk::Button::new();
+    button.set_child(Some(&content));
+    bar.append(&text);
+    bar.append(&button);
+    (bar, text, content)
 }
 
 #[cfg(test)]

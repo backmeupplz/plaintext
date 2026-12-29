@@ -22,6 +22,7 @@
 "About": "Acerca de",
 "Access": "Acesso",
 "Access ended": "Acesso terminado",
+"Access for {name}": "Acesso de {name}",
 "Account": "Conta",
 "Account number": "Número de conta",
 "Accounts": "Contas",
@@ -39,6 +40,7 @@
 "Add new items": "Adicionar novos itens",
 "Add related item": "Adicionar item relacionado",
 "Add section": "Adicionar secção",
+"Add someone": "Adicionar alguém",
 "Add to Favorites": "Adicionar aos favoritos",
 "Add website": "Adicionar site",
 "Add your first login, or import from 1Password or Bitwarden.": "Adicione a sua primeira credencial ou importe do 1Password ou do Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Credenciais",
 "Look again": "Procurar novamente",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Letras minúsculas, algarismos, pontos, hífenes ou traços de sublinhado. É com este nome que as pessoas partilham cofres consigo.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Reduzir o acesso de alguém substitui a chave do cofre, tal como removê-lo.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Criada por uma versão mais antiga do Plaintext, por isso não se sabe o que mostra.",
 "Mail": "Correio",
 "Main menu": "Menu principal",
@@ -951,7 +954,7 @@
 "Share vault": "Partilhar cofre",
 "Share {title}": "Partilhar {title}",
 "Shared with {names}": "Partilhado com {names}",
-"Shared with {name}": "Partilhado com {name}",
+"Sharing": "A partilhar",
 "Shortcut": "Atalho",
 "Show QR code": "Mostrar código QR",
 "Show a code to scan": "Mostrar um código para digitalizar",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "um modelo precisa de um nome",
 "a vault needs a name": "um cofre precisa de um nome",
 "adds items": "adiciona itens",
-"agent": "agente",
-"agent of {name}": "agente de {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "outro dispositivo alterou um cofre agora mesmo, por isso nada foi apagado: tente novamente",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "outro dispositivo alterou-o enquanto estava a ser movido, por isso está agora nos dois cofres: o que está aqui tem a alteração mais recente",
 "api_credential": "credencial de API",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} pede para abrir um cofre",
 "{name} asks to open {vault}": "{name} pede para abrir {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} pede para iniciar sessão com uma chave de acesso do Plaintext.",
+"{name} can edit {vault} now.": "{name} já pode editar {vault}.",
+"{name} can manage {vault} now.": "{name} já pode gerir {vault}.",
 "{name} can open a vault in this session": "{name} pode abrir um cofre nesta sessão",
 "{name} can open {vault} in this session": "{name} pode abrir {vault} nesta sessão",
 "{name} can sign in again.": "{name} já pode voltar a iniciar sessão.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} item já lá estava.",
 "other": "{n} itens já lá estavam."
+},
+"{n} members": {
+"one": "{n} membro",
+"other": "{n} membros"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "Não foi possível importar {n} chave de acesso.",

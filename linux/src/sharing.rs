@@ -1,5 +1,6 @@
-//! Vaults and sharing: each account's vaults and Invite someone. A vault opens its members (role, expiry, verified or a
-//! Verify button), Share vault and Remove for the people who manage it, and its activity. Verify opens on top. Also
+//! Vaults and sharing: each account's vaults and Invite someone. A vault opens its people: Add someone, each member's
+//! role (changed where it stands by whoever manages the vault), expiry, verified or a Verify button, and Remove, and its
+//! activity. The bar over a vault's list opens it too. Verify opens on top. Also
 //! the pieces the Inbox and Agents use, and sharing one item (to a person's Inbox, or as a link).
 
 use crate::home::Pane;
@@ -8,7 +9,7 @@ use crate::model::{ItemRef, Model, NEW_VAULT, account_label, date_text, day_text
 use crate::ui::{self, boxed_list, hbox, label, set_note, vbox};
 use adw::prelude::*;
 use gtk::glib;
-use plaintext_ffi::{AuditData, MemberInfo, Role, SharedLink};
+use plaintext_ffi::{AuditData, MemberInfo, Role, SharedLink, UserData, VaultInfo};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -96,6 +97,10 @@ struct State {
 struct VaultView {
     account: String,
     id: String,
+    /// Its name and what's going on, drawn again as they change, as `body` is; `add` between them stays, with what's
+    /// typed in it.
+    head: gtk::Box,
+    add: AddSomeone,
     body: gtk::Box,
     members: RefCell<Option<Result<Vec<MemberInfo>, String>>>,
     audit: RefCell<Vec<AuditData>>,
@@ -144,6 +149,10 @@ pub fn pane(model: &Rc<Model>, start: gtk::Widget) -> Pane {
         });
     }
     st.refresh();
+    // Opened from the bar over a vault's list: on its people.
+    if let Some((a, v)) = model.people_of.take() {
+        st.open_vault(&a, &v);
+    }
     let s = st.clone();
     Pane { root: nav.upcast(), refresh: Box::new(move || s.refresh()) }
 }
@@ -241,13 +250,20 @@ impl State {
 
     fn open_vault(self: &Rc<Self>, account: &str, id: &str) {
         let Some(v) = self.model.vault(account, id) else { return };
-        let body = vbox(12);
+        let page = vbox(12);
+        let (head, body) = (vbox(12), vbox(12));
+        let add = add_someone(&self.model, account, id, || {});
+        page.append(&head);
+        page.append(&add.root);
+        page.append(&body);
         // What was read when it was last open shows at once, while it's read again.
         let (members, audit) = self.model.cache.borrow().members.get(&format!("{account}/{id}")).cloned().map_or((None, vec![]), |(m, a)| (Some(Ok(m)), a));
         let view = Rc::new(VaultView {
             account: account.into(),
             id: id.into(),
-            body: body.clone(),
+            head,
+            add,
+            body,
             members: RefCell::new(members),
             audit: RefCell::new(audit),
             shown: RefCell::default(),
@@ -257,7 +273,7 @@ impl State {
         *self.vault.borrow_mut() = Some(view.clone());
         let tv = adw::ToolbarView::new();
         tv.add_top_bar(&adw::HeaderBar::new());
-        tv.set_content(Some(&ui::page_body(&body, 680)));
+        tv.set_content(Some(&ui::page_body(&page, 680)));
         let page = adw::NavigationPage::new(&tv, vault_name(&v.name));
         page.set_tag(Some("vault"));
         self.fill_vault(&view);
@@ -289,6 +305,8 @@ impl State {
                     Ok(l) => {
                         *v.members.borrow_mut() = Some(Ok(l.clone()));
                         st.fill_vault(&v);
+                        // Someone who joined isn't offered any more; someone who left is again.
+                        (v.add.offer)();
                         l
                     }
                     // Reading them again failed: the ones shown stay.
@@ -317,12 +335,14 @@ impl State {
         let m = &self.model;
         let Some(v) = m.vault(&view.account, &view.id) else { return };
         let (account, id) = (view.account.clone(), view.id.clone());
-        let revoking = format!("revoke/{account}/{id}/");
-        let busy = m.running.borrow().keys().any(|k| k.starts_with(&revoking));
+        // Someone's access changing: the vault's key too when it's lowered or taken away.
+        let (revoking, raising) = (format!("revoke/{account}/{id}/"), format!("raise/{account}/{id}/"));
+        let rekeying = m.running.borrow().keys().any(|k| k.starts_with(&revoking));
+        let busy = rekeying || m.running.borrow().keys().any(|k| k.starts_with(&raising));
         // Renaming or leaving it.
         let changing = m.is_running(&vault_key(&account, &id));
         let sig = format!(
-            "{}/{:?}/{}/{busy}/{changing}|{}|{}",
+            "{}/{:?}/{}/{busy}/{rekeying}/{changing}|{}|{}",
             v.name,
             v.role,
             v.item_count,
@@ -338,9 +358,11 @@ impl State {
             return;
         }
         *view.shown.borrow_mut() = sig;
-        let b = &view.body;
-        let had = ui::begin_refill(b);
         let owner = v.role == Some(Role::Owner);
+        let manages = shareable(&v);
+        view.add.root.set_visible(manages);
+        let b = &view.head;
+        let had_head = ui::begin_refill(b);
         b.append(&label(vault_name(&v.name), &["title-2"]));
         b.append(&label(&format!("{} · {}", tf("{n} items", &[("n", &v.item_count)]), role_name(v.role)), &["muted"]));
         if let Some(p) = b.ancestor(adw::NavigationPage::static_type()).and_downcast::<adw::NavigationPage>() {
@@ -358,34 +380,19 @@ impl State {
             });
             b.append(&rename);
         }
-        if owner && !v.is_account {
-            let share = ui::pill(t("Share vault"), true);
-            share.set_halign(gtk::Align::Start);
-            let w = Rc::downgrade(self);
-            let (a, i) = (account.clone(), id.clone());
-            share.connect_clicked(move |btn| {
-                let Some(st) = w.upgrade() else { return };
-                let w = w.clone();
-                share_vault(btn, &st.model, &a, &i, move || {
-                    if let Some(st) = w.upgrade()
-                        && let Some(view) = st.vault.borrow().clone()
-                    {
-                        st.load(&view);
-                    }
-                });
-            });
-            b.append(&share);
-        }
         if owner && v.is_account {
             b.append(&label(t("This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key."), &["muted"]));
         }
-        if busy {
+        if rekeying {
             // No count to show: it's a few requests, not one per item.
             let h = vbox(6);
             h.append(&label(t("Replacing the vault key…"), &["muted"]));
             h.append(&ui::bar());
             b.append(&h);
         }
+        ui::refocus(b, had_head);
+        let b = &view.body;
+        let had = ui::begin_refill(b);
         b.append(&heading(t("Members")));
         match &*view.members.borrow() {
             // A member's row: name, role, and Verify or Remove.
@@ -396,12 +403,14 @@ impl State {
                 for mem in members {
                     let row = adw::ActionRow::new();
                     row.set_title(&glib::markup_escape_text(&if mem.is_me { format!("{} {}", mem.username, t("(you)")) } else { mem.username.clone() }));
-                    let mut sub = role_name(Some(mem.role)).to_string();
-                    if let Some(x) = mem.expires {
-                        sub += &format!(", {}", tf("until {date}", &[("date", &day_text(x))]));
-                    }
+                    let access = manages && !mem.is_me;
+                    let mut sub = if access { vec![] } else { vec![role_name(Some(mem.role)).to_string()] };
+                    sub.extend(mem.expires.map(|x| tf("until {date}", &[("date", &day_text(x))])));
+                    let mut sub = sub.join(", ");
                     if !mem.verified && !mem.is_me {
-                        sub.push('\n');
+                        if !sub.is_empty() {
+                            sub.push('\n');
+                        }
                         sub += t("Not verified yet");
                     }
                     row.set_subtitle(&glib::markup_escape_text(&sub));
@@ -418,6 +427,28 @@ impl State {
                             }
                         });
                         row.add_suffix(&vb);
+                    }
+                    if access {
+                        let pick = gtk::DropDown::from_strings(&ROLES.map(|r| role_name(Some(r))));
+                        pick.set_valign(gtk::Align::Center);
+                        pick.set_selected(ROLES.iter().position(|r| *r == mem.role).unwrap_or(0) as u32);
+                        pick.set_sensitive(!busy);
+                        pick.update_property(&[gtk::accessible::Property::Description(&tf("Access for {name}", &[("name", &mem.username)]))]);
+                        let (mw, a, i, u, was, until, name) = (Rc::downgrade(m), account.clone(), id.clone(), mem.username.clone(), mem.role, mem.expires, v.name.clone());
+                        pick.connect_selected_notify(move |p| {
+                            let (Some(m), Some(role)) = (mw.upgrade(), ROLES.get(p.selected() as usize).copied()) else { return };
+                            if role == was {
+                                return;
+                            }
+                            let rank = |r| ROLES.iter().position(|x| *x == r);
+                            let what = if rank(role) < rank(was) { "revoke" } else { "raise" };
+                            // When it ends stays as it was, but an owner's access never does.
+                            let until = until.filter(|_| role != Role::Owner);
+                            let (a2, i2, u2, u3, name) = (a.clone(), i.clone(), u.clone(), u.clone(), name.clone());
+                            // Drawn again either way: with the new role, or (refused) the one they have.
+                            m.act_key(&format!("{what}/{a}/{i}/{u}"), "role", move |c| c.share_vault(a2, i2, u2, role, until), move |m, _| m.toast(&now_can(&u3, role, &name)));
+                        });
+                        row.add_suffix(&pick);
                     }
                     if !mem.is_me && owner {
                         let rm = ui::button(t("Remove"), &["flat", "error"]);
@@ -453,6 +484,9 @@ impl State {
                     list.append(&row);
                 }
                 b.append(&list);
+                if manages && members.len() > 1 {
+                    b.append(&label(t("Lowering someone’s access replaces the vault key, as removing them does."), &["muted", "caption"]));
+                }
             }
         }
         let audit = view.audit.borrow();
@@ -694,38 +728,78 @@ pub fn invite(parent: &gtk::Button, m: &Rc<Model>, account: &str) {
     });
 }
 
-/// Find a person by exact username (or pick them from everyone this account may browse), pick a role and an expiry.
-/// `shared` runs once they're in. Also Team's *Team vault*.
-pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 'static) {
+/// The roles, least first, as every choice of one lists them.
+const ROLES: [Role; 3] = [Role::Reader, Role::Writer, Role::Owner];
+
+/// Whether you can add people to a vault and change their access. Never the Account vault: it holds the account's login.
+pub fn shareable(v: &VaultInfo) -> bool {
+    v.role == Some(Role::Owner) && !v.is_account
+}
+
+/// What someone may do in a vault from now on, in a toast.
+fn now_can(name: &str, role: Role, vault: &str) -> String {
+    let said: &[(&str, &dyn std::fmt::Display)] = &[("name", &name), ("vault", &vault_name(vault))];
+    match role {
+        Role::Reader => tf("{name} can view {vault} now.", said),
+        Role::Writer => tf("{name} can edit {vault} now.", said),
+        Role::Owner => tf("{name} can manage {vault} now.", said),
+    }
+}
+
+/// `add_someone` in a dialog of its own: for a vault just made from Team.
+pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str, vault: &str) {
+    let dw: Rc<RefCell<glib::WeakRef<adw::Dialog>>> = Rc::default();
+    let close = dw.clone();
+    let add = add_someone(m, account, vault, move || {
+        if let Some(d) = close.borrow().upgrade() {
+            d.close();
+        }
+    });
+    let d = ui::dialog(t("Share vault"), 460, &add.root);
+    // Room for the people and the role picked after Find: a dialog doesn't grow once it's up.
+    d.set_content_height(600);
+    dw.borrow().set(Some(&d));
+    d.present(Some(parent));
+}
+
+/// What `add_someone` made: the group, and what reads again whom it offers.
+struct AddSomeone {
+    root: gtk::Box,
+    offer: Rc<dyn Fn()>,
+}
+
+/// Adding someone to a vault: names to pick (your team, the people of your other vaults) or an exact username, then
+/// their role and an expiry. `shared` runs once they're in.
+fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 'static) -> AddSomeone {
     let m = m.clone();
-    let body = vbox(14);
+    let root = vbox(12);
+    root.append(&heading(t("Add someone")));
     let list = boxed_list();
     let username = adw::EntryRow::new();
     username.set_title(t("Their username"));
     username.set_input_purpose(gtk::InputPurpose::FreeForm);
     list.append(&username);
-    body.append(&list);
-    let people_box = vbox(8);
-    people_box.append(&heading(t("Everyone on this server")));
+    root.append(&list);
     let people = boxed_list();
-    people_box.append(&people);
-    people_box.set_visible(false);
-    body.append(&people_box);
-    let details = vbox(14);
+    people.set_visible(false);
+    root.append(&people);
+    let details = vbox(12);
     let who = hbox(6);
     details.append(&who);
     let opts = boxed_list();
-    let role = combo(t("Role"), &[role_name(Some(Role::Reader)), role_name(Some(Role::Writer)), role_name(Some(Role::Owner))]);
+    let role = combo(t("Role"), &ROLES.map(|r| role_name(Some(r))));
+    role.set_selected(1);
     let expiry = combo(t("Expires"), &EXPIRIES.map(|e| t(e.1)));
     opts.append(&role);
     opts.append(&expiry);
     details.append(&opts);
     let share = ui::pill(t("Share"), true);
+    share.set_halign(gtk::Align::Start);
     details.append(&share);
     details.set_visible(false);
-    body.append(&details);
+    root.append(&details);
     let error = ui::note("error");
-    body.append(&error);
+    root.append(&error);
     // People who can manage a vault can't be given an expiry.
     let ex = expiry.downgrade();
     role.connect_selected_notify(move |r| {
@@ -733,84 +807,106 @@ pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str,
             ex.set_visible(r.selected() != 2);
         }
     });
-    let d = ui::dialog(t("Share vault"), 460, &body);
-    // Room for the people and the role picked after Find: a dialog doesn't grow once it's up.
-    d.set_content_height(600);
     let found: Rc<RefCell<Option<String>>> = Rc::default();
-
-    let shown: Rc<dyn Fn(bool)> = {
-        let (details, people_box, people) = (details.downgrade(), people_box.downgrade(), people.downgrade());
-        Rc::new(move |found| {
-            if let (Some(details), Some(people_box), Some(people)) = (details.upgrade(), people_box.upgrade(), people.upgrade()) {
-                details.set_visible(found);
-                people_box.set_visible(!found && people.first_child().is_some());
-            }
-        })
-    };
-    let do_find = finder(&m, account, &username, &who, &error, &found, shown);
-    // Everyone this account may browse; finding by username still works without it.
-    {
-        let (m2, a, people, people_box, found, f, un) = (m.clone(), account.to_string(), people.downgrade(), people_box.downgrade(), found.clone(), do_find.clone(), username.downgrade());
-        glib::spawn_future_local(async move {
-            let a2 = a.clone();
-            let Ok(all) = m2.call(move |c| c.users(a2)).await else { return };
-            let (Some(people), Some(people_box)) = (people.upgrade(), people_box.upgrade()) else { return };
-            let me = m2.account(&a).map(|x| x.username).unwrap_or_default();
-            for u in all.into_iter().filter(|u| !u.disabled && u.username != me).take(50) {
+    let names: Rc<RefCell<Vec<UserData>>> = Rc::default();
+    // The names that fit what's typed, until someone is found.
+    let finding: Rc<RefCell<Option<Rc<dyn Fn(String)>>>> = Rc::default();
+    let draw: Rc<dyn Fn()> = {
+        let (names, found, people, username, finding) = (names.clone(), found.clone(), people.downgrade(), username.downgrade(), Rc::downgrade(&finding));
+        Rc::new(move || {
+            let (Some(people), Some(username)) = (people.upgrade(), username.upgrade()) else { return };
+            people.remove_all();
+            let typed = username.text().trim().to_lowercase();
+            let names = names.borrow();
+            for u in names.iter().filter(|u| found.borrow().is_none() && u.username.contains(&typed)).take(5) {
                 let row = adw::ActionRow::new();
                 row.set_title(&glib::markup_escape_text(&u.username));
-                if u.is_agent {
-                    row.set_subtitle(&glib::markup_escape_text(&u.owner.as_ref().map_or(t("agent").into(), |o| tf("agent of {name}", &[("name", o)]))));
-                }
+                row.add_prefix(&gtk::Image::from_icon_name("avatar-default-symbolic"));
                 if u.verified {
                     row.add_suffix(&verified_badge());
                 }
                 row.set_activatable(true);
-                let (f, un, name) = (f.clone(), un.clone(), u.username.clone());
+                let (un, f, name) = (username.downgrade(), finding.clone(), u.username.clone());
                 row.connect_activated(move |_| {
-                    if let Some(un) = un.upgrade() {
+                    let find = f.upgrade().and_then(|f| f.borrow().clone());
+                    if let (Some(un), Some(find)) = (un.upgrade(), find) {
                         un.set_text(&name);
-                        f(name.clone());
+                        find(name.clone());
                     }
                 });
                 people.append(&row);
             }
-            if found.borrow().is_none() && people.first_child().is_some() {
-                people_box.set_visible(true);
+            people.set_visible(people.first_child().is_some());
+        })
+    };
+    let shown: Rc<dyn Fn(bool)> = {
+        let (details, draw) = (details.downgrade(), draw.clone());
+        Rc::new(move |found| {
+            if let Some(details) = details.upgrade() {
+                details.set_visible(found);
             }
+            draw();
+        })
+    };
+    let do_find = finder(&m, account, &username, &who, &error, &found, shown);
+    *finding.borrow_mut() = Some(do_find);
+    {
+        // Held by the field, so the rows' weak reach to it lasts as long as they do.
+        let (d, keep) = (draw.clone(), finding);
+        username.connect_changed(move |_| {
+            let _ = &keep;
+            d()
         });
     }
+    // Without them (offline, a server that lists nobody), finding by username still works.
+    let offer: Rc<dyn Fn()> = {
+        let (mw, a, v) = (Rc::downgrade(&m), account.to_string(), vault.to_string());
+        Rc::new(move || {
+            let Some(m) = mw.upgrade() else { return };
+            let (a, v, names, draw) = (a.clone(), v.clone(), names.clone(), draw.clone());
+            glib::spawn_future_local(async move {
+                if let Ok(all) = m.call(move |c| c.people_to_add(a, v)).await {
+                    *names.borrow_mut() = all;
+                    draw();
+                }
+            });
+        })
+    };
+    offer();
     {
-        let (mw, a, v, found, role, expiry, error, dw, shared) = (Rc::downgrade(&m), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), d.downgrade(), Rc::new(shared));
+        let (mw, a, v, found, role, expiry, error, field, shared) = (Rc::downgrade(&m), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), username.downgrade(), Rc::new(shared));
         share.connect_clicked(move |b| {
-            let (Some(m), Some(role), Some(expiry), Some(error), Some(d)) = (mw.upgrade(), role.upgrade(), expiry.upgrade(), error.upgrade(), dw.upgrade()) else { return };
+            let (Some(m), Some(role), Some(expiry), Some(error), Some(field)) = (mw.upgrade(), role.upgrade(), expiry.upgrade(), error.upgrade(), field.upgrade()) else { return };
             let Some(person) = found.borrow().clone() else { return };
-            let r = [Role::Reader, Role::Writer, Role::Owner][role.selected().min(2) as usize];
+            let r = ROLES[role.selected().min(2) as usize];
             let until = if r == Role::Owner { None } else { expires_at(EXPIRIES[expiry.selected().min(3) as usize].0) };
             set_note(&error, None);
             ui::busy(b, t("Sharing"));
-            d.set_can_close(false);
-            let (a, v, b, error, dw, shared) = (a.clone(), v.clone(), b.downgrade(), error.downgrade(), dw.clone(), shared.clone());
+            // The name stays who it's shared with until that's done.
+            field.set_sensitive(false);
+            let (a, v, b, error, field, shared) = (a.clone(), v.clone(), b.downgrade(), error.downgrade(), field.downgrade(), shared.clone());
             let e = m.epoch();
             glib::spawn_future_local(async move {
                 let (a2, v2, p2) = (a.clone(), v.clone(), person.clone());
-                let r = m.call(move |c| c.share_vault(a2, v2, p2, r, until)).await;
+                let x = m.call(move |c| c.share_vault(a2, v2, p2, r, until)).await;
                 if m.epoch() != e {
                     return;
-                }
-                if let Some(d) = dw.upgrade() {
-                    d.set_can_close(true);
                 }
                 if let Some(b) = b.upgrade() {
                     ui::unbusy(&b);
                 }
-                match r {
+                let field = field.upgrade();
+                if let Some(f) = &field {
+                    f.set_sensitive(true);
+                }
+                match x {
                     Ok(()) => {
-                        m.reload();
-                        m.toast(&tf("Shared with {name}", &[("name", &person)]));
-                        if let Some(d) = dw.upgrade() {
-                            d.close();
+                        if let Some(f) = &field {
+                            f.set_text("");
                         }
+                        m.reload();
+                        let vault = m.vault(&a, &v).map(|v| v.name).unwrap_or_default();
+                        m.toast(&now_can(&person, r, &vault));
                         shared();
                     }
                     Err(x) => {
@@ -832,8 +928,7 @@ pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str,
             s.emit_clicked();
         }
     });
-    ui::focus_when_shown(&body, &username);
-    d.present(Some(parent));
+    AddSomeone { root, offer }
 }
 
 /// A username field's Find: it pins their key on first sight, then shows in `who` who that is and whether they're

@@ -22,6 +22,7 @@
 "About": "Over",
 "Access": "Toegang",
 "Access ended": "Toegang beëindigd",
+"Access for {name}": "Toegang voor {name}",
 "Account": "Account",
 "Account number": "Rekeningnummer",
 "Accounts": "Accounts",
@@ -39,6 +40,7 @@
 "Add new items": "Nieuwe items toevoegen",
 "Add related item": "Gerelateerd item toevoegen",
 "Add section": "Sectie toevoegen",
+"Add someone": "Iemand toevoegen",
 "Add to Favorites": "Toevoegen aan favorieten",
 "Add website": "Website toevoegen",
 "Add your first login, or import from 1Password or Bitwarden.": "Voeg je eerste login toe, of importeer uit 1Password of Bitwarden.",
@@ -532,6 +534,7 @@
 "Logins": "Logins",
 "Look again": "Opnieuw zoeken",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Kleine letters, cijfers, punten, streepjes of underscores. Met deze naam delen anderen kluizen met je.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Als je iemands toegang verlaagt, wordt de kluissleutel vervangen, net als bij verwijderen.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Gemaakt door een oudere versie van Plaintext, dus wat hij laat zien is onbekend.",
 "Mail": "Post",
 "Main menu": "Hoofdmenu",
@@ -951,7 +954,7 @@
 "Share vault": "Kluis delen",
 "Share {title}": "{title} delen",
 "Shared with {names}": "Gedeeld met {names}",
-"Shared with {name}": "Gedeeld met {name}",
+"Sharing": "Delen",
 "Shortcut": "Sneltoets",
 "Show QR code": "QR-code tonen",
 "Show a code to scan": "Code tonen om te scannen",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "een sjabloon heeft een naam nodig",
 "a vault needs a name": "een kluis heeft een naam nodig",
 "adds items": "voegt items toe",
-"agent": "agent",
-"agent of {name}": "agent van {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "een ander apparaat heeft net een kluis gewijzigd, dus er is niets verwijderd: probeer het opnieuw",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "een ander apparaat heeft het gewijzigd terwijl het werd verplaatst, dus het staat nu in beide kluizen: het exemplaar hier heeft de nieuwste wijziging",
 "api_credential": "API-toegangsgegevens",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} vraagt om een kluis te openen",
 "{name} asks to open {vault}": "{name} vraagt om {vault} te openen",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} vraagt om in te loggen met een toegangssleutel uit Plaintext.",
+"{name} can edit {vault} now.": "{name} kan {vault} nu bewerken.",
+"{name} can manage {vault} now.": "{name} kan {vault} nu beheren.",
 "{name} can open a vault in this session": "{name} kan een kluis openen in deze sessie",
 "{name} can open {vault} in this session": "{name} kan {vault} openen in deze sessie",
 "{name} can sign in again.": "{name} kan weer inloggen.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} item stond er al.",
 "other": "{n} items stonden er al."
+},
+"{n} members": {
+"one": "{n} lid",
+"other": "{n} leden"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} toegangssleutel kon niet worden geïmporteerd.",

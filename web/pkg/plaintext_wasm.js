@@ -1313,6 +1313,17 @@ export class Account {
         }
     }
     /**
+     * See `people_to_add`, as JSON.
+     * @param {string} vault
+     * @returns {Promise<string>}
+     */
+    peopleToAdd(vault) {
+        const ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_peopleToAdd(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
      * See `people`, as JSON.
      * @returns {Promise<string>}
      */

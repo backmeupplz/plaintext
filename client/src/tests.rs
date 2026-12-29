@@ -6071,6 +6071,16 @@ fn teams() {
     assert_eq!(status(dave.join_team(&t.id)), 409, "no seat free");
     let seen = carol.team().unwrap().team.unwrap();
     assert!(seen.members.is_empty() && seen.invited.is_empty() && seen.checkout.is_none(), "members see only the name and owner");
+    // A vault's Share panel offers teammates and the people of the other vaults by name, but nobody who's in it already.
+    let (one, two) = (bob.create_vault("One").unwrap(), bob.create_vault("Two").unwrap());
+    let offered = |s: &Session<Http>, v: &Hex| s.people_to_add(v).unwrap().into_iter().map(|p| p.username).collect::<Vec<_>>();
+    assert_eq!(offered(&bob, &one), ["carol"], "of her team, in no vault with him yet");
+    bob.share_vault(&one, "dave", Role::Reader, None).unwrap();
+    assert_eq!((offered(&bob, &one), offered(&bob, &two)), (vec!["carol".into()], vec!["carol".into(), "dave".into()]));
+    bob.mark_verified("dave").unwrap();
+    assert_eq!(offered(&bob, &two), ["dave", "carol"], "verified people come first");
+    bob.share_vault(&one, "dave", Role::Writer, None).unwrap();
+    assert_eq!(bob.members(&one).unwrap().iter().find(|m| m.username == "dave").map(|m| m.role), Some(Role::Writer), "a role changes in place");
     assert_eq!(status(carol.team_invite("dave")), 403);
     assert_eq!(status(bob.set_team_seats(1)), 409, "below the members");
     assert_eq!(plan(&mut carol), Plan { name: "team".into(), quota: None, until: Some(end + 3 * 86400 + 30 * 86400) });

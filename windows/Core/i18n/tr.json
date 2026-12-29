@@ -22,6 +22,7 @@
 "About": "Hakkında",
 "Access": "Erişim",
 "Access ended": "Erişim sona erdi",
+"Access for {name}": "{name} için erişim",
 "Account": "Hesap",
 "Account number": "Hesap numarası",
 "Accounts": "Hesaplar",
@@ -39,6 +40,7 @@
 "Add new items": "Yeni öğe ekle",
 "Add related item": "İlgili öğe ekle",
 "Add section": "Bölüm ekle",
+"Add someone": "Birini ekle",
 "Add to Favorites": "Favorilere ekle",
 "Add website": "Web sitesi ekle",
 "Add your first login, or import from 1Password or Bitwarden.": "İlk giriş bilginizi ekleyin ya da 1Password veya Bitwarden’dan içe aktarın.",
@@ -532,6 +534,7 @@
 "Logins": "Giriş Bilgileri",
 "Look again": "Tekrar ara",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Küçük harfler, rakamlar, noktalar, kısa çizgiler veya alt çizgiler. Kişiler kasalarını sizinle bu adla paylaşır.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Birinin erişimini düşürmek, onu çıkarmak gibi kasa anahtarını değiştirir.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Plaintext’in daha eski bir sürümüyle oluşturulduğu için ne gösterdiği bilinmiyor.",
 "Mail": "Posta",
 "Main menu": "Ana menü",
@@ -951,7 +954,7 @@
 "Share vault": "Kasayı paylaş",
 "Share {title}": "{title} öğesini paylaş",
 "Shared with {names}": "{names} ile paylaşıldı",
-"Shared with {name}": "{name} ile paylaşıldı",
+"Sharing": "Paylaşılıyor",
 "Shortcut": "Kısayol",
 "Show QR code": "QR kodunu göster",
 "Show a code to scan": "Taranacak bir kod göster",
@@ -1361,8 +1364,6 @@
 "a template needs a name": "bir şablon için ad gerekir",
 "a vault needs a name": "bir kasa için ad gerekir",
 "adds items": "öğe ekler",
-"agent": "ajan",
-"agent of {name}": "{name} kişisinin ajanı",
 "another device changed a vault just now, so nothing was deleted: try again": "başka bir cihaz az önce bir kasayı değiştirdi, bu yüzden hiçbir şey silinmedi: tekrar deneyin",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "taşınırken başka bir cihaz onu değiştirdi, bu yüzden şimdi iki kasada da var: buradaki en son değişikliği içeriyor",
 "api_credential": "API kimlik bilgisi",
@@ -1469,6 +1470,8 @@
 "{name} asks to open a vault": "{name} bir kasayı açmak istiyor",
 "{name} asks to open {vault}": "{name}, {vault} kasasını açmak istiyor",
 "{name} asks to sign in with a passkey from Plaintext.": "{name}, Plaintext’teki bir geçiş anahtarıyla oturum açmak istiyor.",
+"{name} can edit {vault} now.": "{name} artık {vault} kasasını düzenleyebilir.",
+"{name} can manage {vault} now.": "{name} artık {vault} kasasını yönetebilir.",
 "{name} can open a vault in this session": "{name} bu oturumda bir kasayı açabilir",
 "{name} can open {vault} in this session": "{name} bu oturumda {vault} kasasını açabilir",
 "{name} can sign in again.": "{name} yeniden oturum açabilir.",
@@ -1527,6 +1530,10 @@
 "{n} items were already there.": {
 "one": "{n} öğe zaten oradaydı.",
 "other": "{n} öğe zaten oradaydı."
+},
+"{n} members": {
+"one": "{n} üye",
+"other": "{n} üye"
 },
 "{n} passkeys couldn't be imported.": {
 "one": "{n} geçiş anahtarı içe aktarılamadı.",

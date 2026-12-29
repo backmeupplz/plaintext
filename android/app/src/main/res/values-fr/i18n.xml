@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">À propos</string>
     <string name="t_2f81a22de0af">Accès</string>
     <string name="t_42533893eaba">Accès terminé</string>
+    <string name="t_25aeb1f2db14">Accès de {name}</string>
     <string name="t_85dfa32c97d8">Compte</string>
     <string name="t_25d74dd58e6d">Numéro de compte</string>
     <string name="t_36bae31694f8">Comptes</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Ajouter de nouveaux éléments</string>
     <string name="t_9a817cb097b6">Ajouter un élément associé</string>
     <string name="t_f2cd7c777e16">Ajouter une section</string>
+    <string name="t_36d1115300fb">Ajouter quelqu’un</string>
     <string name="t_5dfbd9ba8ed9">Ajouter aux favoris</string>
     <string name="t_cb9082a114f4">Ajouter un site web</string>
     <string name="t_15dc550a5f8e">Ajoutez votre premier identifiant, ou importez-les depuis 1Password ou Bitwarden.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Rechercher l’adresse…</string>
     <string name="t_93066042b061">Rechercher cette adresse ?</string>
     <string name="t_595d824f5a07">Lettres minuscules, chiffres, points, tirets ou tirets bas. C’est avec ce nom que l’on partage des coffres avec vous.</string>
+    <string name="t_cc2d406929d0">Réduire l’accès d’une personne remplace la clé du coffre, comme le fait son retrait.</string>
     <string name="t_2cacb9081128">Créé par une ancienne version de Plaintext, donc on ne sait pas ce qu’il montre.</string>
     <string name="t_92379cbb8ecf">Courrier</string>
     <string name="t_5835f188d452">Créer une équipe</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Mots de passe réutilisés</string>
     <string name="t_277b4877e557">Afficher {label}</string>
     <string name="t_ce9d6d3ba9cd">Examiner…</string>
-    <string name="t_c3f104d13657">Rôle</string>
     <string name="t_5121976f4568">Numéro d’acheminement</string>
     <string name="t_d30372e755e4">Clé SSH</string>
     <string name="t_ef935b31ecef">Clés SSH</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Partager</string>
     <string name="t_dbcc1e50dcbe">Partager l’invitation</string>
     <string name="t_efb6d4014a72">Liens de partage</string>
-    <string name="t_cb9031d10b19">Partager le coffre</string>
     <string name="t_c5d39978d81e">Partager {title}</string>
     <string name="t_3a8ea503e4bf">Partagé avec {names}</string>
-    <string name="t_a7bb9e6a7ff2">Partagé avec {name}</string>
     <string name="t_24897bc1ceb8">Partager…</string>
     <string name="t_d97d1ee339e4">Afficher</string>
     <string name="t_2df2dd29d7b9">Afficher le code QR</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} a déjà accès à tous les coffres que vous pouvez partager.\n\nPour modifier ce qu’il peut faire, partagez à nouveau ce coffre avec lui depuis la section Membres du coffre.</string>
     <string name="t_1b34dc020ee2">{name} demande à ouvrir un coffre</string>
     <string name="t_e74eacd91bd9">{name} demande à ouvrir {vault}</string>
+    <string name="t_539dc88dde20">{name} peut désormais modifier {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} peut désormais gérer {vault}.</string>
     <string name="t_3a57ca252e95">{name} peut ouvrir un coffre dans cette session</string>
     <string name="t_1d268f68286a">{name} peut ouvrir {vault} dans cette session</string>
     <string name="t_bdc618870240">{name} peut de nouveau se connecter.</string>
     <string name="t_8d99d6021392">{name} peut maintenant le consulter</string>
+    <string name="t_ff74c130a0e4">{name} peut désormais consulter {vault}.</string>
     <string name="t_38174d212485">{name} dans {vault}</string>
     <string name="t_eaf5dad16c3b">{name} est désactivé, mais son retrait de {vaults} a échoué : choisissez à nouveau Retirer</string>
     <string name="t_45ea5aa37d53">{name} ne fait plus partie de votre équipe ni de ses coffres.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} élément s’y trouvait déjà.</item>
         <item quantity="other">{n} éléments s’y trouvaient déjà.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} membre</item>
+        <item quantity="other">{n} membres</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">{n} clé d’accès n’a pas pu être importée.</item>

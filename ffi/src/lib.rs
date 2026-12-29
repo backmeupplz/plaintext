@@ -166,6 +166,10 @@ impl From<std::io::Error> for PlaintextError {
 
 type Res<T> = Result<T, PlaintextError>;
 
+fn user_data(p: plaintext_client::Person) -> UserData {
+    UserData { username: p.username, is_agent: p.is_agent, owner: p.owner, admin: p.admin, disabled: p.disabled, verified: p.verified }
+}
+
 fn hex_id(s: &str) -> Res<Hex> {
     s.parse().map_err(|_| PlaintextError::NotFound { message: "that item".into() })
 }
@@ -3457,12 +3461,14 @@ impl PlaintextApp {
     /// The people this account may browse: everyone for admins and on
     /// invite-only servers; on open servers, your invitees and agents.
     pub fn users(&self, account: String) -> Res<Vec<UserData>> {
-        self.peek(&account, |s| {
-            Ok(s.people()?
-                .into_iter()
-                .map(|p| UserData { username: p.username, is_agent: p.is_agent, owner: p.owner, admin: p.admin, disabled: p.disabled, verified: p.verified })
-                .collect())
-        })
+        self.peek(&account, |s| Ok(s.people()?.into_iter().map(user_data).collect()))
+    }
+
+    /// Who to offer by name for a vault: the people this account may browse, in its
+    /// team and in its other vaults, who aren't in this one. Verified people first.
+    pub fn people_to_add(&self, account: String, vault: String) -> Res<Vec<UserData>> {
+        let id = hex_id(&vault)?;
+        self.peek(&account, |s| Ok(s.people_to_add(&id)?.into_iter().map(user_data).collect()))
     }
 
     /// A user's fingerprint by exact username, pinning their keys on first sight.

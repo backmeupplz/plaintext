@@ -22,6 +22,7 @@
 "About": "關於",
 "Access": "權限",
 "Access ended": "存取權已結束",
+"Access for {name}": "{name} 的權限",
 "Account": "帳號",
 "Account number": "帳戶號碼",
 "Accounts": "帳號",
@@ -39,6 +40,7 @@
 "Add new items": "新增項目",
 "Add related item": "新增相關項目",
 "Add section": "新增區段",
+"Add someone": "加入他人",
 "Add to Favorites": "加入我的最愛",
 "Add website": "新增網站",
 "Add your first login, or import from 1Password or Bitwarden.": "新增你的第一筆登入資料，或從 1Password 或 Bitwarden 匯入。",
@@ -523,6 +525,7 @@
 "Logins": "登入資料",
 "Look again": "重新尋找",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "小寫字母、數字、句點、連字號或底線。別人會用這個名稱和你分享保險庫。",
+"Lowering someone’s access replaces the vault key, as removing them does.": "降低某人的權限會更換保險庫金鑰，和移除對方時一樣。",
 "Made by an older version of Plaintext, so what it shows is unknown.": "由舊版 Plaintext 建立，因此無法得知它顯示的內容。",
 "Mail": "郵件",
 "Main menu": "主選單",
@@ -931,7 +934,7 @@
 "Share vault": "分享保險庫",
 "Share {title}": "分享「{title}」",
 "Shared with {names}": "已與 {names} 分享",
-"Shared with {name}": "已與 {name} 分享",
+"Sharing": "正在分享",
 "Shortcut": "快速鍵",
 "Show QR code": "顯示 QR 碼",
 "Show a code to scan": "顯示代碼以供掃描",
@@ -1333,8 +1336,6 @@
 "a template needs a name": "範本需要名稱",
 "a vault needs a name": "保險庫需要名稱",
 "adds items": "新增項目",
-"agent": "代理程式",
-"agent of {name}": "{name} 的代理程式",
 "another device changed a vault just now, so nothing was deleted: try again": "另一台裝置剛剛變更了保險庫，所以沒有刪除任何東西：請再試一次",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "移動期間另一台裝置變更了它，所以它現在同時在兩個保險庫中：這裡的這份有最新的變更",
 "api_credential": "API 憑證",
@@ -1439,6 +1440,8 @@
 "{name} asks to open a vault": "{name} 要求開啟一個保險庫",
 "{name} asks to open {vault}": "{name} 要求開啟 {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} 要求使用 Plaintext 中的密碼金鑰登入。",
+"{name} can edit {vault} now.": "{name} 現在可以編輯 {vault}。",
+"{name} can manage {vault} now.": "{name} 現在可以管理 {vault}。",
 "{name} can open a vault in this session": "{name} 可以在這個工作階段中開啟一個保險庫",
 "{name} can open {vault} in this session": "{name} 可以在這個工作階段中開啟 {vault}",
 "{name} can sign in again.": "{name} 可以重新登入了。",
@@ -1488,6 +1491,9 @@
 },
 "{n} items were already there.": {
 "other": "有 {n} 個項目本來就在那裡。"
+},
+"{n} members": {
+"other": "{n} 位成員"
 },
 "{n} passkeys couldn't be imported.": {
 "other": "有 {n} 個密碼金鑰無法匯入。"

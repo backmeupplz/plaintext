@@ -95,7 +95,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Swipe actions on rows | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | Windows, Linux and the web app run on touch screens too (and the web app in phone browsers), so their lists get the swipes. The CLI has no list to swipe. |
 | **Vaults and sharing** | | | | | | | | | | |
 | Create, rename, leave a vault | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Deleting is leaving a vault nobody else is in, the Account vault too; one others are in stays theirs. |
-| Share a vault: people, roles, expiry | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | No app changes a member's role in place; sharing again does. |
+| Share a vault: people, roles, expiry | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI changes a role by sharing again; the apps change it where the member is listed. |
 | Members, remove with a new vault key | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Verify a person (fingerprints, QR) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: compares fingerprints, no QR. |
 | Choose what a share link shows | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `link --only password,totp`. |

@@ -598,7 +598,7 @@ fn remove(parent: &gtk::Button, m: &Rc<Model>, account: &str, username: &str, re
     });
 }
 
-/// A vault for the team: made, then its Share sheet, to add members with a role.
+/// A vault for the team: made, then Add someone, to add a member with a role.
 fn team_vault(parent: &adw::ActionRow, m: &Rc<Model>, account: &str) {
     let (p, root) = (parent.upcast_ref::<gtk::Widget>().downgrade(), parent.root().map(|w| w.upcast::<gtk::Widget>().downgrade()));
     let (m, a) = (m.clone(), account.to_string());
@@ -606,7 +606,7 @@ fn team_vault(parent: &adw::ActionRow, m: &Rc<Model>, account: &str) {
         let (a2, p, root) = (a.clone(), p.clone(), root.clone());
         m.create_vault(&a, &name, move |m, id| {
             let Some(p) = p.upgrade().filter(|p| p.root().is_some()).or_else(|| root.and_then(|w| w.upgrade())) else { return };
-            share_vault(&p, m, &a2, id, || {});
+            share_vault(&p, m, &a2, id);
         });
     });
 }

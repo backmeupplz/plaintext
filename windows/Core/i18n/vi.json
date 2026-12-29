@@ -22,6 +22,7 @@
 "About": "Giới thiệu",
 "Access": "Quyền truy cập",
 "Access ended": "Đã hết quyền truy cập",
+"Access for {name}": "Quyền truy cập của {name}",
 "Account": "Tài khoản",
 "Account number": "Số tài khoản",
 "Accounts": "Tài khoản",
@@ -39,6 +40,7 @@
 "Add new items": "Thêm mục mới",
 "Add related item": "Thêm mục liên quan",
 "Add section": "Thêm phần",
+"Add someone": "Thêm một người",
 "Add to Favorites": "Thêm vào mục ưa thích",
 "Add website": "Thêm trang web",
 "Add your first login, or import from 1Password or Bitwarden.": "Thêm thông tin đăng nhập đầu tiên, hoặc nhập từ 1Password hay Bitwarden.",
@@ -523,6 +525,7 @@
 "Logins": "Thông tin đăng nhập",
 "Look again": "Tìm lại",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "Chữ thường, chữ số, dấu chấm, gạch ngang hoặc gạch dưới. Mọi người chia sẻ kho với bạn qua tên này.",
+"Lowering someone’s access replaces the vault key, as removing them does.": "Hạ quyền truy cập của ai đó sẽ thay khóa kho, giống như khi gỡ họ.",
 "Made by an older version of Plaintext, so what it shows is unknown.": "Được tạo bằng phiên bản Plaintext cũ hơn nên không rõ liên kết hiển thị những gì.",
 "Mail": "Thư",
 "Main menu": "Menu chính",
@@ -931,7 +934,7 @@
 "Share vault": "Chia sẻ kho",
 "Share {title}": "Chia sẻ {title}",
 "Shared with {names}": "Đã chia sẻ với {names}",
-"Shared with {name}": "Đã chia sẻ với {name}",
+"Sharing": "Đang chia sẻ",
 "Shortcut": "Phím tắt",
 "Show QR code": "Hiện mã QR",
 "Show a code to scan": "Hiện mã để quét",
@@ -1333,8 +1336,6 @@
 "a template needs a name": "mẫu cần có tên",
 "a vault needs a name": "kho cần có tên",
 "adds items": "thêm mục",
-"agent": "tác nhân",
-"agent of {name}": "tác nhân của {name}",
 "another device changed a vault just now, so nothing was deleted: try again": "một thiết bị khác vừa thay đổi một kho, nên không có gì bị xóa: hãy thử lại",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "một thiết bị khác đã thay đổi mục này trong lúc đang chuyển, nên giờ nó có ở cả hai kho: bản ở đây có thay đổi mới nhất",
 "api_credential": "thông tin xác thực API",
@@ -1439,6 +1440,8 @@
 "{name} asks to open a vault": "{name} yêu cầu mở một kho",
 "{name} asks to open {vault}": "{name} yêu cầu mở {vault}",
 "{name} asks to sign in with a passkey from Plaintext.": "{name} yêu cầu đăng nhập bằng khóa truy cập từ Plaintext.",
+"{name} can edit {vault} now.": "Giờ {name} có thể sửa {vault}.",
+"{name} can manage {vault} now.": "Giờ {name} có thể quản lý {vault}.",
 "{name} can open a vault in this session": "{name} có thể mở một kho trong phiên này",
 "{name} can open {vault} in this session": "{name} có thể mở {vault} trong phiên này",
 "{name} can sign in again.": "{name} có thể đăng nhập lại.",
@@ -1488,6 +1491,9 @@
 },
 "{n} items were already there.": {
 "other": "{n} mục đã ở đó rồi."
+},
+"{n} members": {
+"other": "{n} thành viên"
 },
 "{n} passkeys couldn't be imported.": {
 "other": "Không nhập được {n} khóa truy cập."

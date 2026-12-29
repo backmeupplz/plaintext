@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Tentang</string>
     <string name="t_2f81a22de0af">Akses</string>
     <string name="t_42533893eaba">Akses berakhir</string>
+    <string name="t_25aeb1f2db14">Akses untuk {name}</string>
     <string name="t_85dfa32c97d8">Akun</string>
     <string name="t_25d74dd58e6d">Nomor rekening</string>
     <string name="t_36bae31694f8">Akun</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Tambah item baru</string>
     <string name="t_9a817cb097b6">Tambahkan item terkait</string>
     <string name="t_f2cd7c777e16">Tambahkan bagian</string>
+    <string name="t_36d1115300fb">Tambahkan seseorang</string>
     <string name="t_5dfbd9ba8ed9">Tambahkan ke Favorit</string>
     <string name="t_cb9082a114f4">Tambahkan situs web</string>
     <string name="t_15dc550a5f8e">Tambahkan info masuk pertama Anda, atau impor dari 1Password atau Bitwarden.</string>
@@ -508,6 +510,7 @@
     <string name="t_159664a5cb5f">Cari alamat ini…</string>
     <string name="t_93066042b061">Cari alamat ini?</string>
     <string name="t_595d824f5a07">Huruf kecil, angka, titik, tanda hubung, atau garis bawah. Orang lain membagikan brankas kepada Anda dengan nama ini.</string>
+    <string name="t_cc2d406929d0">Menurunkan akses seseorang akan mengganti kunci brankas, sama seperti saat mengeluarkannya.</string>
     <string name="t_2cacb9081128">Dibuat oleh versi Plaintext yang lebih lama, jadi isi yang ditampilkannya tidak diketahui.</string>
     <string name="t_92379cbb8ecf">Surat</string>
     <string name="t_5835f188d452">Buat tim</string>
@@ -793,7 +796,6 @@
     <string name="t_e6fde54b2329">Kata sandi yang dipakai ulang</string>
     <string name="t_277b4877e557">Tampilkan {label}</string>
     <string name="t_ce9d6d3ba9cd">Tinjau…</string>
-    <string name="t_c3f104d13657">Peran</string>
     <string name="t_5121976f4568">Nomor routing</string>
     <string name="t_d30372e755e4">Kunci SSH</string>
     <string name="t_ef935b31ecef">Kunci SSH</string>
@@ -878,10 +880,8 @@
     <string name="t_09ca55ca52d2">Bagikan</string>
     <string name="t_dbcc1e50dcbe">Bagikan undangan</string>
     <string name="t_efb6d4014a72">Tautan berbagi</string>
-    <string name="t_cb9031d10b19">Bagikan brankas</string>
     <string name="t_c5d39978d81e">Bagikan {title}</string>
     <string name="t_3a8ea503e4bf">Dibagikan dengan {names}</string>
-    <string name="t_a7bb9e6a7ff2">Dibagikan dengan {name}</string>
     <string name="t_24897bc1ceb8">Bagikan…</string>
     <string name="t_d97d1ee339e4">Tampilkan</string>
     <string name="t_2df2dd29d7b9">Tampilkan kode QR</string>
@@ -1393,10 +1393,13 @@
     <string name="t_3216b4c3b451">{name} sudah memiliki akses ke setiap brankas yang dapat Anda bagikan.\n\nUntuk mengubah apa yang dapat dilakukannya, bagikan lagi brankas itu dengannya dari Anggota brankas.</string>
     <string name="t_1b34dc020ee2">{name} meminta izin membuka brankas</string>
     <string name="t_e74eacd91bd9">{name} meminta izin membuka {vault}</string>
+    <string name="t_539dc88dde20">{name} kini bisa mengedit {vault}.</string>
+    <string name="t_f5d71ff1628e">{name} kini bisa mengelola {vault}.</string>
     <string name="t_3a57ca252e95">{name} dapat membuka brankas di sesi ini</string>
     <string name="t_1d268f68286a">{name} dapat membuka {vault} di sesi ini</string>
     <string name="t_bdc618870240">{name} dapat masuk lagi.</string>
     <string name="t_8d99d6021392">{name} kini bisa melihatnya</string>
+    <string name="t_ff74c130a0e4">{name} kini bisa melihat {vault}.</string>
     <string name="t_38174d212485">{name} di {vault}</string>
     <string name="t_eaf5dad16c3b">{name} sudah nonaktif, tetapi gagal mengeluarkannya dari {vaults}: coba Hapus lagi</string>
     <string name="t_45ea5aa37d53">{name} telah keluar dari tim Anda dan brankasnya.</string>
@@ -1437,6 +1440,9 @@
     </plurals>
     <plurals name="t_326c4781ebe0">
         <item quantity="other">{n} item sudah ada di sana.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="other">{n} anggota</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="other">{n} kunci sandi tidak dapat diimpor.</item>

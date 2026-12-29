@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">关于</string>
     <string name="t_2f81a22de0af">权限</string>
     <string name="t_42533893eaba">权限已结束</string>
+    <string name="t_25aeb1f2db14">{name} 的权限</string>
     <string name="t_85dfa32c97d8">账户</string>
     <string name="t_25d74dd58e6d">账号</string>
     <string name="t_36bae31694f8">账户</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">添加新项目</string>
     <string name="t_9a817cb097b6">添加相关项目</string>
     <string name="t_f2cd7c777e16">添加部分</string>
+    <string name="t_36d1115300fb">添加他人</string>
     <string name="t_5dfbd9ba8ed9">添加到收藏</string>
     <string name="t_cb9082a114f4">添加网站</string>
     <string name="t_15dc550a5f8e">添加你的第一条登录信息，或从 1Password 或 Bitwarden 导入。</string>
@@ -508,6 +510,7 @@
     <string name="t_159664a5cb5f">查找地址…</string>
     <string name="t_93066042b061">查找此地址？</string>
     <string name="t_595d824f5a07">小写字母、数字、点、短横线或下划线。别人会通过这个名字与你共享保险库。</string>
+    <string name="t_cc2d406929d0">降低某人的权限会更换保险库密钥，与移除对方时一样。</string>
     <string name="t_2cacb9081128">由旧版 Plaintext 创建，因此无法得知它显示的内容。</string>
     <string name="t_92379cbb8ecf">邮件</string>
     <string name="t_5835f188d452">创建团队</string>
@@ -793,7 +796,6 @@
     <string name="t_e6fde54b2329">重复使用的密码</string>
     <string name="t_277b4877e557">显示{label}</string>
     <string name="t_ce9d6d3ba9cd">查看…</string>
-    <string name="t_c3f104d13657">角色</string>
     <string name="t_5121976f4568">路由号码</string>
     <string name="t_d30372e755e4">SSH 密钥</string>
     <string name="t_ef935b31ecef">SSH 密钥</string>
@@ -878,10 +880,8 @@
     <string name="t_09ca55ca52d2">共享</string>
     <string name="t_dbcc1e50dcbe">分享邀请</string>
     <string name="t_efb6d4014a72">共享链接</string>
-    <string name="t_cb9031d10b19">共享保险库</string>
     <string name="t_c5d39978d81e">共享“{title}”</string>
     <string name="t_3a8ea503e4bf">已与 {names} 共享</string>
-    <string name="t_a7bb9e6a7ff2">已与 {name} 共享</string>
     <string name="t_24897bc1ceb8">共享…</string>
     <string name="t_d97d1ee339e4">显示</string>
     <string name="t_2df2dd29d7b9">显示 QR 码</string>
@@ -1393,10 +1393,13 @@
     <string name="t_3216b4c3b451">{name} 已经可以访问你能共享的所有保险库。\n\n要更改它的权限，请在该保险库的“成员”中再次与它共享。</string>
     <string name="t_1b34dc020ee2">{name} 请求打开一个保险库</string>
     <string name="t_e74eacd91bd9">{name} 请求打开 {vault}</string>
+    <string name="t_539dc88dde20">{name} 现在可以编辑 {vault}。</string>
+    <string name="t_f5d71ff1628e">{name} 现在可以管理 {vault}。</string>
     <string name="t_3a57ca252e95">{name} 可以在此会话中打开一个保险库</string>
     <string name="t_1d268f68286a">{name} 可以在此会话中打开 {vault}</string>
     <string name="t_bdc618870240">{name} 可以重新登录了。</string>
     <string name="t_8d99d6021392">{name} 现在可以查看它了</string>
+    <string name="t_ff74c130a0e4">{name} 现在可以查看 {vault}。</string>
     <string name="t_38174d212485">{vault} 中的 {name}</string>
     <string name="t_eaf5dad16c3b">{name} 已关闭，但未能将它从 {vaults} 中移出：请再次点“移除”</string>
     <string name="t_45ea5aa37d53">{name} 已离开你的团队及其保险库。</string>
@@ -1437,6 +1440,9 @@
     </plurals>
     <plurals name="t_326c4781ebe0">
         <item quantity="other">有 {n} 个项目已在那里。</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="other">{n} 位成员</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="other">有 {n} 个通行密钥无法导入。</item>

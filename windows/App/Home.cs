@@ -53,6 +53,10 @@ sealed class HomeScreen : IScreen
     SettingsPage? settings;
     InboxPage? inbox;
     SharingPage? sharing;
+    /// <summary>The vault whose people Vaults and sharing opens on, or null for all of them.</summary>
+    (string Account, string Id)? peopleOf;
+    /// <summary>Over a vault's list: who's in it, and the button to them.</summary>
+    readonly Border peopleBar = new();
     AgentsPage? agents;
     ItemDetail? detail;
     /// <summary>The item's earlier version open in its place, by when it was saved (a sync can move its index).</summary>
@@ -94,20 +98,22 @@ sealed class HomeScreen : IScreen
         // The list: title (or the vault menu) with Import and New item, search, Syncing…, Getting started, items.
         import = Icon(Symbol.Import, L("Import…"), Import);
         var add = Icon(Symbol.Add, Lf("New item ({keys})", ("keys", "Ctrl+N")), () => PickKind(), P.Accent);
-        foreach (var h in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
+        foreach (var h in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             listPane.RowDefinitions.Add(new RowDefinition { Height = h });
         var header = Spread(Row(8, vaultMenu, listTitle).Also(r => r.VerticalAlignment = VerticalAlignment.Center), vaultMore, import, add);
         header.Margin = new Thickness(16, 12, 8, 0);
         listPane.Children.Add(header);
         Grid.SetRow(search, 1);
         listPane.Children.Add(search);
-        Grid.SetRow(syncHost, 2);
+        Grid.SetRow(peopleBar, 2);
+        listPane.Children.Add(peopleBar);
+        Grid.SetRow(syncHost, 3);
         listPane.Children.Add(syncHost);
-        Grid.SetRow(setupHost, 3);
+        Grid.SetRow(setupHost, 4);
         listPane.Children.Add(setupHost);
-        Grid.SetRow(listHost, 4);
+        Grid.SetRow(listHost, 5);
         listPane.Children.Add(listHost);
-        Grid.SetRow(manyBar, 5);
+        Grid.SetRow(manyBar, 6);
         manyBar.BorderBrush = P.Line;
         manyBar.BorderThickness = new Thickness(0, 1, 0, 0);
         listPane.Children.Add(manyBar);
@@ -304,6 +310,8 @@ sealed class HomeScreen : IScreen
         AutomationProperties.SetName(import, into);
         AutomationProperties.SetName(vaultMore, model.Filter is Filter.Tag ? L("More") : L("Vault actions"));
         ToolTipService.SetToolTip(vaultMore, model.Filter is Filter.Tag ? L("More") : L("Vault actions"));
+        // In one vault: who's in it, and Share (or Members), which opens its people.
+        peopleBar.Child = model.Filter is Filter.Vault pv && model.Vault(pv.Account, pv.Id) is { } peopled ? PeopleBar(peopled) : null;
         // A sync asked for by hand (F5, Ctrl+R, Sync now) says so over a thin bar; the one that runs by itself doesn't.
         if (model.SyncingAsked != syncHost.Child is not null) syncHost.Child = model.SyncingAsked ? Progress(L("Syncing…"), since: model.SyncStarted) : null;
         // The query typed elsewhere (Quick Access's Open, a lock) shows in the box.
@@ -326,6 +334,14 @@ sealed class HomeScreen : IScreen
         if (pane == Pane.Inbox) inbox?.Refresh();
         if (pane == Pane.Sharing) sharing?.Refresh();
         if (pane == Pane.Agents) agents?.Refresh();
+    }
+
+    UIElement PeopleBar(VaultInfo v)
+    {
+        var share = SharingPage.Shareable(v);
+        return Spread(Muted(Lf("{n} members", ("n", v.Members.Length)) + " · " + Text.RoleName(v.Role)).Also(t => t.VerticalAlignment = VerticalAlignment.Center),
+            Secondary(share ? L("Share") : L("Members"), () => ShowPeople(v.AccountId, v.Id), icon: share ? Symbol.AddFriend : Symbol.People))
+            .Also(g => g.Margin = new Thickness(16, 8, 12, 0));
     }
 
     string FilterName(Filter f) => f switch
@@ -1367,7 +1383,7 @@ sealed class HomeScreen : IScreen
             Pane.Settings => (settings ??= new SettingsPage(model, this)).View,
             Pane.Watchtower => WatchtowerPage.Build(model, this),
             Pane.Inbox => (inbox ??= new InboxPage(model)).View,
-            Pane.Sharing => (sharing ??= new SharingPage(model)).View,
+            Pane.Sharing => (sharing ??= new SharingPage(model, peopleOf)).View,
             Pane.Agents => (agents ??= new AgentsPage(model)).View,
             Pane.Many when picked.Count > 1 => ManyView(),
             _ => EmptyPane(),
@@ -1441,10 +1457,14 @@ sealed class HomeScreen : IScreen
     /// <summary>The Inbox, from a Windows notification.</summary>
     public void ShowInbox() => Show(Pane.Inbox);
 
+    /// <summary>A vault's people, from the bar over its list.</summary>
+    void ShowPeople(string account, string id) => Show(Pane.Sharing, (account, id));
+
     /// <summary>The Inbox, Vaults and sharing, or Agents, in the detail pane, opened afresh. No item stays selected, so Ctrl+C copies nothing hidden.</summary>
-    void Show(Pane p)
+    void Show(Pane p, (string Account, string Id)? people = null)
     {
-        if (AskFirst(() => Show(p))) { Sidebar(); return; }
+        if (AskFirst(() => Show(p, people))) { Sidebar(); return; }
+        peopleOf = people;
         selected = null;
         editor = null;
         auto = false;

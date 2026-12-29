@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">О программе</string>
     <string name="t_2f81a22de0af">Доступ</string>
     <string name="t_42533893eaba">Доступ закончился</string>
+    <string name="t_25aeb1f2db14">Доступ: {name}</string>
     <string name="t_85dfa32c97d8">Аккаунт</string>
     <string name="t_25d74dd58e6d">Номер счета</string>
     <string name="t_36bae31694f8">Аккаунты</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Добавлять новые записи</string>
     <string name="t_9a817cb097b6">Добавить связанную запись</string>
     <string name="t_f2cd7c777e16">Добавить раздел</string>
+    <string name="t_36d1115300fb">Добавить человека</string>
     <string name="t_5dfbd9ba8ed9">Добавить в избранное</string>
     <string name="t_cb9082a114f4">Добавить сайт</string>
     <string name="t_15dc550a5f8e">Добавьте первый логин или импортируйте данные из 1Password или Bitwarden.</string>
@@ -532,6 +534,7 @@
     <string name="t_159664a5cb5f">Найти адрес…</string>
     <string name="t_93066042b061">Найти этот адрес?</string>
     <string name="t_595d824f5a07">Строчные латинские буквы, цифры, точки, дефисы или подчеркивания. По этому имени вам открывают доступ к сейфам.</string>
+    <string name="t_cc2d406929d0">Если понизить чей-то доступ, ключ сейфа заменяется, как и при удалении участника.</string>
     <string name="t_2cacb9081128">Создана в более старой версии Plaintext, поэтому неизвестно, что она показывает.</string>
     <string name="t_92379cbb8ecf">Почта</string>
     <string name="t_5835f188d452">Создать команду</string>
@@ -844,7 +847,6 @@
     <string name="t_e6fde54b2329">Повторяющиеся пароли</string>
     <string name="t_277b4877e557">Показать: {label}</string>
     <string name="t_ce9d6d3ba9cd">Просмотреть…</string>
-    <string name="t_c3f104d13657">Роль</string>
     <string name="t_5121976f4568">Код банка</string>
     <string name="t_d30372e755e4">SSH-ключ</string>
     <string name="t_ef935b31ecef">SSH-ключи</string>
@@ -932,10 +934,8 @@
     <string name="t_09ca55ca52d2">Поделиться</string>
     <string name="t_dbcc1e50dcbe">Поделиться приглашением</string>
     <string name="t_efb6d4014a72">Ссылки для доступа</string>
-    <string name="t_cb9031d10b19">Открыть доступ к сейфу</string>
     <string name="t_c5d39978d81e">Поделиться «{title}»</string>
     <string name="t_3a8ea503e4bf">Доступ открыт: {names}</string>
-    <string name="t_a7bb9e6a7ff2">Доступ открыт: {name}</string>
     <string name="t_24897bc1ceb8">Поделиться…</string>
     <string name="t_d97d1ee339e4">Показать</string>
     <string name="t_2df2dd29d7b9">Показать QR-код</string>
@@ -1486,10 +1486,13 @@
     <string name="t_3216b4c3b451">У {name} уже есть доступ ко всем сейфам, к которым вы можете открыть доступ.\n\nЧтобы изменить, что он может делать, снова откройте ему доступ к этому сейфу в разделе «Участники» сейфа.</string>
     <string name="t_1b34dc020ee2">Агент {name} просит открыть сейф</string>
     <string name="t_e74eacd91bd9">Агент {name} просит открыть {vault}</string>
+    <string name="t_539dc88dde20">Теперь {name} может редактировать: {vault}.</string>
+    <string name="t_f5d71ff1628e">Теперь {name} может управлять: {vault}.</string>
     <string name="t_3a57ca252e95">Агент {name} может открыть сейф в этом сеансе</string>
     <string name="t_1d268f68286a">Агент {name} может открыть {vault} в этом сеансе</string>
     <string name="t_bdc618870240">{name} снова может войти.</string>
     <string name="t_8d99d6021392">Теперь {name} может просматривать сейф</string>
+    <string name="t_ff74c130a0e4">Теперь {name} может просматривать: {vault}.</string>
     <string name="t_38174d212485">{name} в сейфе {vault}</string>
     <string name="t_eaf5dad16c3b">Агент {name} отключен, но убрать его из {vaults} не удалось: попробуйте «Удалить» еще раз</string>
     <string name="t_45ea5aa37d53">{name} больше не в вашей команде и ее сейфах.</string>
@@ -1554,6 +1557,12 @@
         <item quantity="many">{n} записей уже были там.</item>
         <item quantity="one">{n} запись уже была там.</item>
         <item quantity="other">{n} записи уже были там.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="few">{n} участника</item>
+        <item quantity="many">{n} участников</item>
+        <item quantity="one">{n} участник</item>
+        <item quantity="other">{n} участника</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="few">Не удалось импортировать {n} ключа доступа.</item>

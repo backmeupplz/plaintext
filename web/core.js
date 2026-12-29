@@ -1604,6 +1604,10 @@ const handlers = {
   people({ key }) {
     return serial(() => change(key, (a) => a.people())).then(JSON.parse)
   },
+  /** Who to offer by name for a vault, as `people` lists them: whoever isn't in it yet, verified people first. */
+  peopleToAdd({ key, vault }) {
+    return serial(() => change(key, (a) => a.peopleToAdd(vault))).then(JSON.parse)
+  },
   invite({ key }) {
     const server = accountsCache.find((x) => x.key === key)?.server
     return serial(() => change(key, (a) => a.invite(server)))

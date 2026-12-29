@@ -26,6 +26,7 @@
     <string name="t_6b21fb791ac0">Hakkında</string>
     <string name="t_2f81a22de0af">Erişim</string>
     <string name="t_42533893eaba">Erişim sona erdi</string>
+    <string name="t_25aeb1f2db14">{name} için erişim</string>
     <string name="t_85dfa32c97d8">Hesap</string>
     <string name="t_25d74dd58e6d">Hesap numarası</string>
     <string name="t_36bae31694f8">Hesaplar</string>
@@ -44,6 +45,7 @@
     <string name="t_ef0b752c71bf">Yeni öğe ekle</string>
     <string name="t_9a817cb097b6">İlgili öğe ekle</string>
     <string name="t_f2cd7c777e16">Bölüm ekle</string>
+    <string name="t_36d1115300fb">Birini ekle</string>
     <string name="t_5dfbd9ba8ed9">Favorilere ekle</string>
     <string name="t_cb9082a114f4">Web sitesi ekle</string>
     <string name="t_15dc550a5f8e">İlk giriş bilginizi ekleyin ya da 1Password veya Bitwarden’dan içe aktarın.</string>
@@ -516,6 +518,7 @@
     <string name="t_159664a5cb5f">Adresi sorgula…</string>
     <string name="t_93066042b061">Bu adres sorgulansın mı?</string>
     <string name="t_595d824f5a07">Küçük harfler, rakamlar, noktalar, kısa çizgiler veya alt çizgiler. Kişiler kasalarını sizinle bu adla paylaşır.</string>
+    <string name="t_cc2d406929d0">Birinin erişimini düşürmek, onu çıkarmak gibi kasa anahtarını değiştirir.</string>
     <string name="t_2cacb9081128">Plaintext’in daha eski bir sürümüyle oluşturulduğu için ne gösterdiği bilinmiyor.</string>
     <string name="t_92379cbb8ecf">Posta</string>
     <string name="t_5835f188d452">Ekip oluştur</string>
@@ -810,7 +813,6 @@
     <string name="t_e6fde54b2329">Tekrar kullanılan parolalar</string>
     <string name="t_277b4877e557">{label} alanını göster</string>
     <string name="t_ce9d6d3ba9cd">İncele…</string>
-    <string name="t_c3f104d13657">Rol</string>
     <string name="t_5121976f4568">Yönlendirme numarası</string>
     <string name="t_d30372e755e4">SSH Anahtarı</string>
     <string name="t_ef935b31ecef">SSH Anahtarları</string>
@@ -896,10 +898,8 @@
     <string name="t_09ca55ca52d2">Paylaş</string>
     <string name="t_dbcc1e50dcbe">Daveti paylaş</string>
     <string name="t_efb6d4014a72">Paylaşım bağlantıları</string>
-    <string name="t_cb9031d10b19">Kasayı paylaş</string>
     <string name="t_c5d39978d81e">{title} öğesini paylaş</string>
     <string name="t_3a8ea503e4bf">{names} ile paylaşıldı</string>
-    <string name="t_a7bb9e6a7ff2">{name} ile paylaşıldı</string>
     <string name="t_24897bc1ceb8">Paylaş…</string>
     <string name="t_d97d1ee339e4">Göster</string>
     <string name="t_2df2dd29d7b9">QR kodunu göster</string>
@@ -1424,10 +1424,13 @@
     <string name="t_3216b4c3b451">{name} ajanının, paylaşabileceğiniz tüm kasalara zaten erişimi var.\n\nNeler yapabileceğini değiştirmek için o kasayı, kasanın Üyeler bölümünden onunla yeniden paylaşın.</string>
     <string name="t_1b34dc020ee2">{name} bir kasayı açmak istiyor</string>
     <string name="t_e74eacd91bd9">{name}, {vault} kasasını açmak istiyor</string>
+    <string name="t_539dc88dde20">{name} artık {vault} kasasını düzenleyebilir.</string>
+    <string name="t_f5d71ff1628e">{name} artık {vault} kasasını yönetebilir.</string>
     <string name="t_3a57ca252e95">{name} bu oturumda bir kasayı açabilir</string>
     <string name="t_1d268f68286a">{name} bu oturumda {vault} kasasını açabilir</string>
     <string name="t_bdc618870240">{name} yeniden oturum açabilir.</string>
     <string name="t_8d99d6021392">{name} artık görüntüleyebilir</string>
+    <string name="t_ff74c130a0e4">{name} artık {vault} kasasını görüntüleyebilir.</string>
     <string name="t_38174d212485">{vault} kasasında {name}</string>
     <string name="t_eaf5dad16c3b">{name} kapatıldı, ancak {vaults} kasalarından çıkarılamadı: Kaldır’ı yeniden deneyin</string>
     <string name="t_45ea5aa37d53">{name} artık ekibinizde ve ekibin kasalarında değil.</string>
@@ -1476,6 +1479,10 @@
     <plurals name="t_326c4781ebe0">
         <item quantity="one">{n} öğe zaten oradaydı.</item>
         <item quantity="other">{n} öğe zaten oradaydı.</item>
+    </plurals>
+    <plurals name="t_82bfb382fd9b">
+        <item quantity="one">{n} üye</item>
+        <item quantity="other">{n} üye</item>
     </plurals>
     <plurals name="t_68c477a850d2">
         <item quantity="one">{n} geçiş anahtarı içe aktarılamadı.</item>

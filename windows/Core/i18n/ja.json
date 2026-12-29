@@ -22,6 +22,7 @@
 "About": "Plaintextについて",
 "Access": "アクセス権",
 "Access ended": "アクセス終了",
+"Access for {name}": "{name}のアクセス権",
 "Account": "アカウント",
 "Account number": "口座番号",
 "Accounts": "アカウント",
@@ -39,6 +40,7 @@
 "Add new items": "新しいアイテムを追加",
 "Add related item": "関連アイテムを追加",
 "Add section": "セクションを追加",
+"Add someone": "人を追加",
 "Add to Favorites": "お気に入りに追加",
 "Add website": "ウェブサイトを追加",
 "Add your first login, or import from 1Password or Bitwarden.": "最初のログインを追加するか、1PasswordやBitwardenから読み込んでください。",
@@ -523,6 +525,7 @@
 "Logins": "ログイン",
 "Look again": "もう一度探す",
 "Lowercase letters, digits, dots, dashes or underscores. People share vaults with you by this name.": "小文字の英字、数字、ドット、ハイフン、アンダースコアが使えます。ほかの人はこの名前であなたと保管庫を共有します。",
+"Lowering someone’s access replaces the vault key, as removing them does.": "アクセス権を下げると、メンバーを外したときと同じように保管庫の鍵が置き換えられます。",
 "Made by an older version of Plaintext, so what it shows is unknown.": "以前のバージョンのPlaintextで作成されたため、表示される内容は不明です。",
 "Mail": "メール",
 "Main menu": "メインメニュー",
@@ -931,7 +934,7 @@
 "Share vault": "保管庫を共有",
 "Share {title}": "{title}を共有",
 "Shared with {names}": "{names}と共有中",
-"Shared with {name}": "{name}と共有しました",
+"Sharing": "共有しています",
 "Shortcut": "ショートカット",
 "Show QR code": "QRコードを表示",
 "Show a code to scan": "スキャン用のコードを表示",
@@ -1333,8 +1336,6 @@
 "a template needs a name": "テンプレートには名前が必要です",
 "a vault needs a name": "保管庫には名前が必要です",
 "adds items": "アイテムを追加",
-"agent": "エージェント",
-"agent of {name}": "{name}のエージェント",
 "another device changed a vault just now, so nothing was deleted: try again": "別のデバイスがたった今保管庫を変更したため、何も削除していません。もう一度お試しください",
 "another device changed it while it was being moved, so it's in both vaults now: the one here has the latest change": "移動中に別のデバイスが変更したため、両方の保管庫にあります。こちらに最新の変更があります",
 "api_credential": "API認証情報",
@@ -1439,6 +1440,8 @@
 "{name} asks to open a vault": "{name}が保管庫を開く許可を求めています",
 "{name} asks to open {vault}": "{name}が{vault}を開く許可を求めています",
 "{name} asks to sign in with a passkey from Plaintext.": "{name}がPlaintextのパスキーでのサインインを求めています。",
+"{name} can edit {vault} now.": "{name}が{vault}を編集できるようになりました。",
+"{name} can manage {vault} now.": "{name}が{vault}を管理できるようになりました。",
 "{name} can open a vault in this session": "{name}はこのセッションで保管庫を開けるようになりました",
 "{name} can open {vault} in this session": "{name}はこのセッションで{vault}を開けるようになりました",
 "{name} can sign in again.": "{name}は再びサインインできます。",
@@ -1488,6 +1491,9 @@
 },
 "{n} items were already there.": {
 "other": "{n}件のアイテムはすでに移動先にありました。"
+},
+"{n} members": {
+"other": "メンバー{n}人"
 },
 "{n} passkeys couldn't be imported.": {
 "other": "{n}件のパスキーを読み込めませんでした。"

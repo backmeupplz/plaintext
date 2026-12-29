@@ -100,13 +100,75 @@ struct VaultsView: View {
     }
 }
 
+/// Over a vault's list: who's in it, and *Share* (or *Members*, when you can only see them), which opens its people.
+struct VaultBar: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @State private var open: Nav?
+
+    func body(content: Content) -> some View {
+        content
+            // An empty list's note is only as tall as its text: the bar goes on top of the pane, not of that.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !model.selecting, let (a, id) = model.vaultInView, let v = model.vault(account: a, id: id) {
+                    HStack(spacing: 10) {
+                        // As much as a narrow list has room for.
+                        let count = t("{n} members", n: v.members.count)
+                        ViewThatFits(in: .horizontal) {
+                            if v.members.count > 1 { HStack(spacing: 10) { Avatars(names: v.members); Text(roleName(v.role) + " · " + count) } }
+                            Text(roleName(v.role) + " · " + count)
+                            Text(count)
+                        }
+                        .font(.subheadline).foregroundStyle(Palette.muted).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Button { open = .vault(account: a, id: id) } label: {
+                            v.shareable ? Label("Share", systemImage: "person.badge.plus") : Label("Members", systemImage: "person.2")
+                        }
+                        .buttonStyle(.bordered)
+                        .fixedSize()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Palette.bg)
+                }
+            }
+            .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
+                if case .vault(let a, let id)? = open { VaultSheet(account: a, vault: id) }
+            }
+    }
+}
+
+extension VaultInfo {
+    /// Whether you can add people to it and change their access. Never the Account vault: it holds the account's login.
+    var shareable: Bool { role == .owner && !isAccount }
+}
+
+/// A vault's people over what's on screen.
+struct VaultSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let account: String
+    let vault: String
+
+    var body: some View {
+        NavigationStack {
+            VaultDetail(account: account, vault: vault)
+                .inlineTitle()
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        #if os(macOS)
+        .frame(width: 480, height: 600)
+        #endif
+    }
+}
+
+/// A vault's people (UI.md "Share vault"): whoever manages it adds someone at the top, and changes each member's access
+/// or removes them below. Its activity, name and leaving it come last.
 struct VaultDetail: View {
     @EnvironmentObject var model: AppModel
     let account: String
     let vault: String
     @State private var members: [MemberInfo] = []
     @State private var loaded = false
-    @State private var sharing = false
     @State private var removing: MemberInfo?
     @State private var working: String?
     @State private var renaming = false
@@ -117,8 +179,11 @@ struct VaultDetail: View {
     private var info: VaultInfo? { model.vault(account: account, id: vault) }
     private var owner: Bool { info?.role == .owner }
 
+    private var manages: Bool { info?.shareable == true }
+
     var body: some View {
         List {
+            if manages { AddSomeone(account: account, vault: vault, members: members, working: $working) { await load() } }
             Section {
                 ForEach(members, id: \.username) { m in
                     HStack(spacing: 12) {
@@ -131,14 +196,15 @@ struct VaultDetail: View {
                                     Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.accent).font(.caption).accessibilityLabel("Verified")
                                 }
                             }
-                            Text([roleName(m.role), m.expires.map { t("until {date}", ["date": date(seconds: $0)]) }].compactMap { $0 }.joined(separator: " · "))
+                            Text([manages && !m.isMe ? nil : roleName(m.role), m.expires.map { t("until {date}", ["date": date(seconds: $0)]) }].compactMap { $0 }.joined(separator: " · "))
                                 .font(.subheadline).foregroundStyle(Palette.muted)
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                         if !m.isMe && !m.verified {
                             NavigationLink { VerifyView(account: account, username: m.username) } label: { Text("Verify").foregroundStyle(Palette.warn) }
                                 .fixedSize()
                         }
+                        if manages && !m.isMe { access(m) }
                     }
                     .frame(minHeight: 52)
                     .listRowBackground(Palette.surface)
@@ -150,16 +216,14 @@ struct VaultDetail: View {
                         if owner && !m.isMe { Button("Remove from vault", role: .destructive) { removing = m } }
                     }
                 }
-                if owner && info?.isAccount == false {
-                    Button { sharing = true } label: { Label("Share vault", systemImage: "person.badge.plus") }.listRowBackground(Palette.surface)
-                } else if owner {
+                if owner && !manages {
                     Text("This vault can’t be shared: it holds the login for your Plaintext account, with its Secret Key.")
                         .foregroundStyle(Palette.muted).listRowBackground(Palette.surface)
                 }
             } header: {
                 Text("Members")
             } footer: {
-                if let working { Working(text: working) }
+                if manages && members.count > 1 { Text("Lowering someone’s access replaces the vault key, as removing them does.") }
             }
             if owner {
                 Section {
@@ -195,7 +259,7 @@ struct VaultDetail: View {
                     .background(Palette.bg)
             }
         }
-        .sheet(isPresented: $sharing, onDismiss: { Task { await load() } }) { ShareVaultSheet(account: account, vault: vault) }
+        .staysOpen(working != nil)
         .confirmationDialog(t("Remove {name}?", ["name": removing?.username ?? ""]), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
             Button("Remove", role: .destructive) { if let m = removing { remove(m) } }
         } message: {
@@ -205,6 +269,42 @@ struct VaultDetail: View {
             TextField("Name", text: $newName)
             Button("Save") { rename(newName) }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// What someone may do here, changed where it stands, and taking them out.
+    private func access(_ m: MemberInfo) -> some View {
+        Menu {
+            Picker(t("Access for {name}", ["name": m.username]), selection: Binding(get: { m.role }, set: { change(m, $0) })) {
+                ForEach([Role.reader, .writer, .owner], id: \.self) { Text(roleName($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Button("Remove from vault", role: .destructive) { removing = m }
+        } label: {
+            HStack(spacing: 4) { Text(roleName(m.role)); Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)) }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .disabled(working != nil)
+        .accessibilityLabel(t("Access for {name}", ["name": m.username]))
+        .accessibilityValue(roleName(m.role))
+    }
+
+    private func change(_ m: MemberInfo, _ role: Role) {
+        guard working == nil, role != m.role else { return }
+        let rank: (Role) -> Int = { $0 == .reader ? 0 : $0 == .writer ? 1 : 2 }
+        working = rank(role) < rank(m.role) ? t("Replacing the vault key…") : t("Sharing")
+        Task {
+            defer { working = nil }
+            do {
+                // When it ends stays as it was, but an owner's access never does.
+                try await model.call { try $0.shareVault(account: account, vault: vault, username: m.username, role: role, expires: role == .owner ? nil : m.expires) }
+                model.reload()
+                await load()
+                model.flash(nowCan(m.username, role, info?.name ?? ""))
+            } catch { model.show(error) }
         }
     }
 
@@ -236,108 +336,121 @@ struct VaultDetail: View {
     }
 }
 
-struct ShareVaultSheet: View {
+/// What someone may do in a vault from now on, in a toast.
+func nowCan(_ name: String, _ role: Role, _ vault: String) -> String {
+    let said = ["name": name, "vault": vaultName(vault)]
+    switch role {
+    case .reader: return t("{name} can view {vault} now.", said)
+    case .writer: return t("{name} can edit {vault} now.", said)
+    case .owner: return t("{name} can manage {vault} now.", said)
+    }
+}
+
+/// The top of a vault's people: names to pick (your team, the people of your other vaults) or an exact username, then
+/// what they get.
+private struct AddSomeone: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
     let account: String
     let vault: String
+    let members: [MemberInfo]
+    @Binding var working: String?
+    let done: () async -> Void
     @State private var username = ""
     @State private var role = Role.writer
     @State private var expiry = 0
     @State private var found: String?
     @State private var foundVerified = false
     @State private var people: [UserData] = []
-    @State private var busy = false
+    @State private var finding = false
     @State private var error: String?
 
+    private var typed: String { username.lowercased().trimmingCharacters(in: .whitespaces) }
+    private var busy: Bool { finding || working != nil }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        TextField("Their username", text: $username).plainInput().onSubmit(lookUp)
-                        Button("Find", action: lookUp).disabled(username.isEmpty || busy)
-                    }
-                    if let found {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(foundVerified ? t("Verified") : t("Not verified yet"), systemImage: "checkmark.seal")
-                                .foregroundStyle(foundVerified ? Palette.accent : Palette.warn)
-                                .font(.subheadline)
-                            Text(found).font(.caption.monospaced()).foregroundStyle(Palette.muted)
-                        }
-                    }
-                    if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
-                } header: {
-                    Text("Person")
-                } footer: {
-                    Text(t("People are found by their exact username on {server}.", ["server": accountLabel(model.account(account)).components(separatedBy: "@").last ?? t("this server")]))
-                }
-                if !people.isEmpty {
-                    Section("Everyone on this server") {
-                        ForEach(people.filter { !$0.isAgent && !$0.disabled && $0.username != model.account(account)?.username }, id: \.username) { p in
-                            Button { username = p.username; lookUp() } label: {
-                                HStack { Text(p.username).foregroundStyle(Palette.fg); if p.verified { Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.accent) } }
-                            }.disabled(busy)
-                        }
-                    }
-                }
-                Section("Access") {
-                    Picker("Role", selection: $role) {
-                        Text("Can view").tag(Role.reader)
-                        Text("Can edit").tag(Role.writer)
-                        Text("Can manage").tag(Role.owner)
-                    }
-                    // Owners can't expire.
-                    if role != .owner {
-                        Picker("Expires", selection: $expiry) {
-                            Text("Never").tag(0)
-                            Text("In a day").tag(86_400)
-                            Text("In a week").tag(604_800)
-                            Text("In 30 days").tag(2_592_000)
-                        }
-                    }
-                }
-                .onChanged(of: role) { _, r in if r == .owner { expiry = 0 } }
+        Section {
+            HStack {
+                TextField("Their username", text: $username).plainInput().onSubmit(lookUp).disabled(working != nil)
+                Button("Find", action: lookUp).buttonStyle(.borderless).disabled(typed.isEmpty || busy)
             }
-            .formStyle(.grouped)
-            .navigationTitle("Share vault")
-            .inlineTitle()
-            .toolbar {
-                // Its answer, or error, shows here: not closed while it works.
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: share) { Busy(busy, t("Sharing"), small: true) { Text("Share") } }.disabled(busy || found == nil)
+            .listRowBackground(Palette.surface)
+            if let found {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(foundVerified ? t("Verified") : t("Not verified yet"), systemImage: "checkmark.seal")
+                        .foregroundStyle(foundVerified ? Palette.accent : Palette.warn)
+                        .font(.subheadline)
+                    Text(found).font(.caption.monospaced()).foregroundStyle(Palette.muted)
+                }
+                .listRowBackground(Palette.surface)
+                Picker("Role", selection: $role) {
+                    ForEach([Role.reader, .writer, .owner], id: \.self) { Text(roleName($0)).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .listRowBackground(Palette.surface)
+                // Owners can't expire.
+                if role != .owner {
+                    Picker("Expires", selection: $expiry) {
+                        Text("Never").tag(0)
+                        Text("In a day").tag(86_400)
+                        Text("In a week").tag(604_800)
+                        Text("In 30 days").tag(2_592_000)
+                    }
+                    .pickerStyle(.menu)
+                    .listRowBackground(Palette.surface)
+                }
+                Button(action: share) { Label("Share", systemImage: "person.badge.plus").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busy)
+                    .listRowBackground(Palette.surface)
+            } else {
+                ForEach(people.filter { typed.isEmpty || $0.username.contains(typed) }.prefix(5), id: \.username) { p in
+                    Button { username = p.username; lookUp() } label: {
+                        HStack {
+                            Label(p.username, systemImage: "person.crop.circle").foregroundStyle(Palette.fg)
+                            Spacer()
+                            if p.verified { Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.accent).font(.caption).accessibilityLabel("Verified") }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(busy)
+                    .listRowBackground(Palette.surface)
                 }
             }
-            .staysOpen(busy)
-            // A changed name isn't the person found: their fingerprint goes until they're looked up.
-            .onChanged(of: username) { found = nil }
-            .task {
-                // Browsing is for invite-only servers; hosted servers list nobody.
-                people = (try? await model.call { try $0.users(account: account) }) ?? []
+            if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger).listRowBackground(Palette.surface) }
+        } header: {
+            Text("Add someone")
+        } footer: {
+            if let working {
+                Working(text: working)
+            } else {
+                Text(t("People are found by their exact username on {server}.", ["server": accountLabel(model.account(account)).components(separatedBy: "@").last ?? t("this server")]))
             }
         }
-        #if os(macOS)
-        .frame(width: 460, height: 520)
-        #endif
+        // A changed name isn't the person found: their fingerprint goes until they're looked up.
+        .onChanged(of: username) { found = nil; error = nil }
+        .task(id: members.map(\.username)) {
+            // Without them (offline, a server that lists nobody), an exact username still works.
+            people = (try? await model.call { try $0.peopleToAdd(account: account, vault: vault) }) ?? []
+        }
     }
 
     private func lookUp() {
-        let u = username.lowercased().trimmingCharacters(in: .whitespaces)
+        let u = typed
         // Return in the field doesn't go through the disabled button.
         guard !u.isEmpty, !busy else { return }
-        busy = true
+        finding = true
         error = nil
         Task {
-            defer { busy = false }
+            defer { finding = false }
             do {
                 let f = try await model.call { try $0.fingerprint(account: account, username: u) }
                 let v = (try? await model.call { $0.isVerified(account: account, username: u) }) ?? false
                 // The field changed meanwhile: this answer is about someone else.
-                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
+                guard typed == u else { return }
                 (found, foundVerified) = (f, v)
             } catch {
-                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
+                guard typed == u else { return }
                 found = nil
                 self.error = errorText(error)
             }
@@ -346,18 +459,19 @@ struct ShareVaultSheet: View {
 
     private func share() {
         // Only whom Find found: a typo can be someone else.
-        guard found != nil else { return }
-        let (u, r) = (username.lowercased().trimmingCharacters(in: .whitespaces), role)
-        let exp: UInt64? = expiry == 0 ? nil : UInt64(Date().timeIntervalSince1970) + UInt64(expiry)
-        busy = true
+        guard found != nil, working == nil else { return }
+        let (u, r) = (typed, role)
+        let exp: UInt64? = expiry == 0 || r == .owner ? nil : UInt64(Date().timeIntervalSince1970) + UInt64(expiry)
+        working = t("Sharing")
         error = nil
         Task {
-            defer { busy = false }
+            defer { working = nil }
             do {
                 try await model.call { try $0.shareVault(account: account, vault: vault, username: u, role: r, expires: exp) }
                 model.reload()
-                model.flash(t("Shared with {name}", ["name": u]))
-                dismiss()
+                username = ""
+                await done()
+                model.flash(nowCan(u, r, model.vault(account: account, id: vault)?.name ?? ""))
             } catch { self.error = errorText(error) }
         }
     }

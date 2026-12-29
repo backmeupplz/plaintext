@@ -361,6 +361,7 @@ struct SplitHome: View {
                 Sidebar().navigationSplitViewColumnWidth(min: 200, ideal: 230)
             } detail: {
                 EmptyItems(importing: $importing, span: true)
+                    .modifier(VaultBar())
                     .navigationTitle(model.navTitle)
                     .modifier(ListToolbar(importing: $importing))
             }
@@ -681,6 +682,7 @@ struct ItemList: View {
 
     var body: some View {
         listContent
+        .modifier(VaultBar())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // A phone's selection: what the item pane offers beside the list.
             if model.selecting && !split { selectionBar }
