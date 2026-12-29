@@ -341,13 +341,15 @@ test('a button that moves a sign-in on, in fourteen languages, and never one tha
 })
 
 test('one line that signs in or up, a password being chosen, and a field that says it takes a username', () => {
-  const { signsInOrUp, newPassword, saysUsername } = globalThis.plaintextFields
+  const { signsInOrUp, newPassword, saysUsername, saysNotUsername } = globalThis.plaintextFields
   for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up', 'Create an account or sign in', '登录/注册']) assert.ok(signsInOrUp(s), s)
   for (const s of ['Create your account. Have one? Sign in', 'Create your account. Already a member: log in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
   for (const s of ['Reset your password', 'Choose a password', 'Create your new password', 'Passwort zurücksetzen', 'Nouveau mot de passe']) assert.ok(newPassword(s), s)
   for (const s of ['Password', 'Enter your password', 'Welcome back', 'Login']) assert.ok(!newPassword(s), s)
   for (const s of ['Username', 'User ID', 'Login ID', 'Email or phone', 'Email address', 'Benutzername', 'Identifiant', 'Usuario', 'Логин']) assert.ok(saysUsername(s), s)
   for (const s of ['Search users', 'Workspace URL', 'Email for our newsletter', 'Password', 'First name', 'Phone number']) assert.ok(!saysUsername(s), s)
+  for (const s of ['Search users', '검색어를 입력하세요', 'Ürün ara', '请输入关键词', 'キーワードを入力']) assert.ok(saysNotUsername(s), s)
+  for (const s of ['Parola', 'Müşteri numarası', '아이디', 'ログインID']) assert.ok(!saysNotUsername(s), s)
 })
 
 test('the networks have the spellings core/src/card.rs has', () => {

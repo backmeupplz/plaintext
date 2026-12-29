@@ -1,0 +1,3 @@
+Fills saved logins on more sites, such as TikTok, where the password box is marked as one for a new password.
+
+On sites like these, your username is no longer offered for saving as the password.

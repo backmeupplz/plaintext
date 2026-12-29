@@ -559,7 +559,7 @@ globalThis.plaintextFields = (() => {
   // ---------- A username field known only by what the person reads (content.js `usernameFor`) ----------
   const USERNAME =
     /user ?(name|id)|\be-?mail|\blog ?[io]n\b|benutzer(name|kennung)|nutzername|anmeldename|identifiant|nom d.utilisateur|usuario|usuário|nome utente|gebruikersnaam|użytkownik|логин|имя пользователя|логін|ім.я користувача|ユーザー|メールアドレス|用户名|邮箱|아이디|이메일/iu
-  const NOT_USERNAME = /search|filter|captcha|domain|work ?space|company|organi[sz]ation|tenant|coupon|promo|voucher|invite|newsletter|subscri|phone number|first ?name|last ?name|surname|full ?name|birth|post ?code|\bzip\b|street|amount|\bcity\b|\bsuche|recherch|busca|cerca|zoek|szuk|поиск|пошук|検索|搜索/iu
+  const NOT_USERNAME = /search|filter|captcha|domain|work ?space|company|organi[sz]ation|tenant|coupon|promo|voucher|invite|newsletter|subscri|phone number|first ?name|last ?name|surname|full ?name|birth|post ?code|\bzip\b|street|amount|\bcity\b|\bsuche|recherch|busca|cerca|zoek|szuk|поиск|пошук|検索|キーワード|搜索|关键词|關鍵詞|검색|(?<!\p{L})ara(?!\p{L})/iu
   /** Words that say a field takes a username or an email address. */
   const saysUsername = (says) => USERNAME.test(says) && !NOT_USERNAME.test(says)
   /** Words that say it takes something else. */

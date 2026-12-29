@@ -378,11 +378,8 @@
     const ok = (b) => (b.disabled || b.getAttribute('aria-disabled') === 'true' ? waiting && shown(b) : seen(b) || drawnUnder(b))
     const form = formOf(field)
     if (form) {
-      const own = submits(form)
-      const b = own.find((b) => FIELDS.movesOn(label(b)) && ok(b))
+      const b = submits(form).find((b) => FIELDS.movesOn(label(b)) && ok(b))
       if (b) return b
-      // Its only one, that's just an icon (Ubiquiti's arrow), on a page that signs in.
-      if (own.length === 1 && !label(own[0]) && forLogin(field) && ok(own[0]) && signsInHere(null) && !signsUpHere(null)) return own[0]
     }
     const says = (b) => FIELDS.movesOn(label(b))
     for (const scope of [form, document]) {
@@ -390,6 +387,10 @@
       const b = all('button, [role=button], input[type=button], input[type=submit]', scope).find((b) => precedes(field, b) && says(b) && ok(b))
       if (b) return b
     }
+    // Its form's only one, that's just an icon (Ubiquiti's arrow), on a page that signs in. Last: beside a button that
+    // says so, even one that's still disabled, it's likelier to show the password.
+    const [icon, more] = form ? submits(form) : []
+    if (icon && !more && !label(icon) && forLogin(field) && ok(icon) && signsInHere(null) && !signsUpHere(null) && (waiting || submitFor(field, true) === icon)) return icon
     return null
   }
 
