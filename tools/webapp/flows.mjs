@@ -2419,6 +2419,7 @@ try {
   await go.click()
   await al.getByText('Invited bob.').waitFor()
   const brow = al.locator('.people-box li', { hasText: 'bob' })
+  await brow.waitFor() // the page redraws after the toast
   check((await al.getByRole('heading', { name: 'Invited' }).isVisible()) && (await brow.isVisible()), 'the owner invites bob by username')
   // The team is full now: another seat is only for sale to whoever's card pays for it.
   await al.getByRole('button', { name: 'Add people' }).click()

@@ -21,7 +21,9 @@ async function audit(what) {
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme })
     // Past any transition the switch started, so colors are measured as they settle.
+    // Waited for itself: on a loaded runner one takes longer than any fixed pause.
     await page.waitForTimeout(400)
+    await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition)))
     await page.evaluate(AXE)
     const found = await page.evaluate(() =>
       axe

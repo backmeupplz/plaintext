@@ -106,7 +106,8 @@ fn input_bytes_codes_and_signals_stay() {
         c.wait_with_output().unwrap()
     });
     assert!(out.stdout == bytes && out.status.success(), "{}", text(&out.stderr));
-    assert!(start.elapsed() < Duration::from_secs(30), "{:?}", start.elapsed());
+    // A few seconds; the CI Mac took 43 with its load at 270.
+    assert!(start.elapsed() < Duration::from_secs(120), "{:?}", start.elapsed());
 
     for masking in [&["run", "--"][..], &["run", "--no-masking", "--"]] {
         let sh = |script: &str| a.cli(&[masking, &["sh", "-c", script]].concat()).output().unwrap();
