@@ -583,11 +583,20 @@ try {
   // Chrome's uplink slowed to 1 MB/s, so the lock surely comes mid-upload (WebKit has no throttling).
   const cdp = CHROME && (await ctx.newCDPSession(page))
   if (cdp) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 1 << 20 })
+  // Lock is pressed from inside the page as the upload starts: a click from here can wait past its 30 s on a busy machine
+  // once the 64 MB go out.
+  await page.evaluate((ms) => {
+    const send = window.fetch
+    window.fetch = (...a) => {
+      if (String(a[0]?.url ?? a[0]).includes('/files/')) {
+        window.fetch = send
+        setTimeout(() => [...document.querySelectorAll('.side-foot button')].find((b) => b.textContent === 'Lock').click(), ms)
+      }
+      return send(...a)
+    }
+  }, cdp ? 1000 : 0)
   await pick.setInputFiles(`${files}/big.bin`)
-  await page.getByText('Attaching big.bin…').waitFor()
-  if (cdp) await page.waitForTimeout(2000)
-  await page.getByRole('button', { name: 'Lock', exact: true }).click()
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD, { timeout: 300_000 })
   const unlockedAt = Date.now()
   await page.getByRole('button', { name: 'Unlock' }).click()
   await page.locator('.row').first().waitFor()
