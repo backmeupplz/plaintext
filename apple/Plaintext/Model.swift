@@ -1291,6 +1291,12 @@ final class AppModel: ObservableObject {
     /// Whether session `id` still waits in some account's Inbox.
     func waiting(_ id: String) -> Bool { approvals.values.contains { $0.contains { $0.id == id } } }
 
+    /// An entry saved, dismissed or answered here: off the Inbox now, not after a sync (one already running returns at once).
+    func dropInbox(_ account: String, _ id: String) {
+        droppedInbox.insert(id)
+        inbox[account]?.removeAll { $0.id == id }
+    }
+
     /// A session answered here (`answered`) or found gone: off the Inbox now, not after the next read. One gone may
     /// come back, as the same request, while the agent still asks.
     func dropApproval(_ account: String, _ id: String, answered: Bool) {

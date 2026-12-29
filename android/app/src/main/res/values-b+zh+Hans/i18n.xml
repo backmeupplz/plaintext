@@ -412,6 +412,7 @@
     <string name="t_d937d21f8115">导入到</string>
     <string name="t_b136609f0684">邀请</string>
     <string name="t_e91cf27d1adf">邀请码</string>
+    <string name="t_601e9d6ccf7e">邀请链接</string>
     <string name="t_53469df1c48f">已邀请</string>
     <string name="t_f09b5d564f83">已邀请 {name}。</string>
     <string name="t_478832afa8bb">签发日期</string>
@@ -605,6 +606,7 @@
     <string name="t_4c6cfdfb7136">没有空闲席位，而且你的团队在此期间发生了变化：请关闭此窗口后重试。</string>
     <string name="t_0ebedf366f8e">目前没有可打开的共享链接。要创建链接，请打开一个项目并选择“共享”。</string>
     <string name="t_7199f93c9cd9">无保险库</string>
+    <string name="t_790e550878f0">之后任何人都无法再用它创建账户。</string>
     <string name="t_29c23c3bae11">目前没有其他人可以使用此保险库，因此它会连同其中所有内容一起被永久删除。</string>
     <string name="t_26b6d7858054">此服务器上还没有任何账户，所以你的账户将成为管理员。</string>
     <string name="t_e2124c968e0c">这里还没有人。添加用户，即可与他们共享你的保险库。</string>
@@ -939,6 +941,7 @@
     <string name="t_bd0410c8d9c9">软件许可证</string>
     <string name="t_0ff9e8b1dd12">其中一部分可能还没有到达服务器。再次导入该文件前，请先检查你的项目，在此之前请保留该文件。</string>
     <string name="t_18921538a4c5">现在又有其他人可以打开该保险库，因此通行密钥未保存。请重试。</string>
+    <string name="t_548b42e989a0">已有人用该链接创建了账户，或者链接已过期。</string>
     <string name="t_4244e822a06c">出了点问题。请重试。</string>
     <string name="t_57821e0d59aa">按最近更改排序</string>
     <string name="t_22a35fbebff4">源代码</string>
@@ -988,6 +991,8 @@
     <string name="t_c2090ade3360">已移除标签 #{tag}</string>
     <string name="t_848eed0fbd54">标签</string>
     <string name="t_ea127dce49e5">收回</string>
+    <string name="t_c950d1f72399">撤回</string>
+    <string name="t_6a9b1468eb49">撤回此邀请链接？</string>
     <string name="t_7061690be26e">收回 {vault}</string>
     <string name="t_3e3754ad1823">从 {name} 收回 {vault}？</string>
     <string name="t_736b77d527d7">收回它的全部更改权限会让保险库换用新密钥，就像移除某人时一样。</string>
@@ -1016,6 +1021,7 @@
     <string name="t_4f18efc8980b">该通行密钥已不在 Plaintext 中。</string>
     <string name="t_22f448ca83b2">密码不正确。请检查密码和秘密密钥，然后重试。</string>
     <string name="t_0a078bd28893">该恢复码不正确或已被使用。</string>
+    <string name="t_f11c94ed7846">该团队没有邀请你。</string>
     <string name="t_e361ea7f1b64">该版本无法读取。</string>
     <string name="t_be9664a276ef">这不是此账户的密码。请检查后重试。</string>
     <string name="t_ca9c28f67e70">这是新设备显示的码。请在已登录的设备上，从“设置”→你的账户→“添加设备”中扫描它。</string>
@@ -1050,6 +1056,8 @@
     <string name="t_dd8dcb33bfa5">服务器无法在一次请求中接受此保险库的更改，因此在服务器接受之前，它会保留在这里。</string>
     <string name="t_71dd91e0b726">你将其移入的账户的会话已结束。请重新解锁 Plaintext。</string>
     <string name="t_e0b8e088f895">标签已在此设备上更改，但 {vaults} 尚未接收此更改。下次同步时会再试一次。</string>
+    <string name="t_894f9e161c9e">团队没有空闲席位：请让其所有者添加一个席位。</string>
+    <string name="t_5f6effe3d29c">团队的席位正在更改：请稍后重试。</string>
     <string name="t_2472261812cd">用户名、密码、网站和一次性验证码始终都有。</string>
     <string name="t_bd8d0b0fe173">保险库会换用新密钥，因此它的密钥无法打开此后添加的任何内容。</string>
     <string name="t_69ade085c307">保险库会换用新密钥，因此对方无法打开此后添加的任何内容。对方已看到过的内容可能仍留在其设备上。</string>
@@ -1164,6 +1172,7 @@
     <string name="t_9feebd924834">团队邀请的人太多了：请先取消一些邀请。</string>
     <string name="t_11c3766ce901">连续输错 PIN 码的次数过多。请将安全密钥移开或拔出，然后重试。</string>
     <string name="t_153bc11b75f6">作为账户密码太弱了。请加长它，或添加数字或符号。</string>
+    <string name="t_5cae0bb2f58c">已撤回邀请链接。</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="other">已从 {n} 个项目移除标签</item>
     </plurals>
@@ -1284,6 +1293,7 @@
     <string name="t_0a2c12d9caa4">你没有自己拥有的团队。</string>
     <string name="t_2408b09f1b01">你与对方没有共享的保险库。</string>
     <string name="t_361d712463a5">你将无法在任何设备上用它登录该网站。此操作无法撤销。</string>
+    <string name="t_6eb50a9dc8d5">你已在一个团队中：请先退出该团队。</string>
     <string name="t_68eb769c1b62">你是它唯一的所有者：其他人仍会保留它，但再也没有人能向其中添加共享对象或更换其密钥。</string>
     <string name="t_0338b953c66d">你不是此保险库的成员。</string>
     <string name="t_7865310a33e2">你的账户保险库无法共享：其中存有你的 Plaintext 账户登录信息及其秘密密钥。</string>
@@ -1316,6 +1326,7 @@
     <string name="t_d876be87a5f8">你已退出“{team}”。</string>
     <string name="t_1786e2041e3b">内置的项目类型已使用该名称</string>
     <string name="t_879f458ff8e6">名称由小写字母、数字、点、短横线或下划线组成</string>
+    <string name="t_bf2e460af0d3">“{team}”中的一个席位</string>
     <string name="t_d244b6ffe704">团队需要名称和席位</string>
     <string name="t_87b0730b5b0d">一个模板最多可有 100 个字段</string>
     <string name="t_97c178f0c94a">模板需要名称</string>
@@ -1368,6 +1379,7 @@
     <string name="t_50a98506d915">席位必须是数字</string>
     <string name="t_3de4f901fffb">服务器</string>
     <string name="t_ac1108d0b966">软件许可证</string>
+    <string name="t_1216bae6b926">已有人用该链接创建了账户，或者链接已过期</string>
     <string name="t_ef3cdda2ce89">服务器发送的某些内容未通过验证，因此未做任何更改</string>
     <string name="t_7df0bf92a043">SSH 密钥</string>
     <string name="t_ccc084f7d38e">标签为 {tags}</string>
@@ -1380,6 +1392,7 @@
     <string name="t_a03c1148dd6c">这不是团队</string>
     <string name="t_c0bab1d5d917">这不是此账户的用户名，因此未删除任何内容</string>
     <string name="t_c31327a72526">该项目格式有误</string>
+    <string name="t_97b175307e48">该团队没有邀请你</string>
     <string name="t_b4b823a14ee1">该模板格式有误</string>
     <string name="t_7a740882e884">该版本无法读取</string>
     <string name="t_28389f66011c">这是你自己</string>
@@ -1389,6 +1402,8 @@
     <string name="t_ff9969037e18">服务器指定的团队所有者不是用户名</string>
     <string name="t_d691fc1b3440">服务器不接受这么大的文件</string>
     <string name="t_121243714aae">保存的会话已损坏；请重新解锁</string>
+    <string name="t_4cea05e3deaf">团队没有空闲席位：请让其所有者添加一个席位</string>
+    <string name="t_5e667272bd81">团队的席位正在更改：请稍后重试</string>
     <string name="t_3ea7f638fb67">此网站上没有唯一一条与该密码对应的已保存登录信息</string>
     <string name="t_fc8d5528847f">此设备上的秘密密钥副本不属于此账户：请用你的紧急工具包重新登录</string>
     <string name="t_ce2580f4bfb6">此文件与其项目预期的不符：它可能已在服务器上被更改</string>
@@ -1407,6 +1422,7 @@
     <string name="t_9c4fdc130613">你只能查看此保险库，因此无法更改其中的项目</string>
     <string name="t_6d42441efbe6">你只能查看此保险库，因此无法更改此登录信息</string>
     <string name="t_4bd96442f2b4">你没有自己拥有的团队</string>
+    <string name="t_c2386f0d7ae2">你已在一个团队中：请先退出该团队</string>
     <string name="t_8b1c816e9c41">你的智能体</string>
     <string name="t_ede5f74b249f">你的保险库</string>
     <string name="t_44fde3f0ec5e">{file} 中有 {counts}</string>

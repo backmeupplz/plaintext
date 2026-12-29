@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Hedef</string>
     <string name="t_b136609f0684">Davet et</string>
     <string name="t_e91cf27d1adf">Davet kodu</string>
+    <string name="t_601e9d6ccf7e">Davet bağlantısı</string>
     <string name="t_53469df1c48f">Davet edildi</string>
     <string name="t_f09b5d564f83">{name} davet edildi.</string>
     <string name="t_478832afa8bb">Veriliş tarihi</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Boş koltuk yok ve ekibiniz bu arada değişti: bu pencereyi kapatıp yeniden deneyin.</string>
     <string name="t_0ebedf366f8e">Şu anda açık paylaşım bağlantısı yok. Oluşturmak için bir öğeyi açıp Paylaş’ı seçin.</string>
     <string name="t_7199f93c9cd9">Kasa yok</string>
+    <string name="t_790e550878f0">Artık kimse bu bağlantıyla hesap oluşturamaz.</string>
     <string name="t_29c23c3bae11">Şu anda bu kasayı başka kimse kullanamıyor, bu yüzden içindeki her şeyle birlikte kalıcı olarak silinecek.</string>
     <string name="t_26b6d7858054">Bu sunucuda henüz kimsenin hesabı yok, bu yüzden sizinki yönetici hesabı olur.</string>
     <string name="t_e2124c968e0c">Burada henüz kimse yok. Kasalarınızı paylaşmak için kişi ekleyin.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Yazılım Lisansları</string>
     <string name="t_0ff9e8b1dd12">Bir kısmı sunucuya ulaşmamış olabilir. O dosyayı yeniden içe aktarmadan önce öğelerinizi kontrol edin ve o zamana kadar dosyayı saklayın.</string>
     <string name="t_18921538a4c5">Artık o kasayı başka biri de açabiliyor, bu yüzden geçiş anahtarı kaydedilmedi. Tekrar deneyin.</string>
+    <string name="t_548b42e989a0">O bağlantıyla zaten biri hesap oluşturdu veya bağlantının süresi doldu.</string>
     <string name="t_4244e822a06c">Bir sorun oluştu. Tekrar deneyin.</string>
     <string name="t_57821e0d59aa">Son değiştirilene göre sırala</string>
     <string name="t_22a35fbebff4">Kaynak kodu</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">#{tag} etiketi kaldırıldı</string>
     <string name="t_848eed0fbd54">Etiketler</string>
     <string name="t_ea127dce49e5">Erişimi kaldır</string>
+    <string name="t_c950d1f72399">Geri al</string>
+    <string name="t_6a9b1468eb49">Bu davet bağlantısı geri alınsın mı?</string>
     <string name="t_7061690be26e">{vault} erişimini kaldır</string>
     <string name="t_3e3754ad1823">{vault} kasası {name} ajanından geri alınsın mı?</string>
     <string name="t_736b77d527d7">Tüm değişiklik yetkilerini geri almak, biri çıkarıldığında olduğu gibi kasaya yeni bir anahtar verir.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Bu geçiş anahtarı artık Plaintext’te değil.</string>
     <string name="t_22f448ca83b2">Bu parola eşleşmedi. Parolayı ve gizli anahtarınızı kontrol edip tekrar deneyin.</string>
     <string name="t_0a078bd28893">Bu kurtarma kodu yanlış ya da zaten kullanılmış.</string>
+    <string name="t_f11c94ed7846">O ekip sizi davet etmedi.</string>
     <string name="t_e361ea7f1b64">Bu sürüm okunamıyor.</string>
     <string name="t_be9664a276ef">Bu, bu hesabın parolası değil. Kontrol edip tekrar deneyin.</string>
     <string name="t_ca9c28f67e70">Bu, yeni bir cihazın gösterdiği kod. Onu oturum açmış bir cihazdan, Ayarlar → hesabınız → Cihaz ekle altında tarayın.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">Sunucu bu kasanın değişikliklerini tek bir istekte kabul etmiyor, bu yüzden kabul edene kadar burada kalır.</string>
     <string name="t_71dd91e0b726">Öğeyi taşıdığınız hesabın oturumu sona erdi. Plaintext’in kilidini yeniden açın.</string>
     <string name="t_e0b8e088f895">Etiket bu cihazda değişti, ancak {vaults} değişikliği henüz almadı. Sonraki eşitleme yeniden deneyecek.</string>
+    <string name="t_894f9e161c9e">Ekipte boş koltuk yok: sahibinden bir koltuk eklemesini isteyin.</string>
+    <string name="t_5f6effe3d29c">Ekibin koltukları değiştiriliyor: birazdan yeniden deneyin.</string>
     <string name="t_2472261812cd">Kullanıcı adı, parola, web siteleri ve tek kullanımlık kod her zaman vardır.</string>
     <string name="t_bd8d0b0fe173">Kasa yeni bir anahtar alır, böylece ajanın anahtarı bundan sonra eklenen hiçbir şeyi açamaz.</string>
     <string name="t_69ade085c307">Kasa yeni bir anahtar alır, bu yüzden bundan sonra eklenen hiçbir şeyi açamazlar. Daha önce gördükleri her şey hâlâ cihazlarında olabilir.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Ekibe çok fazla kişi davet edildi: önce bazı davetleri iptal edin.</string>
     <string name="t_11c3766ce901">Arka arkaya çok fazla yanlış PIN girildi. Güvenlik anahtarını uzaklaştırın ya da çıkarın, ardından tekrar deneyin.</string>
     <string name="t_153bc11b75f6">Hesap parolanız için çok zayıf. Daha uzun yapın ya da rakam veya simge ekleyin.</string>
+    <string name="t_5cae0bb2f58c">Davet bağlantısı geri alındı.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Etiket {n} öğeden kaldırıldı</item>
         <item quantity="other">Etiket {n} öğeden kaldırıldı</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Sahibi olduğunuz bir ekip yok.</string>
     <string name="t_2408b09f1b01">Bu kişiyle paylaştığınız bir kasa yok.</string>
     <string name="t_361d712463a5">Cihazlarınızın hiçbirinde onunla o siteye oturum açamayacaksınız. Bu işlem geri alınamaz.</string>
+    <string name="t_6eb50a9dc8d5">Zaten bir ekiptesiniz: önce ondan ayrılın.</string>
     <string name="t_68eb769c1b62">Kasanın tek sahibi sizsiniz: diğerleri kasayı korur, ancak artık hiç kimse ona kişi ekleyemez veya anahtarını değiştiremez.</string>
     <string name="t_0338b953c66d">Bu kasanın üyesi değilsiniz.</string>
     <string name="t_7865310a33e2">Hesap kasanız paylaşılamaz: Plaintext hesabınızın giriş bilgisini, gizli anahtarıyla birlikte barındırır.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">{team} ekibinden ayrıldınız.</string>
     <string name="t_1786e2041e3b">yerleşik bir öğe türü bu adı taşıyor</string>
     <string name="t_879f458ff8e6">ad küçük harflerden, rakamlardan, noktalardan, kısa çizgilerden veya alt çizgilerden oluşur</string>
+    <string name="t_bf2e460af0d3">{team} ekibinde bir koltuk</string>
     <string name="t_d244b6ffe704">bir ekip için ad ve koltuk sayısı gerekir</string>
     <string name="t_87b0730b5b0d">bir şablonda en fazla 100 alan olabilir</string>
     <string name="t_97c178f0c94a">bir şablon için ad gerekir</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">koltuk sayısı bir sayı olmalı</string>
     <string name="t_3de4f901fffb">sunucu</string>
     <string name="t_ac1108d0b966">yazılım lisansı</string>
+    <string name="t_1216bae6b926">o bağlantıyla zaten biri hesap oluşturdu veya bağlantının süresi doldu</string>
     <string name="t_ef3cdda2ce89">sunucunun gönderdiği bir şey doğrulanamadı, bu yüzden hiçbir şey değiştirilmedi</string>
     <string name="t_7df0bf92a043">SSH anahtarı</string>
     <string name="t_ccc084f7d38e">{tags} etiketli</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">bu bir ekip değil</string>
     <string name="t_c0bab1d5d917">bu, bu hesabın kullanıcı adı değil, bu yüzden hiçbir şey silinmedi</string>
     <string name="t_c31327a72526">bu öğe hatalı biçimlendirilmiş</string>
+    <string name="t_97b175307e48">o ekip sizi davet etmedi</string>
     <string name="t_b4b823a14ee1">bu şablon hatalı biçimlendirilmiş</string>
     <string name="t_7a740882e884">bu sürüm okunamıyor</string>
     <string name="t_28389f66011c">bu sizsiniz</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">sunucu, kullanıcı adı olmayan bir ekip sahibi bildirdi</string>
     <string name="t_d691fc1b3440">sunucu bu kadar büyük bir dosyayı kabul etmez</string>
     <string name="t_121243714aae">kayıtlı oturum bozuk; kilidi yeniden açın</string>
+    <string name="t_4cea05e3deaf">ekipte boş koltuk yok: sahibinden bir koltuk eklemesini isteyin</string>
+    <string name="t_5e667272bd81">ekibin koltukları değiştiriliyor: birazdan yeniden deneyin</string>
     <string name="t_3ea7f638fb67">bu sitede bu parolayla eşleşen tam olarak bir kayıtlı giriş bilgisi yok</string>
     <string name="t_fc8d5528847f">bu cihazdaki gizli anahtar kopyası bu hesaba ait değil: acil durum kitinizle yeniden oturum açın</string>
     <string name="t_ce2580f4bfb6">bu dosya, öğesinin beklediği dosya değil: sunucuda değiştirilmiş olabilir</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">bu kasayı yalnızca görüntüleyebilirsiniz, bu yüzden öğeleri değiştirilemez</string>
     <string name="t_6d42441efbe6">bu kasayı yalnızca görüntüleyebilirsiniz, bu yüzden bu giriş bilgisi değiştirilemez</string>
     <string name="t_4bd96442f2b4">sahibi olduğunuz bir ekip yok</string>
+    <string name="t_c2386f0d7ae2">zaten bir ekiptesiniz: önce ondan ayrılın</string>
     <string name="t_8b1c816e9c41">ajanınız</string>
     <string name="t_ede5f74b249f">kasanız</string>
     <string name="t_44fde3f0ec5e">{file} içinde {counts}</string>

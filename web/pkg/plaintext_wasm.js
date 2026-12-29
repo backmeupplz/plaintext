@@ -1324,10 +1324,13 @@ export class Account {
     }
     /**
      * See `people_page`, as JSON.
+     * @param {string} server
      * @returns {Promise<string>}
      */
-    peoplePage() {
-        const ret = wasm.account_peoplePage(this.__wbg_ptr);
+    peoplePage(server) {
+        const ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.account_peoplePage(this.__wbg_ptr, ptr0, len0);
         return ret;
     }
     /**

@@ -442,6 +442,7 @@
     <string name="t_d937d21f8115">إلى</string>
     <string name="t_b136609f0684">دعوة</string>
     <string name="t_e91cf27d1adf">رمز الدعوة</string>
+    <string name="t_601e9d6ccf7e">رابط دعوة</string>
     <string name="t_53469df1c48f">مدعو</string>
     <string name="t_f09b5d564f83">دُعي {name}.</string>
     <string name="t_478832afa8bb">تاريخ الإصدار</string>
@@ -670,6 +671,7 @@
     <string name="t_4c6cfdfb7136">لا يوجد مقعد شاغر، وقد تغيّر فريقك في هذه الأثناء: أغلق هذه النافذة وحاول مرة أخرى.</string>
     <string name="t_0ebedf366f8e">لا توجد روابط مشاركة مفتوحة الآن. لإنشاء رابط، افتح عنصرًا واختر «مشاركة».</string>
     <string name="t_7199f93c9cd9">لا خزنات</string>
+    <string name="t_790e550878f0">لن يتمكن أحد بعد الآن من إنشاء حساب به.</string>
     <string name="t_29c23c3bae11">لا يمكن لأحد غيرك استخدام هذه الخزنة الآن، لذا ستُحذف نهائيًا بكل ما فيها.</string>
     <string name="t_26b6d7858054">لا يملك أحد حسابًا على هذا الخادم بعد، لذا يصبح حسابك مسؤوله.</string>
     <string name="t_e2124c968e0c">لا أحد هنا بعد. أضف أشخاصًا لمشاركة خزناتك معهم.</string>
@@ -1034,6 +1036,7 @@
     <string name="t_bd0410c8d9c9">تراخيص البرمجيات</string>
     <string name="t_0ff9e8b1dd12">ربما لم يصل بعضها إلى الخادم. تحقّق من عناصرك قبل استيراد ذلك الملف مجددًا، واحتفظ بالملف حتى ذلك الحين.</string>
     <string name="t_18921538a4c5">أصبح بإمكان شخص آخر فتح تلك الخزنة، فلم يُحفظ مفتاح المرور. حاول مرة أخرى.</string>
+    <string name="t_548b42e989a0">أنشأ شخص ما حسابًا بهذا الرابط بالفعل، أو انتهت صلاحيته.</string>
     <string name="t_4244e822a06c">حدث خطأ ما. حاول مرة أخرى.</string>
     <string name="t_57821e0d59aa">الترتيب حسب آخر تغيير</string>
     <string name="t_22a35fbebff4">الشيفرة المصدرية</string>
@@ -1108,6 +1111,8 @@
     <string name="t_c2090ade3360">تمت إزالة الوسم #{tag}</string>
     <string name="t_848eed0fbd54">الوسوم</string>
     <string name="t_ea127dce49e5">سحب</string>
+    <string name="t_c950d1f72399">إلغاء الرابط</string>
+    <string name="t_6a9b1468eb49">هل تريد إلغاء رابط الدعوة هذا؟</string>
     <string name="t_7061690be26e">سحب {vault} منه</string>
     <string name="t_3e3754ad1823">هل تريد سحب {vault} من {name}؟</string>
     <string name="t_736b77d527d7">سحب كل صلاحيات التغيير منه يمنح الخزنة مفتاحًا جديدًا، كما يحدث عند إزالة أحد.</string>
@@ -1136,6 +1141,7 @@
     <string name="t_4f18efc8980b">لم يعد مفتاح المرور هذا في Plaintext.</string>
     <string name="t_22f448ca83b2">كلمة المرور هذه غير مطابقة. تحقّق منها ومن المفتاح السري، ثم حاول مرة أخرى.</string>
     <string name="t_0a078bd28893">رمز الاسترداد هذا خاطئ أو مستخدم من قبل.</string>
+    <string name="t_f11c94ed7846">لم يدعُك هذا الفريق.</string>
     <string name="t_e361ea7f1b64">تعذّرت قراءة هذا الإصدار.</string>
     <string name="t_be9664a276ef">هذه ليست كلمة مرور هذا الحساب. تحقّق منها، ثم حاول مرة أخرى.</string>
     <string name="t_ca9c28f67e70">هذا هو الرمز الذي يعرضه الجهاز الجديد. امسحه من جهاز سجّلت الدخول عليه، في الإعدادات ← حسابك ← إضافة جهاز.</string>
@@ -1170,6 +1176,8 @@
     <string name="t_dd8dcb33bfa5">لا يقبل الخادم تغييرات هذه الخزنة في طلب واحد، لذا تبقى هنا حتى يقبلها.</string>
     <string name="t_71dd91e0b726">انتهت جلسة الحساب الذي نقلته إليه. افتح قفل Plaintext مجددًا.</string>
     <string name="t_e0b8e088f895">تغيّر الوسم على هذا الجهاز، لكن {vaults} لم تأخذه بعد. ستحاول المزامنة التالية مرة أخرى.</string>
+    <string name="t_894f9e161c9e">لا يوجد مقعد شاغر في الفريق: اطلب من مالكه إضافة مقعد.</string>
+    <string name="t_5f6effe3d29c">يجري تغيير مقاعد الفريق: حاول مرة أخرى بعد لحظات.</string>
     <string name="t_2472261812cd">اسم المستخدم وكلمة المرور والمواقع والرمز لمرة واحدة موجودة دائمًا.</string>
     <string name="t_bd8d0b0fe173">ستحصل الخزنة على مفتاح جديد، فلا يستطيع مفتاحه فتح أي شيء يُضاف من الآن فصاعدًا.</string>
     <string name="t_69ade085c307">ستحصل الخزنة على مفتاح جديد، فلا يستطيع فتح أي شيء يُضاف من الآن فصاعدًا. أما ما رآه من قبل فقد يبقى على أجهزته.</string>
@@ -1299,6 +1307,7 @@
     <string name="t_9feebd924834">عدد المدعوين إلى الفريق كبير جدًا: ألغِ بعض الدعوات أولًا.</string>
     <string name="t_11c3766ce901">أُدخل رمز PIN خاطئ مرات كثيرة متتالية. أبعِد مفتاح الأمان أو افصله، ثم حاول مرة أخرى.</string>
     <string name="t_153bc11b75f6">ضعيفة جدًا لتكون كلمة مرور حسابك. اجعلها أطول أو أضف أرقامًا أو رموزًا.</string>
+    <string name="t_5cae0bb2f58c">أُلغي رابط الدعوة.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="few">أُزيل الوسم من {n} عناصر</item>
         <item quantity="many">أُزيل الوسم من {n} عنصرًا</item>
@@ -1429,6 +1438,7 @@
     <string name="t_0a2c12d9caa4">أنت لا تملك فريقًا.</string>
     <string name="t_2408b09f1b01">لا توجد خزنة مشتركة بينك وبينه.</string>
     <string name="t_361d712463a5">لن تتمكن من تسجيل الدخول إلى ذلك الموقع به على أي من أجهزتك. لا يمكن التراجع عن ذلك.</string>
+    <string name="t_6eb50a9dc8d5">أنت عضو في فريق بالفعل: غادره أولًا.</string>
     <string name="t_68eb769c1b62">أنت مالكها الوحيد: سيحتفظ بها الآخرون، لكن لن يتمكن أحد بعد الآن من إضافة أشخاص إليها أو استبدال مفتاحها.</string>
     <string name="t_0338b953c66d">لست عضوًا في هذه الخزنة.</string>
     <string name="t_7865310a33e2">لا يمكن مشاركة خزنة الحساب: فهي تحتوي على بيانات تسجيل الدخول إلى حساب Plaintext الخاص بك، مع مفتاحه السري.</string>
@@ -1461,6 +1471,7 @@
     <string name="t_d876be87a5f8">غادرت {team}.</string>
     <string name="t_1786e2041e3b">يحمل نوع عناصر مضمّن هذا الاسم</string>
     <string name="t_879f458ff8e6">يتكوّن الاسم من أحرف لاتينية صغيرة أو أرقام أو نقاط أو شرطات أو شرطات سفلية</string>
+    <string name="t_bf2e460af0d3">مقعد في {team}</string>
     <string name="t_d244b6ffe704">يحتاج الفريق إلى اسم ومقاعد</string>
     <string name="t_87b0730b5b0d">يمكن أن يحتوي القالب على 100 حقل كحد أقصى</string>
     <string name="t_97c178f0c94a">يحتاج القالب إلى اسم</string>
@@ -1513,6 +1524,7 @@
     <string name="t_50a98506d915">يجب أن تكون المقاعد رقمًا</string>
     <string name="t_3de4f901fffb">خادم</string>
     <string name="t_ac1108d0b966">ترخيص برمجيات</string>
+    <string name="t_1216bae6b926">أنشأ شخص ما حسابًا بهذا الرابط بالفعل، أو انتهت صلاحيته</string>
     <string name="t_ef3cdda2ce89">شيء أرسله الخادم لم يجتز التحقق، لذا لم يتغيّر شيء</string>
     <string name="t_7df0bf92a043">مفتاح SSH</string>
     <string name="t_ccc084f7d38e">موسومة بـ {tags}</string>
@@ -1525,6 +1537,7 @@
     <string name="t_a03c1148dd6c">هذا ليس فريقًا</string>
     <string name="t_c0bab1d5d917">هذا ليس اسم المستخدم لهذا الحساب، لذا لم يُحذف شيء</string>
     <string name="t_c31327a72526">هذا العنصر مشوّه</string>
+    <string name="t_97b175307e48">لم يدعُك هذا الفريق</string>
     <string name="t_b4b823a14ee1">هذا القالب مشوّه</string>
     <string name="t_7a740882e884">تعذّرت قراءة هذا الإصدار</string>
     <string name="t_28389f66011c">هذا أنت</string>
@@ -1534,6 +1547,8 @@
     <string name="t_ff9969037e18">حدّد الخادم مالكًا للفريق ليس اسم مستخدم</string>
     <string name="t_d691fc1b3440">لن يقبل الخادم ملفًا بهذا الحجم</string>
     <string name="t_121243714aae">الجلسة المحفوظة تالفة؛ افتح القفل مجددًا</string>
+    <string name="t_4cea05e3deaf">لا يوجد مقعد شاغر في الفريق: اطلب من مالكه إضافة مقعد</string>
+    <string name="t_5e667272bd81">يجري تغيير مقاعد الفريق: حاول مرة أخرى بعد لحظات</string>
     <string name="t_3ea7f638fb67">لا توجد على هذا الموقع بيانات تسجيل دخول محفوظة واحدة بعينها لكلمة المرور هذه</string>
     <string name="t_fc8d5528847f">نسخة المفتاح السري على هذا الجهاز لا تخص هذا الحساب: سجّل الدخول مجددًا بمجموعة الطوارئ</string>
     <string name="t_ce2580f4bfb6">هذا الملف ليس ما يتوقعه عنصره: ربما تغيّر على الخادم</string>
@@ -1552,6 +1567,7 @@
     <string name="t_9c4fdc130613">يمكنك عرض هذه الخزنة فقط، لذا لا يمكن تغيير عناصرها</string>
     <string name="t_6d42441efbe6">يمكنك عرض هذه الخزنة فقط، لذا لا يمكن تغيير بيانات تسجيل الدخول هذه</string>
     <string name="t_4bd96442f2b4">أنت لا تملك فريقًا</string>
+    <string name="t_c2386f0d7ae2">أنت عضو في فريق بالفعل: غادره أولًا</string>
     <string name="t_8b1c816e9c41">وكيلك</string>
     <string name="t_ede5f74b249f">خزنتك</string>
     <string name="t_44fde3f0ec5e">{counts} في {file}</string>

@@ -430,6 +430,7 @@
     <string name="t_d937d21f8115">Sejf docelowy</string>
     <string name="t_b136609f0684">Zaproś</string>
     <string name="t_e91cf27d1adf">Kod zaproszenia</string>
+    <string name="t_601e9d6ccf7e">Link z zaproszeniem</string>
     <string name="t_53469df1c48f">Zaproszono</string>
     <string name="t_f09b5d564f83">Zaproszono {name}.</string>
     <string name="t_478832afa8bb">Data wydania</string>
@@ -644,6 +645,7 @@
     <string name="t_4c6cfdfb7136">Nie ma wolnego miejsca, a zespół w międzyczasie się zmienił: zamknij to okno i spróbuj ponownie.</string>
     <string name="t_0ebedf366f8e">Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.</string>
     <string name="t_7199f93c9cd9">Brak sejfów</string>
+    <string name="t_790e550878f0">Nikt już nie utworzy konta za jego pomocą.</string>
     <string name="t_29c23c3bae11">Nikt inny nie może teraz korzystać z tego sejfu, więc zostanie usunięty na zawsze razem z całą zawartością.</string>
     <string name="t_26b6d7858054">Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.</string>
     <string name="t_e2124c968e0c">Nikogo tu jeszcze nie ma. Dodaj osoby, aby udostępnić im swoje sejfy.</string>
@@ -996,6 +998,7 @@
     <string name="t_bd0410c8d9c9">Licencje oprogramowania</string>
     <string name="t_0ff9e8b1dd12">Część danych mogła nie dotrzeć na serwer. Sprawdź elementy, zanim ponownie zaimportujesz ten plik, i do tego czasu go zachowaj.</string>
     <string name="t_18921538a4c5">Ten sejf może teraz otworzyć ktoś jeszcze, więc klucz dostępu nie został zapisany. Spróbuj ponownie.</string>
+    <string name="t_548b42e989a0">Ktoś już utworzył konto za pomocą tego linku albo link wygasł.</string>
     <string name="t_4244e822a06c">Coś poszło nie tak. Spróbuj ponownie.</string>
     <string name="t_57821e0d59aa">Sortuj według ostatnich zmian</string>
     <string name="t_22a35fbebff4">Kod źródłowy</string>
@@ -1060,6 +1063,8 @@
     <string name="t_c2090ade3360">Usunięto tag #{tag}</string>
     <string name="t_848eed0fbd54">Tagi</string>
     <string name="t_ea127dce49e5">Odbierz</string>
+    <string name="t_c950d1f72399">Wycofaj</string>
+    <string name="t_6a9b1468eb49">Wycofać ten link z zaproszeniem?</string>
     <string name="t_7061690be26e">Odbierz dostęp do sejfu {vault}</string>
     <string name="t_3e3754ad1823">Odebrać agentowi {name} dostęp do sejfu {vault}?</string>
     <string name="t_736b77d527d7">Odebranie wszystkich uprawnień do zmian daje sejfowi nowy klucz, tak jak przy usunięciu kogoś.</string>
@@ -1088,6 +1093,7 @@
     <string name="t_4f18efc8980b">Tego klucza dostępu nie ma już w Plaintext.</string>
     <string name="t_22f448ca83b2">To hasło się nie zgadza. Sprawdź je oraz tajny klucz i spróbuj ponownie.</string>
     <string name="t_0a078bd28893">Ten kod odzyskiwania jest nieprawidłowy lub został już użyty.</string>
+    <string name="t_f11c94ed7846">Ten zespół Cię nie zaprosił.</string>
     <string name="t_e361ea7f1b64">Tej wersji nie da się odczytać.</string>
     <string name="t_be9664a276ef">To nie jest hasło do tego konta. Sprawdź je i spróbuj ponownie.</string>
     <string name="t_ca9c28f67e70">To kod, który pokazuje nowe urządzenie. Zeskanuj go na urządzeniu, które jest już zalogowane, w Ustawienia → Twoje konto → Dodaj urządzenie.</string>
@@ -1122,6 +1128,8 @@
     <string name="t_dd8dcb33bfa5">Serwer nie przyjmuje zmian w tym sejfie w jednym żądaniu, więc zostają tutaj, dopóki ich nie przyjmie.</string>
     <string name="t_71dd91e0b726">Sesja konta, do którego to przeniesiono, zakończyła się. Odblokuj ponownie Plaintext.</string>
     <string name="t_e0b8e088f895">Tag zmienił się na tym urządzeniu, ale {vaults} jeszcze nie przyjął zmiany. Następna synchronizacja spróbuje ponownie.</string>
+    <string name="t_894f9e161c9e">W zespole nie ma wolnego miejsca: poproś właściciela o dodanie miejsca.</string>
+    <string name="t_5f6effe3d29c">Miejsca w zespole są właśnie zmieniane: spróbuj ponownie za chwilę.</string>
     <string name="t_2472261812cd">Nazwa użytkownika, hasło, strony i kod jednorazowy są zawsze dostępne.</string>
     <string name="t_bd8d0b0fe173">Sejf dostanie nowy klucz, więc klucz agenta nie otworzy niczego, co zostanie dodane od teraz.</string>
     <string name="t_69ade085c307">Sejf dostanie nowy klucz, więc ta osoba nie może otworzyć niczego, co zostanie dodane od teraz. To, co już widziała, może nadal być na jej urządzeniach.</string>
@@ -1245,6 +1253,7 @@
     <string name="t_9feebd924834">Zbyt wiele osób jest zaproszonych do zespołu: najpierw anuluj kilka zaproszeń.</string>
     <string name="t_11c3766ce901">Zbyt wiele błędnych PIN-ów z rzędu. Odsuń klucz bezpieczeństwa lub go odłącz, a potem spróbuj ponownie.</string>
     <string name="t_153bc11b75f6">Za słabe na hasło do konta. Wydłuż je albo dodaj cyfry lub symbole.</string>
+    <string name="t_5cae0bb2f58c">Link z zaproszeniem wycofany.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="few">Usunięto tag z {n} elementów</item>
         <item quantity="many">Usunięto tag z {n} elementów</item>
@@ -1371,6 +1380,7 @@
     <string name="t_0a2c12d9caa4">Nie jesteś właścicielem żadnego zespołu.</string>
     <string name="t_2408b09f1b01">Nie udostępniasz tej osobie żadnego sejfu.</string>
     <string name="t_361d712463a5">Nie zalogujesz się nim na tę stronę na żadnym ze swoich urządzeń. Tego nie można cofnąć.</string>
+    <string name="t_6eb50a9dc8d5">Należysz już do zespołu: najpierw go opuść.</string>
     <string name="t_68eb769c1b62">Jesteś jego jedynym właścicielem: pozostali go zachowają, ale nikt nie będzie już mógł dodawać do niego osób ani wymieniać jego klucza.</string>
     <string name="t_0338b953c66d">Nie jesteś członkiem tego sejfu.</string>
     <string name="t_7865310a33e2">Sejfu konta nie można udostępnić: zawiera dane logowania Twojego konta Plaintext wraz z tajnym kluczem.</string>
@@ -1403,6 +1413,7 @@
     <string name="t_d876be87a5f8">Opuszczono zespół {team}.</string>
     <string name="t_1786e2041e3b">wbudowany rodzaj elementów ma już taką nazwę</string>
     <string name="t_879f458ff8e6">nazwa może zawierać małe litery, cyfry, kropki, myślniki i podkreślenia</string>
+    <string name="t_bf2e460af0d3">miejsce w zespole {team}</string>
     <string name="t_d244b6ffe704">zespół potrzebuje nazwy i liczby miejsc</string>
     <string name="t_87b0730b5b0d">szablon może mieć do 100 pól</string>
     <string name="t_97c178f0c94a">szablon potrzebuje nazwy</string>
@@ -1455,6 +1466,7 @@
     <string name="t_50a98506d915">liczba miejsc musi być liczbą</string>
     <string name="t_3de4f901fffb">serwer</string>
     <string name="t_ac1108d0b966">licencja oprogramowania</string>
+    <string name="t_1216bae6b926">ktoś już utworzył konto za pomocą tego linku albo link wygasł</string>
     <string name="t_ef3cdda2ce89">coś, co wysłał serwer, nie przechodzi weryfikacji, więc nic nie zostało zmienione</string>
     <string name="t_7df0bf92a043">klucz SSH</string>
     <string name="t_ccc084f7d38e">z tagami {tags}</string>
@@ -1467,6 +1479,7 @@
     <string name="t_a03c1148dd6c">to nie jest zespół</string>
     <string name="t_c0bab1d5d917">to nie jest nazwa użytkownika tego konta, więc nic nie zostało usunięte</string>
     <string name="t_c31327a72526">ten element jest nieprawidłowy</string>
+    <string name="t_97b175307e48">ten zespół Cię nie zaprosił</string>
     <string name="t_b4b823a14ee1">ten szablon jest nieprawidłowy</string>
     <string name="t_7a740882e884">tej wersji nie da się odczytać</string>
     <string name="t_28389f66011c">to Ty</string>
@@ -1476,6 +1489,8 @@
     <string name="t_ff9969037e18">serwer podał właściciela zespołu, który nie jest nazwą użytkownika</string>
     <string name="t_d691fc1b3440">serwer nie przyjmie tak dużego pliku</string>
     <string name="t_121243714aae">zapisana sesja jest uszkodzona; odblokuj ponownie</string>
+    <string name="t_4cea05e3deaf">w zespole nie ma wolnego miejsca: poproś właściciela o dodanie miejsca</string>
+    <string name="t_5e667272bd81">miejsca w zespole są właśnie zmieniane: spróbuj ponownie za chwilę</string>
     <string name="t_3ea7f638fb67">dla tego hasła nie ma na tej stronie dokładnie jednych zapisanych danych logowania</string>
     <string name="t_fc8d5528847f">kopia tajnego klucza na tym urządzeniu nie należy do tego konta: zaloguj się ponownie za pomocą zestawu awaryjnego</string>
     <string name="t_ce2580f4bfb6">ten plik nie jest tym, czego oczekuje jego element: mógł zostać zmieniony na serwerze</string>
@@ -1494,6 +1509,7 @@
     <string name="t_9c4fdc130613">możesz tylko przeglądać ten sejf, więc jego elementów nie można zmienić</string>
     <string name="t_6d42441efbe6">możesz tylko przeglądać ten sejf, więc tych danych logowania nie można zmienić</string>
     <string name="t_4bd96442f2b4">nie jesteś właścicielem żadnego zespołu</string>
+    <string name="t_c2386f0d7ae2">należysz już do zespołu: najpierw go opuść</string>
     <string name="t_8b1c816e9c41">Twój agent</string>
     <string name="t_ede5f74b249f">Twój sejf</string>
     <string name="t_44fde3f0ec5e">{counts} w pliku {file}</string>

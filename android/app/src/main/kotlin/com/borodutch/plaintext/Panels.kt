@@ -122,7 +122,7 @@ fun InboxScreen() {
                         if (entries.isEmpty() && waiting.isEmpty()) return@forEach
                         if (model.accounts.size > 1) item { SectionTitle(accountLabel(a.server, a.username)) }
                         items(waiting, key = { "approval/" + a.id + it.id }) { x -> ApprovalCard(a.id, x) }
-                        items(entries) { e -> InboxRow(a.id, e) }
+                        items(entries) { e -> key(e.id) { InboxRow(a.id, e) } } // a dialog left open stays with its entry
                     }
                 }
             }
@@ -202,6 +202,7 @@ private fun InboxRow(account: String, e: InboxEntry) {
     var saveMenu by remember { mutableStateOf(false) }
     var grant by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf(false) }
     // "Your agent" only when the agent is also verified: the server alone could claim an agent is yours (audit finding 11).
     val myAgent = e.fromAgentOfMine && e.verified
     // One key for everything done to this entry: a second tap can't save it twice, or save what's being dismissed.
@@ -216,7 +217,8 @@ private fun InboxRow(account: String, e: InboxEntry) {
                 Icon(if (myAgent) Icons.Rounded.Memory else Icons.Rounded.Person, null, tint = P.muted, modifier = Modifier.size(18.dp))
                 Text(e.from, color = P.fg, fontWeight = FontWeight.SemiBold)
                 if (e.verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
-                else Text(lower(t("Not verified")), color = P.warn, style = MaterialTheme.typography.bodySmall)
+                // Nobody signs a team's invite: no mark either way.
+                else if (e.content !is InboxContent.TeamInvite) Text(lower(t("Not verified")), color = P.warn, style = MaterialTheme.typography.bodySmall)
                 if (myAgent) Text(t("your agent"), color = P.muted, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.weight(1f))
                 e.expires?.let { Text(t("until {date}", "date" to dayText(it.toLong())), color = P.muted, style = MaterialTheme.typography.bodySmall) }
@@ -255,8 +257,36 @@ private fun InboxRow(account: String, e: InboxEntry) {
                         TextButton(onClick = ::dismiss, enabled = !busy) { Text(t("Dismiss"), color = P.danger) }
                     }
                 }
+                is InboxContent.TeamInvite -> {
+                    Text(t("{owner}’s team {team} invites you.", "owner" to e.from, "team" to c.name), color = P.fg)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PrimaryButton(t("Join"), { joining = true }, Modifier.weight(1f), enabled = !busy, busy = busy)
+                        TextButton(onClick = {
+                            model.act(key) {
+                                // Refused, it may be gone: the sync finds out.
+                                try { model.call { it.declineTeam(account, e.id) } } catch (x: Exception) { model.syncAll(); throw x }
+                                drop()
+                                model.syncAll()
+                                model.flash(t("Declined {owner}’s team {team}.", "owner" to e.from, "team" to c.name))
+                            }
+                        }, enabled = !busy) { Text(t("Decline"), color = P.danger) }
+                    }
+                }
                 is InboxContent.Unreadable -> Note(c.reason)
             }
+        }
+    }
+    val invite = e.content as? InboxContent.TeamInvite
+    if (joining && invite != null) Confirm(
+        t("Join {owner}'s team {team}?", "owner" to e.from, "team" to invite.name),
+        t("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."),
+        t("Join"), { joining = false }, danger = false,
+    ) {
+        model.act(key) {
+            try { model.call { it.joinTeam(account, e.id) } } catch (x: Exception) { model.syncAll(); throw x }
+            drop()
+            model.syncAll()
+            model.flash(t("You’re in {owner}’s team {team} now.", "owner" to e.from, "team" to invite.name))
         }
     }
     if (grant) AlertDialog(

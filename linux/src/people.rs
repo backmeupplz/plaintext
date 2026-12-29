@@ -10,7 +10,7 @@ use crate::sharing::{ROLES, combo, finder, heading, now_can, role_name, vault_na
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::glib;
-use plaintext_ffi::{PeoplePage, PersonGroup, PersonRow, PersonVault, PlaintextApp, PlaintextError, Role, Seat, TeamInfo, TeamState, VaultPick};
+use plaintext_ffi::{OpenLink, PeoplePage, PersonGroup, PersonRow, PersonVault, PlaintextApp, PlaintextError, Role, Seat, TeamInfo, TeamState, VaultPick};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -208,6 +208,11 @@ impl View {
     /// One change, at most one at a time per `key`, from a button that says it's `doing` it: then `said` as a toast, or
     /// the error on the banner, and the page is read again.
     fn run(self: &Rc<Self>, key: &str, button: Option<(&gtk::Button, &str)>, said: String, work: impl FnOnce(&PlaintextApp) -> Result<(), PlaintextError> + Send + 'static) {
+        self.run_then(key, button, said, |_, _| (), work);
+    }
+
+    /// `run`, with `then` told whether it went through.
+    fn run_then(self: &Rc<Self>, key: &str, button: Option<(&gtk::Button, &str)>, said: String, then: impl FnOnce(&Rc<Model>, bool) + 'static, work: impl FnOnce(&PlaintextApp) -> Result<(), PlaintextError> + Send + 'static) {
         let m = self.model.clone();
         if !m.hold(key, "people") {
             return;
@@ -226,10 +231,11 @@ impl View {
                 return;
             }
             m.reload();
-            match r {
+            match &r {
                 Ok(()) => m.toast(&said),
-                Err(x) => m.show(&x),
+                Err(x) => m.show(x),
             }
+            then(&m, r.is_ok());
             if let Some(v) = w.upgrade() {
                 v.load(true);
             }
@@ -240,6 +246,12 @@ impl View {
     fn run_team(self: &Rc<Self>, b: &gtk::Button, doing: &str, said: String, work: impl FnOnce(&PlaintextApp, String) -> Result<(), PlaintextError> + Send + 'static) {
         let a = self.account.clone();
         self.run(&format!("people/{a}"), Some((b, doing)), said, move |c| work(c, a));
+    }
+
+    /// Join or decline `team`, whose invite is off the Inbox then too. Refused, it may be gone: the sync finds out.
+    fn answer_team(self: &Rc<Self>, b: &gtk::Button, doing: &str, said: String, team: String, work: impl FnOnce(&PlaintextApp, String, String) -> Result<(), PlaintextError> + Send + 'static) {
+        let (a, a2, t) = (self.account.clone(), self.account.clone(), team.clone());
+        self.run_then(&format!("people/{a}"), Some((b, doing)), said, move |m, ok| if ok { m.drop_inbox(&a2, &t) } else { m.sync_all(false) }, move |c| work(c, a, team));
     }
 
     // ----- Everyone -----
@@ -262,7 +274,8 @@ impl View {
             (PersonGroup::Disabled, Some(t("Disabled"))),
         ] {
             let some: Vec<&PersonRow> = page.people.iter().filter(|p| p.group == group).collect();
-            if some.is_empty() {
+            let links = if group == PersonGroup::Invited { page.links.as_slice() } else { &[] };
+            if some.is_empty() && links.is_empty() {
                 continue;
             }
             if let Some(title) = title {
@@ -294,9 +307,12 @@ impl View {
                 self.rows.borrow_mut().push((p.username.clone(), row.downgrade()));
                 list.append(&row);
             }
+            for l in links {
+                list.append(&self.link_row(l, page));
+            }
             b.append(&list);
         }
-        if page.people.is_empty() {
+        if page.people.is_empty() && page.links.is_empty() {
             b.append(&label(t("Nobody here yet. Add people to share your vaults with them."), &["muted"]));
         }
         if let Some(tm) = page.teams.as_ref().and_then(|s| s.team.as_ref()).filter(|t| t.is_owner) {
@@ -318,6 +334,38 @@ impl View {
         }
     }
 
+    /// An invite link nobody has used yet: until when it works and what it gives, with *Copy link* and *Take back*.
+    fn link_row(self: &Rc<Self>, l: &OpenLink, page: &PeoplePage) -> adw::ActionRow {
+        let row = adw::ActionRow::new();
+        row.set_title(t("Invite link"));
+        let team = page.teams.as_ref().and_then(|s| s.team.as_ref()).filter(|_| l.team);
+        let gives = (!l.vaults.is_empty()).then(|| l.vaults.iter().map(|v| vault_name(v)).collect::<Vec<_>>().join(", "));
+        let about: Vec<String> = [Some(tf("until {date}", &[("date", &day_or(l.expires))])), team.map(|tm| tf("a seat in {team}", &[("team", &tm.name)])), gives].into_iter().flatten().collect();
+        let about = cap(&about.join(" · "));
+        row.set_subtitle(&esc(&about));
+        row.add_prefix(&gtk::Image::from_icon_name("insert-link-symbolic"));
+        if let Some(link) = l.link.clone() {
+            let copy = ui::button(t("Copy link"), &["flat"]);
+            copy.update_property(&[gtk::accessible::Property::Description(&about)]);
+            copy.set_valign(gtk::Align::Center);
+            self.on(&copy, move |v, _| v.model.copy(&link, t("Invite"), true));
+            row.add_suffix(&copy);
+        }
+        let back = ui::button(t("Take back"), &["flat", "error"]);
+        back.update_property(&[gtk::accessible::Property::Description(&about)]);
+        back.set_valign(gtk::Align::Center);
+        let id = l.id.clone();
+        self.on(&back, move |v, b| {
+            let id = id.clone();
+            v.ask(b, t("Take this invite link back?"), t("Nobody can sign up with it any more."), t("Take back"), move |v, b| {
+                let id = id.clone();
+                v.run_team(b, t("Cancelling"), t("Took the invite link back.").into(), move |c, a| c.take_back_invite(a, id));
+            });
+        });
+        row.add_suffix(&back);
+        row
+    }
+
     /// The team, its seats and payment: the owner's; a member's team and Leave; an invitee's Join and Decline.
     fn fill_team(self: &Rc<Self>, b: &gtk::Box, s: &TeamState) {
         if !s.invites.is_empty() {
@@ -334,7 +382,7 @@ impl View {
                     let (joined, id) = (joined.clone(), id.clone());
                     let d = v.ask(b, &heading, t("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."), t("Join"), move |v, b| {
                         let id = id.clone();
-                        v.run_team(b, t("Joining"), joined.clone(), move |c, a| c.join_team(a, id));
+                        v.answer_team(b, t("Joining"), joined.clone(), id, |c, a, id| c.join_team(a, id));
                     });
                     d.set_response_appearance("yes", adw::ResponseAppearance::Suggested);
                     d.set_default_response(Some("yes"));
@@ -345,7 +393,7 @@ impl View {
                 let (declined, id) = (tf("Declined {owner}’s team {team}.", &vars), i.team.clone());
                 self.on(&decline, move |v, b| {
                     let id = id.clone();
-                    v.run_team(b, t("Declining"), declined.clone(), move |c, a| c.decline_team(a, id));
+                    v.answer_team(b, t("Declining"), declined.clone(), id, |c, a, id| c.decline_team(a, id));
                 });
                 row.add_suffix(&join);
                 row.add_suffix(&decline);

@@ -1070,7 +1070,8 @@ fn app(db: Connection, cfg: Config) -> Router {
         .route("/v1/billing/play/rtdn", post(store::play_rtdn))
         .route("/v1/billing/apple", post(store::apple))
         .route("/v1/billing/apple/notify", post(store::apple_notify.layer(DefaultBodyLimit::max(BLOB_BODY))))
-        .route("/v1/invites", post(create_invite))
+        .route("/v1/invites", get(list_invites).post(create_invite))
+        .route("/v1/invites/{id}", axum::routing::delete(take_back_invite))
         .route("/v1/team", get(team::get).post(team::create).delete(team::remove))
         .route("/v1/team/invites", post(team::invite))
         .route("/v1/team/invites/{name}", axum::routing::delete(team::uninvite))
@@ -2742,6 +2743,7 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
         paid,
         // The terms are the people's: an agent's notices go to its owner.
         notice: cfg.notice.clone().filter(|n| c.human && notice_seen.as_ref() != Some(&n.id)),
+        team_invites: if cfg.teams && c.human { team::invites_for(db, &c.id)? } else { vec![] },
     };
     Ok((res, session))
 }
@@ -3813,7 +3815,7 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
         .query_row("SELECT COUNT(*) FROM invites WHERE created_by = ? AND used = 0 AND expires > ?", params![c.username, now()], |r| r.get(0))
         .map_err(db_err)?;
     if open >= MAX_OPEN_INVITES {
-        return Err((StatusCode::CONFLICT, "you have 100 unused invites already: wait for some to be used or to expire (a week after they're made)"));
+        return Err((StatusCode::CONFLICT, "you have 100 unused invites already: take some back, or wait for them to be used or to expire (a week after they're made)"));
     }
     let team = if req.team { Some(team::for_invite(&db, &cfg, &c)?) } else { None };
     db.execute(
@@ -3822,6 +3824,42 @@ async fn create_invite(State(db): State<Db>, axum::Extension(cfg): axum::Extensi
     )
     .map_err(|_| (StatusCode::CONFLICT, "invite exists"))?;
     Ok(StatusCode::CREATED)
+}
+
+/// The invites `username` made that nobody has used and that haven't expired, the oldest first. One made for a team they
+/// no longer own invites to no team (`team::invite_on_signup`).
+fn open_invites(db: &Connection, username: &str) -> R<Vec<OpenInvite>> {
+    Ok(db
+        .prepare(
+            "SELECT i.id, i.expires, EXISTS(SELECT 1 FROM teams t JOIN accounts o ON o.id = t.owner WHERE t.id = i.team AND o.username = i.created_by)
+             FROM invites i WHERE i.created_by = ? AND i.used = 0 AND i.expires > ? ORDER BY i.expires, i.id",
+        )
+        .map_err(db_err)?
+        .query_map(params![username, now()], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(db_err)?
+        .filter_map(|r| {
+            let (id, expires, team) = r.ok()?;
+            Some(OpenInvite { id: Hex(id.try_into().ok()?), expires, team })
+        })
+        .collect())
+}
+
+/// `GET /v1/invites`.
+async fn list_invites(State(db): State<Db>, h: HeaderMap) -> R<Json<Vec<OpenInvite>>> {
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    Ok(Json(open_invites(&db, &c.username)?))
+}
+
+/// `DELETE /v1/invites/{id}`: whoever made an invite takes it back, unless it's used (or expired) by now.
+async fn take_back_invite(State(db): State<Db>, h: HeaderMap, Path(id): Path<Hex>) -> R<StatusCode> {
+    let db = lock(&db);
+    let c = caller(&db, &h)?;
+    let n = db.execute("DELETE FROM invites WHERE id = ? AND created_by = ? AND used = 0 AND expires > ?", params![&id.0[..], c.username, now()]).map_err(db_err)?;
+    if n == 0 {
+        return Err((StatusCode::NOT_FOUND, "that invite is used or expired"));
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ---------- Vaults ----------

@@ -412,6 +412,7 @@
     <string name="t_d937d21f8115">Vào</string>
     <string name="t_b136609f0684">Mời</string>
     <string name="t_e91cf27d1adf">Mã mời</string>
+    <string name="t_601e9d6ccf7e">Liên kết mời</string>
     <string name="t_53469df1c48f">Đã mời</string>
     <string name="t_f09b5d564f83">Đã mời {name}.</string>
     <string name="t_478832afa8bb">Ngày cấp</string>
@@ -605,6 +606,7 @@
     <string name="t_4c6cfdfb7136">Không còn chỗ trống và nhóm của bạn đã thay đổi trong lúc đó: hãy đóng cửa sổ này rồi thử lại.</string>
     <string name="t_0ebedf366f8e">Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.</string>
     <string name="t_7199f93c9cd9">Không có kho</string>
+    <string name="t_790e550878f0">Sẽ không ai tạo được tài khoản bằng liên kết này nữa.</string>
     <string name="t_29c23c3bae11">Hiện không ai khác dùng được kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.</string>
     <string name="t_26b6d7858054">Chưa ai có tài khoản trên máy chủ này, nên tài khoản của bạn sẽ là quản trị viên.</string>
     <string name="t_e2124c968e0c">Chưa có ai ở đây. Hãy thêm người để chia sẻ kho của bạn với họ.</string>
@@ -939,6 +941,7 @@
     <string name="t_bd0410c8d9c9">Giấy phép phần mềm</string>
     <string name="t_0ff9e8b1dd12">Một phần có thể chưa đến máy chủ. Hãy kiểm tra các mục trước khi nhập lại tệp đó, và giữ tệp cho đến lúc ấy.</string>
     <string name="t_18921538a4c5">Giờ có thêm người mở được kho đó, nên khóa truy cập chưa được lưu. Hãy thử lại.</string>
+    <string name="t_548b42e989a0">Đã có người tạo tài khoản bằng liên kết đó hoặc liên kết đã hết hạn.</string>
     <string name="t_4244e822a06c">Đã xảy ra lỗi. Hãy thử lại.</string>
     <string name="t_57821e0d59aa">Sắp xếp theo thay đổi gần đây</string>
     <string name="t_22a35fbebff4">Mã nguồn</string>
@@ -988,6 +991,8 @@
     <string name="t_c2090ade3360">Đã xóa thẻ #{tag}</string>
     <string name="t_848eed0fbd54">Thẻ</string>
     <string name="t_ea127dce49e5">Thu hồi</string>
+    <string name="t_c950d1f72399">Thu hồi</string>
+    <string name="t_6a9b1468eb49">Thu hồi liên kết mời này?</string>
     <string name="t_7061690be26e">Thu hồi {vault}</string>
     <string name="t_3e3754ad1823">Thu hồi {vault} khỏi {name}?</string>
     <string name="t_736b77d527d7">Thu hồi toàn bộ quyền thay đổi sẽ khiến kho nhận khóa mới, như khi gỡ một người.</string>
@@ -1016,6 +1021,7 @@
     <string name="t_4f18efc8980b">Khóa truy cập đó không còn trong Plaintext.</string>
     <string name="t_22f448ca83b2">Mật khẩu đó không khớp. Hãy kiểm tra mật khẩu và khóa bí mật, rồi thử lại.</string>
     <string name="t_0a078bd28893">Mã khôi phục đó sai hoặc đã được dùng.</string>
+    <string name="t_f11c94ed7846">Nhóm đó chưa mời bạn.</string>
     <string name="t_e361ea7f1b64">Không đọc được phiên bản đó.</string>
     <string name="t_be9664a276ef">Đó không phải mật khẩu của tài khoản này. Hãy kiểm tra, rồi thử lại.</string>
     <string name="t_ca9c28f67e70">Đó là mã mà thiết bị mới hiển thị. Hãy quét mã này từ một thiết bị đã đăng nhập, tại Cài đặt → tài khoản của bạn → Thêm thiết bị.</string>
@@ -1050,6 +1056,8 @@
     <string name="t_dd8dcb33bfa5">Máy chủ không nhận các thay đổi của kho này trong một yêu cầu, nên chúng sẽ ở lại đây cho đến khi máy chủ nhận.</string>
     <string name="t_71dd91e0b726">Phiên của tài khoản bạn chuyển mục đến đã kết thúc. Hãy mở khóa lại Plaintext.</string>
     <string name="t_e0b8e088f895">Thẻ đã thay đổi trên thiết bị này, nhưng {vaults} chưa nhận thay đổi. Lần đồng bộ tiếp theo sẽ thử lại.</string>
+    <string name="t_894f9e161c9e">Nhóm không còn chỗ trống: hãy nhờ chủ sở hữu thêm một chỗ.</string>
+    <string name="t_5f6effe3d29c">Số chỗ của nhóm đang được thay đổi: hãy thử lại sau giây lát.</string>
     <string name="t_2472261812cd">Tên người dùng, mật khẩu, trang web và mã dùng một lần luôn có sẵn.</string>
     <string name="t_bd8d0b0fe173">Kho sẽ nhận khóa mới, nên khóa của tác nhân không mở được bất cứ thứ gì được thêm từ giờ trở đi.</string>
     <string name="t_69ade085c307">Kho sẽ có khóa mới, nên họ không mở được bất cứ thứ gì được thêm từ giờ trở đi. Những gì họ đã xem có thể vẫn còn trên thiết bị của họ.</string>
@@ -1164,6 +1172,7 @@
     <string name="t_9feebd924834">Có quá nhiều người được mời vào nhóm: trước tiên, hãy hủy bớt lời mời.</string>
     <string name="t_11c3766ce901">Nhập sai mã PIN quá nhiều lần liên tiếp. Hãy đưa khóa bảo mật ra xa hoặc rút khóa ra, rồi thử lại.</string>
     <string name="t_153bc11b75f6">Quá yếu để làm mật khẩu tài khoản. Hãy làm mật khẩu dài hơn hoặc thêm chữ số hay ký hiệu.</string>
+    <string name="t_5cae0bb2f58c">Đã thu hồi liên kết mời.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="other">Đã gỡ thẻ khỏi {n} mục</item>
     </plurals>
@@ -1284,6 +1293,7 @@
     <string name="t_0a2c12d9caa4">Bạn không sở hữu nhóm nào.</string>
     <string name="t_2408b09f1b01">Bạn không chia sẻ kho nào với họ.</string>
     <string name="t_361d712463a5">Bạn sẽ không thể đăng nhập vào trang web đó bằng khóa truy cập này trên bất kỳ thiết bị nào của bạn. Không thể hoàn tác việc này.</string>
+    <string name="t_6eb50a9dc8d5">Bạn đã ở trong một nhóm: hãy rời nhóm đó trước.</string>
     <string name="t_68eb769c1b62">Bạn là chủ sở hữu duy nhất: những người khác vẫn giữ kho, nhưng sẽ không ai có thể thêm người vào hay thay khóa của kho nữa.</string>
     <string name="t_0338b953c66d">Bạn không phải là thành viên của kho này.</string>
     <string name="t_7865310a33e2">Không thể chia sẻ kho tài khoản: kho chứa thông tin đăng nhập tài khoản Plaintext của bạn, kèm khóa bí mật.</string>
@@ -1316,6 +1326,7 @@
     <string name="t_d876be87a5f8">Bạn đã rời {team}.</string>
     <string name="t_1786e2041e3b">một loại mục có sẵn đã dùng tên đó</string>
     <string name="t_879f458ff8e6">tên chỉ gồm chữ thường, chữ số, dấu chấm, gạch ngang hoặc gạch dưới</string>
+    <string name="t_bf2e460af0d3">một chỗ trong nhóm {team}</string>
     <string name="t_d244b6ffe704">nhóm cần có tên và số chỗ</string>
     <string name="t_87b0730b5b0d">một mẫu có thể có tối đa 100 trường</string>
     <string name="t_97c178f0c94a">mẫu cần có tên</string>
@@ -1368,6 +1379,7 @@
     <string name="t_50a98506d915">số chỗ phải là một con số</string>
     <string name="t_3de4f901fffb">máy chủ</string>
     <string name="t_ac1108d0b966">giấy phép phần mềm</string>
+    <string name="t_1216bae6b926">đã có người tạo tài khoản bằng liên kết đó hoặc liên kết đã hết hạn</string>
     <string name="t_ef3cdda2ce89">dữ liệu máy chủ gửi không vượt qua kiểm tra, nên không có gì bị thay đổi</string>
     <string name="t_7df0bf92a043">khóa SSH</string>
     <string name="t_ccc084f7d38e">thẻ {tags}</string>
@@ -1380,6 +1392,7 @@
     <string name="t_a03c1148dd6c">đó không phải nhóm</string>
     <string name="t_c0bab1d5d917">đó không phải tên người dùng của tài khoản này, nên không có gì bị xóa</string>
     <string name="t_c31327a72526">mục đó không đúng định dạng</string>
+    <string name="t_97b175307e48">nhóm đó chưa mời bạn</string>
     <string name="t_b4b823a14ee1">mẫu đó không đúng định dạng</string>
     <string name="t_7a740882e884">không đọc được phiên bản đó</string>
     <string name="t_28389f66011c">đó là bạn</string>
@@ -1389,6 +1402,8 @@
     <string name="t_ff9969037e18">máy chủ đưa ra một chủ sở hữu nhóm không phải là tên người dùng</string>
     <string name="t_d691fc1b3440">máy chủ sẽ không nhận tệp lớn như vậy</string>
     <string name="t_121243714aae">phiên đã lưu bị hỏng; hãy mở khóa lại</string>
+    <string name="t_4cea05e3deaf">nhóm không còn chỗ trống: hãy nhờ chủ sở hữu thêm một chỗ</string>
+    <string name="t_5e667272bd81">số chỗ của nhóm đang được thay đổi: hãy thử lại sau giây lát</string>
     <string name="t_3ea7f638fb67">trang web này không có đúng một thông tin đăng nhập đã lưu cho mật khẩu đó</string>
     <string name="t_fc8d5528847f">bản sao khóa bí mật trên thiết bị này không thuộc tài khoản này: hãy đăng nhập lại bằng bộ khẩn cấp của bạn</string>
     <string name="t_ce2580f4bfb6">tệp này không phải là tệp mà mục của nó mong đợi: có thể tệp đã bị thay đổi trên máy chủ</string>
@@ -1407,6 +1422,7 @@
     <string name="t_9c4fdc130613">bạn chỉ có thể xem kho này, nên không thể thay đổi các mục trong kho</string>
     <string name="t_6d42441efbe6">bạn chỉ có thể xem kho này, nên không thể thay đổi thông tin đăng nhập này</string>
     <string name="t_4bd96442f2b4">bạn không sở hữu nhóm nào</string>
+    <string name="t_c2386f0d7ae2">bạn đã ở trong một nhóm: hãy rời nhóm đó trước</string>
     <string name="t_8b1c816e9c41">tác nhân của bạn</string>
     <string name="t_ede5f74b249f">kho của bạn</string>
     <string name="t_44fde3f0ec5e">{counts} trong {file}</string>

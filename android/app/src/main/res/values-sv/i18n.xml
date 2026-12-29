@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Till</string>
     <string name="t_b136609f0684">Bjud in</string>
     <string name="t_e91cf27d1adf">Inbjudningskod</string>
+    <string name="t_601e9d6ccf7e">Inbjudningslänk</string>
     <string name="t_53469df1c48f">Inbjuden</string>
     <string name="t_f09b5d564f83">{name} har bjudits in.</string>
     <string name="t_478832afa8bb">Utfärdat</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Ingen plats är ledig, och ditt team har ändrats under tiden: stäng det här och försök igen.</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
     <string name="t_7199f93c9cd9">Inga valv</string>
+    <string name="t_790e550878f0">Ingen kan skapa ett konto med den längre.</string>
     <string name="t_29c23c3bae11">Ingen annan kan använda det här valvet just nu, så det raderas för gott med allt innehåll.</string>
     <string name="t_26b6d7858054">Ingen har ett konto på den här servern än, så ditt blir dess administratör.</string>
     <string name="t_e2124c968e0c">Ingen här än. Lägg till personer för att dela dina valv med dem.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Programvarulicenser</string>
     <string name="t_0ff9e8b1dd12">En del kanske inte har nått servern. Kontrollera dina objekt innan du importerar filen igen, och behåll filen tills dess.</string>
     <string name="t_18921538a4c5">Nu kan någon mer öppna det valvet, så lösennyckeln sparades inte. Försök igen.</string>
+    <string name="t_548b42e989a0">Någon har redan skapat ett konto med den länken, eller så har den gått ut.</string>
     <string name="t_4244e822a06c">Något gick fel. Försök igen.</string>
     <string name="t_57821e0d59aa">Sortera efter senast ändrade</string>
     <string name="t_22a35fbebff4">Källkod</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Tagg #{tag} borttagen</string>
     <string name="t_848eed0fbd54">Taggar</string>
     <string name="t_ea127dce49e5">Dra tillbaka</string>
+    <string name="t_c950d1f72399">Återkalla</string>
+    <string name="t_6a9b1468eb49">Återkalla den här inbjudningslänken?</string>
     <string name="t_7061690be26e">Dra tillbaka {vault}</string>
     <string name="t_3e3754ad1823">Dra tillbaka {vault} från {name}?</string>
     <string name="t_736b77d527d7">Om du tar ifrån den all rätt att ändra får valvet en ny nyckel, precis som när någon tas bort.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Den lösennyckeln finns inte längre i Plaintext.</string>
     <string name="t_22f448ca83b2">Lösenordet stämde inte. Kontrollera det och din hemliga nyckel och försök sedan igen.</string>
     <string name="t_0a078bd28893">Återställningskoden är fel eller redan använd.</string>
+    <string name="t_f11c94ed7846">Det teamet har inte bjudit in dig.</string>
     <string name="t_e361ea7f1b64">Den versionen går inte att läsa.</string>
     <string name="t_be9664a276ef">Det är inte kontots lösenord. Kontrollera det och försök sedan igen.</string>
     <string name="t_ca9c28f67e70">Det är koden som en ny enhet visar. Skanna den från en enhet som redan är inloggad, under Inställningar → ditt konto → Lägg till en enhet.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">Servern tar inte emot valvets ändringar i en enda begäran, så de stannar här tills den gör det.</string>
     <string name="t_71dd91e0b726">Sessionen för kontot du flyttade det till har upphört. Lås upp Plaintext igen.</string>
     <string name="t_e0b8e088f895">Taggen ändrades på den här enheten, men {vaults} har inte tagit emot ändringen än. Nästa synkronisering försöker igen.</string>
+    <string name="t_894f9e161c9e">Teamet har ingen ledig plats: be ägaren lägga till en.</string>
+    <string name="t_5f6effe3d29c">Teamets platser håller på att ändras: försök igen om en stund.</string>
     <string name="t_2472261812cd">Användarnamnet, lösenordet, webbplatserna och engångskoden finns alltid med.</string>
     <string name="t_bd8d0b0fe173">Valvet får en ny nyckel, så agentens nyckel kan inte öppna något som läggs till från och med nu.</string>
     <string name="t_69ade085c307">Valvet får en ny nyckel, så personen kan inte öppna något som läggs till från och med nu. Det personen redan har sett kan fortfarande finnas på personens enheter.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">För många personer är inbjudna till teamet: återkalla några inbjudningar först.</string>
     <string name="t_11c3766ce901">För många felaktiga PIN-koder i rad. Flytta bort säkerhetsnyckeln från telefonen eller koppla ur den och försök sedan igen.</string>
     <string name="t_153bc11b75f6">För svagt för ditt kontolösenord. Gör det längre eller lägg till siffror eller symboler.</string>
+    <string name="t_5cae0bb2f58c">Inbjudningslänken är återkallad.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Taggen har tagits bort från {n} objekt</item>
         <item quantity="other">Taggen har tagits bort från {n} objekt</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Du äger inget team.</string>
     <string name="t_2408b09f1b01">Du delar inget valv med personen.</string>
     <string name="t_361d712463a5">Du kommer inte att kunna logga in på den webbplatsen med den på någon av dina enheter. Det går inte att ångra.</string>
+    <string name="t_6eb50a9dc8d5">Du är redan med i ett team: lämna det först.</string>
     <string name="t_68eb769c1b62">Du är dess enda ägare: de andra behåller det, men ingen kan längre lägga till personer eller byta dess nyckel.</string>
     <string name="t_0338b953c66d">Du är inte medlem i det här valvet.</string>
     <string name="t_7865310a33e2">Ditt kontovalv kan inte delas: det innehåller inloggningen för ditt Plaintext-konto, med dess hemliga nyckel.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Du har lämnat {team}.</string>
     <string name="t_1786e2041e3b">en inbyggd typ av objekt har redan det namnet</string>
     <string name="t_879f458ff8e6">ett namn består av gemener, siffror, punkter, bindestreck eller understreck</string>
+    <string name="t_bf2e460af0d3">en plats i {team}</string>
     <string name="t_d244b6ffe704">ett team behöver ett namn och platser</string>
     <string name="t_87b0730b5b0d">en mall kan ha upp till 100 fält</string>
     <string name="t_97c178f0c94a">en mall behöver ett namn</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">antalet platser anges som ett tal</string>
     <string name="t_3de4f901fffb">server</string>
     <string name="t_ac1108d0b966">programvarulicens</string>
+    <string name="t_1216bae6b926">någon har redan skapat ett konto med den länken, eller så har den gått ut</string>
     <string name="t_ef3cdda2ce89">något som servern skickade stämmer inte, så inget ändrades</string>
     <string name="t_7df0bf92a043">SSH-nyckel</string>
     <string name="t_ccc084f7d38e">taggade {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">det är inget team</string>
     <string name="t_c0bab1d5d917">det är inte kontots användarnamn, så inget raderades</string>
     <string name="t_c31327a72526">objektet har fel format</string>
+    <string name="t_97b175307e48">det teamet har inte bjudit in dig</string>
     <string name="t_b4b823a14ee1">mallen har fel format</string>
     <string name="t_7a740882e884">den versionen går inte att läsa</string>
     <string name="t_28389f66011c">det är du</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">servern angav en teamägare som inte är ett användarnamn</string>
     <string name="t_d691fc1b3440">servern tar inte emot en så stor fil</string>
     <string name="t_121243714aae">den sparade sessionen är skadad; lås upp igen</string>
+    <string name="t_4cea05e3deaf">teamet har ingen ledig plats: be ägaren lägga till en</string>
+    <string name="t_5e667272bd81">teamets platser håller på att ändras: försök igen om en stund</string>
     <string name="t_3ea7f638fb67">det finns inte exakt en sparad inloggning på den här webbplatsen för det lösenordet</string>
     <string name="t_fc8d5528847f">enhetens kopia av den hemliga nyckeln hör inte till det här kontot: logga in igen med ditt nödkit</string>
     <string name="t_ce2580f4bfb6">filen är inte den som objektet förväntar sig: den kan ha ändrats på servern</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">du kan bara visa det här valvet, så dess objekt kan inte ändras</string>
     <string name="t_6d42441efbe6">du kan bara visa det här valvet, så den här inloggningen kan inte ändras</string>
     <string name="t_4bd96442f2b4">du äger inget team</string>
+    <string name="t_c2386f0d7ae2">du är redan med i ett team: lämna det först</string>
     <string name="t_8b1c816e9c41">din agent</string>
     <string name="t_ede5f74b249f">ditt valv</string>
     <string name="t_44fde3f0ec5e">{counts} i {file}</string>

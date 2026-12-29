@@ -36,6 +36,16 @@ pub struct InviteVaults {
     /// from getting it back is the rosters after that version (`Vault::listed_since`), which the server can't roll back
     /// as it can the keyring.
     pub vaults: BTreeMap<Hex, (Role, u64)>,
+    /// The invite was taken back (`Keyring::take_back`), so a device with an older copy drops its secret too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub taken_back: bool,
+}
+
+impl InviteVaults {
+    /// What's left of an invite taken back: the same in every copy, so devices agree on it.
+    fn gone(until: u64) -> InviteVaults {
+        InviteVaults { secret: B64(Vec::new()), until, vaults: BTreeMap::new(), taken_back: true }
+    }
 }
 
 /// Sealed with the Account Key and synced, so pins follow the user to new devices.
@@ -271,8 +281,14 @@ impl Keyring {
         }
         for (id, v) in &other.invite_vaults {
             // Whatever either copy has shared is done.
-            self.invite_vaults.entry(*id).or_insert_with(|| v.clone()).vaults.retain(|vault, _| v.vaults.contains_key(vault));
+            let mine = self.invite_vaults.entry(*id).or_insert_with(|| v.clone());
+            mine.vaults.retain(|vault, _| v.vaults.contains_key(vault));
+            // An empty secret says the same: an older client writes the record back without the mark.
+            if [&*mine, v].iter().any(|r| r.taken_back || r.secret.0.is_empty()) {
+                *mine = InviteVaults::gone(mine.until.max(v.until));
+            }
         }
+        self.invites.retain(|id, _| !self.invite_vaults.get(id).is_some_and(|v| v.taken_back));
         if self.default_vault.is_none() {
             self.default_vault = other.default_vault;
         }
@@ -320,8 +336,20 @@ impl Keyring {
         let id = Hex(random());
         let secret: [u8; 16] = random();
         self.invites.insert(id, B64(secret.to_vec()));
-        let fp = self.me().fingerprint().replace(' ', "");
-        (id, format!("{}.{}.{}.{fp}", id, hex::encode(secret), self.username))
+        (id, self.invite_code(&id).expect("just made"))
+    }
+
+    /// The code of an invite of ours nobody has used (`new_invite`), if its secret is here.
+    pub fn invite_code(&self, id: &Hex) -> Option<String> {
+        let secret = self.invites.get(id)?;
+        Some(format!("{id}.{}.{}.{}", hex::encode(&secret.0), self.username, self.me().fingerprint().replace(' ', "")))
+    }
+
+    /// An invite of ours was taken back: its secret goes, so whoever still has the code is verified by no device of
+    /// ours, and nothing is shared for it. The record stays until `until`, for devices with an older copy.
+    pub fn take_back(&mut self, id: &Hex, until: u64) {
+        self.invites.remove(id);
+        self.invite_vaults.insert(*id, InviteVaults::gone(until));
     }
 
     /// Mark users who signed up with one of our invites as verified, using the

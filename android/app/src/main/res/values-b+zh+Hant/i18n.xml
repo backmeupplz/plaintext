@@ -412,6 +412,7 @@
     <string name="t_d937d21f8115">匯入到</string>
     <string name="t_b136609f0684">邀請</string>
     <string name="t_e91cf27d1adf">邀請碼</string>
+    <string name="t_601e9d6ccf7e">邀請連結</string>
     <string name="t_53469df1c48f">已邀請</string>
     <string name="t_f09b5d564f83">已邀請 {name}。</string>
     <string name="t_478832afa8bb">發照日期</string>
@@ -605,6 +606,7 @@
     <string name="t_4c6cfdfb7136">沒有空的席位，而且你的團隊在此期間有所變動：請關閉此視窗後再試一次。</string>
     <string name="t_0ebedf366f8e">目前沒有可開啟的分享連結。若要建立連結，請開啟一個項目並選擇「分享」。</string>
     <string name="t_7199f93c9cd9">沒有保險庫</string>
+    <string name="t_790e550878f0">之後任何人都無法再用它建立帳號。</string>
     <string name="t_29c23c3bae11">目前沒有其他人可以使用這個保險庫，因此它會連同裡面的所有內容一起永久刪除。</string>
     <string name="t_26b6d7858054">這台伺服器上還沒有任何帳號，所以你的帳號會成為管理員。</string>
     <string name="t_e2124c968e0c">這裡還沒有人。加入使用者，就能與他們分享你的保險庫。</string>
@@ -939,6 +941,7 @@
     <string name="t_bd0410c8d9c9">軟體授權</string>
     <string name="t_0ff9e8b1dd12">其中有些可能還沒傳到伺服器。再次匯入這個檔案之前，請先檢查你的項目，在那之前請保留檔案。</string>
     <string name="t_18921538a4c5">現在又有其他人可以開啟那個保險庫，所以密碼金鑰沒有儲存。請再試一次。</string>
+    <string name="t_548b42e989a0">已有人用該連結建立了帳號，或連結已過期。</string>
     <string name="t_4244e822a06c">發生了一些問題。請再試一次。</string>
     <string name="t_57821e0d59aa">依最近變更排序</string>
     <string name="t_22a35fbebff4">原始碼</string>
@@ -988,6 +991,8 @@
     <string name="t_c2090ade3360">已移除標籤 #{tag}</string>
     <string name="t_848eed0fbd54">標籤</string>
     <string name="t_ea127dce49e5">收回</string>
+    <string name="t_c950d1f72399">撤回</string>
+    <string name="t_6a9b1468eb49">撤回此邀請連結？</string>
     <string name="t_7061690be26e">收回 {vault}</string>
     <string name="t_3e3754ad1823">要從 {name} 收回 {vault} 嗎？</string>
     <string name="t_736b77d527d7">收回它所有的變更權限會讓保險庫換上新的金鑰，就像移除某人時一樣。</string>
@@ -1016,6 +1021,7 @@
     <string name="t_4f18efc8980b">這組密碼金鑰已經不在 Plaintext 中了。</string>
     <string name="t_22f448ca83b2">密碼不符。請檢查密碼和秘密金鑰，然後再試一次。</string>
     <string name="t_0a078bd28893">這個復原碼不正確或已經用過。</string>
+    <string name="t_f11c94ed7846">該團隊沒有邀請你。</string>
     <string name="t_e361ea7f1b64">無法讀取該版本。</string>
     <string name="t_be9664a276ef">這不是這個帳號的密碼。請檢查後再試一次。</string>
     <string name="t_ca9c28f67e70">這是新裝置顯示的代碼。請在已登入的裝置上，從「設定」→ 你的帳號 →「新增裝置」掃描它。</string>
@@ -1050,6 +1056,8 @@
     <string name="t_dd8dcb33bfa5">伺服器無法在一次請求中接受這個保險庫的變更，所以在伺服器接受之前，變更會留在這裡。</string>
     <string name="t_71dd91e0b726">你移入的那個帳號的工作階段已結束。請重新解鎖 Plaintext。</string>
     <string name="t_e0b8e088f895">標籤已在此裝置上變更，但 {vaults} 尚未接收此變更。下次同步時會再試一次。</string>
+    <string name="t_894f9e161c9e">團隊沒有空的席位：請讓其擁有者新增一個席位。</string>
+    <string name="t_5f6effe3d29c">團隊的席位正在變更：請稍後再試一次。</string>
     <string name="t_2472261812cd">使用者名稱、密碼、網站和一次性驗證碼一律都有。</string>
     <string name="t_bd8d0b0fe173">保險庫會換上新的金鑰，所以它的金鑰無法開啟之後新增的任何內容。</string>
     <string name="t_69ade085c307">保險庫會換上新的金鑰，所以對方無法開啟從現在起新增的任何內容。對方已經看過的內容可能仍留在對方的裝置上。</string>
@@ -1164,6 +1172,7 @@
     <string name="t_9feebd924834">團隊邀請的人太多了：請先取消一些邀請。</string>
     <string name="t_11c3766ce901">連續輸錯 PIN 碼太多次。請將安全金鑰移開或拔除，然後再試一次。</string>
     <string name="t_153bc11b75f6">用作帳號密碼太弱了。請加長，或加入數字或符號。</string>
+    <string name="t_5cae0bb2f58c">已撤回邀請連結。</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="other">已從 {n} 個項目移除標籤</item>
     </plurals>
@@ -1284,6 +1293,7 @@
     <string name="t_0a2c12d9caa4">你沒有擁有任何團隊。</string>
     <string name="t_2408b09f1b01">你與對方沒有共用的保險庫。</string>
     <string name="t_361d712463a5">你將無法在任何裝置上用它登入該網站。這個動作無法復原。</string>
+    <string name="t_6eb50a9dc8d5">你已在一個團隊中：請先退出該團隊。</string>
     <string name="t_68eb769c1b62">你是它唯一的擁有者：其他人仍會保留它，但再也沒有人能新增分享對象或更換它的金鑰。</string>
     <string name="t_0338b953c66d">你不是這個保險庫的成員。</string>
     <string name="t_7865310a33e2">你的帳號保險庫無法分享：裡面存有你 Plaintext 帳號的登入資料及其秘密金鑰。</string>
@@ -1316,6 +1326,7 @@
     <string name="t_d876be87a5f8">你已退出「{team}」。</string>
     <string name="t_1786e2041e3b">內建的項目類型已使用該名稱</string>
     <string name="t_879f458ff8e6">名稱只能包含小寫字母、數字、句點、連字號或底線</string>
+    <string name="t_bf2e460af0d3">「{team}」中的一個席位</string>
     <string name="t_d244b6ffe704">團隊需要名稱和席位</string>
     <string name="t_87b0730b5b0d">一個範本最多可有 100 個欄位</string>
     <string name="t_97c178f0c94a">範本需要名稱</string>
@@ -1368,6 +1379,7 @@
     <string name="t_50a98506d915">席位必須是數字</string>
     <string name="t_3de4f901fffb">伺服器</string>
     <string name="t_ac1108d0b966">軟體授權</string>
+    <string name="t_1216bae6b926">已有人用該連結建立了帳號，或連結已過期</string>
     <string name="t_ef3cdda2ce89">伺服器傳來的某些內容核對不符，所以沒有做任何變更</string>
     <string name="t_7df0bf92a043">SSH 金鑰</string>
     <string name="t_ccc084f7d38e">標籤 {tags}</string>
@@ -1380,6 +1392,7 @@
     <string name="t_a03c1148dd6c">這不是團隊</string>
     <string name="t_c0bab1d5d917">這不是這個帳號的使用者名稱，所以沒有刪除任何東西</string>
     <string name="t_c31327a72526">該項目格式有誤</string>
+    <string name="t_97b175307e48">該團隊沒有邀請你</string>
     <string name="t_b4b823a14ee1">該範本格式有誤</string>
     <string name="t_7a740882e884">無法讀取該版本</string>
     <string name="t_28389f66011c">這是你自己</string>
@@ -1389,6 +1402,8 @@
     <string name="t_ff9969037e18">伺服器指定的團隊擁有者不是使用者名稱</string>
     <string name="t_d691fc1b3440">伺服器不接受這麼大的檔案</string>
     <string name="t_121243714aae">儲存的工作階段已損毀；請重新解鎖</string>
+    <string name="t_4cea05e3deaf">團隊沒有空的席位：請讓其擁有者新增一個席位</string>
+    <string name="t_5e667272bd81">團隊的席位正在變更：請稍後再試一次</string>
     <string name="t_3ea7f638fb67">這個網站上沒有剛好一筆使用這組密碼的已儲存登入資料</string>
     <string name="t_fc8d5528847f">這台裝置上的秘密金鑰副本不屬於這個帳號：請用你的緊急工具包重新登入</string>
     <string name="t_ce2580f4bfb6">這個檔案不是其項目預期的檔案：它可能已在伺服器上被變更</string>
@@ -1407,6 +1422,7 @@
     <string name="t_9c4fdc130613">你只能檢視這個保險庫，所以無法變更其中的項目</string>
     <string name="t_6d42441efbe6">你只能檢視這個保險庫，所以無法變更這筆登入資料</string>
     <string name="t_4bd96442f2b4">你沒有擁有任何團隊</string>
+    <string name="t_c2386f0d7ae2">你已在一個團隊中：請先退出該團隊</string>
     <string name="t_8b1c816e9c41">你的代理程式</string>
     <string name="t_ede5f74b249f">你的保險庫</string>
     <string name="t_44fde3f0ec5e">{file} 中有 {counts}</string>

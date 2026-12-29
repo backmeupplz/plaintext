@@ -580,6 +580,8 @@ pub struct TeamMemberInfo {
 pub struct PeoplePage {
     /// Everyone but the account itself, by group in the page's order, then by name. Agents only for the server's admin.
     pub people: Vec<PersonRow>,
+    /// The invite links it made that nobody has used yet, the oldest first.
+    pub links: Vec<OpenLink>,
     /// The account is its server's admin: it may disable, enable and delete everyone here.
     pub admin: bool,
     /// The account's team and the teams inviting it; `None` when its server has no teams, which hides that part.
@@ -589,6 +591,21 @@ pub struct PeoplePage {
     pub seat: Seat,
     /// The team's seats with one more: what `add_person` and `add_by_link` take to buy it.
     pub next_seats: u32,
+}
+
+/// An invite link the account made that nobody has used yet.
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+pub struct OpenLink {
+    /// What `take_back_invite` takes.
+    pub id: String,
+    /// The link, to send again; `None` when another device made it since this one last synced.
+    pub link: Option<String>,
+    /// Seconds since 1970.
+    pub expires: u64,
+    /// Whoever signs up with it is also invited to the account's team.
+    pub team: bool,
+    /// The names of the vaults they get.
+    pub vaults: Vec<String>,
 }
 
 /// Whether the team the account owns has room for one more.
@@ -1311,6 +1328,8 @@ pub struct SigninKeyAnswer {
 pub enum InboxContent {
     Item { item: ItemData },
     Request { text: String },
+    /// A team (`name`) whose owner (`InboxEntry::from`) invites the account: `join_team` or `decline_team` with the entry's id.
+    TeamInvite { name: String },
     /// It failed verification or expired; show why.
     Unreadable { reason: String },
 }
@@ -1320,6 +1339,8 @@ pub struct InboxEntry {
     /// Empty for unreadable messages.
     pub id: String,
     pub from: String,
+    /// Signed with the keys you verified for them. Nobody signs a team's invite, so its owner's name is the server's word:
+    /// always false there, and the apps show no mark.
     pub verified: bool,
     pub from_agent_of_mine: bool,
     pub content: InboxContent,
@@ -3560,8 +3581,17 @@ impl PlaintextApp {
 
     /// Everyone the account has to do with, for its People page (UI.md "People").
     pub fn people_page(&self, account: String) -> Res<PeoplePage> {
+        let server = self.acct(&account)?.server.clone();
         self.peek(&account, |s| {
             let p = s.people_page()?;
+            let name = |id: &Hex| s.vaults.get(id).map(|v| v.meta.name.clone());
+            let link = |l: plaintext_client::OpenLink| OpenLink {
+                id: l.id.to_string(),
+                link: l.code.map(|c| invite_link(server.clone(), c)),
+                expires: l.expires,
+                team: l.team,
+                vaults: l.vaults.iter().filter_map(|(id, _)| name(id)).collect(),
+            };
             let row = |r: plaintext_client::PersonRow| PersonRow {
                 group: match r.group() {
                     plaintext_client::PersonGroup::Team => PersonGroup::Team,
@@ -3574,7 +3604,7 @@ impl PlaintextApp {
                     .into_iter()
                     .map(|v| PersonVault {
                         id: v.vault.to_string(),
-                        name: s.vaults.get(&v.vault).map(|x| x.meta.name.clone()).unwrap_or_default(),
+                        name: name(&v.vault).unwrap_or_default(),
                         role: v.role.map(Into::into),
                         expires: v.expires,
                         manage: v.manage,
@@ -3590,6 +3620,7 @@ impl PlaintextApp {
             };
             Ok(PeoplePage {
                 people: p.people.into_iter().map(row).collect(),
+                links: p.links.into_iter().map(link).collect(),
                 admin: p.admin,
                 teams: p.teams.then(|| team_state(s, p.view)),
                 link: p.link,
@@ -3620,6 +3651,12 @@ impl PlaintextApp {
         let server = self.acct(&account)?.server.clone();
         let vaults = picks(vaults)?;
         self.with(&account, |s| Ok(invite_link(server, s.add_by_link(team, seats, &vaults)?)))
+    }
+
+    /// Take back an invite link nobody has used (`OpenLink::id`): nobody can sign up with it any more.
+    pub fn take_back_invite(&self, account: String, id: String) -> Res<()> {
+        let id = hex_id(&id)?;
+        self.with(&account, |s| Ok(s.take_back_invite(&id)?))
     }
 
     /// Who to offer by name for a vault: the people this account may browse, in its
@@ -3709,7 +3746,7 @@ impl PlaintextApp {
 
     pub fn decline_team(&self, account: String, team: String) -> Res<()> {
         let id = hex_id(&team)?;
-        self.peek(&account, |s| Ok(s.decline_team(&id)?))
+        self.with(&account, |s| Ok(s.decline_team(&id)?))
     }
 
     /// Take someone out of the account's team. It leaves them in every vault:
@@ -3790,11 +3827,22 @@ impl PlaintextApp {
         self.peek(&account, |s| s.delete_link(&id).map_err(online_only))
     }
 
+    /// The Inbox: the teams inviting the account, as of its last sync, then its messages, newest first.
     pub fn inbox(&self, account: String) -> Res<Vec<InboxEntry>> {
         self.with(&account, |s| {
-            Ok(s.inbox_entries()?
-                .into_iter()
-                .map(|e| InboxEntry {
+            let messages = s.inbox_entries()?;
+            let invite = |i: &core::api::TeamInvite| InboxEntry {
+                id: i.team.to_string(),
+                content: InboxContent::TeamInvite { name: i.name.clone() },
+                from: i.owner.clone(),
+                verified: false,
+                from_agent_of_mine: false,
+                expires: None,
+            };
+            Ok(s.team_invites
+                .iter()
+                .map(invite)
+                .chain(messages.into_iter().map(|e| InboxEntry {
                     id: e.id.map(|i| i.to_string()).unwrap_or_default(),
                     content: match e.content {
                         Ok(Content::Item(i)) => InboxContent::Item { item: item_data(&i) },
@@ -3805,7 +3853,7 @@ impl PlaintextApp {
                     verified: e.verified,
                     from_agent_of_mine: e.from_agent_of_mine,
                     expires: e.expires,
-                })
+                }))
                 .collect())
         })
     }

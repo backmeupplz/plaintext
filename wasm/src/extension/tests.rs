@@ -1232,7 +1232,7 @@ fn the_web_app_shares_and_reads_its_inbox() {
     let mut bob = b.session.unwrap();
     assert_eq!(me(&bob)["admin"], false);
     run(sync(&mut alice)).unwrap();
-    let page = run(people_page(&alice)).unwrap();
+    let page = run(people_page(&alice, "https://x.example/")).unwrap();
     assert_eq!((&page["teams"], &page["link"], &page["seat"]), (&Value::Null, &json!(true), &json!("none")));
     let ppl = page["people"].as_array().unwrap().iter().map(|p| (p["username"].as_str().unwrap(), p["verified"].as_bool().unwrap(), p["group"].as_str().unwrap())).collect::<Vec<_>>();
     assert_eq!(ppl, [("bob", true, "other")]);
@@ -1350,7 +1350,7 @@ fn the_web_app_shares_and_reads_its_inbox() {
     assert_eq!((from_bot["from"].as_str(), from_bot["item"]["title"].as_str(), from_bot["agent"].as_bool()), (Some("alice-bot"), Some("from the bot"), Some(true)));
     // Disabling someone (admins).
     run(alice.disable_user_async("carol")).unwrap();
-    assert!(run(people_page(&alice)).unwrap()["people"].as_array().unwrap().iter().any(|p| p["username"] == "carol" && p["group"] == "disabled"));
+    assert!(run(people_page(&alice, "https://x.example/")).unwrap()["people"].as_array().unwrap().iter().any(|p| p["username"] == "carol" && p["group"] == "disabled"));
 }
 
 #[test]
@@ -1781,14 +1781,14 @@ fn watchtower_across_accounts_change_and_breaches() {
 fn the_web_app_runs_a_team() {
     let off = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
     let s = run(signup(|| Later(Http::new(&off)), "alice", "pw", None, "Web")).unwrap().session.unwrap();
-    assert_eq!(run(people_page(&s)).unwrap()["teams"], Value::Null, "no teams");
+    assert_eq!(run(people_page(&s, "")).unwrap()["teams"], Value::Null, "no teams");
 
     let portal = "https://billing.stripe.com/p/login/test";
     let (url, path) = server_at(plaintext_server::Config { open_signup: true, teams: true, stripe_portal: Some(portal.into()), ..Default::default() });
     let new = |name: &str| run(signup(|| Later(Http::new(&url)), name, "pw", None, "Web")).unwrap().session.unwrap();
     let (_root, mut bob, mut carol, mut dave) = (new("root"), new("bob"), new("carol"), new("dave"));
     let none = json!({ "team": null, "invites": [] });
-    let team = |s: &Session<Later>| run(people_page(s)).unwrap()["teams"].clone();
+    let team = |s: &Session<Later>| run(people_page(s, "")).unwrap()["teams"].clone();
     assert_eq!(team(&bob), none);
     assert_eq!(code(&run(team_do(&mut bob, "create", r#"{"name":"Fam","seats":0}"#)).unwrap_err()), "refused");
     run(team_do(&mut bob, "create", r#"{"name":" Fam ","seats":2}"#)).unwrap();
@@ -1804,11 +1804,20 @@ fn the_web_app_runs_a_team() {
     let t2 = team(&bob)["team"].clone();
     assert_eq!((&t2["manage"], &t2["bought"]), (&json!(portal), &json!(true)), "its buyer manages it");
     run(add_people(&mut bob, &url, r#"{"username":" Carol ","team":true}"#)).unwrap();
-    assert!(run(add_people(&mut bob, &url, r#"{"team":true}"#)).unwrap().unwrap().starts_with("plaintext:invite:"));
+    let link = run(add_people(&mut bob, &url, r#"{"team":true}"#)).unwrap().unwrap();
+    let page = run(people_page(&bob, &format!("{url}/"))).unwrap();
+    let open = &page["links"][0];
+    assert_eq!((&open["link"], &open["team"], &open["vaults"], &page["seat"]), (&json!(link), &json!(true), &json!([]), &json!("buy")), "it holds the last seat");
+    run(team_do(&mut bob, "take_back", open["id"].as_str().unwrap())).unwrap();
+    let page = run(people_page(&bob, &url)).unwrap();
+    assert_eq!((&page["links"], &page["seat"]), (&json!([]), &json!("free")));
     run(add_people(&mut bob, &url, r#"{"username":"dave","team":true}"#)).unwrap();
     let id = t["id"].as_str().unwrap();
     assert_eq!(team(&carol)["invites"], json!([{ "team": id, "name": "Fam", "owner": "bob" }]));
+    run(sync(&mut dave)).unwrap();
+    assert_eq!(run(inbox(&mut dave)).unwrap(), json!([{ "id": id, "from": "bob", "verified": false, "agent": false, "expires": null, "team": "Fam" }]));
     run(team_do(&mut dave, "decline", id)).unwrap();
+    assert_eq!(run(inbox(&mut dave)).unwrap(), json!([]));
     assert_eq!(team(&dave), none);
     run(team_do(&mut carol, "join", id)).unwrap();
     let seen = team(&carol)["team"].clone();

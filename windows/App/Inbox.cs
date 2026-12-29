@@ -7,8 +7,8 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// The Inbox: your agents' sessions waiting at a vault set to Ask me first (Allow, Turn down), then items people sent
-/// (Save to vault, Dismiss) and your agents' access requests (Give access to a vault…, Send an item…, Dismiss), newest
+/// The Inbox: your agents' sessions waiting at a vault set to Ask me first (Allow, Turn down), then teams inviting you
+/// (Join, Decline), items people sent (Save to vault, Dismiss) and your agents' access requests (Give access to a vault…, Send an item…, Dismiss), newest
 /// first, read with every sync (the sessions also every 30 seconds).
 /// </summary>
 sealed class InboxPage
@@ -101,7 +101,8 @@ sealed class InboxPage
         var header = Spread(Row(6,
                 Glyph(mine ? "" : "", 16, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center),
                 T(e.From, 15, semibold: true),
-                e.Verified ? Glyph("", 14, P.Accent).Also(g => { g.VerticalAlignment = VerticalAlignment.Center; AutomationProperties.SetName(g, L("Verified")); })
+                // Nobody signs a team's invite: no mark either way.
+                e.Content is InboxContent.TeamInvite ? null : e.Verified ? Glyph("", 14, P.Accent).Also(g => { g.VerticalAlignment = VerticalAlignment.Center; AutomationProperties.SetName(g, L("Verified")); })
                     : T(L("not verified"), 12, P.Warn).Also(t => t.VerticalAlignment = VerticalAlignment.Center),
                 mine ? Muted(L("your agent"), 12).Also(t => t.VerticalAlignment = VerticalAlignment.Center) : null),
             e.Expires is ulong x ? Muted(Lf("until {date}", ("date", Text.Day(x))), 12).Also(t => t.VerticalAlignment = VerticalAlignment.Center) : null);
@@ -164,6 +165,25 @@ sealed class InboxPage
                     actions.Children.Add(Secondary(L("Send an item…"), () => _ = PickItem(account, e.From)).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
                 }
                 actions.Children.Add(dismiss);
+                break;
+            case InboxContent.TeamInvite { Name: var team }:
+                col.Children.Add(T(Lf("{owner}’s team {team} invites you.", ("owner", e.From), ("team", team))));
+                void Answer(Action<PlaintextApp> call, string done) => model.Act(key, async () =>
+                {
+                    try { await model.Call(call); }
+                    catch { model.SyncAll(); throw; } // refused, it may be gone: the sync finds out
+                    model.DropInbox(account, e.Id);
+                    model.SyncAll();
+                    model.Flash(done);
+                });
+                async Task Join()
+                {
+                    if (await Confirm(host.XamlRoot, Lf("Join {owner}'s team {team}?", ("owner", e.From), ("team", team)), L("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."), L("Join"), danger: false))
+                        Answer(c => c.JoinTeam(account, e.Id), Lf("You’re in {owner}’s team {team} now.", ("owner", e.From), ("team", team)));
+                }
+                actions.Children.Add(Primary(L("Join"), () => Dialogs.Run(model, Join), !busy).Also(b => AutomationProperties.SetName(b, Lf("Join {owner}'s team {team}", ("owner", e.From), ("team", team)))));
+                actions.Children.Add(Secondary(L("Decline"), () => Answer(c => c.DeclineTeam(account, e.Id), Lf("Declined {owner}’s team {team}.", ("owner", e.From), ("team", team))), !busy)
+                    .Also(b => AutomationProperties.SetName(b, Lf("Decline {owner}'s team {team}", ("owner", e.From), ("team", team)))));
                 break;
             case InboxContent.Unreadable { Reason: var reason }:
                 col.Children.Add(Note(Lookup(reason)));

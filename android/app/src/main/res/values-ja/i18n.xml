@@ -412,6 +412,7 @@
     <string name="t_d937d21f8115">読み込み先</string>
     <string name="t_b136609f0684">招待</string>
     <string name="t_e91cf27d1adf">招待コード</string>
+    <string name="t_601e9d6ccf7e">招待リンク</string>
     <string name="t_53469df1c48f">招待済み</string>
     <string name="t_f09b5d564f83">{name}を招待しました。</string>
     <string name="t_478832afa8bb">発行日</string>
@@ -605,6 +606,7 @@
     <string name="t_4c6cfdfb7136">空席がなく、その間にチームの状況が変わりました。この画面を閉じて、もう一度お試しください。</string>
     <string name="t_0ebedf366f8e">現在開ける共有リンクはありません。作成するには、アイテムを開いて「共有」を選びます。</string>
     <string name="t_7199f93c9cd9">保管庫なし</string>
+    <string name="t_790e550878f0">このリンクではもう誰もアカウントを作成できなくなります。</string>
     <string name="t_29c23c3bae11">現在、この保管庫を使える人はほかに誰もいないため、保管庫は中身ごと完全に削除されます。</string>
     <string name="t_26b6d7858054">このサーバーにはまだアカウントがないため、あなたのアカウントが管理者になります。</string>
     <string name="t_e2124c968e0c">まだ誰もいません。ユーザーを追加すると、保管庫を共有できます。</string>
@@ -939,6 +941,7 @@
     <string name="t_bd0410c8d9c9">ソフトウェアライセンス</string>
     <string name="t_0ff9e8b1dd12">一部はサーバーに届いていない可能性があります。そのファイルをもう一度読み込む前にアイテムを確認し、それまではファイルを残しておいてください。</string>
     <string name="t_18921538a4c5">その保管庫を開ける人が増えたため、パスキーは保存されませんでした。もう一度お試しください。</string>
+    <string name="t_548b42e989a0">そのリンクですでに誰かがアカウントを作成したか、有効期限が切れています。</string>
     <string name="t_4244e822a06c">問題が発生しました。もう一度お試しください。</string>
     <string name="t_57821e0d59aa">最近変更した順に並べる</string>
     <string name="t_22a35fbebff4">ソースコード</string>
@@ -988,6 +991,8 @@
     <string name="t_c2090ade3360">タグ#{tag}を削除</string>
     <string name="t_848eed0fbd54">タグ</string>
     <string name="t_ea127dce49e5">取り消す</string>
+    <string name="t_c950d1f72399">取り消す</string>
+    <string name="t_6a9b1468eb49">この招待リンクを取り消しますか？</string>
     <string name="t_7061690be26e">{vault}へのアクセス権を取り消す</string>
     <string name="t_3e3754ad1823">{name}から{vault}へのアクセス権を取り消しますか？</string>
     <string name="t_736b77d527d7">変更の権限をすべて取り消すと、誰かを外したときと同じように、保管庫に新しい鍵が設定されます。</string>
@@ -1016,6 +1021,7 @@
     <string name="t_4f18efc8980b">そのパスキーはもうPlaintextにありません。</string>
     <string name="t_22f448ca83b2">パスワードが一致しませんでした。パスワードとシークレットキーを確認して、もう一度お試しください。</string>
     <string name="t_0a078bd28893">そのリカバリーコードは間違っているか、すでに使用されています。</string>
+    <string name="t_f11c94ed7846">そのチームからは招待されていません。</string>
     <string name="t_e361ea7f1b64">そのバージョンは読み取れません。</string>
     <string name="t_be9664a276ef">それはこのアカウントのパスワードではありません。確認してから、もう一度お試しください。</string>
     <string name="t_ca9c28f67e70">それは新しいデバイスに表示されるコードです。サインイン済みのデバイスの「設定」→ 自分のアカウント →「デバイスを追加」からスキャンしてください。</string>
@@ -1050,6 +1056,8 @@
     <string name="t_dd8dcb33bfa5">サーバーがこの保管庫の変更を1回のリクエストで受け付けないため、受け付けられるまでここに残ります。</string>
     <string name="t_71dd91e0b726">移動先のアカウントのセッションが終了しました。Plaintextのロックをもう一度解除してください。</string>
     <string name="t_e0b8e088f895">タグはこのデバイスで変更されましたが、{vaults} にはまだ反映されていません。次の同期で再試行します。</string>
+    <string name="t_894f9e161c9e">チームに空席がありません。所有者に席の追加を依頼してください。</string>
+    <string name="t_5f6effe3d29c">チームの席数を変更中です。しばらくしてからもう一度お試しください。</string>
     <string name="t_2472261812cd">ユーザー名、パスワード、ウェブサイト、ワンタイムコードは常に含まれます。</string>
     <string name="t_bd8d0b0fe173">保管庫に新しい鍵が設定されるため、今後追加されるものはそのキーでは開けません。</string>
     <string name="t_69ade085c307">保管庫に新しい鍵が設定されるため、今後追加されるものはその人には開けません。すでに見たものは、その人のデバイスに残っている可能性があります。</string>
@@ -1164,6 +1172,7 @@
     <string name="t_9feebd924834">チームに招待中の人が多すぎます。先に招待をいくつか取り消してください。</string>
     <string name="t_11c3766ce901">PINを続けて何度も間違えました。セキュリティキーを一度離すか抜いてから、もう一度お試しください。</string>
     <string name="t_153bc11b75f6">アカウントのパスワードとしては弱すぎます。長くするか、数字や記号を加えてください。</string>
+    <string name="t_5cae0bb2f58c">招待リンクを取り消しました。</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="other">{n}件のアイテムからタグを削除しました</item>
     </plurals>
@@ -1284,6 +1293,7 @@
     <string name="t_0a2c12d9caa4">所有しているチームがありません。</string>
     <string name="t_2408b09f1b01">この人と共有している保管庫はありません。</string>
     <string name="t_361d712463a5">どのデバイスでも、このパスキーではそのサイトにサインインできなくなります。この操作は取り消せません。</string>
+    <string name="t_6eb50a9dc8d5">すでにチームに参加しています。先にそのチームから退出してください。</string>
     <string name="t_68eb769c1b62">あなたが唯一の所有者です。ほかのメンバーは引き続き使えますが、今後は誰も人を追加したり鍵を置き換えたりできなくなります。</string>
     <string name="t_0338b953c66d">この保管庫のメンバーではありません。</string>
     <string name="t_7865310a33e2">アカウント保管庫は共有できません。Plaintextアカウントのログインとシークレットキーが入っています。</string>
@@ -1316,6 +1326,7 @@
     <string name="t_d876be87a5f8">{team}から退出しました。</string>
     <string name="t_1786e2041e3b">組み込みのアイテムの種類に同じ名前があります</string>
     <string name="t_879f458ff8e6">名前に使えるのは小文字、数字、ドット、ダッシュ、アンダースコアです</string>
+    <string name="t_bf2e460af0d3">{team}の席</string>
     <string name="t_d244b6ffe704">チームには名前と席数が必要です</string>
     <string name="t_87b0730b5b0d">テンプレートのフィールドは100個までです</string>
     <string name="t_97c178f0c94a">テンプレートには名前が必要です</string>
@@ -1368,6 +1379,7 @@
     <string name="t_50a98506d915">席数は数値で指定してください</string>
     <string name="t_3de4f901fffb">サーバー</string>
     <string name="t_ac1108d0b966">ソフトウェアライセンス</string>
+    <string name="t_1216bae6b926">そのリンクですでに誰かがアカウントを作成したか、有効期限が切れています</string>
     <string name="t_ef3cdda2ce89">サーバーから送られたものの検証に失敗したため、何も変更していません</string>
     <string name="t_7df0bf92a043">SSHキー</string>
     <string name="t_ccc084f7d38e">タグ：{tags}</string>
@@ -1380,6 +1392,7 @@
     <string name="t_a03c1148dd6c">チームではありません</string>
     <string name="t_c0bab1d5d917">このアカウントのユーザー名ではないため、何も削除していません</string>
     <string name="t_c31327a72526">そのアイテムは形式が正しくありません</string>
+    <string name="t_97b175307e48">そのチームからは招待されていません</string>
     <string name="t_b4b823a14ee1">そのテンプレートは形式が正しくありません</string>
     <string name="t_7a740882e884">そのバージョンは読み取れません</string>
     <string name="t_28389f66011c">それはあなたです</string>
@@ -1389,6 +1402,8 @@
     <string name="t_ff9969037e18">サーバーが示したチームのオーナーはユーザー名ではありません</string>
     <string name="t_d691fc1b3440">このサイズのファイルはサーバーが受け付けません</string>
     <string name="t_121243714aae">保存されたセッションが破損しています。もう一度ロック解除してください</string>
+    <string name="t_4cea05e3deaf">チームに空席がありません。所有者に席の追加を依頼してください</string>
+    <string name="t_5e667272bd81">チームの席数を変更中です。しばらくしてからもう一度お試しください</string>
     <string name="t_3ea7f638fb67">このサイトで、そのパスワードに対応する保存済みのログインを1つに特定できません</string>
     <string name="t_fc8d5528847f">このデバイスにあるシークレットキーはこのアカウントのものではありません。緊急キットでもう一度サインインしてください</string>
     <string name="t_ce2580f4bfb6">このファイルはアイテムが想定しているものではありません。サーバー上で変更された可能性があります</string>
@@ -1407,6 +1422,7 @@
     <string name="t_9c4fdc130613">この保管庫は閲覧のみ可能なため、アイテムは変更できません</string>
     <string name="t_6d42441efbe6">この保管庫は閲覧のみ可能なため、このログインは変更できません</string>
     <string name="t_4bd96442f2b4">所有しているチームがありません</string>
+    <string name="t_c2386f0d7ae2">すでにチームに参加しています。先にそのチームから退出してください</string>
     <string name="t_8b1c816e9c41">あなたのエージェント</string>
     <string name="t_ede5f74b249f">保管庫</string>
     <string name="t_44fde3f0ec5e">{file}：{counts}</string>

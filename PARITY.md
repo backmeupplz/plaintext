@@ -102,6 +102,8 @@ Every feature is in every app, and a release waits until each app has every feat
 | Choose what a share link shows | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `link --only password,totp`. |
 | List your share links and delete them | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `link ls` (`--urls` prints the links too), `link rm ID`. |
 | Send an item; share links | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Links open on the link page (CLI: `plaintext open`). |
+| Unused invite links: listed, copied again, taken back | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `plaintext user invites` and `user uninvite`. |
+| Inbox: a team's invite, with Join and Decline | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `inbox` lists it; `team join` and `team decline` answer it. |
 | Inbox: items and access requests | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `inbox`, then `agent access` / `send`. |
 | Inbox: Ask-me-first approvals | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI: `plaintext inbox`, `--allow` and `--turn-down`. The web app counts them in the tab's title instead of a desktop notification. Windows notifies from its notification-area icon, and Android and the Apple apps once they may post notifications (iPhone and iPad only while Plaintext is open: iOS pauses it in the background; iOS asks once, so where the icon's badge was allowed before, notifications are turned on in its Settings). |
 | Inbox badge | ✓ | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | Android launchers count only an app's notifications (UI.md "Inbox"): the Ask-me-first approvals' notifications badge the icon, and the rest is counted in the app. A terminal has no badge; `plaintext inbox` lists it. Linux sets it through the Unity LauncherEntry API, which KDE and the Ubuntu and Dash-to-Dock docks show. |

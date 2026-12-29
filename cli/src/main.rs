@@ -860,6 +860,10 @@ enum UserCmd {
         #[arg(long)]
         vault: Vec<String>,
     },
+    /// The invite codes you made that nobody has used yet
+    Invites,
+    /// Take back an invite code nobody has used, by its start (as `user invites` lists it): nobody can sign up with it any more
+    Uninvite { invite: String },
     /// Show a user's fingerprint; with --yes, mark it verified after comparing.
     /// With --fingerprint (theirs, as they read it to you), verify against that:
     /// it also replaces keys the server had substituted for theirs.
@@ -918,7 +922,7 @@ enum TeamCmd {
         #[arg(long)]
         vault: Vec<String>,
     },
-    /// Take an invite back
+    /// Take an invite back (a code nobody has used: plaintext user uninvite)
     Uninvite { user: String },
     /// Join a team that invited you (its name or id; needed if several did)
     Join { team: Option<String> },
@@ -2822,6 +2826,9 @@ fn run(cli: Cli) -> Res<()> {
                 say!("{code:<8}  session  A new session of {} wants to open {vault} and checks with you first (asked {}).", a.agent, local_day(a.asked));
                 say!("          Allow it only if you just started it, or expected it to run now: --allow {code} or --turn-down {code}");
             }
+            for i in &s.team_invites {
+                say!("{}  team     {}'s team {} invites you: plaintext team join {0} (or decline)", &i.team.to_string()[..8], i.owner, i.name);
+            }
             let inbox = s.inbox()?;
             for (from, r) in &inbox {
                 match r {
@@ -3623,6 +3630,33 @@ fn user_cmd(u: UserCmd) -> Res<()> {
             say!("  plaintext signup --server {} --username THEIR_NAME --invite {code}\n", cfg.server);
             say!("When they join, your devices verify their keys automatically.");
         }
+        UserCmd::Invites => {
+            let links = s.people_page()?.links;
+            if links.is_empty() {
+                say!("No unused invites. Make one with plaintext user invite.");
+            }
+            for l in &links {
+                let vaults: Vec<&str> = l.vaults.iter().filter_map(|(id, _)| Some(s.vaults.get(id)?.meta.name.as_str())).collect();
+                let vaults = if vaults.is_empty() { String::new() } else { format!(", with {}", vaults.join(", ")) };
+                say!("{}  until {}{}{vaults}", &l.id.to_string()[..8], local_day(l.expires), if l.team { ", for your team" } else { "" });
+                match &l.code {
+                    Some(c) => say!("          {c}"),
+                    None => say!("          (its code isn't on this device; to take it back: plaintext user uninvite {})", &l.id.to_string()[..8]),
+                }
+            }
+        }
+        UserCmd::Uninvite { invite } => {
+            // A whole code works too, as it was sent.
+            let want = invite.split('.').next().unwrap_or_default().trim().to_lowercase();
+            let links = s.people_page()?.links;
+            let hits: Vec<_> = links.iter().filter(|l| !want.is_empty() && l.id.to_string().starts_with(&want)).collect();
+            match hits.as_slice() {
+                [l] => s.take_back_invite(&l.id)?,
+                [] => return Err("no unused invite of yours starts with that: plaintext user invites lists them".into()),
+                _ => return Err("several invites start with that: give more of it".into()),
+            }
+            say!("Took it back: nobody can sign up with it any more.");
+        }
         UserCmd::Verify { user, fingerprint: Some(fp), .. } => {
             match s.verify_fingerprint(&user, &fp)? {
                 true => say!("{user} verified. The keys you had for them were different (likely put there by the server); they're replaced."),
@@ -3676,7 +3710,7 @@ fn user_cmd(u: UserCmd) -> Res<()> {
 /// Without a seat to give, in the CLI's words: it can't buy one along with an invite.
 fn no_seat(e: plaintext_client::Error) -> plaintext_client::Error {
     match e {
-        plaintext_client::Error::Refused(m) if m.starts_with("no seat is free") => plaintext_client::Error::Refused("no seat is free in your team: add some with plaintext team seats, or remove someone".into()),
+        plaintext_client::Error::Refused(m) if m.starts_with("no seat is free") => plaintext_client::Error::Refused("no seat is free in your team: add some with plaintext team seats, take back an unused invite (plaintext user invites), or remove someone".into()),
         e => e,
     }
 }
@@ -3829,6 +3863,9 @@ fn show_team(v: &plaintext_client::plaintext_core::api::TeamView, s: &S) -> Res<
     }
     if !t.invited.is_empty() {
         say!("Invited: {}", t.invited.join(", "));
+    }
+    if t.links > 0 {
+        say!("Unused invite codes: {} (plaintext user invites)", t.links);
     }
     if let Some(url) = &t.checkout {
         // A team invites people only once it's paid for.

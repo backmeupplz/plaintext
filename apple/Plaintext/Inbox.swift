@@ -120,6 +120,7 @@ struct InboxRow: View {
     @State private var granting = false
     @State private var sendingItem = false
     @State private var busy = false
+    @State private var joining = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -164,6 +165,22 @@ struct InboxRow: View {
                 }
                 .buttonStyle(.borderless)
                 .font(.subheadline)
+            case .teamInvite(let name):
+                Text(t("{owner}’s team {team} invites you.", ["owner": entry.from, "team": name])).foregroundStyle(Palette.fg).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    Button("Join") { joining = true }.buttonStyle(.borderedProminent)
+                    Button("Decline", role: .destructive) { answer(t("Declined {owner}’s team {team}.", ["owner": entry.from, "team": name])) { try $0.declineTeam(account: account, team: entry.id) } }
+                        .foregroundStyle(Palette.danger)
+                    Spacer()
+                }
+                // Each button on its own: a tap elsewhere on the row mustn't join.
+                .buttonStyle(.borderless)
+                .font(.subheadline)
+                .confirmationDialog(t("Join {owner}'s team {team}?", ["owner": entry.from, "team": name]), isPresented: $joining, titleVisibility: .visible) {
+                    Button("Join") { answer(t("You’re in {owner}’s team {team} now.", ["owner": entry.from, "team": name])) { try $0.joinTeam(account: account, team: entry.id) } }
+                } message: {
+                    Text("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.")
+                }
             case .unreadable(let reason):
                 Note(text: t(reason))
             }
@@ -205,6 +222,17 @@ struct InboxRow: View {
         }
     }
 
+    /// Join or decline a team's invite.
+    private func answer(_ done: String, _ work: @escaping @Sendable (PlaintextApp) throws -> Void) {
+        run {
+            // Refused, it may be gone: the sync finds out.
+            do { try await model.call(work) } catch { Task { await model.syncAll() }; throw error }
+            drop()
+            await model.syncAll()
+            model.flash(done)
+        }
+    }
+
     private func dismissMessage() {
         run {
             try await model.call { try $0.dismissMessage(account: account, message: entry.id) }
@@ -213,11 +241,7 @@ struct InboxRow: View {
         }
     }
 
-    /// Gone from the server: off the list now, not after a sync (one already running returns at once).
-    private func drop() {
-        model.droppedInbox.insert(entry.id)
-        model.inbox[account]?.removeAll { $0.id == entry.id }
-    }
+    private func drop() { model.dropInbox(account, entry.id) }
 
     /// One answer at a time: a second tap mustn't save the item twice.
     private func run(_ work: @escaping @MainActor () async throws -> Void) {

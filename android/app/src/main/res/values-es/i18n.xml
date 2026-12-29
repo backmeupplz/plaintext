@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Destino</string>
     <string name="t_b136609f0684">Invitar</string>
     <string name="t_e91cf27d1adf">Código de invitación</string>
+    <string name="t_601e9d6ccf7e">Enlace de invitación</string>
     <string name="t_53469df1c48f">Invitado</string>
     <string name="t_f09b5d564f83">Se invitó a {name}.</string>
     <string name="t_478832afa8bb">Fecha de expedición</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">No hay ningún puesto libre y tu equipo ha cambiado mientras tanto: cierra esta ventana e inténtalo de nuevo.</string>
     <string name="t_0ebedf366f8e">Ahora mismo no hay ningún enlace para compartir abierto. Para crear uno, abre un elemento y elige Compartir.</string>
     <string name="t_7199f93c9cd9">Sin bóvedas</string>
+    <string name="t_790e550878f0">Nadie podrá crear una cuenta con él.</string>
     <string name="t_29c23c3bae11">Nadie más puede usar esta bóveda ahora, así que se eliminará definitivamente con todo lo que contiene.</string>
     <string name="t_26b6d7858054">Nadie tiene todavía una cuenta en este servidor, así que la tuya será la de administrador.</string>
     <string name="t_e2124c968e0c">Aquí no hay nadie todavía. Añade personas para compartir tus bóvedas con ellas.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Licencias de software</string>
     <string name="t_0ff9e8b1dd12">Puede que una parte no haya llegado al servidor. Revisa tus elementos antes de volver a importar ese archivo y consérvalo hasta entonces.</string>
     <string name="t_18921538a4c5">Ahora alguien más puede abrir esa bóveda, así que no se guardó la llave de acceso. Vuelve a intentarlo.</string>
+    <string name="t_548b42e989a0">Alguien ya creó una cuenta con ese enlace, o ha caducado.</string>
     <string name="t_4244e822a06c">Algo salió mal. Vuelve a intentarlo.</string>
     <string name="t_57821e0d59aa">Ordenar por cambios recientes</string>
     <string name="t_22a35fbebff4">Código fuente</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Etiqueta #{tag} eliminada</string>
     <string name="t_848eed0fbd54">Etiquetas</string>
     <string name="t_ea127dce49e5">Quitar</string>
+    <string name="t_c950d1f72399">Anular</string>
+    <string name="t_6a9b1468eb49">¿Anular este enlace de invitación?</string>
     <string name="t_7061690be26e">Quitarle {vault}</string>
     <string name="t_3e3754ad1823">¿Quitarle {vault} a {name}?</string>
     <string name="t_736b77d527d7">Quitarle todos sus cambios le da a la bóveda una clave nueva, igual que cuando se quita a alguien.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Esa llave de acceso ya no está en Plaintext.</string>
     <string name="t_22f448ca83b2">Esa contraseña no coincide. Revísala junto con tu clave secreta y vuelve a intentarlo.</string>
     <string name="t_0a078bd28893">Ese código de recuperación no es correcto o ya se usó.</string>
+    <string name="t_f11c94ed7846">Ese equipo no te ha invitado.</string>
     <string name="t_e361ea7f1b64">Esa versión no se puede leer.</string>
     <string name="t_be9664a276ef">Esa no es la contraseña de esta cuenta. Revísala y vuelve a intentarlo.</string>
     <string name="t_ca9c28f67e70">Ese es el código que muestra un dispositivo nuevo. Escanéalo desde un dispositivo que ya tenga la sesión iniciada, en Configuración → tu cuenta → Añadir un dispositivo.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">El servidor no acepta los cambios de esta bóveda en una sola solicitud, así que se quedan aquí hasta que lo haga.</string>
     <string name="t_71dd91e0b726">Terminó la sesión de la cuenta a la que lo moviste. Vuelve a desbloquear Plaintext.</string>
     <string name="t_e0b8e088f895">La etiqueta cambió en este dispositivo, pero {vaults} aún no ha recibido el cambio. La próxima sincronización lo intentará de nuevo.</string>
+    <string name="t_894f9e161c9e">El equipo no tiene ningún puesto libre: pide a su propietario que añada uno.</string>
+    <string name="t_5f6effe3d29c">Se están cambiando los puestos del equipo: inténtalo de nuevo en un momento.</string>
     <string name="t_2472261812cd">El nombre de usuario, la contraseña, los sitios web y el código de un solo uso siempre están.</string>
     <string name="t_bd8d0b0fe173">La bóveda recibe una clave nueva, así que su clave no puede abrir nada de lo que se añada a partir de ahora.</string>
     <string name="t_69ade085c307">La bóveda recibe una clave nueva, así que no podrá abrir nada de lo que se añada a partir de ahora. Lo que ya haya visto puede seguir en sus dispositivos.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Hay demasiadas personas invitadas al equipo: cancela primero algunas invitaciones.</string>
     <string name="t_11c3766ce901">Demasiados PIN incorrectos seguidos. Aparta la llave de seguridad o desconéctala y vuelve a intentarlo.</string>
     <string name="t_153bc11b75f6">Demasiado débil para la contraseña de tu cuenta. Hazla más larga o añade números o símbolos.</string>
+    <string name="t_5cae0bb2f58c">Enlace de invitación anulado.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Se quitó la etiqueta de {n} elemento</item>
         <item quantity="other">Se quitó la etiqueta de {n} elementos</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">No eres propietario de ningún equipo.</string>
     <string name="t_2408b09f1b01">No compartes ninguna bóveda con esa persona.</string>
     <string name="t_361d712463a5">No podrás iniciar sesión en ese sitio con ella en ninguno de tus dispositivos. No se puede deshacer.</string>
+    <string name="t_6eb50a9dc8d5">Ya estás en un equipo: abandónalo primero.</string>
     <string name="t_68eb769c1b62">Eres su único propietario: los demás la conservan, pero ya nadie puede añadirle personas ni reemplazar su clave.</string>
     <string name="t_0338b953c66d">No eres miembro de esta bóveda.</string>
     <string name="t_7865310a33e2">Tu bóveda de la cuenta no se puede compartir: contiene la credencial de tu cuenta de Plaintext, con su clave secreta.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Saliste de {team}.</string>
     <string name="t_1786e2041e3b">un tipo de elemento integrado ya tiene ese nombre</string>
     <string name="t_879f458ff8e6">un nombre tiene letras minúsculas, dígitos, puntos, guiones o guiones bajos</string>
+    <string name="t_bf2e460af0d3">un puesto en {team}</string>
     <string name="t_d244b6ffe704">un equipo necesita un nombre y puestos</string>
     <string name="t_87b0730b5b0d">una plantilla puede tener hasta 100 campos</string>
     <string name="t_97c178f0c94a">una plantilla necesita un nombre</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">los puestos son un número</string>
     <string name="t_3de4f901fffb">servidor</string>
     <string name="t_ac1108d0b966">licencia de software</string>
+    <string name="t_1216bae6b926">alguien ya creó una cuenta con ese enlace, o ha caducado</string>
     <string name="t_ef3cdda2ce89">algo que envió el servidor no supera la verificación, así que no se cambió nada</string>
     <string name="t_7df0bf92a043">clave SSH</string>
     <string name="t_ccc084f7d38e">etiquetados con {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">eso no es un equipo</string>
     <string name="t_c0bab1d5d917">ese no es el nombre de usuario de esta cuenta, así que no se eliminó nada</string>
     <string name="t_c31327a72526">ese elemento no tiene el formato correcto</string>
+    <string name="t_97b175307e48">ese equipo no te ha invitado</string>
     <string name="t_b4b823a14ee1">esa plantilla no tiene el formato correcto</string>
     <string name="t_7a740882e884">esa versión no se puede leer</string>
     <string name="t_28389f66011c">eres tú</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">el servidor indicó un propietario de equipo que no es un nombre de usuario</string>
     <string name="t_d691fc1b3440">el servidor no acepta un archivo tan grande</string>
     <string name="t_121243714aae">la sesión guardada está dañada; vuelve a desbloquear</string>
+    <string name="t_4cea05e3deaf">el equipo no tiene ningún puesto libre: pide a su propietario que añada uno</string>
+    <string name="t_5e667272bd81">se están cambiando los puestos del equipo: inténtalo de nuevo en un momento</string>
     <string name="t_3ea7f638fb67">no hay una única credencial guardada en este sitio para esa contraseña</string>
     <string name="t_fc8d5528847f">la copia de la clave secreta de este dispositivo no es de esta cuenta: vuelve a iniciar sesión con tu kit de emergencia</string>
     <string name="t_ce2580f4bfb6">este archivo no es el que espera su elemento: puede que se haya cambiado en el servidor</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">solo puedes ver esta bóveda, así que sus elementos no se pueden cambiar</string>
     <string name="t_6d42441efbe6">solo puedes ver esta bóveda, así que esta credencial no se puede cambiar</string>
     <string name="t_4bd96442f2b4">no eres propietario de ningún equipo</string>
+    <string name="t_c2386f0d7ae2">ya estás en un equipo: abandónalo primero</string>
     <string name="t_8b1c816e9c41">tu agente</string>
     <string name="t_ede5f74b249f">tu bóveda</string>
     <string name="t_44fde3f0ec5e">{counts} en {file}</string>

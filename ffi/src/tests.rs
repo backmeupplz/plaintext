@@ -2788,14 +2788,31 @@ fn teams() {
     sql.execute(&format!("UPDATE teams SET until = {until}, seats = 3"), []).unwrap();
     sql.execute(&format!("UPDATE team_members SET covered_since = {}", now()), []).unwrap();
     app.add_person(bob.clone(), " Carol ".into(), true, None, vec![]).unwrap();
-    assert!(app.add_by_link(bob.clone(), true, None, vec![]).unwrap().starts_with("plaintext:invite:"));
+    let work = app.vaults().into_iter().find(|v| v.account_id == bob && v.is_default).unwrap();
+    let link = app.add_by_link(bob.clone(), true, None, vec![VaultPick { vault: work.id.clone(), role: Role::Reader }]).unwrap();
+    assert!(link.starts_with("plaintext:invite:"));
+    // Nobody has used it yet: it's listed to send again, and holds the last seat until it's taken back.
+    let page = app.people_page(bob.clone()).unwrap();
+    let [open] = page.links.as_slice() else { panic!("{:?}", page.links) };
+    assert_eq!((open.link.as_ref(), open.team, &open.vaults, page.seat), (Some(&link), true, &vec![work.name.clone()], Seat::Full));
+    assert!(open.expires > now() + 6 * 86400);
+    app.take_back_invite(bob.clone(), open.id.clone()).unwrap();
+    let page = app.people_page(bob.clone()).unwrap();
+    assert_eq!((page.links, page.seat), (vec![], Seat::Free));
     app.add_person(bob.clone(), "dave".into(), true, None, vec![]).unwrap();
+    // The Inbox shows each invite from the next sync on, until it's answered.
+    let inbox = |who: &String| {
+        app.sync(who.clone()).unwrap();
+        app.inbox(who.clone()).unwrap().into_iter().map(|e| (e.id, e.from, matches!(e.content, InboxContent::TeamInvite { name } if name == "Fam"))).collect::<Vec<_>>()
+    };
+    assert_eq!((inbox(&carol), inbox(&dave)), (vec![(t.id.clone(), "bob".into(), true)], vec![(t.id.clone(), "bob".into(), true)]));
     let inv = app.people_page(carol.clone()).unwrap().teams.unwrap();
     assert_eq!(inv.team, None);
     assert_eq!(inv.invites.iter().map(|i| (i.name.as_str(), i.owner.as_str(), i.team.as_str())).collect::<Vec<_>>(), [("Fam", "bob", t.id.as_str())]);
     app.join_team(carol.clone(), t.id.clone()).unwrap();
     assert_eq!(app.accounts().into_iter().find(|a| a.id == carol).unwrap().plan.unwrap().name, "team", "joining shows the team's plan");
     app.decline_team(dave.clone(), t.id.clone()).unwrap();
+    assert!(app.inbox(carol.clone()).unwrap().is_empty() && app.inbox(dave.clone()).unwrap().is_empty());
 
     // A member sees the name, owner and how long it pays; nothing more.
     let seen = app.people_page(carol.clone()).unwrap().teams.unwrap().team.unwrap();

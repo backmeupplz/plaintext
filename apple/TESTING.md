@@ -65,7 +65,8 @@ Each search is typed a letter at a time and taken back, three times, then the li
 - **People** (Settings → your account → People, or People beside the account's vaults under Vaults and sharing, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the team part is hidden on a server without teams). `PEOPLE=1 apple/autofill.sh <simulator> <dir>` drives most of it; by hand:
   - make a team;
   - fake its payment with `UPDATE teams SET until=<now+30 days>, seats=3; UPDATE team_members SET covered_since=<now>;` in the server's database;
-  - invite a second account and join from it, then decline an invite and leave;
+  - invite a second account: the invite shows in its Inbox and counts in the badge. Decline it there, invite again and join, then leave;
+  - make an invite link: it shows under *Invited*, or in the list without a team, until it's used. Copy it, then take it back;
   - as the owner, verify a member, change the seats, hand over and delete the team;
   - remove a member who is in a vault you own: they're out of the vault too, with a new key;
   - outside the US storefront there's no *Pay for N seats*, *Manage subscription*, *Add a seat and invite* or price, and no *Seats* once your own card pays for the team.

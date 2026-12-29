@@ -389,6 +389,16 @@ final class AutoFillTests: XCTestCase {
         shot("link")
         app.buttons["Done"].tap()
 
+        // Nobody has used it, so it's listed until it's taken back.
+        tap(app.buttons["Copy link"])
+        shot("unused-link")
+        let row = wait(app.buttons["Take back"]).frame
+        app.buttons["Take back"].tap()
+        _ = wait(app.staticTexts["Nobody can sign up with it any more."])
+        shot("take-back")
+        app.buttons.matching(identifier: "Take back").allElementsBoundByIndex.first { $0.frame != row }?.tap()
+        XCTAssertTrue(app.staticTexts["Invite link"].waitForNonExistence(timeout: 30))
+
         // bob's page stays open while he moves from one group to another behind it.
         tap(button("bob"))
         let access = wait(button("Access to Family"))

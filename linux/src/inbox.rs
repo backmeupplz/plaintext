@@ -1,5 +1,5 @@
-//! The Inbox: your agents' sessions waiting to be let into a vault (Allow, Turn down), then items people sent (Save
-//! to vault, Dismiss) and your agents' access requests (Give access to a vault…, Send an item…, Dismiss), newest
+//! The Inbox: your agents' sessions waiting to be let into a vault (Allow, Turn down), then teams inviting you (Join,
+//! Decline), items people sent (Save to vault, Dismiss) and your agents' access requests (Give access to a vault…, Send an item…, Dismiss), newest
 //! first, as every sync reads them.
 
 use crate::editor::kind_name;
@@ -103,7 +103,7 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
     head.append(&from);
     if e.verified {
         head.append(&verified_badge());
-    } else {
+    } else if !matches!(e.content, InboxContent::TeamInvite { .. }) {
         head.append(&label(t("not verified"), &["warning-note", "caption"]));
     }
     if mine {
@@ -215,6 +215,48 @@ fn entry(m: &Rc<Model>, account: &str, e: &InboxEntry) -> gtk::Widget {
                 actions.append(&send);
             }
             actions.append(&dismiss);
+        }
+        InboxContent::TeamInvite { name } => {
+            let vars: [(&str, &dyn std::fmt::Display); 2] = [("owner", &e.from), ("team", name)];
+            col.append(&label(&tf("{owner}’s team {team} invites you.", &vars), &[]));
+            let answered = |said: String| {
+                let (a, id) = (account.to_string(), e.id.clone());
+                move |m: &Rc<Model>, r: Result<(), PlaintextError>| {
+                    match r {
+                        Ok(()) => {
+                            m.drop_inbox(&a, &id);
+                            m.toast(&said);
+                        }
+                        Err(x) => m.show(&x),
+                    }
+                    m.cache.borrow_mut().people.remove(&a);
+                    // Refused, it may be gone: the sync finds out.
+                    m.sync_all(false);
+                }
+            };
+            let join = ui::button(t("Join"), &["suggested-action"]);
+            ui::says(&join, &tf("Join {owner}'s team {team}", &vars));
+            ui::busy_for(&join, m, &key, "join", t("Joining"));
+            let (m1, k, a, id, heading, then) = (m.clone(), key.clone(), account.to_string(), e.id.clone(), tf("Join {owner}'s team {team}?", &vars), answered(tf("You’re in {owner}’s team {team} now.", &vars)));
+            join.connect_clicked(move |b| {
+                let (m, k, a, id, then) = (m1.clone(), k.clone(), a.clone(), id.clone(), then.clone());
+                let d = ui::confirm(b, &heading, t("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."), t("Join"), move || {
+                    let (a, id) = (a.clone(), id.clone());
+                    m.act_key(&k, "join", move |c| Ok(c.join_team(a, id)), then.clone());
+                });
+                d.set_response_appearance("yes", adw::ResponseAppearance::Suggested);
+                d.set_default_response(Some("yes"));
+            });
+            let decline = ui::button(t("Decline"), &["flat"]);
+            ui::says(&decline, &tf("Decline {owner}'s team {team}", &vars));
+            ui::busy_for(&decline, m, &key, "decline", t("Declining"));
+            let (m, k, a, id, then) = (m.clone(), key.clone(), account.to_string(), e.id.clone(), answered(tf("Declined {owner}’s team {team}.", &vars)));
+            decline.connect_clicked(move |_| {
+                let (a, id) = (a.clone(), id.clone());
+                m.act_key(&k, "decline", move |c| Ok(c.decline_team(a, id)), then.clone());
+            });
+            actions.append(&join);
+            actions.append(&decline);
         }
         InboxContent::Unreadable { reason } => col.append(&label(&l10n::lookup(reason), &["warning-note"])),
     }

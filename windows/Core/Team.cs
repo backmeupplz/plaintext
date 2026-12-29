@@ -53,6 +53,18 @@ internal static partial class Text
     /// <summary>"3 seats paid for (4 asked for)".</summary>
     public static string Seats(TeamInfo t) => Lf("{n} seats paid for", ("n", t.Seats)) + (t.Asked != t.Seats ? " " + Lf("({count} asked for)", ("count", t.Asked)) : "");
 
+    /// <summary>What an invite link nobody has used gives, in a line: until when it works, a seat in <paramref name="team"/>, and the vaults.</summary>
+    public static string OpenLink(OpenLink l, string? team)
+    {
+        var s = string.Join(" · ", new[]
+        {
+            Lf("until {date}", ("date", DayOr(l.Expires))),
+            l.Team && team != null ? Lf("a seat in {team}", ("team", team)) : null,
+            l.Vaults.Length > 0 ? string.Join(", ", l.Vaults.Select(VaultName)) : null,
+        }.Where(x => x != null));
+        return s[..1].ToUpper(System.Globalization.CultureInfo.GetCultureInfo(L10n.Language)) + s[1..];
+    }
+
     /// <summary>
     /// Who someone on the People page is, in a line: on their own page (<paramref name="full"/>) with where they stand,
     /// which the list's headings say, and in the list with how many vaults they're in.

@@ -1929,10 +1929,10 @@ impl Model {
 
     /// Saved or dismissed: off the Inbox now, not after the next sync.
     pub fn drop_inbox(&self, account: &str, id: &str) {
-        self.dropped_inbox.borrow_mut().insert(id.to_string());
         if let Some(l) = self.inbox.borrow_mut().get_mut(account) {
             l.retain(|x| x.id != id);
         }
+        self.dropped_inbox.borrow_mut().insert(id.to_string());
         self.changed();
     }
 

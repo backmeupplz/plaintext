@@ -29,9 +29,9 @@
 # a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With SHARE=1 it shares an empty vault from the bar over its list with bob, offered by name, changes his role where he's
 # listed and removes him.
-# With PEOPLE=1 it makes a team, adds people by username, with a seat and vaults, and with a link, and changes what one
-# of them may open, disables and enables him, takes him out of the team and its vault, and deletes his account, all on the
-# People page (UI.md "People").
+# With PEOPLE=1 it makes a team, adds people by username, with a seat and vaults, and with a link, takes the unused link
+# back, changes what one of them may open, disables and enables him, takes him out of the team and its vault, and
+# deletes his account, all on the People page (UI.md "People").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.

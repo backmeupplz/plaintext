@@ -693,6 +693,9 @@ pub struct AccountResponse {
     /// as an announced change to the server's terms (DESIGN "Plans"). Only people get one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<Notice>,
+    /// The teams inviting this account (`TeamView::invites`), here too so every sync brings them to its Inbox.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub team_invites: Vec<TeamInvite>,
 }
 
 /// A notice from the server's operator (`AccountResponse::notice`). The server is
@@ -872,6 +875,17 @@ pub struct NewInvite {
     pub team: bool,
 }
 
+/// `GET /v1/invites`: an invite the caller made that nobody has used and that hasn't expired.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct OpenInvite {
+    pub id: Hex,
+    /// Seconds since 1970.
+    pub expires: u64,
+    /// It also invites to the caller's team (`NewInvite::team`), which they still own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub team: bool,
+}
+
 // ---------- Teams (DESIGN "Teams") ----------
 
 /// `GET /v1/team`: the caller's team, if any, and the teams inviting them.
@@ -912,6 +926,9 @@ pub struct Team {
     /// People invited and not yet joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub invited: Vec<String>,
+    /// Unused invite codes that also invite to the team (`OpenInvite::team`): whoever signs up with one is after a seat too.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub links: u32,
     /// Where the owner pays for `seats` seats: a Stripe Checkout Session, offered
     /// where an app may offer `AccountResponse::checkout`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -919,6 +936,10 @@ pub struct Team {
     /// Stripe's customer portal, for the owner who bought the subscription.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manage: Option<String>,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

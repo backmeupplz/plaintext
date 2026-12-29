@@ -121,11 +121,12 @@ sealed class PeopleScreen
         foreach (var (group, title) in new[] { (PersonGroup.Team, L("In your team")), (PersonGroup.Invited, L("Invited")), (PersonGroup.Other, p.Teams != null ? L("Other people") : null), (PersonGroup.Disabled, L("Disabled")) })
         {
             var some = p.People.Where(x => x.Group == group).ToArray();
-            if (some.Length == 0) continue;
+            OpenLink[] links = group == PersonGroup.Invited ? p.Links : [];
+            if (some.Length + links.Length == 0) continue;
             if (title != null) col.Children.Add(Heading(title));
-            col.Children.Add(Card(Col(0, [.. some.Select(PersonRowView)]), 4));
+            col.Children.Add(Card(Col(0, [.. some.Select(PersonRowView), .. links.Select(l => LinkRow(l, p.Teams?.Team?.Name))]), 4));
         }
-        if (p.People.Length == 0) col.Children.Add(Muted(L("Nobody here yet. Add people to share your vaults with them.")));
+        if (p.People.Length + p.Links.Length == 0) col.Children.Add(Muted(L("Nobody here yet. Add people to share your vaults with them.")));
         if (p.Teams?.Team is { IsOwner: true } t) col.Children.Add(Danger(L("Delete team"), () => Dialogs.Run(model, () => Delete(t))).Also(b => b.Margin = new Thickness(0, 12, 0, 0)));
     }
 
@@ -155,6 +156,22 @@ sealed class PeopleScreen
         return SharingPage.RowButton(row, string.Join(", ", says), () => OpenUser(p.Username)).Also(b => AutomationProperties.SetAutomationId(b, "person/" + p.Username));
     }
 
+    /// <summary>An invite link nobody has used yet: until when it works and what it gives, with Copy link and Take back.</summary>
+    UIElement LinkRow(OpenLink l, string? team)
+    {
+        var about = Text.OpenLink(l, team);
+        var actions = Wrap(8,
+            l.Link is { } link ? Secondary(L("Copy link"), () => model.Copy(link, L("Invite"))).Also(b => { AutomationProperties.SetAutomationId(b, "copy/" + l.Id); AutomationProperties.SetHelpText(b, about); }) : null,
+            Danger(L("Take back"), () => Dialogs.Run(model, () => TakeBack(l))).Also(b => { AutomationProperties.SetAutomationId(b, "back/" + l.Id); AutomationProperties.SetHelpText(b, about); }));
+        return Col(8, Col(0, T(L("Invite link"), 15), Muted(about, 12)), actions).Also(c => c.Margin = new Thickness(12, 8, 12, 8));
+    }
+
+    async Task TakeBack(OpenLink l)
+    {
+        if (await Confirm(Root, L("Take this invite link back?"), L("Nobody can sign up with it any more."), L("Take back")))
+            Do(c => c.TakeBackInvite(account, l.Id), L("Took the invite link back."));
+    }
+
     void OpenUser(string name)
     {
         person = name;
@@ -179,7 +196,7 @@ sealed class PeopleScreen
         foreach (var i in state.Invites)
             col.Children.Add(Card(Col(10, Line(Lf("{owner}’s team {team} invites you.", ("owner", i.Owner)), i.Name), Row(8,
                 Primary(L("Join"), () => Dialogs.Run(model, () => Join(i))).Also(b => { b.MinWidth = 120; AutomationProperties.SetName(b, Lf("Join {owner}'s team {team}", ("owner", i.Owner), ("team", i.Name))); }),
-                Secondary(L("Decline"), () => Do(c => c.DeclineTeam(account, i.Team), Lf("Declined {owner}’s team {team}.", ("owner", i.Owner), ("team", i.Name)))).Also(b => { b.MinWidth = 120; AutomationProperties.SetName(b, Lf("Decline {owner}'s team {team}", ("owner", i.Owner), ("team", i.Name))); }))), 14));
+                Secondary(L("Decline"), () => Do(c => c.DeclineTeam(account, i.Team), Lf("Declined {owner}’s team {team}.", ("owner", i.Owner), ("team", i.Name)), i.Team)).Also(b => { b.MinWidth = 120; AutomationProperties.SetName(b, Lf("Decline {owner}'s team {team}", ("owner", i.Owner), ("team", i.Name))); }))), 14));
         var t = state.Team;
         if (t == null)
         {
@@ -285,8 +302,8 @@ sealed class PeopleScreen
         host.Child = verify.View;
     }
 
-    /// <summary>One change, its error on the banner, then the page again.</summary>
-    void Do(Action<PlaintextApp> call, string done)
+    /// <summary>One change, its error on the banner, then the page again. <paramref name="answered"/>: the team whose invite it answers, off the Inbox then too. Refused, it may be gone: the sync finds out.</summary>
+    void Do(Action<PlaintextApp> call, string done, string? answered = null)
     {
         if (Busy) return;
         model.Act(Key, async () =>
@@ -294,7 +311,13 @@ sealed class PeopleScreen
             try
             {
                 await model.Call(call);
+                if (answered != null) model.DropInbox(account, answered);
                 model.Flash(done);
+            }
+            catch when (answered != null)
+            {
+                model.SyncAll();
+                throw;
             }
             finally
             {
@@ -507,7 +530,7 @@ sealed class PeopleScreen
     async Task Join(TeamInviteInfo i)
     {
         if (await Confirm(Root, Lf("Join {owner}'s team {team}?", ("owner", i.Owner), ("team", i.Name)), L("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."), L("Join"), danger: false))
-            Do(c => c.JoinTeam(account, i.Team), Lf("You’re in {owner}’s team {team} now.", ("owner", i.Owner), ("team", i.Name)));
+            Do(c => c.JoinTeam(account, i.Team), Lf("You’re in {owner}’s team {team} now.", ("owner", i.Owner), ("team", i.Name)), i.Team);
     }
 
     async Task Leave(TeamInfo t)

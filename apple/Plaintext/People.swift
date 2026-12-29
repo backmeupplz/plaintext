@@ -106,6 +106,7 @@ struct PeopleView: View {
     @State private var linkOut = false
     @State private var sheet: PeopleSheet?
     @State private var joining: TeamInviteInfo?
+    @State private var taking: OpenLink?
     @State private var leavingTeam = false
     @State private var deleting = false
 
@@ -131,10 +132,10 @@ struct PeopleView: View {
             }
             if let teams = page.teams { teamPart(teams) }
             group(t("In your team"), page.people.filter { $0.group == .team })
-            group(t("Invited"), page.people.filter { $0.group == .invited })
+            group(t("Invited"), page.people.filter { $0.group == .invited }, links: page.links, team: page.teams?.team?.name)
             group(page.teams != nil ? t("Other people") : nil, page.people.filter { $0.group == .other })
             group(t("Disabled"), page.people.filter { $0.group == .disabled })
-            if page.people.isEmpty {
+            if page.people.isEmpty && page.links.isEmpty {
                 Section { Text("Nobody here yet. Add people to share your vaults with them.").foregroundStyle(Palette.muted) }
             }
             if page.teams?.team?.isOwner == true {
@@ -155,13 +156,20 @@ struct PeopleView: View {
         .confirmationDialog(t("Join {owner}'s team {team}?", ["owner": joining?.owner ?? "", "team": joining?.name ?? ""]), isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }), titleVisibility: .visible, presenting: joining) { i in
             Button("Join") {
                 data.run(model, t("You’re in {owner}’s team {team} now.", ["owner": i.owner, "team": i.name])) {
-                    try await model.call { [account] in try $0.joinTeam(account: account, team: i.team) }
+                    try await answer(i) { [account] in try $0.joinTeam(account: account, team: i.team) }
                     // Joining synced: the plan is the team's now.
                     model.reload()
                 }
             }
         } message: { _ in
             Text("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.")
+        }
+        .confirmationDialog("Take this invite link back?", isPresented: Binding(get: { taking != nil }, set: { if !$0 { taking = nil } }), titleVisibility: .visible, presenting: taking) { l in
+            Button("Take back", role: .destructive) {
+                data.run(model, t("Took the invite link back.")) { try await model.call { [account] in try $0.takeBackInvite(account: account, id: l.id) } }
+            }
+        } message: { _ in
+            Text("Nobody can sign up with it any more.")
         }
         .confirmationDialog(t("Leave {owner}'s team {team}?", ["owner": team?.owner ?? "", "team": team?.name ?? ""]), isPresented: $leavingTeam, titleVisibility: .visible) {
             Button("Leave team", role: .destructive) {
@@ -182,8 +190,8 @@ struct PeopleView: View {
 
     // MARK: People
 
-    @ViewBuilder private func group(_ title: String?, _ people: [PersonRow]) -> some View {
-        if !people.isEmpty {
+    @ViewBuilder private func group(_ title: String?, _ people: [PersonRow], links: [OpenLink] = [], team: String? = nil) -> some View {
+        if !people.isEmpty || !links.isEmpty {
             Section {
                 ForEach(people, id: \.username) { p in
                     NavigationLink { PersonView(data: data, name: p.username) } label: {
@@ -210,13 +218,41 @@ struct PeopleView: View {
                         }
                     }
                 }
+                ForEach(links, id: \.id) { linkRow($0, team: team) }
             } header: {
                 if let title { Text(title) }
             }
         }
     }
 
+    /// An invite link nobody has used yet: until when it works and what it gives, with *Copy link* and *Take back*.
+    private func linkRow(_ l: OpenLink, team: String?) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Circle().fill(Palette.code).frame(width: 36, height: 36)
+                .overlay { Image(systemName: "link").font(.subheadline).foregroundStyle(Palette.muted) }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Invite link").foregroundStyle(Palette.fg)
+                Text(aboutLink(l, team: team)).font(.subheadline).foregroundStyle(Palette.muted)
+                HStack(spacing: 20) {
+                    if let link = l.link { Button("Copy link") { model.copy(link, what: t("Invite")) }.accessibilityHint(aboutLink(l, team: team)) }
+                    Button("Take back", role: .destructive) { taking = l }.foregroundStyle(Palette.danger).disabled(data.busy).accessibilityHint(aboutLink(l, team: team))
+                }
+                // Each button on its own: a tap elsewhere on the row does nothing.
+                .buttonStyle(.borderless)
+                .font(.subheadline)
+                .padding(.top, 6)
+            }
+        }
+    }
+
     // MARK: The team
+
+    /// Join or decline a team's invite, which is off the Inbox then too. Refused, it may be gone: the sync finds out.
+    private func answer(_ i: TeamInviteInfo, _ work: @escaping @Sendable (PlaintextApp) throws -> Void) async throws {
+        do { try await model.call(work) } catch { Task { await model.syncAll() }; throw error }
+        model.dropInbox(account, i.team)
+    }
 
     @ViewBuilder private func teamPart(_ s: TeamState) -> some View {
         ForEach(s.invites, id: \.team) { invite($0) }
@@ -236,7 +272,9 @@ struct PeopleView: View {
             withTeam(t("{owner}’s team {team} invites you.", ["owner": i.owner]), team: i.name)
             Button { joining = i } label: { Label("Join", systemImage: "person.2") }.disabled(data.busy)
             Button("Decline") {
-                data.run(model, t("Declined {owner}’s team {team}.", ["owner": i.owner, "team": i.name])) { try await model.call { [account] in try $0.declineTeam(account: account, team: i.team) } }
+                data.run(model, t("Declined {owner}’s team {team}.", ["owner": i.owner, "team": i.name])) {
+                    try await answer(i) { [account] in try $0.declineTeam(account: account, team: i.team) }
+                }
             }
             .disabled(data.busy)
         }
@@ -296,6 +334,15 @@ private func aboutPerson(_ p: PersonRow, full: Bool) -> String {
         if !m.covered { said.append(t("No seat")) }
     }
     if !full && !p.isAgent && n > 0 { said.append(t("{n} vaults", n: n)) }
+    let s = said.joined(separator: " · ")
+    return s.prefix(1).uppercased() + s.dropFirst()
+}
+
+/// What an invite link nobody has used gives, in a line: until when it works, a seat in `team`, and the vaults.
+private func aboutLink(_ l: OpenLink, team: String?) -> String {
+    var said = [t("until {date}", ["date": day(l.expires)])]
+    if l.team, let team { said.append(t("a seat in {team}", ["team": team])) }
+    if !l.vaults.isEmpty { said.append(l.vaults.map { vaultName($0) }.joined(separator: ", ")) }
     let s = said.joined(separator: " · ")
     return s.prefix(1).uppercased() + s.dropFirst()
 }

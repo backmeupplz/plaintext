@@ -412,6 +412,7 @@
     <string name="t_d937d21f8115">Ke</string>
     <string name="t_b136609f0684">Undang</string>
     <string name="t_e91cf27d1adf">Kode undangan</string>
+    <string name="t_601e9d6ccf7e">Tautan undangan</string>
     <string name="t_53469df1c48f">Diundang</string>
     <string name="t_f09b5d564f83">{name} diundang.</string>
     <string name="t_478832afa8bb">Tanggal terbit</string>
@@ -605,6 +606,7 @@
     <string name="t_4c6cfdfb7136">Tidak ada kursi kosong, dan tim Anda sudah berubah sementara itu: tutup jendela ini dan coba lagi.</string>
     <string name="t_0ebedf366f8e">Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.</string>
     <string name="t_7199f93c9cd9">Tanpa brankas</string>
+    <string name="t_790e550878f0">Tidak ada lagi yang bisa membuat akun dengannya.</string>
     <string name="t_29c23c3bae11">Saat ini tidak ada orang lain yang bisa menggunakan brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.</string>
     <string name="t_26b6d7858054">Belum ada yang punya akun di server ini, jadi akun Anda akan menjadi admin-nya.</string>
     <string name="t_e2124c968e0c">Belum ada siapa pun di sini. Tambahkan orang untuk berbagi brankas Anda dengan mereka.</string>
@@ -939,6 +941,7 @@
     <string name="t_bd0410c8d9c9">Lisensi Perangkat Lunak</string>
     <string name="t_0ff9e8b1dd12">Sebagian mungkin belum sampai ke server. Periksa item Anda sebelum mengimpor file itu lagi, dan simpan file tersebut sampai saat itu.</string>
     <string name="t_18921538a4c5">Sekarang ada orang lain lagi yang dapat membuka brankas itu, jadi kunci sandi tidak disimpan. Coba lagi.</string>
+    <string name="t_548b42e989a0">Seseorang sudah membuat akun dengan tautan itu, atau tautannya sudah kedaluwarsa.</string>
     <string name="t_4244e822a06c">Terjadi kesalahan. Coba lagi.</string>
     <string name="t_57821e0d59aa">Urutkan menurut yang terakhir diubah</string>
     <string name="t_22a35fbebff4">Kode sumber</string>
@@ -988,6 +991,8 @@
     <string name="t_c2090ade3360">Tag #{tag} dihapus</string>
     <string name="t_848eed0fbd54">Tag</string>
     <string name="t_ea127dce49e5">Cabut</string>
+    <string name="t_c950d1f72399">Tarik kembali</string>
+    <string name="t_6a9b1468eb49">Tarik kembali tautan undangan ini?</string>
     <string name="t_7061690be26e">Cabut {vault}</string>
     <string name="t_3e3754ad1823">Cabut {vault} dari {name}?</string>
     <string name="t_736b77d527d7">Mencabut semua izin mengubahnya memberi brankas kunci baru, seperti saat seseorang dikeluarkan.</string>
@@ -1016,6 +1021,7 @@
     <string name="t_4f18efc8980b">Kunci sandi itu sudah tidak ada di Plaintext.</string>
     <string name="t_22f448ca83b2">Kata sandi itu tidak cocok. Periksa kata sandi dan kunci rahasia Anda, lalu coba lagi.</string>
     <string name="t_0a078bd28893">Kode pemulihan itu salah atau sudah dipakai.</string>
+    <string name="t_f11c94ed7846">Tim itu belum mengundang Anda.</string>
     <string name="t_e361ea7f1b64">Versi itu tidak dapat dibaca.</string>
     <string name="t_be9664a276ef">Itu bukan kata sandi akun ini. Periksa, lalu coba lagi.</string>
     <string name="t_ca9c28f67e70">Itu kode yang ditampilkan perangkat baru. Pindai dari perangkat yang sudah masuk, di Pengaturan → akun Anda → Tambahkan perangkat.</string>
@@ -1050,6 +1056,8 @@
     <string name="t_dd8dcb33bfa5">Server tidak mau menerima perubahan brankas ini dalam satu permintaan, jadi perubahan tetap di sini sampai server menerimanya.</string>
     <string name="t_71dd91e0b726">Sesi akun tujuan pemindahan telah berakhir. Buka kunci Plaintext lagi.</string>
     <string name="t_e0b8e088f895">Tag sudah berubah di perangkat ini, tetapi {vaults} belum menerimanya. Sinkronisasi berikutnya akan mencoba lagi.</string>
+    <string name="t_894f9e161c9e">Tidak ada kursi kosong di tim ini: minta pemiliknya menambahkan satu.</string>
+    <string name="t_5f6effe3d29c">Kursi tim sedang diubah: coba lagi sebentar lagi.</string>
     <string name="t_2472261812cd">Nama pengguna, kata sandi, situs web, dan kode sekali pakai selalu ada.</string>
     <string name="t_bd8d0b0fe173">Brankas mendapat kunci baru, jadi kunci agen tidak dapat membuka apa pun yang ditambahkan mulai sekarang.</string>
     <string name="t_69ade085c307">Brankas akan mendapat kunci baru, jadi mereka tidak dapat membuka apa pun yang ditambahkan mulai sekarang. Apa pun yang sudah mereka lihat mungkin masih ada di perangkat mereka.</string>
@@ -1164,6 +1172,7 @@
     <string name="t_9feebd924834">Terlalu banyak orang diundang ke tim: batalkan beberapa undangan terlebih dahulu.</string>
     <string name="t_11c3766ce901">Terlalu banyak PIN salah berturut-turut. Jauhkan kunci keamanan atau cabut, lalu coba lagi.</string>
     <string name="t_153bc11b75f6">Terlalu lemah untuk kata sandi akun Anda. Buat lebih panjang atau tambahkan angka atau simbol.</string>
+    <string name="t_5cae0bb2f58c">Tautan undangan ditarik kembali.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="other">Tag dihapus dari {n} item</item>
     </plurals>
@@ -1284,6 +1293,7 @@
     <string name="t_0a2c12d9caa4">Anda tidak memiliki tim.</string>
     <string name="t_2408b09f1b01">Anda tidak berbagi brankas apa pun dengan mereka.</string>
     <string name="t_361d712463a5">Anda tidak akan dapat masuk ke situs itu dengan kunci sandi ini di perangkat mana pun. Ini tidak dapat diurungkan.</string>
+    <string name="t_6eb50a9dc8d5">Anda sudah berada di sebuah tim: keluar dulu dari tim itu.</string>
     <string name="t_68eb769c1b62">Anda satu-satunya pemiliknya: anggota lain tetap memilikinya, tetapi tidak ada lagi yang dapat menambahkan orang ke dalamnya atau mengganti kuncinya.</string>
     <string name="t_0338b953c66d">Anda bukan anggota brankas ini.</string>
     <string name="t_7865310a33e2">Brankas akun Anda tidak dapat dibagikan: brankas ini menyimpan info masuk akun Plaintext Anda, beserta kunci rahasianya.</string>
@@ -1316,6 +1326,7 @@
     <string name="t_d876be87a5f8">Anda telah keluar dari {team}.</string>
     <string name="t_1786e2041e3b">jenis item bawaan sudah memakai nama itu</string>
     <string name="t_879f458ff8e6">nama terdiri dari huruf kecil, angka, titik, tanda hubung, atau garis bawah</string>
+    <string name="t_bf2e460af0d3">kursi di tim {team}</string>
     <string name="t_d244b6ffe704">tim memerlukan nama dan jumlah kursi</string>
     <string name="t_87b0730b5b0d">satu templat dapat memiliki hingga 100 kolom</string>
     <string name="t_97c178f0c94a">templat memerlukan nama</string>
@@ -1368,6 +1379,7 @@
     <string name="t_50a98506d915">jumlah kursi harus berupa angka</string>
     <string name="t_3de4f901fffb">server</string>
     <string name="t_ac1108d0b966">lisensi perangkat lunak</string>
+    <string name="t_1216bae6b926">seseorang sudah membuat akun dengan tautan itu, atau tautannya sudah kedaluwarsa</string>
     <string name="t_ef3cdda2ce89">sesuatu yang dikirim server tidak lolos pemeriksaan, jadi tidak ada yang diubah</string>
     <string name="t_7df0bf92a043">kunci SSH</string>
     <string name="t_ccc084f7d38e">bertag {tags}</string>
@@ -1380,6 +1392,7 @@
     <string name="t_a03c1148dd6c">itu bukan tim</string>
     <string name="t_c0bab1d5d917">itu bukan nama pengguna akun ini, jadi tidak ada yang dihapus</string>
     <string name="t_c31327a72526">item itu tidak valid</string>
+    <string name="t_97b175307e48">tim itu belum mengundang Anda</string>
     <string name="t_b4b823a14ee1">templat itu tidak valid</string>
     <string name="t_7a740882e884">versi itu tidak dapat dibaca</string>
     <string name="t_28389f66011c">itu Anda</string>
@@ -1389,6 +1402,8 @@
     <string name="t_ff9969037e18">server menyebut pemilik tim yang bukan nama pengguna</string>
     <string name="t_d691fc1b3440">server tidak menerima file sebesar ini</string>
     <string name="t_121243714aae">sesi yang tersimpan rusak; buka kunci lagi</string>
+    <string name="t_4cea05e3deaf">tidak ada kursi kosong di tim ini: minta pemiliknya menambahkan satu</string>
+    <string name="t_5e667272bd81">kursi tim sedang diubah: coba lagi sebentar lagi</string>
     <string name="t_3ea7f638fb67">tidak ada tepat satu info masuk tersimpan di situs ini untuk kata sandi itu</string>
     <string name="t_fc8d5528847f">salinan kunci rahasia di perangkat ini bukan milik akun ini: masuk lagi dengan Kit Darurat Anda</string>
     <string name="t_ce2580f4bfb6">file ini bukan yang diharapkan itemnya: mungkin telah diubah di server</string>
@@ -1407,6 +1422,7 @@
     <string name="t_9c4fdc130613">Anda hanya dapat melihat brankas ini, jadi item di dalamnya tidak dapat diubah</string>
     <string name="t_6d42441efbe6">Anda hanya dapat melihat brankas ini, jadi info masuk ini tidak dapat diubah</string>
     <string name="t_4bd96442f2b4">Anda tidak memiliki tim</string>
+    <string name="t_c2386f0d7ae2">Anda sudah berada di sebuah tim: keluar dulu dari tim itu</string>
     <string name="t_8b1c816e9c41">agen Anda</string>
     <string name="t_ede5f74b249f">brankas Anda</string>
     <string name="t_44fde3f0ec5e">{counts} di {file}</string>

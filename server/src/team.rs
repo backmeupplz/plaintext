@@ -306,19 +306,24 @@ pub(crate) async fn get(State(db): State<Db>, axum::Extension(cfg): axum::Extens
     Ok(Json(v))
 }
 
-/// The caller's team view, and the team, seats and buyer (the owner, in hex) to make a Checkout Session for.
-fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sale>)> {
-    let c = person(db, cfg, h)?;
-    let invites = db
+/// The teams inviting `account`, the oldest invite first.
+pub(crate) fn invites_for(db: &Connection, account: &[u8]) -> R<Vec<TeamInvite>> {
+    Ok(db
         .prepare("SELECT t.id, t.name, o.username FROM team_invites i JOIN teams t ON t.id = i.team_id JOIN accounts o ON o.id = t.owner WHERE i.account_id = ? ORDER BY i.created")
         .map_err(db_err)?
-        .query_map([&c.id], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get(1)?, r.get(2)?)))
+        .query_map([account], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get(1)?, r.get(2)?)))
         .map_err(db_err)?
         .filter_map(|r| {
             let (id, name, owner) = r.ok()?;
             Some(TeamInvite { team: Hex(id.try_into().ok()?), name, owner })
         })
-        .collect();
+        .collect())
+}
+
+/// The caller's team view, and the team, seats and buyer (the owner, in hex) to make a Checkout Session for.
+fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sale>)> {
+    let c = person(db, cfg, h)?;
+    let invites = invites_for(db, &c.id)?;
     let Some(t) = team_of(db, &c.id)? else {
         return Ok((TeamView { team: None, invites }, None));
     };
@@ -337,6 +342,7 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
         bought: false,
         members: vec![],
         invited: vec![],
+        links: 0,
         checkout: None,
         manage: None,
     };
@@ -363,6 +369,7 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
             .map_err(db_err)?
             .collect::<Result<_, _>>()
             .map_err(db_err)?;
+        team.links = open_invites(db, &c.username)?.iter().filter(|i| i.team).count() as u32;
         // A team that pays now isn't sold a second subscription, unless an earlier owner bought it.
         if cfg.stripe_success.is_some() && (!paid || !bought) {
             session = Some((format!("team_{}", hex::encode(&t.id)), (t.asked, hex::encode(&c.id))));

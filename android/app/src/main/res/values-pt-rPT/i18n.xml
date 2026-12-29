@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Para</string>
     <string name="t_b136609f0684">Convidar</string>
     <string name="t_e91cf27d1adf">Código de convite</string>
+    <string name="t_601e9d6ccf7e">Ligação de convite</string>
     <string name="t_53469df1c48f">Convidado</string>
     <string name="t_f09b5d564f83">{name} convidado.</string>
     <string name="t_478832afa8bb">Data de emissão</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Não há nenhum lugar livre e a sua equipa mudou entretanto: feche esta janela e tente novamente.</string>
     <string name="t_0ebedf366f8e">De momento não há ligações de partilha abertas. Para criar uma, abra um item e escolha Partilhar.</string>
     <string name="t_7199f93c9cd9">Sem cofres</string>
+    <string name="t_790e550878f0">Mais ninguém poderá criar uma conta com ela.</string>
     <string name="t_29c23c3bae11">Mais ninguém pode usar este cofre agora, por isso será apagado de vez, com tudo o que contém.</string>
     <string name="t_26b6d7858054">Ainda ninguém tem conta neste servidor, por isso a sua passa a ser a de administrador.</string>
     <string name="t_e2124c968e0c">Ainda não há ninguém aqui. Adicione pessoas para partilhar os seus cofres com elas.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Licenças de software</string>
     <string name="t_0ff9e8b1dd12">Parte pode não ter chegado ao servidor. Verifique os seus itens antes de voltar a importar esse ficheiro, e guarde o ficheiro até lá.</string>
     <string name="t_18921538a4c5">Agora mais alguém pode abrir esse cofre, por isso a chave de acesso não foi guardada. Tente novamente.</string>
+    <string name="t_548b42e989a0">Alguém já criou uma conta com essa ligação, ou ela expirou.</string>
     <string name="t_4244e822a06c">Algo correu mal. Tente novamente.</string>
     <string name="t_57821e0d59aa">Ordenar por alteração mais recente</string>
     <string name="t_22a35fbebff4">Código-fonte</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Etiqueta #{tag} removida</string>
     <string name="t_848eed0fbd54">Etiquetas</string>
     <string name="t_ea127dce49e5">Retirar</string>
+    <string name="t_c950d1f72399">Cancelar ligação</string>
+    <string name="t_6a9b1468eb49">Cancelar esta ligação de convite?</string>
     <string name="t_7061690be26e">Retirar {vault}</string>
     <string name="t_3e3754ad1823">Retirar {vault} a {name}?</string>
     <string name="t_736b77d527d7">Retirar-lhe toda a capacidade de alterar dá ao cofre uma chave nova, tal como quando alguém é removido.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Essa chave de acesso já não está no Plaintext.</string>
     <string name="t_22f448ca83b2">Essa palavra-passe não corresponde. Verifique-a, bem como a sua chave secreta, e tente novamente.</string>
     <string name="t_0a078bd28893">Esse código de recuperação está errado ou já foi usado.</string>
+    <string name="t_f11c94ed7846">Essa equipa não o convidou.</string>
     <string name="t_e361ea7f1b64">Essa versão é ilegível.</string>
     <string name="t_be9664a276ef">Essa não é a palavra-passe desta conta. Verifique-a e tente novamente.</string>
     <string name="t_ca9c28f67e70">Esse é o código que um novo dispositivo mostra. Digitalize-o a partir de um dispositivo que já tenha sessão iniciada, em Definições → a sua conta → Adicionar um dispositivo.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">O servidor não aceita as alterações deste cofre num único pedido, por isso o cofre fica aqui até as aceitar.</string>
     <string name="t_71dd91e0b726">A sessão da conta para onde o moveu terminou. Desbloqueie o Plaintext novamente.</string>
     <string name="t_e0b8e088f895">A etiqueta mudou neste dispositivo, mas {vaults} ainda não recebeu a alteração. A próxima sincronização tenta novamente.</string>
+    <string name="t_894f9e161c9e">A equipa não tem nenhum lugar livre: peça ao proprietário para adicionar um.</string>
+    <string name="t_5f6effe3d29c">Os lugares da equipa estão a ser alterados: tente novamente dentro de momentos.</string>
     <string name="t_2472261812cd">O nome de utilizador, a palavra-passe, os sites e o código de utilização única estão sempre presentes.</string>
     <string name="t_bd8d0b0fe173">O cofre recebe uma chave nova, por isso a chave do agente não consegue abrir nada do que for adicionado a partir de agora.</string>
     <string name="t_69ade085c307">O cofre recebe uma chave nova, por isso essa pessoa não consegue abrir nada do que for adicionado a partir de agora. O que já viu pode continuar nos dispositivos dela.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Há demasiadas pessoas convidadas para a equipa: primeiro, cancele alguns convites.</string>
     <string name="t_11c3766ce901">Demasiados PIN errados seguidos. Afaste a chave de segurança ou desligue-a e tente novamente.</string>
     <string name="t_153bc11b75f6">Demasiado fraca para a palavra-passe da sua conta. Torne-a mais longa ou adicione algarismos ou símbolos.</string>
+    <string name="t_5cae0bb2f58c">Ligação de convite cancelada.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Etiqueta removida de {n} item</item>
         <item quantity="other">Etiqueta removida de {n} itens</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Não é proprietário de nenhuma equipa.</string>
     <string name="t_2408b09f1b01">Não partilha nenhum cofre com essa pessoa.</string>
     <string name="t_361d712463a5">Deixará de poder iniciar sessão nesse site com ela em qualquer um dos seus dispositivos. Isto não pode ser anulado.</string>
+    <string name="t_6eb50a9dc8d5">Já está numa equipa: saia dela primeiro.</string>
     <string name="t_68eb769c1b62">É o único proprietário: os outros mantêm-no, mas ninguém poderá voltar a adicionar pessoas nem substituir a chave do cofre.</string>
     <string name="t_0338b953c66d">Não é membro deste cofre.</string>
     <string name="t_7865310a33e2">O cofre da conta não pode ser partilhado: contém a credencial da sua conta Plaintext, com a chave secreta.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Saiu de {team}.</string>
     <string name="t_1786e2041e3b">um tipo de item integrado já tem esse nome</string>
     <string name="t_879f458ff8e6">um nome tem letras minúsculas, algarismos, pontos, hífenes ou traços de sublinhado</string>
+    <string name="t_bf2e460af0d3">um lugar na equipa {team}</string>
     <string name="t_d244b6ffe704">uma equipa precisa de um nome e de lugares</string>
     <string name="t_87b0730b5b0d">um modelo pode ter até 100 campos</string>
     <string name="t_97c178f0c94a">um modelo precisa de um nome</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">os lugares são um número</string>
     <string name="t_3de4f901fffb">servidor</string>
     <string name="t_ac1108d0b966">licença de software</string>
+    <string name="t_1216bae6b926">alguém já criou uma conta com essa ligação, ou ela expirou</string>
     <string name="t_ef3cdda2ce89">algo que o servidor enviou não bate certo, por isso nada foi alterado</string>
     <string name="t_7df0bf92a043">chave SSH</string>
     <string name="t_ccc084f7d38e">etiquetados com {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">isso não é uma equipa</string>
     <string name="t_c0bab1d5d917">esse não é o nome de utilizador desta conta, por isso nada foi apagado</string>
     <string name="t_c31327a72526">esse item está mal formado</string>
+    <string name="t_97b175307e48">essa equipa não o convidou</string>
     <string name="t_b4b823a14ee1">esse modelo está mal formado</string>
     <string name="t_7a740882e884">essa versão está ilegível</string>
     <string name="t_28389f66011c">essa conta é sua</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">o servidor indicou um proprietário de equipa que não é um nome de utilizador</string>
     <string name="t_d691fc1b3440">o servidor não aceita um ficheiro tão grande</string>
     <string name="t_121243714aae">a sessão guardada está danificada; desbloqueie novamente</string>
+    <string name="t_4cea05e3deaf">a equipa não tem nenhum lugar livre: peça ao proprietário para adicionar um</string>
+    <string name="t_5e667272bd81">os lugares da equipa estão a ser alterados: tente novamente dentro de momentos</string>
     <string name="t_3ea7f638fb67">não há uma única credencial guardada neste site para essa palavra-passe</string>
     <string name="t_fc8d5528847f">a cópia da chave secreta neste dispositivo não é desta conta: inicie sessão novamente com o seu kit de emergência</string>
     <string name="t_ce2580f4bfb6">este ficheiro não é o que o respetivo item espera: pode ter sido alterado no servidor</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">só pode ver este cofre, por isso os respetivos itens não podem ser alterados</string>
     <string name="t_6d42441efbe6">só pode ver este cofre, por isso esta credencial não pode ser alterada</string>
     <string name="t_4bd96442f2b4">não é proprietário de nenhuma equipa</string>
+    <string name="t_c2386f0d7ae2">já está numa equipa: saia dela primeiro</string>
     <string name="t_8b1c816e9c41">o seu agente</string>
     <string name="t_ede5f74b249f">o seu cofre</string>
     <string name="t_44fde3f0ec5e">{counts} em {file}</string>

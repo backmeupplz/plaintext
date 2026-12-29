@@ -557,6 +557,8 @@ pub struct Person {
 pub struct PeoplePage {
     /// Everyone but the account itself, by `PersonRow::group`, then by name.
     pub people: Vec<PersonRow>,
+    /// The invite links it made that nobody has used yet, the oldest first.
+    pub links: Vec<OpenLink>,
     /// The account is its server's admin: it may disable, enable and delete everyone here.
     pub admin: bool,
     /// The server has teams.
@@ -568,6 +570,21 @@ pub struct PeoplePage {
     pub seat: Seat,
     /// The team's seats with one more: what `add_person_async` takes to buy it.
     pub next_seats: u32,
+}
+
+/// An invite link nobody has used yet, on the People page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenLink {
+    /// What `take_back_invite_async` takes.
+    pub id: Hex,
+    /// Its code, for `invite_link`; `None` when its secret isn't on this device (another one made it since the last sync).
+    pub code: Option<String>,
+    /// Seconds since 1970.
+    pub expires: u64,
+    /// It also invites to the team the account owns.
+    pub team: bool,
+    /// The vaults whoever signs up with it gets.
+    pub vaults: Vec<(Hex, Role)>,
 }
 
 /// Whether the team an account owns has room for one more.
@@ -631,13 +648,13 @@ pub struct PersonVault {
     pub manage: bool,
 }
 
-/// The seats of a team somebody is in or invited to. There may be more than it has: joining with an invite link takes no
-/// seat until they join, and its seats may be lowered to its members while invites are pending.
+/// The seats of a team somebody is in or invited to, by name or with a link nobody has used yet. There may be more than it
+/// has: its seats may be lowered to its members while invites are pending.
 fn seats_taken(t: &Team) -> usize {
-    t.members.len() + t.invited.len()
+    t.members.len() + t.invited.len() + t.links as usize
 }
 
-/// Whether a team has a seat nobody is in or invited to.
+/// Whether a team has a seat nobody is in or invited to (`seats_taken`).
 fn free_seat(t: &Team) -> bool {
     seats_taken(t) < t.seats as usize
 }
@@ -897,6 +914,12 @@ fn safe_notice(n: Option<&Notice>) -> Option<Notice> {
     (!text.is_empty()).then(|| Notice { id: n.id.clone(), text, url })
 }
 
+/// Teams' invites made safe to show: their names as plain text, and none whose owner isn't a username.
+fn safe_invites(list: &[TeamInvite]) -> Vec<TeamInvite> {
+    let name = |s: &str| plaintext_core::api::safe_text(s, TEAM_NAME_MAX, false);
+    list.iter().filter(|i| plaintext_core::identity::valid_username(&i.owner)).map(|i| TeamInvite { name: name(&i.name), ..i.clone() }).collect()
+}
+
 /// A vault by id prefix or name (case-insensitive). A full id wins over a vault
 /// someone named like it.
 fn find<'a>(name: &str, vaults: impl Iterator<Item = (&'a Hex, &'a Vault)> + Clone) -> Result<Hex> {
@@ -1044,6 +1067,9 @@ pub struct Session<T: AsyncTransport> {
     /// The server operator's notice this account hasn't dismissed (`AccountResponse::notice`),
     /// as of the last account fetch, made safe to show (`safe_notice`). `dismiss_notice` clears it.
     pub notice: Option<Notice>,
+    /// The teams inviting this account (`AccountResponse::team_invites`), as of the last account fetch, made safe to show.
+    /// Its Inbox lists them; `join_team` and `decline_team` take one off.
+    pub team_invites: Vec<TeamInvite>,
     pub vaults: BTreeMap<Hex, Vault>,
     /// Vaults the server stopped listing. Their verified state is kept, so if
     /// they come back the server can't hand us an older copy as if new. Changes
@@ -1240,6 +1266,7 @@ impl<T: AsyncTransport> Session<T> {
             apple: acct.apple.clone(),
             lapsed: acct.lapsed,
             notice: safe_notice(acct.notice.as_ref()),
+            team_invites: safe_invites(&acct.team_invites),
             vaults: BTreeMap::new(),
             hidden: BTreeMap::new(),
             child_vaults: BTreeMap::new(),
@@ -1262,7 +1289,7 @@ impl<T: AsyncTransport> Session<T> {
     pub async fn resume_async(t: T, token: String, account: Account) -> Result<Self> {
         let acct: AccountResponse = call_async(&t, "GET", "/v1/account", Some(&token), NONE).await?;
         let (keyring, keyring_dirty) = server_keyring(&t, &token, &account, &acct).await?;
-        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty, pinned: BTreeSet::new(), admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: keyring_dirty, fetched: Some(Box::new(acct)), keeps_nothing: false, named: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: Some(acct.keyring_counter), keyring_dirty, pinned: BTreeSet::new(), admin: acct.admin, plan: acct.plan.clone(), checkout: acct.checkout.clone().filter(|u| plain_link(u)), billed: acct.billed.clone(), manage: acct.manage.clone().filter(|u| plaintext_core::api::manage_page(u)), play: acct.play.clone(), apple: acct.apple.clone(), lapsed: acct.lapsed, notice: safe_notice(acct.notice.as_ref()), team_invites: safe_invites(&acct.team_invites), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: acct.quota.is_some(), limited: acct.limited(), files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: keyring_dirty, fetched: Some(Box::new(acct)), keeps_nothing: false, named: None })
     }
 
     /// Pick up a stored session with no network: the token and Account Key plus
@@ -1271,7 +1298,7 @@ impl<T: AsyncTransport> Session<T> {
     pub fn restore(t: T, token: String, account: Account, keyring_blob: &[u8]) -> Result<Self> {
         let keyring = Keyring::open(&account, keyring_blob)?;
         // No counter yet: the first sync or keyring save merges, so pins this copy never sent go up.
-        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None })
+        Ok(Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, team_invites: Vec::new(), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None })
     }
 
     pub async fn call_async<R: DeserializeOwned>(&self, method: &str, path: &str, body: Option<&impl Serialize>) -> Result<R> {
@@ -1392,6 +1419,7 @@ impl<T: AsyncTransport> Session<T> {
         self.apple = acct.apple.clone();
         self.lapsed = acct.lapsed;
         self.notice = safe_notice(acct.notice.as_ref());
+        self.team_invites = safe_invites(&acct.team_invites);
         // Another device (or this one, restored offline) changed the keyring: fold it in.
         if Some(acct.keyring_counter) != self.keyring_counter {
             self.merge_server_keyring(&acct)?;
@@ -4196,7 +4224,7 @@ impl<T: AsyncTransport> Session<T> {
         if !vaults.is_empty() {
             let secret = self.keyring.invites[&id].clone();
             let version = |id: &Hex| self.vaults.get(id).and_then(|v| v.roster.as_ref()).map_or(0, |r| r.version);
-            self.keyring.invite_vaults.insert(id, InviteVaults { secret, until: now() + INVITE_VAULTS_KEPT, vaults: vaults.iter().map(|(id, role)| (*id, (*role, version(id)))).collect() });
+            self.keyring.invite_vaults.insert(id, InviteVaults { secret, until: now() + INVITE_VAULTS_KEPT, vaults: vaults.iter().map(|(id, role)| (*id, (*role, version(id)))).collect(), taken_back: false });
         }
         self.keyring_dirty = true;
         self.save_keyring_async().await?;
@@ -4208,9 +4236,33 @@ impl<T: AsyncTransport> Session<T> {
                     self.keyring.invites.remove(&id);
                     self.keyring.invite_vaults.remove(&id);
                     self.keyring_dirty = true;
+                } else {
+                    // It may have got through, and would hold a seat of the team with nobody knowing the link.
+                    drop(self.take_back_invite_async(&id).await);
                 }
                 Err(e)
             }
+        }
+    }
+
+    /// The invites this account made that nobody has used yet, the oldest first.
+    async fn open_invites_async(&self) -> Result<Vec<OpenInvite>> {
+        match self.call_async("GET", "/v1/invites", NONE).await {
+            // A server from before it listed them.
+            Err(Error::Server(404 | 405, _)) => Ok(vec![]),
+            r => r,
+        }
+    }
+
+    /// Take back an invite nobody has used (`PeoplePage::links`): nobody can sign up with it any more. The keyring gives it
+    /// up first, so someone who uses it in between gets no vaults from it, and trying again after an error is safe.
+    pub async fn take_back_invite_async(&mut self, id: &Hex) -> Result<()> {
+        self.keyring.take_back(id, now() + INVITE_VAULTS_KEPT);
+        self.keyring_dirty = true;
+        self.save_keyring_async().await?;
+        match self.call_async("DELETE", &format!("/v1/invites/{id}"), NONE).await {
+            Err(Error::Server(404, _)) => Err(Error::Refused("someone signed up with that link already, or it expired".into())),
+            r => r,
         }
     }
 
@@ -4239,6 +4291,11 @@ impl<T: AsyncTransport> Session<T> {
             v => (true, v?),
         };
         let link = self.admin || self.call_async::<ServerInfo>("GET", "/v1/info", NONE).await?.open;
+        let links = self.open_invites_async().await?.into_iter().map(|i| {
+            let vaults = self.keyring.invite_vaults.get(&i.id).into_iter().flat_map(|v| &v.vaults).map(|(id, (role, _))| (*id, *role)).collect();
+            OpenLink { code: self.keyring.invite_code(&i.id), id: i.id, expires: i.expires, team: i.team, vaults }
+        });
+        let links = links.collect();
         let me = self.username();
         let ours = view.team.as_ref().filter(|t| t.owner == me);
         let blank = |name: &str| PersonRow {
@@ -4298,7 +4355,7 @@ impl<T: AsyncTransport> Session<T> {
         let mut people: Vec<PersonRow> = rows.into_values().collect();
         people.sort_by_key(|p| (p.group(), p.is_agent));
         let next_seats = ours.map_or(0, |t| t.seats.saturating_add(1));
-        Ok(PeoplePage { people, admin: self.admin, teams, link, seat, next_seats, view })
+        Ok(PeoplePage { people, links, admin: self.admin, teams, link, seat, next_seats, view })
     }
 
     /// *Add people*, by username: with `team`, invited to the team this account owns, and `vaults` shared with them at
@@ -4351,15 +4408,13 @@ impl<T: AsyncTransport> Session<T> {
         self.may_share(vaults)?;
         let buy = if team { seat_to_buy(&self.own_team_async().await?, seats)? } else { None };
         // The server may refuse one more invite, so the seat comes after it. Without the seat nobody sees the code, and
-        // the record of it goes.
+        // it's taken back.
         let code = self.invite_code_async(team, vaults).await?;
         if let Some(n) = buy
             && let Err(e) = self.set_team_seats_async(n).await
         {
             if let Some(id) = code.split('.').next().and_then(|id| id.parse::<Hex>().ok()) {
-                self.keyring.invites.remove(&id);
-                self.keyring.invite_vaults.remove(&id);
-                self.keyring_dirty = true;
+                drop(self.take_back_invite_async(&id).await);
             }
             return Err(e);
         }
@@ -4390,8 +4445,7 @@ impl<T: AsyncTransport> Session<T> {
             // A team is sold only through Stripe: its portal, never a store's page.
             t.manage = t.manage.take().filter(|u| manage_page(u) && u.starts_with("https://billing.stripe.com/"));
         }
-        v.invites.retain(|i| user(&i.owner));
-        v.invites.iter_mut().for_each(|i| i.name = name(&i.name));
+        v.invites = safe_invites(&v.invites);
         Ok(v)
     }
 
@@ -4418,13 +4472,32 @@ impl<T: AsyncTransport> Session<T> {
     }
 
     /// Join a team that invited this account.
-    pub async fn join_team_async(&self, team: &Hex) -> Result<()> {
-        self.call_async("POST", "/v1/team/join", Some(&TeamChoice { team: *team })).await
+    pub async fn join_team_async(&mut self, team: &Hex) -> Result<()> {
+        match self.answer_team_async("/v1/team/join", team).await {
+            // The server's words, for the apps to translate.
+            Err(Error::Server(404, _)) => Err(Error::Refused("that team hasn't invited you".into())),
+            Err(Error::Server(409, m)) if m.contains("no seat free") => Err(Error::Refused("the team has no seat free: ask its owner to add one".into())),
+            Err(Error::Server(409, m)) if m.contains("in a team already") => Err(Error::Refused("you're in a team already: leave it first".into())),
+            Err(Error::Server(409, m)) if m.contains("being changed") => Err(Error::Refused("the team's seats are being changed: try again in a moment".into())),
+            r => r,
+        }
     }
 
-    /// Decline a team's invite.
-    pub async fn decline_team_async(&self, team: &Hex) -> Result<()> {
-        self.call_async("POST", "/v1/team/decline", Some(&TeamChoice { team: *team })).await
+    /// Decline a team's invite. One taken back meanwhile is as good as declined.
+    pub async fn decline_team_async(&mut self, team: &Hex) -> Result<()> {
+        match self.answer_team_async("/v1/team/decline", team).await {
+            Err(Error::Server(404, _)) => Ok(()),
+            r => r,
+        }
+    }
+
+    async fn answer_team_async(&mut self, path: &str, team: &Hex) -> Result<()> {
+        let r = self.call_async("POST", path, Some(&TeamChoice { team: *team })).await;
+        // Off the Inbox; so is one taken back meanwhile.
+        if matches!(r, Ok(()) | Err(Error::Server(404, _))) {
+            self.team_invites.retain(|i| i.team != *team);
+        }
+        r
     }
 
     /// Share nothing more with `username` because of the invite they signed up with (`Keyring::invite_vaults`).
@@ -5337,7 +5410,7 @@ impl<T: Transport> Session<T> {
     pub fn offline(t: T, token: String, account: Account, dir: &Path) -> Result<Self> {
         let blob = std::fs::read(dir.join("keyring.bin")).map_err(|_| Error::NotFound("this device's saved copy".into()))?;
         let keyring = Keyring::open(&account, &blob)?;
-        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None };
+        let mut s = Session { t, token, account, keyring, keyring_counter: None, keyring_dirty: false, pinned: BTreeSet::new(), admin: false, plan: None, checkout: None, billed: None, manage: None, play: vec![], apple: vec![], lapsed: false, notice: None, team_invites: Vec::new(), vaults: BTreeMap::new(), hidden: BTreeMap::new(), child_vaults: BTreeMap::new(), gone: BTreeMap::new(), keep: BTreeMap::new(), problems: Vec::new(), unsendable: Vec::new(), waiting: Vec::new(), stage_past: STAGE_PAST, quota: true, limited: true, files_listed: BTreeMap::new(), clock_offset: None, keyring_junk: false, fetched: None, keeps_nothing: false, named: None };
         s.load_vaults(dir);
         Ok(s)
     }
@@ -5518,6 +5591,11 @@ impl<T: Transport> Session<T> {
         block_on(self.invite_code_async(team, vaults))
     }
 
+    /// See `take_back_invite_async`.
+    pub fn take_back_invite(&mut self, id: &Hex) -> Result<()> {
+        block_on(self.take_back_invite_async(id))
+    }
+
     /// See `people_page_async`.
     pub fn people_page(&self) -> Result<PeoplePage> {
         block_on(self.people_page_async())
@@ -5554,11 +5632,11 @@ impl<T: Transport> Session<T> {
         block_on(self.team_uninvite_async(username))
     }
 
-    pub fn join_team(&self, team: &Hex) -> Result<()> {
+    pub fn join_team(&mut self, team: &Hex) -> Result<()> {
         block_on(self.join_team_async(team))
     }
 
-    pub fn decline_team(&self, team: &Hex) -> Result<()> {
+    pub fn decline_team(&mut self, team: &Hex) -> Result<()> {
         block_on(self.decline_team_async(team))
     }
 

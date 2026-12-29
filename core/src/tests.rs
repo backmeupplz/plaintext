@@ -164,6 +164,7 @@ fn account_response(s: &Signup) -> AccountResponse {
         play: vec![],
         apple: vec![],
         notice: None,
+        team_invites: vec![],
         usage: 0,
         paid: vec![],
     }

@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Into</string>
     <string name="t_b136609f0684">Invite</string>
     <string name="t_e91cf27d1adf">Invite code</string>
+    <string name="t_601e9d6ccf7e">Invite link</string>
     <string name="t_53469df1c48f">Invited</string>
     <string name="t_f09b5d564f83">Invited {name}.</string>
     <string name="t_478832afa8bb">Issued on</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">No seat is free, and your team changed meanwhile: close this and try again.</string>
     <string name="t_0ebedf366f8e">No share links are open right now. To make one, open an item and choose Share.</string>
     <string name="t_7199f93c9cd9">No vaults</string>
+    <string name="t_790e550878f0">Nobody can sign up with it any more.</string>
     <string name="t_29c23c3bae11">Nobody else can use this vault now, so it will be deleted for good, with everything in it.</string>
     <string name="t_26b6d7858054">Nobody has an account on this server yet, so yours becomes its admin.</string>
     <string name="t_e2124c968e0c">Nobody here yet. Add people to share your vaults with them.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Software Licenses</string>
     <string name="t_0ff9e8b1dd12">Some of it may not have reached the server. Check your items before importing that file again, and keep the file until then.</string>
     <string name="t_18921538a4c5">Someone else can open that vault now, so the passkey wasn\'t saved. Try again.</string>
+    <string name="t_548b42e989a0">Someone signed up with that link already, or it expired.</string>
     <string name="t_4244e822a06c">Something went wrong. Try again.</string>
     <string name="t_57821e0d59aa">Sort by recently changed</string>
     <string name="t_22a35fbebff4">Source code</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Tag #{tag} removed</string>
     <string name="t_848eed0fbd54">Tags</string>
     <string name="t_ea127dce49e5">Take away</string>
+    <string name="t_c950d1f72399">Take back</string>
+    <string name="t_6a9b1468eb49">Take this invite link back?</string>
     <string name="t_7061690be26e">Take {vault} away</string>
     <string name="t_3e3754ad1823">Take {vault} away from {name}?</string>
     <string name="t_736b77d527d7">Taking away all its changes gives the vault a new key, as when someone is removed.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">That passkey isn\'t in Plaintext any more.</string>
     <string name="t_22f448ca83b2">That password didn\'t match. Check it and your Secret Key, then try again.</string>
     <string name="t_0a078bd28893">That recovery code is wrong or already used.</string>
+    <string name="t_f11c94ed7846">That team hasn\'t invited you.</string>
     <string name="t_e361ea7f1b64">That version is unreadable.</string>
     <string name="t_be9664a276ef">That\'s not this account\'s password. Check it, then try again.</string>
     <string name="t_ca9c28f67e70">That\'s the code a new device shows. Scan it from a device that\'s already signed in, under Settings → your account → Add a device.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">The server won\'t take this vault\'s changes in one request, so it stays here until it does.</string>
     <string name="t_71dd91e0b726">The session of the account you moved it to ended. Unlock Plaintext again.</string>
     <string name="t_e0b8e088f895">The tag changed on this device, but {vaults} didn\'t take it yet. The next sync tries again.</string>
+    <string name="t_894f9e161c9e">The team has no seat free: ask its owner to add one.</string>
+    <string name="t_5f6effe3d29c">The team\'s seats are being changed: try again in a moment.</string>
     <string name="t_2472261812cd">The username, password, websites and one-time code are always there.</string>
     <string name="t_bd8d0b0fe173">The vault gets a new key, so its key can\'t open anything added from now on.</string>
     <string name="t_69ade085c307">The vault gets a new key, so they can\'t open anything added from now on. Anything they already saw may still be on their devices.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Too many people are invited to the team: take some invites back first.</string>
     <string name="t_11c3766ce901">Too many wrong PINs in a row. Take the key away or unplug it, then try again.</string>
     <string name="t_153bc11b75f6">Too weak for your account password. Make it longer or add digits or symbols.</string>
+    <string name="t_5cae0bb2f58c">Took the invite link back.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Took the tag off {n} item</item>
         <item quantity="other">Took the tag off {n} items</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">You don\'t own a team.</string>
     <string name="t_2408b09f1b01">You share no vault with them.</string>
     <string name="t_361d712463a5">You won\'t be able to sign in to that site with it on any of your devices. This can\'t be undone.</string>
+    <string name="t_6eb50a9dc8d5">You\'re in a team already: leave it first.</string>
     <string name="t_68eb769c1b62">You\'re its only owner: the others keep it, but nobody can add people to it or replace its key any more.</string>
     <string name="t_0338b953c66d">You\'re not a member of this vault.</string>
     <string name="t_7865310a33e2">Your Account vault can\'t be shared: it holds the login for your Plaintext account, with its Secret Key.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">You’ve left {team}.</string>
     <string name="t_1786e2041e3b">a built-in kind of item has that name</string>
     <string name="t_879f458ff8e6">a name has lowercase letters, digits, dots, dashes or underscores</string>
+    <string name="t_bf2e460af0d3">a seat in {team}</string>
     <string name="t_d244b6ffe704">a team needs a name and seats</string>
     <string name="t_87b0730b5b0d">a template can have up to 100 fields</string>
     <string name="t_97c178f0c94a">a template needs a name</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">seats are a number</string>
     <string name="t_3de4f901fffb">server</string>
     <string name="t_ac1108d0b966">software_license</string>
+    <string name="t_1216bae6b926">someone signed up with that link already, or it expired</string>
     <string name="t_ef3cdda2ce89">something the server sent doesn\'t check out, so nothing was changed</string>
     <string name="t_7df0bf92a043">ssh_key</string>
     <string name="t_ccc084f7d38e">tagged {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">that isn\'t a team</string>
     <string name="t_c0bab1d5d917">that isn\'t this account\'s username, so nothing was deleted</string>
     <string name="t_c31327a72526">that item is malformed</string>
+    <string name="t_97b175307e48">that team hasn\'t invited you</string>
     <string name="t_b4b823a14ee1">that template is malformed</string>
     <string name="t_7a740882e884">that version is unreadable</string>
     <string name="t_28389f66011c">that\'s you</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">the server named a team owner that isn\'t a username</string>
     <string name="t_d691fc1b3440">the server won\'t take a file this big</string>
     <string name="t_121243714aae">the stored session is damaged; unlock again</string>
+    <string name="t_4cea05e3deaf">the team has no seat free: ask its owner to add one</string>
+    <string name="t_5e667272bd81">the team\'s seats are being changed: try again in a moment</string>
     <string name="t_3ea7f638fb67">there\'s no single saved login on this site for that password</string>
     <string name="t_fc8d5528847f">this device\'s copy of the Secret Key isn\'t this account\'s: sign in again with your Emergency Kit</string>
     <string name="t_ce2580f4bfb6">this file isn\'t what its item expects: it may have been changed on the server</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">you can only view this vault, so its items can\'t be changed</string>
     <string name="t_6d42441efbe6">you can only view this vault, so this login can\'t be changed</string>
     <string name="t_4bd96442f2b4">you don\'t own a team</string>
+    <string name="t_c2386f0d7ae2">you\'re in a team already: leave it first</string>
     <string name="t_8b1c816e9c41">your agent</string>
     <string name="t_ede5f74b249f">your vault</string>
     <string name="t_44fde3f0ec5e">{counts} in {file}</string>

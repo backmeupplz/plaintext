@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">In</string>
     <string name="t_b136609f0684">Einladen</string>
     <string name="t_e91cf27d1adf">Einladungscode</string>
+    <string name="t_601e9d6ccf7e">Einladungslink</string>
     <string name="t_53469df1c48f">Eingeladen</string>
     <string name="t_f09b5d564f83">{name} eingeladen.</string>
     <string name="t_478832afa8bb">Ausgestellt am</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Kein Platz ist frei, und dein Team hat sich inzwischen geändert: Schließe dieses Fenster und versuche es noch einmal.</string>
     <string name="t_0ebedf366f8e">Gerade sind keine Freigabelinks offen. Um einen zu erstellen, öffne einen Eintrag und wähle „Teilen“.</string>
     <string name="t_7199f93c9cd9">Keine Tresore</string>
+    <string name="t_790e550878f0">Damit kann sich dann niemand mehr registrieren.</string>
     <string name="t_29c23c3bae11">Außer dir kann diesen Tresor gerade niemand nutzen. Deshalb wird er mit allem darin endgültig gelöscht.</string>
     <string name="t_26b6d7858054">Auf diesem Server hat noch niemand ein Konto, deshalb wird deins zum Admin.</string>
     <string name="t_e2124c968e0c">Hier ist noch niemand. Füge Personen hinzu, um deine Tresore mit ihnen zu teilen.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Softwarelizenzen</string>
     <string name="t_0ff9e8b1dd12">Möglicherweise hat nicht alles den Server erreicht. Prüfe deine Einträge, bevor du die Datei erneut importierst, und behalte die Datei bis dahin.</string>
     <string name="t_18921538a4c5">Jetzt kann noch jemand diesen Tresor öffnen, deshalb wurde der Passkey nicht gespeichert. Versuch es noch einmal.</string>
+    <string name="t_548b42e989a0">Mit diesem Link hat sich schon jemand registriert, oder er ist abgelaufen.</string>
     <string name="t_4244e822a06c">Etwas ist schiefgelaufen. Versuch es noch einmal.</string>
     <string name="t_57821e0d59aa">Nach letzter Änderung sortieren</string>
     <string name="t_22a35fbebff4">Quellcode</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Tag #{tag} entfernt</string>
     <string name="t_848eed0fbd54">Tags</string>
     <string name="t_ea127dce49e5">Entziehen</string>
+    <string name="t_c950d1f72399">Zurückziehen</string>
+    <string name="t_6a9b1468eb49">Diesen Einladungslink zurückziehen?</string>
     <string name="t_7061690be26e">{vault} entziehen</string>
     <string name="t_3e3754ad1823">{name} den Tresor {vault} entziehen?</string>
     <string name="t_736b77d527d7">Wenn du ihm alle Änderungen entziehst, bekommt der Tresor einen neuen Schlüssel, wie wenn jemand entfernt wird.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Dieser Passkey ist nicht mehr in Plaintext.</string>
     <string name="t_22f448ca83b2">Dieses Passwort stimmt nicht. Prüfe es und deinen Geheimschlüssel und versuch es dann noch einmal.</string>
     <string name="t_0a078bd28893">Dieser Wiederherstellungscode ist falsch oder wurde schon verwendet.</string>
+    <string name="t_f11c94ed7846">Dieses Team hat dich nicht eingeladen.</string>
     <string name="t_e361ea7f1b64">Diese Version ist nicht lesbar.</string>
     <string name="t_be9664a276ef">Das ist nicht das Passwort dieses Kontos. Prüfe es und versuch es dann noch einmal.</string>
     <string name="t_ca9c28f67e70">Das ist der Code, den ein neues Gerät anzeigt. Scanne ihn mit einem Gerät, das bereits angemeldet ist, unter Einstellungen → dein Konto → Gerät hinzufügen.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">Der Server nimmt die Änderungen dieses Tresors nicht in einer Anfrage an, deshalb bleibt er hier, bis er es tut.</string>
     <string name="t_71dd91e0b726">Die Sitzung des Kontos, in das du ihn verschoben hast, ist beendet. Entsperre Plaintext erneut.</string>
     <string name="t_e0b8e088f895">Das Tag wurde auf diesem Gerät geändert, aber {vaults} hat die Änderung noch nicht übernommen. Die nächste Synchronisierung versucht es erneut.</string>
+    <string name="t_894f9e161c9e">Im Team ist kein Platz frei: Bitte den Eigentümer, einen hinzuzufügen.</string>
+    <string name="t_5f6effe3d29c">Die Plätze des Teams werden gerade geändert: Versuche es gleich noch einmal.</string>
     <string name="t_2472261812cd">Benutzername, Passwort, Websites und Einmalcode sind immer dabei.</string>
     <string name="t_bd8d0b0fe173">Der Tresor bekommt einen neuen Schlüssel, deshalb kann sein Schlüssel nichts mehr öffnen, was ab jetzt hinzukommt.</string>
     <string name="t_69ade085c307">Der Tresor bekommt einen neuen Schlüssel, sodass die Person nichts mehr öffnen kann, was ab jetzt hinzukommt. Was sie bereits gesehen hat, kann noch auf ihren Geräten sein.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Zu viele Personen sind ins Team eingeladen: Ziehe zuerst einige Einladungen zurück.</string>
     <string name="t_11c3766ce901">Zu oft hintereinander eine falsche PIN. Nimm den Sicherheitsschlüssel weg oder zieh ihn ab und versuch es dann noch einmal.</string>
     <string name="t_153bc11b75f6">Zu schwach für dein Kontopasswort. Mach es länger oder füge Ziffern oder Symbole hinzu.</string>
+    <string name="t_5cae0bb2f58c">Einladungslink zurückgezogen.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Tag von {n} Eintrag entfernt</item>
         <item quantity="other">Tag von {n} Einträgen entfernt</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Dir gehört kein Team.</string>
     <string name="t_2408b09f1b01">Du teilst keinen Tresor mit dieser Person.</string>
     <string name="t_361d712463a5">Du kannst dich damit auf keinem deiner Geräte mehr bei dieser Website anmelden. Das lässt sich nicht rückgängig machen.</string>
+    <string name="t_6eb50a9dc8d5">Du bist schon in einem Team: Verlasse es zuerst.</string>
     <string name="t_68eb769c1b62">Du bist der einzige Eigentümer: Die anderen behalten ihn, aber niemand kann mehr Personen hinzufügen oder seinen Schlüssel ersetzen.</string>
     <string name="t_0338b953c66d">Du bist kein Mitglied dieses Tresors.</string>
     <string name="t_7865310a33e2">Dein Konto-Tresor kann nicht geteilt werden: Er enthält das Login für dein Plaintext-Konto samt Geheimschlüssel.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Du hast {team} verlassen.</string>
     <string name="t_1786e2041e3b">eine integrierte Art von Einträgen heißt schon so</string>
     <string name="t_879f458ff8e6">ein Name besteht aus Kleinbuchstaben, Ziffern, Punkten, Bindestrichen oder Unterstrichen</string>
+    <string name="t_bf2e460af0d3">ein Platz in {team}</string>
     <string name="t_d244b6ffe704">ein Team braucht einen Namen und Plätze</string>
     <string name="t_87b0730b5b0d">eine Vorlage kann bis zu 100 Felder haben</string>
     <string name="t_97c178f0c94a">eine Vorlage braucht einen Namen</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">die Plätze müssen eine Zahl sein</string>
     <string name="t_3de4f901fffb">Server</string>
     <string name="t_ac1108d0b966">Softwarelizenz</string>
+    <string name="t_1216bae6b926">mit diesem Link hat sich schon jemand registriert, oder er ist abgelaufen</string>
     <string name="t_ef3cdda2ce89">etwas, das der Server gesendet hat, besteht die Prüfung nicht, deshalb wurde nichts geändert</string>
     <string name="t_7df0bf92a043">SSH-Schlüssel</string>
     <string name="t_ccc084f7d38e">Tag {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">das ist kein Team</string>
     <string name="t_c0bab1d5d917">das ist nicht der Benutzername dieses Kontos, deshalb wurde nichts gelöscht</string>
     <string name="t_c31327a72526">dieser Eintrag ist fehlerhaft</string>
+    <string name="t_97b175307e48">dieses Team hat dich nicht eingeladen</string>
     <string name="t_b4b823a14ee1">diese Vorlage ist fehlerhaft</string>
     <string name="t_7a740882e884">diese Version ist nicht lesbar</string>
     <string name="t_28389f66011c">das bist du</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">der Server hat einen Team-Eigentümer genannt, der kein Benutzername ist</string>
     <string name="t_d691fc1b3440">der Server nimmt keine so große Datei an</string>
     <string name="t_121243714aae">die gespeicherte Sitzung ist beschädigt; entsperre erneut</string>
+    <string name="t_4cea05e3deaf">im Team ist kein Platz frei: Bitte den Eigentümer, einen hinzuzufügen</string>
+    <string name="t_5e667272bd81">die Plätze des Teams werden gerade geändert: Versuche es gleich noch einmal</string>
     <string name="t_3ea7f638fb67">für dieses Passwort gibt es auf dieser Website nicht genau ein gespeichertes Login</string>
     <string name="t_fc8d5528847f">die Kopie des Geheimschlüssels auf diesem Gerät gehört nicht zu diesem Konto: melde dich mit deinem Notfall-Kit erneut an</string>
     <string name="t_ce2580f4bfb6">diese Datei ist nicht die, die ihr Eintrag erwartet: sie wurde möglicherweise auf dem Server geändert</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">du kannst diesen Tresor nur ansehen, deshalb lassen sich seine Einträge nicht ändern</string>
     <string name="t_6d42441efbe6">du kannst diesen Tresor nur ansehen, deshalb lässt sich dieses Login nicht ändern</string>
     <string name="t_4bd96442f2b4">dir gehört kein Team</string>
+    <string name="t_c2386f0d7ae2">du bist schon in einem Team: Verlasse es zuerst</string>
     <string name="t_8b1c816e9c41">dein Agent</string>
     <string name="t_ede5f74b249f">Dein Tresor</string>
     <string name="t_44fde3f0ec5e">{counts} in {file}</string>

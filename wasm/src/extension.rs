@@ -1280,10 +1280,11 @@ pub fn me<T: AsyncTransport>(s: &Session<T>) -> Value {
 }
 
 /// The account's People page (`Session::people_page_async`): `{people: [{username, group: team|invited|other|disabled,
-/// verified, agent, owner, admin, disabled, member, vaults: [{id, name, role, expires, manage}]}], admin, teams, link,
-/// seat: none|unpaid|free|buy|full, next_seats}`, `teams` as `team_json` gives it or null when the server has none, `role`
-/// null for a vault they could be given.
-pub async fn people_page<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Error> {
+/// verified, agent, owner, admin, disabled, member, vaults: [{id, name, role, expires, manage}]}], links: [{id, link,
+/// expires, team, vaults: [name]}], admin, teams, link, seat: none|unpaid|free|buy|full, next_seats}`, `teams` as
+/// `team_json` gives it or null when the server has none, `role` null for a vault they could be given. `links`: its invite
+/// links for `server` that nobody has used, `link` null when this device doesn't have it.
+pub async fn people_page<T: AsyncTransport>(s: &Session<T>, server: &str) -> Result<Value, Error> {
     use plaintext_client::{PersonGroup, Seat};
     let p = s.people_page_async().await.map_err(server_said)?;
     let people: Vec<Value> = p
@@ -1301,6 +1302,14 @@ pub async fn people_page<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Err
                 "member": r.member.as_ref().map(|m| member_json(s, m)), "vaults": vaults })
         })
         .collect();
+    let links: Vec<Value> = p
+        .links
+        .iter()
+        .map(|l| {
+            let vaults: Vec<&str> = l.vaults.iter().filter_map(|(id, _)| Some(s.vaults.get(id)?.meta.name.as_str())).collect();
+            json!({ "id": l.id.to_string(), "link": l.code.as_ref().map(|c| plaintext_client::invite_link(server.trim().trim_end_matches('/'), c)), "expires": l.expires, "team": l.team, "vaults": vaults })
+        })
+        .collect();
     let seat = match p.seat {
         Seat::NoTeam => "none",
         Seat::Unpaid => "unpaid",
@@ -1308,7 +1317,7 @@ pub async fn people_page<T: AsyncTransport>(s: &Session<T>) -> Result<Value, Err
         Seat::Buy => "buy",
         Seat::Full => "full",
     };
-    Ok(json!({ "people": people, "admin": p.admin, "teams": if p.teams { team_json(s, &p.view) } else { Value::Null }, "link": p.link, "seat": seat, "next_seats": p.next_seats }))
+    Ok(json!({ "people": people, "links": links, "admin": p.admin, "teams": if p.teams { team_json(s, &p.view) } else { Value::Null }, "link": p.link, "seat": seat, "next_seats": p.next_seats }))
 }
 
 /// *Add people*: `what` is `{username, team, seats, vaults: [{id, role}]}`, for `Session::add_person_async`, or without
@@ -1371,13 +1380,15 @@ pub async fn delete_link<T: AsyncTransport>(s: &Session<T>, id: &str) -> Result<
     s.delete_link_async(&item_id(id)?).await
 }
 
-/// The Inbox, newest first (`Session::inbox_entries_async`): `[{id, from, verified, agent, expires,
-/// item | text | unreadable}]`; `agent`: it's from one of your own agents.
+/// The Inbox: the teams inviting the account, as of its last sync, then its messages, newest first
+/// (`Session::inbox_entries_async`): `[{id, from, verified, agent, expires, team | item | text | unreadable}]`; `agent`: it's
+/// from one of your own agents; `team`: the team's name, and `id` is what `team_do` joins or declines.
 pub async fn inbox<T: AsyncTransport>(s: &mut Session<T>) -> Result<Value, Error> {
     let list = s.inbox_entries_async().await?;
+    let invites = s.team_invites.iter().map(|i| json!({"id": i.team.to_string(), "from": i.owner, "verified": false, "agent": false, "expires": null, "team": i.name}));
     Ok(json!(
-        list.into_iter()
-            .map(|e| {
+        invites
+            .chain(list.into_iter().map(|e| {
                 let mut v = json!({"id": e.id.map(|i| i.to_string()), "from": e.from, "verified": e.verified, "agent": e.from_agent_of_mine, "expires": e.expires});
                 match e.content {
                     Ok(plaintext_client::plaintext_core::Content::Item(i)) => v["item"] = serde_json::to_value(*i).expect("serializable"),
@@ -1385,7 +1396,7 @@ pub async fn inbox<T: AsyncTransport>(s: &mut Session<T>) -> Result<Value, Error
                     Err(why) => v["unreadable"] = json!(why),
                 }
                 v
-            })
+            }))
             .collect::<Vec<_>>()
     ))
 }
@@ -1534,12 +1545,12 @@ fn member_json<T: AsyncTransport>(s: &Session<T>, m: &core::api::TeamMember) -> 
 }
 
 /// One change to teams, as the CLI's `plaintext team` makes them, by `action`: `create` (`arg`
-/// `{name, seats}`), `delete`, `uninvite` (a username), `join` and `decline` (a team id), `remove` (a username),
+/// `{name, seats}`), `delete`, `uninvite` (a username), `take_back` (an invite link nobody has used, by its id), `join` and `decline` (a team id), `remove` (a username),
 /// `vaults` (a username: the vaults you own that list them, as this device last verified them, which removing them
 /// offers to `revoke`), `leave`, `seats` (a number) and `owner` (a username). The server's refusals come in its words.
 pub async fn team_do<T: AsyncTransport>(s: &mut Session<T>, action: &str, arg: &str) -> Result<Value, Error> {
     let person = arg.trim().to_lowercase();
-    let team = || arg.parse::<Hex>().map_err(|_| Error::Refused("that isn't a team".into()));
+    let id = || arg.parse::<Hex>().map_err(|_| Error::Refused("that isn't a team".into()));
     let done = match action {
         "create" => {
             let a: Value = serde_json::from_str(arg).map_err(|_| Error::Refused("a team needs a name and seats".into()))?;
@@ -1548,8 +1559,9 @@ pub async fn team_do<T: AsyncTransport>(s: &mut Session<T>, action: &str, arg: &
         }
         "delete" => s.delete_team_async().await.map(|_| Value::Null),
         "uninvite" => s.team_uninvite_async(&person).await.map(|_| Value::Null),
-        "join" => s.join_team_async(&team()?).await.map(|_| Value::Null),
-        "decline" => s.decline_team_async(&team()?).await.map(|_| Value::Null),
+        "take_back" => s.take_back_invite_async(&id()?).await.map(|_| Value::Null),
+        "join" => s.join_team_async(&id()?).await.map(|_| Value::Null),
+        "decline" => s.decline_team_async(&id()?).await.map(|_| Value::Null),
         "remove" => s.remove_team_member_async(&person).await.map(|_| Value::Null),
         "vaults" => return Ok(json!(s.team_vaults(&person).iter().map(Hex::to_string).collect::<Vec<_>>())),
         "leave" => s.leave_team_async().await.map(|_| Value::Null),
@@ -2559,9 +2571,9 @@ impl Account {
 
     /// See `people_page`, as JSON.
     #[wasm_bindgen(js_name = peoplePage)]
-    pub async fn people_page(&self) -> Result<String, JsValue> {
+    pub async fn people_page(&self, server: String) -> Result<String, JsValue> {
         let s = self.take()?;
-        let r = people_page(&s).await;
+        let r = people_page(&s, &server).await;
         *self.0.borrow_mut() = Some(s);
         r.map(|v| v.to_string()).map_err(js_err)
     }

@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">In</string>
     <string name="t_b136609f0684">Invita</string>
     <string name="t_e91cf27d1adf">Codice di invito</string>
+    <string name="t_601e9d6ccf7e">Link di invito</string>
     <string name="t_53469df1c48f">Invitato</string>
     <string name="t_f09b5d564f83">{name} invitato.</string>
     <string name="t_478832afa8bb">Data di rilascio</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Nessun posto libero, e intanto il tuo team è cambiato: chiudi questa finestra e riprova.</string>
     <string name="t_0ebedf366f8e">In questo momento non ci sono link di condivisione aperti. Per crearne uno, apri un elemento e scegli Condividi.</string>
     <string name="t_7199f93c9cd9">Nessuna cassaforte</string>
+    <string name="t_790e550878f0">Nessuno potrà più creare un account con questo link.</string>
     <string name="t_29c23c3bae11">Nessun altro può usare questa cassaforte al momento, quindi verrà eliminata per sempre con tutto il suo contenuto.</string>
     <string name="t_26b6d7858054">Nessuno ha ancora un account su questo server, quindi il tuo ne diventa l’amministratore.</string>
     <string name="t_e2124c968e0c">Qui non c’è ancora nessuno. Aggiungi persone per condividere con loro le tue casseforti.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Licenze software</string>
     <string name="t_0ff9e8b1dd12">Una parte potrebbe non aver raggiunto il server. Controlla i tuoi elementi prima di importare di nuovo quel file, e conserva il file fino ad allora.</string>
     <string name="t_18921538a4c5">Ora anche qualcun altro può aprire quella cassaforte, quindi la passkey non è stata salvata. Riprova.</string>
+    <string name="t_548b42e989a0">Qualcuno ha già creato un account con quel link, oppure è scaduto.</string>
     <string name="t_4244e822a06c">Qualcosa è andato storto. Riprova.</string>
     <string name="t_57821e0d59aa">Ordina per modifica più recente</string>
     <string name="t_22a35fbebff4">Codice sorgente</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Tag #{tag} rimosso</string>
     <string name="t_848eed0fbd54">Tag</string>
     <string name="t_ea127dce49e5">Togli</string>
+    <string name="t_c950d1f72399">Annulla link</string>
+    <string name="t_6a9b1468eb49">Annullare questo link di invito?</string>
     <string name="t_7061690be26e">Togli {vault}</string>
     <string name="t_3e3754ad1823">Togliere {vault} a {name}?</string>
     <string name="t_736b77d527d7">Togliere tutte le sue modifiche dà alla cassaforte una nuova chiave, come quando qualcuno viene rimosso.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Quella passkey non è più in Plaintext.</string>
     <string name="t_22f448ca83b2">Quella password non corrisponde. Controllala insieme alla tua chiave segreta, poi riprova.</string>
     <string name="t_0a078bd28893">Quel codice di recupero è sbagliato o è già stato usato.</string>
+    <string name="t_f11c94ed7846">Quel team non ti ha invitato.</string>
     <string name="t_e361ea7f1b64">Quella versione è illeggibile.</string>
     <string name="t_be9664a276ef">Questa non è la password di questo account. Controllala, poi riprova.</string>
     <string name="t_ca9c28f67e70">Questo è il codice che mostra un nuovo dispositivo. Scansionalo da un dispositivo su cui hai già effettuato l’accesso, in Impostazioni → il tuo account → Aggiungi un dispositivo.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">Il server non accetta le modifiche di questa cassaforte in una sola richiesta, quindi restano qui finché non lo farà.</string>
     <string name="t_71dd91e0b726">La sessione dell’account in cui l’hai spostato è terminata. Sblocca di nuovo Plaintext.</string>
     <string name="t_e0b8e088f895">Il tag è cambiato su questo dispositivo, ma {vaults} non ha ancora ricevuto la modifica. La prossima sincronizzazione riproverà.</string>
+    <string name="t_894f9e161c9e">Nel team non ci sono posti liberi: chiedi al proprietario di aggiungerne uno.</string>
+    <string name="t_5f6effe3d29c">I posti del team sono in corso di modifica: riprova tra un momento.</string>
     <string name="t_2472261812cd">Il nome utente, la password, i siti web e il codice monouso ci sono sempre.</string>
     <string name="t_bd8d0b0fe173">La cassaforte riceve una nuova chiave, quindi la sua chiave non potrà aprire nulla di ciò che verrà aggiunto d’ora in poi.</string>
     <string name="t_69ade085c307">La cassaforte riceve una nuova chiave, quindi non potrà aprire nulla di ciò che verrà aggiunto d’ora in poi. Quello che ha già visto potrebbe restare sui suoi dispositivi.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Troppe persone sono invitate nel team: annulla prima qualche invito.</string>
     <string name="t_11c3766ce901">Troppi PIN errati di seguito. Allontana o scollega la chiave di sicurezza, poi riprova.</string>
     <string name="t_153bc11b75f6">Troppo debole per la password del tuo account. Allungala o aggiungi cifre o simboli.</string>
+    <string name="t_5cae0bb2f58c">Link di invito annullato.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Tag rimosso da {n} elemento</item>
         <item quantity="other">Tag rimosso da {n} elementi</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Non possiedi nessun team.</string>
     <string name="t_2408b09f1b01">Non condividi nessuna cassaforte con questa persona.</string>
     <string name="t_361d712463a5">Non potrai più accedere a quel sito con questa passkey su nessuno dei tuoi dispositivi. Non si può annullare.</string>
+    <string name="t_6eb50a9dc8d5">Fai già parte di un team: prima lascialo.</string>
     <string name="t_68eb769c1b62">Ne sei l’unico proprietario: gli altri la conservano, ma nessuno potrà più aggiungervi persone o sostituirne la chiave.</string>
     <string name="t_0338b953c66d">Non sei un membro di questa cassaforte.</string>
     <string name="t_7865310a33e2">La tua cassaforte dell’account non può essere condivisa: contiene il login del tuo account Plaintext, con la sua chiave segreta.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Hai lasciato {team}.</string>
     <string name="t_1786e2041e3b">un tipo di elemento integrato ha già quel nome</string>
     <string name="t_879f458ff8e6">un nome è fatto di lettere minuscole, cifre, punti, trattini o trattini bassi</string>
+    <string name="t_bf2e460af0d3">un posto in {team}</string>
     <string name="t_d244b6ffe704">un team ha bisogno di un nome e di posti</string>
     <string name="t_87b0730b5b0d">un modello può avere fino a 100 campi</string>
     <string name="t_97c178f0c94a">un modello ha bisogno di un nome</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">i posti sono un numero</string>
     <string name="t_3de4f901fffb">server</string>
     <string name="t_ac1108d0b966">licenza software</string>
+    <string name="t_1216bae6b926">qualcuno ha già creato un account con quel link, oppure è scaduto</string>
     <string name="t_ef3cdda2ce89">qualcosa che il server ha inviato non torna, quindi non è stato modificato nulla</string>
     <string name="t_7df0bf92a043">chiave SSH</string>
     <string name="t_ccc084f7d38e">con tag {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">quello non è un team</string>
     <string name="t_c0bab1d5d917">quello non è il nome utente di questo account, quindi non è stato eliminato nulla</string>
     <string name="t_c31327a72526">quell’elemento non è valido</string>
+    <string name="t_97b175307e48">quel team non ti ha invitato</string>
     <string name="t_b4b823a14ee1">quel modello non è valido</string>
     <string name="t_7a740882e884">quella versione è illeggibile</string>
     <string name="t_28389f66011c">sei tu</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">il server ha indicato come proprietario del team qualcosa che non è un nome utente</string>
     <string name="t_d691fc1b3440">il server non accetta un file così grande</string>
     <string name="t_121243714aae">la sessione salvata è danneggiata; sblocca di nuovo</string>
+    <string name="t_4cea05e3deaf">nel team non ci sono posti liberi: chiedi al proprietario di aggiungerne uno</string>
+    <string name="t_5e667272bd81">i posti del team sono in corso di modifica: riprova tra un momento</string>
     <string name="t_3ea7f638fb67">su questo sito non c’è un solo login salvato per quella password</string>
     <string name="t_fc8d5528847f">la copia della chiave segreta su questo dispositivo non è di questo account: accedi di nuovo con il tuo kit di emergenza</string>
     <string name="t_ce2580f4bfb6">questo file non è quello che il suo elemento si aspetta: potrebbe essere stato modificato sul server</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">puoi solo visualizzare questa cassaforte, quindi i suoi elementi non possono essere modificati</string>
     <string name="t_6d42441efbe6">puoi solo visualizzare questa cassaforte, quindi questo login non può essere modificato</string>
     <string name="t_4bd96442f2b4">non possiedi nessun team</string>
+    <string name="t_c2386f0d7ae2">fai già parte di un team: prima lascialo</string>
     <string name="t_8b1c816e9c41">il tuo agente</string>
     <string name="t_ede5f74b249f">la tua cassaforte</string>
     <string name="t_44fde3f0ec5e">{counts} in {file}</string>

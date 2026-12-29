@@ -418,6 +418,7 @@
     <string name="t_d937d21f8115">Vers</string>
     <string name="t_b136609f0684">Inviter</string>
     <string name="t_e91cf27d1adf">Code d’invitation</string>
+    <string name="t_601e9d6ccf7e">Lien d’invitation</string>
     <string name="t_53469df1c48f">Invité</string>
     <string name="t_f09b5d564f83">{name} invité.</string>
     <string name="t_478832afa8bb">Délivré le</string>
@@ -618,6 +619,7 @@
     <string name="t_4c6cfdfb7136">Aucune place n’est libre et votre équipe a changé entre-temps : fermez cette fenêtre et réessayez.</string>
     <string name="t_0ebedf366f8e">Aucun lien de partage n’est ouvert pour le moment. Pour en créer un, ouvrez un élément et choisissez Partager.</string>
     <string name="t_7199f93c9cd9">Aucun coffre</string>
+    <string name="t_790e550878f0">Plus personne ne pourra créer de compte avec ce lien.</string>
     <string name="t_29c23c3bae11">Personne d’autre ne peut utiliser ce coffre actuellement : il sera donc supprimé définitivement, avec tout son contenu.</string>
     <string name="t_26b6d7858054">Personne n’a encore de compte sur ce serveur : le vôtre en devient donc l’administrateur.</string>
     <string name="t_e2124c968e0c">Personne ici pour le moment. Ajoutez des personnes pour partager vos coffres avec elles.</string>
@@ -958,6 +960,7 @@
     <string name="t_bd0410c8d9c9">Licences logicielles</string>
     <string name="t_0ff9e8b1dd12">Une partie n’a peut-être pas atteint le serveur. Vérifiez vos éléments avant d’importer à nouveau ce fichier, et conservez le fichier d’ici là.</string>
     <string name="t_18921538a4c5">Quelqu’un d’autre peut désormais ouvrir ce coffre : la clé d’accès n’a pas été enregistrée. Réessayez.</string>
+    <string name="t_548b42e989a0">Quelqu’un a déjà créé un compte avec ce lien, ou il a expiré.</string>
     <string name="t_4244e822a06c">Une erreur s’est produite. Réessayez.</string>
     <string name="t_57821e0d59aa">Trier par dernière modification</string>
     <string name="t_22a35fbebff4">Code source</string>
@@ -1012,6 +1015,8 @@
     <string name="t_c2090ade3360">Étiquette #{tag} supprimée</string>
     <string name="t_848eed0fbd54">Étiquettes</string>
     <string name="t_ea127dce49e5">Retirer</string>
+    <string name="t_c950d1f72399">Annuler le lien</string>
+    <string name="t_6a9b1468eb49">Annuler ce lien d’invitation ?</string>
     <string name="t_7061690be26e">Retirer l’accès à {vault}</string>
     <string name="t_3e3754ad1823">Retirer à {name} l’accès à {vault} ?</string>
     <string name="t_736b77d527d7">Lui retirer tout droit de modification donne une nouvelle clé au coffre, comme lors du retrait d’une personne.</string>
@@ -1040,6 +1045,7 @@
     <string name="t_4f18efc8980b">Cette clé d’accès n’est plus dans Plaintext.</string>
     <string name="t_22f448ca83b2">Ce mot de passe ne correspond pas. Vérifiez-le ainsi que votre clé secrète, puis réessayez.</string>
     <string name="t_0a078bd28893">Ce code de récupération est incorrect ou a déjà été utilisé.</string>
+    <string name="t_f11c94ed7846">Cette équipe ne vous a pas invité.</string>
     <string name="t_e361ea7f1b64">Cette version est illisible.</string>
     <string name="t_be9664a276ef">Ce n’est pas le mot de passe de ce compte. Vérifiez-le, puis réessayez.</string>
     <string name="t_ca9c28f67e70">C’est le code qu’affiche un nouvel appareil. Scannez-le depuis un appareil déjà connecté, sous Paramètres → votre compte → Ajouter un appareil.</string>
@@ -1074,6 +1080,8 @@
     <string name="t_dd8dcb33bfa5">Le serveur n’accepte pas les modifications de ce coffre en une seule requête : il reste donc ici jusqu’à ce qu’il les accepte.</string>
     <string name="t_71dd91e0b726">La session du compte vers lequel vous l’avez déplacé a pris fin. Déverrouillez à nouveau Plaintext.</string>
     <string name="t_e0b8e088f895">Le tag a changé sur cet appareil, mais {vaults} n’a pas encore reçu le changement. La prochaine synchronisation réessaiera.</string>
+    <string name="t_894f9e161c9e">Aucune place n’est libre dans l’équipe : demandez à son propriétaire d’en ajouter une.</string>
+    <string name="t_5f6effe3d29c">Les places de l’équipe sont en cours de modification : réessayez dans un instant.</string>
     <string name="t_2472261812cd">Le nom d’utilisateur, le mot de passe, les sites web et le code à usage unique sont toujours là.</string>
     <string name="t_bd8d0b0fe173">Le coffre reçoit une nouvelle clé : la clé de l’agent ne pourra donc rien ouvrir de ce qui sera ajouté à partir de maintenant.</string>
     <string name="t_69ade085c307">Le coffre reçoit une nouvelle clé : ces personnes ne peuvent rien ouvrir de ce qui sera ajouté désormais. Ce qu’elles ont déjà vu peut encore se trouver sur leurs appareils.</string>
@@ -1191,6 +1199,7 @@
     <string name="t_9feebd924834">Trop de personnes sont invitées dans l’équipe : annulez d’abord quelques invitations.</string>
     <string name="t_11c3766ce901">Trop de codes PIN incorrects d’affilée. Éloignez ou débranchez la clé de sécurité, puis réessayez.</string>
     <string name="t_153bc11b75f6">Trop faible pour le mot de passe de votre compte. Allongez-le ou ajoutez des chiffres ou des symboles.</string>
+    <string name="t_5cae0bb2f58c">Lien d’invitation annulé.</string>
     <plurals name="t_bb1f84d6cea5">
         <item quantity="one">Étiquette retirée de {n} élément</item>
         <item quantity="other">Étiquette retirée de {n} éléments</item>
@@ -1313,6 +1322,7 @@
     <string name="t_0a2c12d9caa4">Vous n’êtes propriétaire d’aucune équipe.</string>
     <string name="t_2408b09f1b01">Vous ne partagez aucun coffre avec cette personne.</string>
     <string name="t_361d712463a5">Vous ne pourrez plus vous connecter à ce site avec elle sur aucun de vos appareils. Cette action est irréversible.</string>
+    <string name="t_6eb50a9dc8d5">Vous êtes déjà dans une équipe : quittez-la d’abord.</string>
     <string name="t_68eb769c1b62">Vous en êtes le seul propriétaire : les autres le conservent, mais plus personne ne pourra y ajouter de personnes ni remplacer sa clé.</string>
     <string name="t_0338b953c66d">Vous n’êtes pas membre de ce coffre.</string>
     <string name="t_7865310a33e2">Votre coffre du compte ne peut pas être partagé : il contient l’identifiant de votre compte Plaintext, avec sa clé secrète.</string>
@@ -1345,6 +1355,7 @@
     <string name="t_d876be87a5f8">Vous avez quitté {team}.</string>
     <string name="t_1786e2041e3b">un type d’élément intégré porte déjà ce nom</string>
     <string name="t_879f458ff8e6">un nom contient des lettres minuscules, des chiffres, des points, des tirets ou des tirets bas</string>
+    <string name="t_bf2e460af0d3">une place dans {team}</string>
     <string name="t_d244b6ffe704">une équipe a besoin d’un nom et de places</string>
     <string name="t_87b0730b5b0d">un modèle peut avoir jusqu’à 100 champs</string>
     <string name="t_97c178f0c94a">un modèle a besoin d’un nom</string>
@@ -1397,6 +1408,7 @@
     <string name="t_50a98506d915">le nombre de places s’indique par un nombre</string>
     <string name="t_3de4f901fffb">serveur</string>
     <string name="t_ac1108d0b966">licence logicielle</string>
+    <string name="t_1216bae6b926">quelqu’un a déjà créé un compte avec ce lien, ou il a expiré</string>
     <string name="t_ef3cdda2ce89">une donnée envoyée par le serveur ne passe pas la vérification : rien n’a donc été modifié</string>
     <string name="t_7df0bf92a043">clé SSH</string>
     <string name="t_ccc084f7d38e">étiquetés {tags}</string>
@@ -1409,6 +1421,7 @@
     <string name="t_a03c1148dd6c">ce n’est pas une équipe</string>
     <string name="t_c0bab1d5d917">ce n’est pas le nom d’utilisateur de ce compte : rien n’a donc été supprimé</string>
     <string name="t_c31327a72526">cet élément est mal formé</string>
+    <string name="t_97b175307e48">cette équipe ne vous a pas invité</string>
     <string name="t_b4b823a14ee1">ce modèle est mal formé</string>
     <string name="t_7a740882e884">cette version est illisible</string>
     <string name="t_28389f66011c">c’est vous</string>
@@ -1418,6 +1431,8 @@
     <string name="t_ff9969037e18">le serveur a indiqué un propriétaire d’équipe qui n’est pas un nom d’utilisateur</string>
     <string name="t_d691fc1b3440">le serveur n’accepte pas un fichier aussi volumineux</string>
     <string name="t_121243714aae">la session enregistrée est endommagée ; déverrouillez à nouveau</string>
+    <string name="t_4cea05e3deaf">aucune place n’est libre dans l’équipe : demandez à son propriétaire d’en ajouter une</string>
+    <string name="t_5e667272bd81">les places de l’équipe sont en cours de modification : réessayez dans un instant</string>
     <string name="t_3ea7f638fb67">il n’y a pas exactement un identifiant enregistré sur ce site pour ce mot de passe</string>
     <string name="t_fc8d5528847f">la copie de la clé secrète sur cet appareil n’est pas celle de ce compte : reconnectez-vous avec votre kit d’urgence</string>
     <string name="t_ce2580f4bfb6">ce fichier n’est pas celui qu’attend son élément : il a peut-être été modifié sur le serveur</string>
@@ -1436,6 +1451,7 @@
     <string name="t_9c4fdc130613">vous pouvez seulement consulter ce coffre : ses éléments ne peuvent donc pas être modifiés</string>
     <string name="t_6d42441efbe6">vous pouvez seulement consulter ce coffre : cet identifiant ne peut donc pas être modifié</string>
     <string name="t_4bd96442f2b4">vous n’êtes propriétaire d’aucune équipe</string>
+    <string name="t_c2386f0d7ae2">vous êtes déjà dans une équipe : quittez-la d’abord</string>
     <string name="t_8b1c816e9c41">votre agent</string>
     <string name="t_ede5f74b249f">votre coffre</string>
     <string name="t_44fde3f0ec5e">{counts} dans {file}</string>

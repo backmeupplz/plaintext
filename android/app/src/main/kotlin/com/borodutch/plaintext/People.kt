@@ -51,10 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import uniffi.plaintext_ffi.OpenLink
 import uniffi.plaintext_ffi.PeoplePage
 import uniffi.plaintext_ffi.PersonGroup
 import uniffi.plaintext_ffi.PersonRow
@@ -99,6 +101,13 @@ fun aboutPerson(p: PersonRow, full: Boolean): String {
     ).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
+/** What an invite link nobody has used gives, in a line: until when it works, a seat in [team], and the vaults. */
+fun aboutLink(l: OpenLink, team: String?) = listOfNotNull(
+    t("until {date}", "date" to dayText(l.expires.toLong())),
+    if (l.team && team != null) t("a seat in {team}", "team" to team) else null,
+    l.vaults.joinToString(", ") { vaultName(it) }.ifEmpty { null },
+).joinToString(" · ").replaceFirstChar { it.uppercase() }
+
 /** One change at a time on an account's People pages. */
 private val Route.People.key get() = "people/$account"
 
@@ -116,12 +125,17 @@ private suspend fun Model.readPeople(r: Route.People) {
 }
 
 /** Runs one change, says [done] and reads the page again: after a refusal too, as an invite cancelled or accepted
- *  meanwhile shouldn't stay on it. */
-private fun Model.peopleDo(r: Route.People, done: String?, work: (PlaintextApp) -> Unit) = act(r.key) {
+ *  meanwhile shouldn't stay on it. [answered]: the team whose invite this answers, off the Inbox then too. */
+private fun Model.peopleDo(r: Route.People, done: String?, answered: String? = null, work: (PlaintextApp) -> Unit) = act(r.key) {
     try {
         call(work)
+        answered?.let { dropInbox(r.account, it) }
         reload()
         done?.let(::flash)
+    } catch (x: Exception) {
+        // Refused, the invite may be gone: the sync finds out.
+        if (answered != null) syncAll()
+        throw x
     } finally { readPeople(r) }
 }
 
@@ -161,21 +175,29 @@ fun PeopleScreen(r: Route.People) {
     // Which dialog is open ("add", "make", "seats", "leave", "delete"), and the team being joined.
     var ask by rememberSaveable { mutableStateOf("") }
     var joining by rememberSaveable { mutableStateOf<String?>(null) }
+    // The invite link being taken back.
+    var taking by rememberSaveable { mutableStateOf<String?>(null) }
     val busy = r.key in model.running
     PeopleFrame(r, t("People"), r.scroll) { page ->
         if (model.accounts.size > 1) model.known(account)?.let { Heading(accountLabel(it.server, it.username)) }
         PrimaryButton(t("Add people"), { ask = "add" }, icon = Icons.Rounded.PersonAdd)
         page.teams?.let { TeamPart(r, it, canPay, { joining = it }) { ask = it } }
-        page.people.groupBy { it.group }.forEach { (group, people) ->
+        PersonGroup.entries.forEach { group ->
+            val people = page.people.filter { it.group == group }
+            val links = if (group == PersonGroup.INVITED) page.links else emptyList()
+            if (people.isEmpty() && links.isEmpty()) return@forEach
             when (group) {
                 PersonGroup.TEAM -> t("In your team")
                 PersonGroup.INVITED -> t("Invited")
                 PersonGroup.OTHER -> if (page.teams != null) t("Other people") else null
                 PersonGroup.DISABLED -> t("Disabled")
             }?.let { Heading(it) }
-            Group { people.forEach { p -> PersonLine(p) { model.push(Route.Person(r, p.username)) } } }
+            Group {
+                people.forEach { p -> PersonLine(p) { model.push(Route.Person(r, p.username)) } }
+                links.forEach { l -> LinkLine(l, page.teams?.team?.name, busy) { taking = l.id } }
+            }
         }
-        if (page.people.isEmpty()) Text(t("Nobody here yet. Add people to share your vaults with them."), color = P.muted)
+        if (page.people.isEmpty() && page.links.isEmpty()) Text(t("Nobody here yet. Add people to share your vaults with them."), color = P.muted)
         if (page.teams?.team?.isOwner == true) TextButton(onClick = { ask = "delete" }, enabled = !busy) { Text(t("Delete team"), color = P.danger) }
     }
 
@@ -188,7 +210,12 @@ fun PeopleScreen(r: Route.People) {
             t("It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it."),
             t("Join"), { joining = null }, danger = false,
         // It syncs, so the plan on Account shows the team's.
-        ) { model.peopleDo(r, t("You’re in {owner}’s team {team} now.", "owner" to i.owner, "team" to i.name)) { it.joinTeam(account, i.team) } }
+        ) { model.peopleDo(r, t("You’re in {owner}’s team {team} now.", "owner" to i.owner, "team" to i.name), i.team) { it.joinTeam(account, i.team) } }
+    }
+    page.links.firstOrNull { it.id == taking }?.let { l ->
+        Confirm(t("Take this invite link back?"), t("Nobody can sign up with it any more."), t("Take back"), { taking = null }) {
+            model.peopleDo(r, t("Took the invite link back.")) { it.takeBackInvite(account, l.id) }
+        }
     }
     when (ask) {
         "add" -> AddPeople(r, page, null, close)
@@ -252,6 +279,26 @@ private fun PersonLine(p: PersonRow, onClick: () -> Unit) = Row(
     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = P.muted)
 }
 
+/** An invite link nobody has used yet, with *Copy link* and *Take back*. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LinkLine(l: OpenLink, team: String?, busy: Boolean, takeBack: () -> Unit) {
+    val model = LocalContext.current.model
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Rounded.Link, null, tint = P.accent, modifier = Modifier.padding(top = 4.dp))
+        Column(Modifier.weight(1f)) {
+            val about = aboutLink(l, team)
+            Text(t("Invite link"), color = P.fg, fontWeight = FontWeight.Medium)
+            Text(about, color = P.muted, style = MaterialTheme.typography.bodySmall)
+            // The words line up with the text above.
+            FlowRow(Modifier.offset(x = (-12).dp)) {
+                l.link?.let { link -> TextButton(onClick = { model.copy(link, t("Invite")) }, Modifier.semantics { stateDescription = about }) { Text(t("Copy link")) } }
+                TextButton(onClick = takeBack, Modifier.semantics { stateDescription = about }, enabled = !busy) { Text(t("Take back"), color = P.danger) }
+            }
+        }
+    }
+}
+
 /** The team, its seats and payment, on top of People: the owner's; a member's team and Leave; an invitee's Join and Decline. */
 @Composable
 private fun TeamPart(r: Route.People, v: TeamState, canPay: Boolean, join: (String) -> Unit, ask: (String) -> Unit) {
@@ -267,7 +314,7 @@ private fun TeamPart(r: Route.People, v: TeamState, canPay: Boolean, join: (Stri
                 Text(t("{owner}’s team {team} invites you.", "owner" to i.owner, "team" to i.name), color = P.fg)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PrimaryButton(t("Join"), { join(i.team) }, Modifier.weight(1f), enabled = !busy)
-                    SecondaryButton(t("Decline"), { model.peopleDo(r, t("Declined {owner}’s team {team}.", "owner" to i.owner, "team" to i.name)) { it.declineTeam(account, i.team) } }, Modifier.weight(1f), enabled = !busy)
+                    SecondaryButton(t("Decline"), { model.peopleDo(r, t("Declined {owner}’s team {team}.", "owner" to i.owner, "team" to i.name), i.team) { it.declineTeam(account, i.team) } }, Modifier.weight(1f), enabled = !busy)
                 }
             }
         }

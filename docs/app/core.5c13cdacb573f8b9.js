@@ -1596,7 +1596,8 @@ const handlers = {
   },
   /** The account's People page (the core's `people_page`). */
   peoplePage({ key }) {
-    return serial(() => change(key, (a) => a.peoplePage())).then(JSON.parse)
+    const server = accountsCache.find((x) => x.key === key)?.server ?? ''
+    return serial(() => change(key, (a) => a.peoplePage(server))).then(JSON.parse)
   },
   /** Who to offer by name for a vault, as `people` lists them: whoever isn't in it yet, verified people first. */
   peopleToAdd({ key, vault }) {

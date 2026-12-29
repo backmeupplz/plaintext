@@ -915,6 +915,105 @@ fn an_invite_carries_vaults() {
     assert_eq!((of(&work), of(&home), of(&account)), (Some((None, true)), Some((Some(Role::Reader), true)), None));
 }
 
+/// An invite link nobody has used is listed with what it gives and can be taken back for good: nobody signs up with it, a
+/// device with an older keyring forgets it too, and someone who was faster gets no vaults from it.
+#[test]
+fn unused_invites_are_listed_and_taken_back() {
+    let (url, db) = server_with(plaintext_server::Config { open_signup: true, teams: true, ..Default::default() });
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let work = alice.create_vault("Work").unwrap();
+    alice.create_team("Family", 3).unwrap();
+    let c = plaintext_server::open_db(db.to_str().unwrap()).unwrap();
+    c.execute("UPDATE teams SET seats = 3, until = ?", [now() + 86400 * 30]).unwrap();
+    assert!(alice.people_page().unwrap().links.is_empty());
+    let first = alice.add_by_link(true, None, &[(work, Role::Writer)]).unwrap();
+    let plain = alice.invite_code(false, &[]).unwrap();
+    let page = alice.people_page().unwrap();
+    let (team, other) = (page.links.iter().find(|l| l.team).unwrap().clone(), page.links.iter().find(|l| !l.team).unwrap().clone());
+    assert_eq!((page.links.len(), team.code.as_ref(), other.code.as_ref()), (2, Some(&first), Some(&plain)));
+    assert_eq!((team.vaults.as_slice(), other.vaults.len()), ([(work, Role::Writer)].as_slice(), 0));
+    assert!(team.expires > now() + 6 * 86400 && team.expires <= now() + 7 * 86400);
+    // A link holds a seat, so nobody else is given the one it was made for.
+    assert_eq!(page.seat, Seat::Free);
+    let second = alice.add_by_link(true, None, &[]).unwrap();
+    assert_eq!(alice.people_page().unwrap().seat, Seat::Full);
+    assert!(alice.add_person("bob", true, None, &[]).is_err());
+
+    // Only whoever made it sees it and takes it back.
+    assert!(bob.people_page().unwrap().links.is_empty());
+    assert!(bob.take_back_invite(&team.id).is_err());
+    let mut old = login(&url, "alice pw", &sk);
+    assert!(old.keyring.invites.contains_key(&team.id) && !old.keyring.invite_vaults[&team.id].vaults.is_empty());
+    alice.take_back_invite(&team.id).unwrap();
+    let page = alice.people_page().unwrap();
+    assert!(page.links.iter().all(|l| l.id != team.id) && page.seat == Seat::Free);
+    assert!(Session::signup(Http::new(&url), "eve", "eve pw", Some(&first), "t").is_err(), "nobody signs up with it");
+    assert!(matches!(alice.take_back_invite(&team.id), Err(Error::Refused(_))), "it's gone");
+    // Another device lets go of it as well, and doesn't bring it back.
+    old.keyring_dirty = true;
+    old.sync().unwrap();
+    alice.sync().unwrap();
+    // They agree on it, so neither uploads it again.
+    old.sync().unwrap();
+    let mut again = alice.keyring.clone();
+    assert!(old.keyring.invite_vaults[&team.id] == alice.keyring.invite_vaults[&team.id] && !again.merge_from(&old.keyring));
+    for s in [&old, &alice, &login(&url, "alice pw", &sk)] {
+        assert!(!s.keyring.invites.contains_key(&team.id) && s.keyring.invite_vaults[&team.id].vaults.is_empty(), "{}", s.username());
+        assert!(s.keyring.invites.contains_key(&other.id));
+    }
+
+    // Someone signed up with one just before: it says so, and they get nothing more from it.
+    let quick = alice.add_by_link(false, None, &[(work, Role::Writer)]).unwrap();
+    let id = alice.people_page().unwrap().links.iter().find(|l| l.code.as_ref() == Some(&quick)).unwrap().id;
+    let (_, mut dan) = join(Http::new(&url), "dan", "dan pw", Some(&quick), "t");
+    assert!(matches!(alice.take_back_invite(&id), Err(Error::Refused(m)) if m.contains("signed up with that link already")));
+    alice.sync().unwrap();
+    dan.sync().unwrap();
+    assert!(!dan.vaults.contains_key(&work) && !alice.is_verified("dan"));
+
+    // One for a team its maker handed on invites to no team any more.
+    assert!(alice.people_page().unwrap().links.iter().any(|l| l.team && l.code.as_ref() == Some(&second)));
+    c.execute("UPDATE teams SET owner = (SELECT id FROM accounts WHERE username = 'bob')", []).unwrap();
+    assert!(alice.people_page().unwrap().links.iter().all(|l| !l.team));
+    c.execute("UPDATE teams SET owner = (SELECT id FROM accounts WHERE username = 'alice')", []).unwrap();
+    // Without the seat it was made for, a link isn't left behind.
+    alice.add_person("bob", true, None, &[]).unwrap();
+    c.execute("UPDATE teams SET subscription = 'sub_none', buyer = owner", []).unwrap();
+    let page = alice.people_page().unwrap();
+    assert_eq!(page.seat, Seat::Buy);
+    assert!(alice.add_by_link(true, Some(page.next_seats), &[]).is_err(), "Stripe isn't there to sell one");
+    assert_eq!(alice.people_page().unwrap().links, page.links);
+    // Nor is one whose answer was lost: nobody has its code, and it'd hold a seat.
+    struct Lossy(Http);
+    impl Transport for Lossy {
+        fn send(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<(u16, Vec<u8>)> {
+            let r = self.0.send(method, path, token, body);
+            if (method, path) == ("POST", "/v1/invites") { Err(Error::Network("timed out".into())) } else { r }
+        }
+        fn host(&self) -> String {
+            self.0.host()
+        }
+    }
+    let mut far = Session::login(Lossy(Http::new(&url)), &derive("alice pw", &sk), "test").unwrap();
+    assert!(matches!(far.add_by_link(false, None, &[]), Err(Error::Network(_))));
+    assert_eq!(alice.people_page().unwrap().links, page.links);
+
+    // The invitee's sync brings the team's invite, until it's answered.
+    bob.sync().unwrap();
+    assert_eq!(bob.team_invites.iter().map(|i| (i.name.as_str(), i.owner.as_str())).collect::<Vec<_>>(), [("Family", "alice")]);
+    bob.decline_team(&bob.team_invites[0].team.clone()).unwrap();
+    assert!(bob.team_invites.is_empty());
+    bob.sync().unwrap();
+    assert!(bob.team_invites.is_empty());
+    // Taken back before the answer: that's as good as declined.
+    alice.team_invite("bob").unwrap();
+    bob.sync().unwrap();
+    alice.team_uninvite("bob").unwrap();
+    bob.decline_team(&bob.team_invites[0].team.clone()).unwrap();
+    assert!(bob.team_invites.is_empty());
+}
+
 /// Add people to a team: invited and given vaults in one go, safe to run again, and never past what was agreed to pay.
 #[test]
 fn adding_people_to_a_team() {
@@ -946,7 +1045,7 @@ fn adding_people_to_a_team() {
     // Someone who joined by link and was removed before the vaults picked for them were shared doesn't get them later.
     plaintext_server::open_db(db.to_str().unwrap()).unwrap().execute("UPDATE teams SET seats = 5", []).unwrap();
     let code = alice.add_by_link(true, None, &[(work, Role::Writer)]).unwrap();
-    let (_, erin) = join(Http::new(&url), "erin", "erin pw", Some(&code), "t");
+    let (_, mut erin) = join(Http::new(&url), "erin", "erin pw", Some(&code), "t");
     erin.join_team(&erin.team().unwrap().invites[0].team).unwrap();
     alice.remove_team_member("erin").unwrap();
     let code = alice.add_by_link(true, None, &[(work, Role::Writer)]).unwrap();
@@ -6209,8 +6308,8 @@ fn teams() {
     bob.team_invite("dave").unwrap();
     assert_eq!(carol.team().unwrap().invites, [TeamInvite { team: t.id, name: "Fam".into(), owner: "bob".into() }]);
     carol.join_team(&t.id).unwrap();
-    assert_eq!(status(carol.join_team(&t.id)), 404, "an invite is used once");
-    assert_eq!(status(dave.join_team(&t.id)), 409, "no seat free");
+    assert!(matches!(carol.join_team(&t.id), Err(Error::Refused(m)) if m.contains("hasn't invited you")), "an invite is used once");
+    assert!(matches!(dave.join_team(&t.id), Err(Error::Refused(m)) if m.contains("no seat free")));
     let seen = carol.team().unwrap().team.unwrap();
     assert!(seen.members.is_empty() && seen.invited.is_empty() && seen.checkout.is_none(), "members see only the name and owner");
     // A vault's Share panel offers teammates and the people of the other vaults by name, but nobody who's in it already.
@@ -6471,10 +6570,14 @@ fn teams() {
         let t = carol.team().unwrap().team.unwrap();
         assert_eq!((t.seats, t.invited), (4, vec!["hank".to_string()]));
     }
-    // By link too, and the seat a failed try left is the one it uses.
-    carol.add_by_link(true, Some(5), &[]).unwrap();
-    carol.add_by_link(true, Some(5), &[]).unwrap();
-    assert_eq!(carol.team().unwrap().team.unwrap().seats, 5);
+    // By link too, which holds that seat until it's taken back; one that's free already is the one the next uses.
+    for _ in 0..2 {
+        carol.add_by_link(true, Some(5), &[]).unwrap();
+        assert!(carol.add_by_link(true, Some(5), &[]).is_err());
+        assert_eq!(carol.team().unwrap().team.unwrap().seats, 5);
+        let link = carol.people_page().unwrap().links[0].id;
+        carol.take_back_invite(&link).unwrap();
+    }
     carol.set_team_seats(4).unwrap();
     // Nor for someone else, whose seat wasn't agreed to: the page that asked is out of date.
     let (_, _ivan) = join(Http::new(&url), "ivan", "ivan pw", None, "t");
@@ -6491,7 +6594,7 @@ fn teams() {
     // An invite code can bring someone new in, who then chooses whether to join.
     let code = carol.invite_code(true, &[]).unwrap();
     assert_eq!(status(bob.invite_code(true, &[])), 403, "only the owner");
-    let erin = new(&url, "erin", Some(&code));
+    let mut erin = new(&url, "erin", Some(&code));
     assert_eq!(erin.team().unwrap().invites.iter().map(|i| i.owner.as_str()).collect::<Vec<_>>(), ["carol"]);
     erin.decline_team(&t.id).unwrap();
     assert!(erin.team().unwrap().invites.is_empty());

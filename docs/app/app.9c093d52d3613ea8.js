@@ -4072,7 +4072,25 @@ function message(m, several) {
     m.expires && el('span', { class: 'note' }, t('until {date}', { date: day(m.expires) })),
   )
   let body
-  if (m.unreadable != null) body = [el('p', { class: 'warn' }, cap(t(m.unreadable)))]
+  if (m.team != null) {
+    const it = { owner: m.from, team: m.team }
+    const answer = (action, done) => async (e) =>
+      run(e.currentTarget, async () => {
+        // Refused, it may be gone: the Inbox is read again.
+        await ask('teamDo', { key: m.key, action, arg: m.id }).catch((x) => (loadInbox().then(() => li.isConnected || say(explain(x))), Promise.reject(x)))
+        // The same team may invite again.
+        inboxRun++
+        inboxGone(m.key, m.id, true)
+        say(done)
+        action === 'join' ? syncNow() : loadInbox()
+      })
+    const join = answer('join', t('You’re in {owner}’s team {team} now.', it))
+    const sure = t('Join {owner}’s team {team}? It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.', it)
+    body = [
+      el('p', {}, t('{owner}’s team {team} invites you.', it)),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: (e) => confirm(sure) && join(e) }, t('Join')), el('button', { type: 'button', class: 'danger', onclick: answer('decline', t('Declined {owner}’s team {team}.', it)) }, t('Decline'))),
+    ]
+  } else if (m.unreadable != null) body = [el('p', { class: 'warn' }, cap(t(m.unreadable)))]
   else if (m.item) {
     const vs = writableVaults().filter((v) => v.key === m.key)
     const to = choose(vs.map((v) => [v.id, vaultName(v)]), vs.find((v) => v.default)?.id, t('Vault to save it in'))
@@ -5319,14 +5337,30 @@ function everyonePart(box, a, page) {
       ),
       !p.agent && p.group !== 'disabled' && (p.verified ? verifiedBadge() : el('span', { class: 'warn' }, t('Not verified'))),
     )
+  // An invite link nobody has used yet: until when it works and what it gives, with *Copy link* and *Take back*.
+  const link = (l) => {
+    const id = `link-${l.id}`
+    const about = [t('until {date}', { date: dayOr(l.expires) }), l.team && page.teams?.team && t('a seat in {team}', { team: page.teams.team.name }), l.vaults.map((name) => vaultName({ name })).join(', ')]
+    const back = (b) => {
+      if (confirm(`${t('Take this invite link back?')}\n\n${t('Nobody can sign up with it any more.')}`)) peopleDo(box, a, b, 'teamDo', { action: 'take_back', arg: l.id }, t('Took the invite link back.'))
+    }
+    return el(
+      'li',
+      {},
+      el('span', { class: 'person' }, icon('link'), el('span', {}, el('strong', {}, t('Invite link')), el('span', { class: 'note', id }, cap(about.filter(Boolean).join(' · '))))),
+      l.link && el('button', { type: 'button', 'aria-describedby': id, onclick: () => copy(l.link) }, icon('copy'), t('Copy link')),
+      el('button', { type: 'button', class: 'danger', 'aria-describedby': id, onclick: (e) => back(e.currentTarget) }, t('Take back')),
+    )
+  }
   return [
     el('div', { class: 'actions' }, textButton(t('Add people'), 'user-plus', () => addPeople(a, page, () => drawPeople(box, a, true)), 'primary')),
     page.teams && teamPart(box, a, page),
     ...Object.entries(heads).flatMap(([group, title]) => {
       const some = page.people.filter((p) => p.group === group)
-      return some.length ? [title && el('h3', {}, title), el('ul', { class: 'people sharing' }, some.map(row))] : []
+      const links = group === 'invited' ? page.links : []
+      return some.length + links.length ? [title && el('h3', {}, title), some.length > 0 && el('ul', { class: 'people sharing' }, some.map(row)), links.length > 0 && el('ul', { class: 'people' }, links.map(link))] : []
     }),
-    !page.people.length && el('p', { class: 'note' }, t('Nobody here yet. Add people to share your vaults with them.')),
+    !page.people.length && !page.links.length && el('p', { class: 'note' }, t('Nobody here yet. Add people to share your vaults with them.')),
     own &&
       el(
         'div',
@@ -5366,6 +5400,16 @@ function aboutPerson(p, full) {
 function teamPart(box, a, { teams: v }) {
   const redraw = () => drawPeople(box, a, true)
   const run = (b, action, arg, done) => peopleDo(box, a, b, 'teamDo', { action, arg }, done)
+  // Off the Inbox and its count as well, whatever a fetch that's running says.
+  const answer = async (b, action, i, done) => {
+    // Refused, it may be gone: the Inbox is read again.
+    if (!(await run(b, action, i.team, done))) return loadInbox()
+    inboxRun++
+    ui.inbox = ui.inbox.filter((x) => x.key !== a.key || x.id !== i.team)
+    badge()
+    renderSide()
+    action === 'join' ? syncNow() : loadInbox()
+  }
   const invites = v.invites.map((i) =>
     el(
       'div',
@@ -5376,9 +5420,9 @@ function teamPart(box, a, { teams: v }) {
         { class: 'actions' },
         textButton(t('Join'), 'users', async (b) => {
           if (!confirm(t('Join {owner}’s team {team}? It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.', { owner: i.owner, team: i.name }))) return
-          if (await run(b, 'join', i.team, t('You’re in {owner}’s team {team} now.', { owner: i.owner, team: i.name }))) syncNow()
+          await answer(b, 'join', i, t('You’re in {owner}’s team {team} now.', { owner: i.owner, team: i.name }))
         }, 'primary'),
-        textButton(t('Decline'), null, (b) => run(b, 'decline', i.team, t('Declined {owner}’s team {team}.', { owner: i.owner, team: i.name }))),
+        textButton(t('Decline'), null, (b) => answer(b, 'decline', i, t('Declined {owner}’s team {team}.', { owner: i.owner, team: i.name }))),
       ),
     ),
   )
