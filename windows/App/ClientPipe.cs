@@ -216,6 +216,11 @@ sealed class ClientPipe : IClientPrompts
         if (!tray) (window.AppWindow.Presenter as OverlappedPresenter)?.Minimize();
     }
 
+    public async Task OutOfFront()
+    {
+        for (var i = 0; i < 20 && Native.OursInFront(); i++) await Task.Delay(50);
+    }
+
     public async Task<bool> Pair(string name, string code)
     {
         Up();
@@ -252,6 +257,24 @@ sealed class ClientPipe : IClientPrompts
         if (await Task.WhenAny(shown, Task.Delay(Clients.Wait)) != shown) d.Hide();
         try { return await shown == ContentDialogResult.Primary; }
         catch (Exception) { return false; }
+    }
+
+    /// <summary>As <see cref="Answered"/>, with a way out below what <paramref name="d"/> shows: the browser asks instead (<see cref="BrowserInstead"/>).</summary>
+    async Task<bool> AnsweredOrBrowser(ContentDialog d, CancellationToken ct)
+    {
+        var instead = false;
+        var content = (UIElement)d.Content;
+        d.Content = null; // it can't be in two places
+        // In the text's line, in words longer than a dialog's button takes.
+        var link = Link(L("Use the browser or a security key"), () => { instead = true; d.Hide(); });
+        link.HorizontalAlignment = HorizontalAlignment.Left;
+        link.Padding = new Thickness(0, 4, 0, 4);
+        // Not where the keyboard starts: an Enter meant for the page would press it.
+        link.IsTabStop = false;
+        d.Opened += (_, _) => link.IsTabStop = true;
+        d.Content = Col(12, content, link);
+        var yes = await Answered(d, ct);
+        return instead ? throw new BrowserInstead() : yes;
     }
 
     public async Task<bool> Allow(string message)
@@ -310,7 +333,7 @@ sealed class ClientPipe : IClientPrompts
                 // Without Windows Hello next, an Enter meant for the page is no yes.
                 DefaultButton = hello ? ContentDialogButton.Primary : ContentDialogButton.Close,
             }.Localized();
-            if (!await Answered(d, ct)) return -1;
+            if (!await AnsweredOrBrowser(d, ct)) return -1;
             pick = list?.SelectedIndex ?? 0;
         }
         ct.ThrowIfCancellationRequested();
@@ -323,7 +346,7 @@ sealed class ClientPipe : IClientPrompts
         var hello = verify && window.Model.HelloAvailable;
         var (d, place) = Passkeys.PlaceDialog(window, r.RpId, r.RpName, r.UserName, r.UserHandle, detail);
         if (!hello) d.DefaultButton = ContentDialogButton.Close;
-        if (!await Answered(d, ct) || place() is not { } pick) return null;
+        if (!await AnsweredOrBrowser(d, ct) || place() is not { } pick) return null;
         ct.ThrowIfCancellationRequested();
         return !hello || await window.Model.Verify((string)d.Title, ct) ? pick : null;
     }

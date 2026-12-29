@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using uniffi.plaintext_ffi;
@@ -9,7 +10,7 @@ namespace Plaintext;
 /// the extension wraps the page's <c>navigator.credentials</c> and asks here, as with the Linux app (DESIGN "Passkeys in
 /// the browser"); the keys never leave the app. Until a prompt has shown, an error lets the browser's own prompt answer
 /// instead (nothing here for the site, a site Plaintext can't serve). From then on the browser would refuse the page
-/// anyway, so every error is <c>not_allowed</c>.
+/// anyway, so every error is <c>not_allowed</c>, except when the person asks for the browser's prompt there.
 /// </summary>
 internal sealed partial class Clients
 {
@@ -41,13 +42,18 @@ internal sealed partial class Clients
         var r = Ffi.WebauthnRequest(json) ?? throw Malformed();
         if (create && !r.Supported) throw new Refusal("none", "Plaintext can't make the kind of passkey this site asks for.");
 
+        var picked = false; // the person picked this very passkey in the extension's list on the page
         async Task<List<PasskeyInfo>> Find()
         {
             await Admit(p);
             if (!Open(p)) throw Locked();
             var all = await model.Call(c => c.PasskeysFor(r.RpId));
             // For a new passkey: the ones the site has already.
-            return [.. all.Where(k => (!create && r.Credentials.Length == 0) || r.Credentials.Any(x => x.AsSpan().SequenceEqual(k.CredentialId)))];
+            List<PasskeyInfo> fit = [.. all.Where(k => (!create && r.Credentials.Length == 0) || r.Credentials.Any(x => x.AsSpan().SequenceEqual(k.CredentialId)))];
+            var pick = create ? null : msg["pick"];
+            var one = pick == null ? null : fit.Find(k => k.AccountId == Str(pick, "account") && k.VaultId == Str(pick, "vault") && k.ItemId == Str(pick, "id") && Base64Url.EncodeToString(k.CredentialId) == Str(pick, "credential"));
+            picked = one != null;
+            return one == null ? fit : [one];
         }
 
         var found = new List<PasskeyInfo>();
@@ -69,6 +75,7 @@ internal sealed partial class Clients
         var ct = cancel.Token;
         passkey = (request, cancel);
         var prompted = false;
+        var instead = false; // the person wants the browser's own prompt
         var opened = false; // the person unlocked it for this, and the pairing holds
         try
         {
@@ -99,6 +106,8 @@ internal sealed partial class Clients
                     if (!yes) throw new Refusal("not_allowed", "Plaintext didn't allow it.");
                 }
                 Allowed(true);
+                // Where the browser vouches that nothing covered the list it was picked in (Firefox can't).
+                if (picked && msg["pick"]?["seen"] is JsonValue v && v.TryGetValue(out bool seen) && seen && model.Store.TrustsPickedPasskeys) return await Sign(found[0]);
                 prompted = true;
                 (string, string) site = ("site", r.RpId), user = ("user", r.UserName), name = ("name", p.Name);
                 if (!create)
@@ -108,11 +117,7 @@ internal sealed partial class Clients
                         one == null ? Lf("Sign in to {site}?", site) : Lf("Sign in to {site} as {user}?", site, ("user", one.UserName.Length > 0 ? one.UserName : one.Title)),
                         Lf("{name} asks to sign in with a passkey from Plaintext.", name), found, !wasLocked, ct);
                     Allowed(pick >= 0 && pick < found.Count);
-                    var k = found[pick];
-                    var data = Ffi.WebauthnClientData("webauthn.get", r.Challenge, party.Origin);
-                    var signed = await model.Call(c => c.PasskeyAssert(k.AccountId, k.VaultId, k.ItemId, k.RpId, k.CredentialId, SHA256.HashData(data), Ffi.WebauthnPrfSalts(json, k.CredentialId)));
-                    Allowed(true); // locked or removed while it signed: nothing goes out
-                    return Flat(Ffi.WebauthnAssertionJson(k.CredentialId, signed, data));
+                    return await Sign(found[pick]);
                 }
                 if (found.Count > 0)
                 {
@@ -129,9 +134,22 @@ internal sealed partial class Clients
                 // Saved, and nothing secret goes out but the PRF output the person just allowed: answered even if the app
                 // locked meanwhile, or the site would never hear of its passkey.
                 return Flat(Ffi.WebauthnRegistrationJson(made, Ffi.WebauthnClientData("webauthn.create", r.Challenge, party.Origin), json) ?? throw new Refusal("refused", "Plaintext couldn't make a passkey."));
+
+                async Task<JsonNode?> Sign(PasskeyInfo k)
+                {
+                    var data = Ffi.WebauthnClientData("webauthn.get", r.Challenge, party.Origin);
+                    var signed = await model.Call(c => c.PasskeyAssert(k.AccountId, k.VaultId, k.ItemId, k.RpId, k.CredentialId, SHA256.HashData(data), Ffi.WebauthnPrfSalts(json, k.CredentialId)));
+                    Allowed(true); // locked or removed while it signed: nothing goes out
+                    return Flat(Ffi.WebauthnAssertionJson(k.CredentialId, signed, data));
+                }
             });
         }
         catch (OperationCanceledException) { throw Stopped(); }
+        catch (BrowserInstead)
+        {
+            instead = true;
+            throw new Refusal("none", "The browser asks instead.");
+        }
         catch (Refusal e) when (prompted && e.Name is not ("unpaired" or "exists")) { throw new Refusal("not_allowed", e.Message); }
         catch (PlaintextException e) when (prompted)
         {
@@ -147,6 +165,7 @@ internal sealed partial class Clients
             if (wasLocked && (!opened || model.Locked)) prompts.KeepShown();
             else if (wasLocked && model.Store.StepAside) prompts.StepAside();
             else if (wasLocked || prompted) prompts.Done();
+            if (instead) await prompts.OutOfFront();
         }
     }
 

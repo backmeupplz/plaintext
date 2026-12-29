@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "ป้อนบัตร"
   },
+  "fillIdentity": {
+    "message": "ป้อนข้อมูลประจำตัว"
+  },
+  "newPassword": {
+    "message": "สร้างรหัสผ่าน"
+  },
   "cardAsk": {
     "message": "ป้อน $1 ใช่ไหม"
   },

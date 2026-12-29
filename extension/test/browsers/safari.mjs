@@ -384,7 +384,7 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
   /** The picker's frame in the site's page, once it lists something, or null. */
   async function picker(timeout = 8000) {
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(200)) {
-      const f = site.frames().find((f) => f.url().includes('/picker.html'))
+      const f = (await ownBox((n) => n.attributes?.[n.attributes.indexOf('class') + 1] === 'picker')) && site.frames().find((f) => f.url().includes('/picker.html'))
       if (f && (await f.$('.pick, .empty').catch(() => null))) return sleep(300).then(() => f)
     }
     return null
@@ -400,13 +400,14 @@ for (const [answer, want] of [[{ ok: null }, 'That one-time code setting isn’t
       const s = await chrome.storage.session.get(null)
       await chrome.storage.session.remove(Object.keys(s).filter((k) => /^(filled|picker|idp|out|wait):/.test(k)))
     }, all)
-  /** The middle of Plaintext's own button `text` in the page (in a closed shadow root, which the DevTools protocol
-   *  sees into), or null. */
-  async function ownButton(text) {
+  const ownButton = (text) => ownBox((n) => n.nodeName === 'BUTTON' && n.children?.some((t) => t.nodeValue === text))
+  /** The middle of Plaintext's own element that `match` picks in the page (in a closed shadow root, which the DevTools
+   *  protocol sees into), or null while it isn't drawn. */
+  async function ownBox(match) {
     const c = await site.createCDPSession()
     try {
       const { root } = await c.send('DOM.getDocument', { depth: -1, pierce: true })
-      const walk = (n) => (n.nodeName === 'BUTTON' && n.children?.some((t) => t.nodeValue === text) ? n : [...(n.shadowRoots ?? []), ...(n.children ?? [])].map(walk).find(Boolean))
+      const walk = (n) => (match(n) ? n : [...(n.shadowRoots ?? []), ...(n.children ?? [])].map(walk).find(Boolean))
       const n = walk(root)
       const q = n && (await c.send('DOM.getBoxModel', { backendNodeId: n.backendNodeId }).catch(() => null))?.model?.border
       return q ? { x: (q[0] + q[2]) / 2, y: (q[1] + q[5]) / 2 } : null

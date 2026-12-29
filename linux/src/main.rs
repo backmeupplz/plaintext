@@ -4,6 +4,7 @@
 #![allow(clippy::type_complexity)]
 
 mod agents;
+mod autostart;
 mod autotype;
 mod clip;
 mod editor;
@@ -59,7 +60,17 @@ fn main() -> glib::ExitCode {
     // For a key bound in the desktop's own settings where its portal can't add one (shortcut.rs): handed to the
     // Plaintext that runs, or, with none running, this one starts as usual.
     app.add_main_option("quick-access", glib::Char::from(b'q'), glib::OptionFlags::NONE, glib::OptionArg::None, t("Open Quick Access in the running Plaintext"), None);
-    app.connect_handle_local_options(|app, d| {
+    // *Start at login* (autostart.rs): in the tray, with no window. One that runs already is left as it is.
+    app.add_main_option(autostart::FLAG, glib::Char::from(0), glib::OptionFlags::NONE, glib::OptionArg::None, t("Plaintext starts in the tray, locked, with no window."), None);
+    let hidden = Rc::new(std::cell::Cell::new(false));
+    let h = hidden.clone();
+    app.connect_handle_local_options(move |app, d| {
+        if d.contains(autostart::FLAG) {
+            if app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
+                return std::ops::ControlFlow::Break(glib::ExitCode::SUCCESS);
+            }
+            h.set(true);
+        }
         if d.contains("quick-access") && app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
             app.activate_action("quick-access", None);
             return std::ops::ControlFlow::Break(glib::ExitCode::SUCCESS);
@@ -80,7 +91,7 @@ fn main() -> glib::ExitCode {
             w.present();
             return;
         }
-        *built.borrow_mut() = Rc::downgrade(&build(app));
+        *built.borrow_mut() = Rc::downgrade(&build(app, hidden.take()));
     });
     // An item link (DESIGN "Related items and item links") or a one-time code's, also from a second launch.
     app.connect_open(move |app, files, _| {
@@ -94,7 +105,8 @@ fn main() -> glib::ExitCode {
     app.run()
 }
 
-fn build(app: &adw::Application) -> Rc<Model> {
+/// `hidden`: in the tray, with no window until it's asked for.
+fn build(app: &adw::Application, hidden: bool) -> Rc<Model> {
     ui::install_css();
     gtk::Window::set_default_icon_name(APP_ID);
     let model = Model::new();
@@ -338,6 +350,7 @@ fn build(app: &adw::Application) -> Rc<Model> {
     });
     watch_screen_lock(&model);
     native::serve(&model, &window);
+    autostart::refresh();
     ssh::start(&model, &window);
     {
         let (q, w, m, qt, t, m2) = (quick.clone(), window.downgrade(), model.clone(), quitting.clone(), tray.clone(), model.clone());
@@ -577,7 +590,24 @@ fn build(app: &adw::Application) -> Rc<Model> {
         });
         glib::Propagation::Stop
     });
-    window.present();
+    if !hidden {
+        window.present();
+        return model;
+    }
+    tray::set_background(true);
+    let w = window.downgrade();
+    glib::spawn_future_local(async move {
+        // At login the panel may start after the app. Without a tray, nothing would bring the window up.
+        for _ in 0..60 {
+            glib::timeout_future(std::time::Duration::from_millis(250)).await;
+            if tray::shown() || !tray::background() {
+                return;
+            }
+        }
+        if let Some(w) = w.upgrade() {
+            w.present();
+        }
+    });
     model
 }
 

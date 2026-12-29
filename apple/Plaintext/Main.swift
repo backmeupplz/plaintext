@@ -21,6 +21,9 @@ struct PlaintextMain: App {
     init() {
         setLanguage(code: appLanguage)
         #if os(macOS)
+        // After a crash or a kill macOS would open the window again, at a login start too, which has none
+        // (MacDelegate). Nothing is lost: an unlock starts afresh, and SwiftUI keeps the window's place itself.
+        UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
         LanguageSection.matchDirection()
         #if !DEBUG
         Upgrade.start() // before the model opens the vaults (a Debug build runs beside the installed app)

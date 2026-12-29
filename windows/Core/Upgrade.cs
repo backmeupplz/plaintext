@@ -43,6 +43,15 @@ static partial class Upgrade
         }
     }
 
+    /// <summary>Where <paramref name="exe"/> stays through updates: Scoop's <c>current</c> folder, for one started from a version's own.</summary>
+    public static string Lasting(string exe)
+    {
+        var app = Directory.GetParent(exe)?.Parent;
+        if (app is not { Name: ScoopApp, Parent.Name: "apps" }) return exe;
+        var current = Path.Combine(app.FullName, "current", Path.GetFileName(exe));
+        return File.Exists(current) ? current : exe;
+    }
+
     public static string ScoopScript(string root) => Path.Combine(root, "apps", "scoop", "current", "bin", "scoop.ps1");
 
     /// <summary>The version <paramref name="manifest"/> (Scoop's, of the app) has, when that's newer than <paramref name="mine"/>.</summary>

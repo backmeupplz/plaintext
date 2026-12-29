@@ -72,10 +72,10 @@
     return { ...(asked.eval && { eval: salts(asked.eval) }), evalByCredential: Object.fromEntries(each.map(([id, v]) => [id, salts(v)])) }
   }
 
-  /** What the app needs, or null for a call it doesn't take (no publicKey, or a mediation it doesn't offer). */
+  /** What the app needs, or null for a call it doesn't take (no publicKey, or silent mediation). */
   function request(op, options) {
     const pk = options?.publicKey
-    if (!pk || ['conditional', 'silent'].includes(options.mediation)) return null
+    if (!pk || options.mediation === 'silent' || (op === 'create' && options.mediation === 'conditional')) return null
     if (op === 'get') return { rpId: pk.rpId ?? '', challenge: b64(pk.challenge), allow: (pk.allowCredentials ?? []).map((c) => b64(c.id)), prf: prf(op, pk) }
     return {
       rp: { id: pk.rp?.id ?? '', name: String(pk.rp?.name ?? '') },
@@ -89,10 +89,11 @@
     }
   }
 
-  /** An object that reads like the browser's own: own values in front of its prototype's getters. */
+  /** An object that reads like the browser's own: own values in front of its prototype's getters. Its methods can be
+   *  replaced, as the browser's own can: GitHub's script puts a `toJSON` of its own on every credential it gets. */
   function made(proto, values) {
     const o = Object.create(proto)
-    for (const [k, v] of Object.entries(values)) Object.defineProperty(o, k, { value: v, enumerable: true })
+    for (const [k, v] of Object.entries(values)) Object.defineProperty(o, k, { value: v, enumerable: true, configurable: true, writable: typeof v === 'function' })
     return o
   }
 
@@ -130,6 +131,37 @@
     })
   }
 
+  /** A sign-in that waits for a passkey picked under the login field (conditional mediation): Plaintext's list has it
+   *  from now on, and the browser's own suggestions wait beside it. Whichever the person picks answers the page. */
+  function waiting(data, options, original) {
+    const id = `${Date.now()}-${++next}`
+    const { signal } = options
+    const theirs = new AbortController()
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        removeEventListener('message', heard)
+        signal?.removeEventListener('abort', aborted)
+        postMessage({ [TAG]: 'abort', id }, location.origin)
+      }
+      const heard = (e) => {
+        if (e.source !== window || e.data?.id !== id || e.data[TAG] !== 'answer' || !e.data.answer?.credential) return
+        done()
+        resolve(credential('get', e.data.answer.credential, options.publicKey))
+        theirs.abort()
+      }
+      const aborted = () => (done(), theirs.abort(signal.reason))
+      addEventListener('message', heard)
+      signal?.addEventListener('abort', aborted)
+      if (signal?.aborted) aborted()
+      else postMessage({ [TAG]: 'ask', id, op: 'waiting', data }, location.origin)
+      // (After a pick of Plaintext's this rejects with the abort, which the promise, settled by then, ignores.)
+      original({ ...options, signal: theirs.signal }).then(
+        (c) => (done(), resolve(c)),
+        (e) => (done(), reject(e)),
+      )
+    })
+  }
+
   function wrap(op, original) {
     return function (options) {
       let data
@@ -139,6 +171,7 @@
         data = null // Malformed: the browser says how.
       }
       if (!data) return original.call(this, options)
+      if (options.mediation === 'conditional') return waiting(data, options, (o) => original.call(this, o))
       return ask(op, data, options.signal).then((a) => {
         if (a?.credential) return credential(op, a.credential, options.publicKey)
         if (a?.error) throw new DOMException(a.message ?? 'The operation either timed out or was not allowed.', a.error)

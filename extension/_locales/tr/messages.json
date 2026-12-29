@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Kart doldur"
   },
+  "fillIdentity": {
+    "message": "Kimlik doldur"
+  },
+  "newPassword": {
+    "message": "Parola oluştur"
+  },
   "cardAsk": {
     "message": "$1 doldurulsun mu?"
   },

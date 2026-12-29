@@ -1,0 +1,5 @@
+Each account now has its own heading in the sidebar, with its vaults, People and settings under it.
+
+Invites to a team arrive in your Inbox, where you join or decline.
+
+People shows the invite links nobody has used yet. Copy one again, or take it back.

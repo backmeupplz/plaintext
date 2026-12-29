@@ -265,7 +265,7 @@ try {
   await site.evaluate(() => window.stop.abort())
   check((await outcome()).error === 'AbortError' && (await noPrompt()), 'the page giving up closes the window')
   await start('get')
-  await button(await prompt(), 'Don’t use Plaintext')
+  await button(await prompt(), 'Use the browser or a security key')
   got = await outcome()
   check(got.id === own.id, `the browser's own prompt instead (${JSON.stringify(got)})`)
 

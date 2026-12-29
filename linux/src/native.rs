@@ -15,7 +15,7 @@ use crate::model::{Model, Screen, account_label};
 use crate::store::Paired;
 use adw::prelude::*;
 use gtk::{gio, glib};
-use plaintext_ffi::{ItemData, ItemSummary, PasskeyPlace, PlaintextError, Recipe, Role};
+use plaintext_ffi::{ItemData, ItemSummary, PasskeyInfo, PasskeyPlace, PlaintextError, Recipe, Role};
 use plaintext_host::{HOST, MAX_ASK, MAX_REPLY};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -30,6 +30,8 @@ const CHROME_ORIGINS: [&str; 4] = ["chrome-extension://oiedliedmgidafknmdphlncdp
 const FIREFOX_ID: &str = "plaintext@getplaintext.org";
 /// How long a question waits for the person to unlock the app or answer a prompt.
 const WAIT: Duration = Duration::from_secs(120);
+/// How long a passkey request waits for the sync after an unlock: the person looks at the window meanwhile.
+const SYNC: Duration = Duration::from_secs(10);
 /// Connections open at once; more are closed unread.
 const MAX_CONNECTIONS: u32 = 32;
 /// A connection that sends nothing for this long is closed.
@@ -293,9 +295,9 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
             shown(window)?;
             return Ok(json!(true));
         }
-        // Every sign-in and every new passkey asks the person, naming the browser and the site.
-        "passkeyGet" if !p.cli => return passkey_get(model, window, &p, msg).await,
-        "passkeyCreate" if !p.cli => return passkey_create(model, window, &p, msg).await,
+        // Every sign-in and every new passkey asks the person, naming the browser and the site, except a sign-in with a
+        // passkey they picked in the browser, once they said so in Settings.
+        "passkeyGet" | "passkeyCreate" if !p.cli => return passkey(model, window, &p, msg).await,
         "passkeyCancel" if !p.cli => {
             cancel(&str("request"));
             return Ok(json!(true));
@@ -329,7 +331,12 @@ async fn ask(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, 
             // The answer is made off the window's thread too: a few hundred items take a while to turn into JSON.
             let names: HashMap<String, String> = model.known().into_iter().map(|k| (k.id.clone(), account_label(&k.server, &k.username))).collect();
             let several = model.accounts.borrow().len() > 1;
-            model.call(move |c| list(&names, c.items(None, None, query, false), page.map(|p| c.logins_for(p)).unwrap_or_default(), several)).await
+            model
+                .call(move |c| {
+                    let (here, passkeys) = page.map(|p| (c.logins_for(p.clone()), c.passkeys_on(p))).unwrap_or_default();
+                    list(&names, c.items(None, None, query, false), here, passkeys, several)
+                })
+                .await
         }
         "item" => {
             let d = model.call(move |c| c.item(key, vault, item)).await?;
@@ -461,7 +468,8 @@ fn status(model: &Rc<Model>, p: &Paired) -> Value {
         .collect();
     // `newLogin`, `words` and `usernames`: this app adds logins, and makes passphrases and usernames (whose history it
     // keeps) for the popup (an older one doesn't). `newExact`: how its New login starts *Fill only on this subdomain*.
-    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": env!("CARGO_PKG_VERSION"), "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true })
+    // `passkeys`: this app answers `passkeyGet` and `passkeyCreate`, and its list names the passkeys a page can ask for.
+    json!({ "native": true, "accounts": accounts, "unlock": "Unlock with Plaintext", "version": env!("CARGO_PKG_VERSION"), "newLogin": true, "newExact": model.settings.borrow().new_exact, "words": true, "usernames": true, "passkeys": true })
 }
 
 /// The popup's generator recipe: characters, words (`type: "memorable"`) or a username, within what the app's own
@@ -539,14 +547,26 @@ async fn turn() -> Result<Turn, Fail> {
     Ok(Turn)
 }
 
+/// What a prompt asks the person to allow.
+#[derive(Default)]
+pub struct Question<'a> {
+    pub message: &'a str,
+    pub detail: &'a str,
+    pub extra: Option<&'a gtk::Widget>,
+    /// The person unlocked the app for this just now: Allow is enough, without a finger or a face again.
+    pub fresh: bool,
+    /// A passkey's: with *Use the browser or a security key*, which fails as `BROWSER`.
+    pub browser: bool,
+}
+
 /// Ask the person, unless `done` already holds once it's this question's turn; then check the app hasn't locked meanwhile.
-pub async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, message: &str, detail: &str, extra: Option<&gtk::Widget>, epoch: u64, done: impl Fn() -> bool) -> Result<(), Fail> {
+pub async fn allowed(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, q: &Question<'_>, epoch: u64, done: impl Fn() -> bool) -> Result<(), Fail> {
     let turn = turn().await?;
     if !app_unlocked(model) || model.epoch() != epoch {
         return Err(locked_meanwhile());
     }
     if !done() {
-        ask_allow(model, &shown(window)?, message, detail, extra, epoch).await?;
+        ask_allow(model, &shown(window)?, q, epoch).await?;
     }
     drop(turn);
     if !app_unlocked(model) || model.epoch() != epoch {
@@ -563,24 +583,38 @@ static FOR_BROWSER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::Atom
 async fn unlock(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired) -> Result<Value, Fail> {
     if !open(model, p) {
         // The window comes up only to be unlocked and steps aside once it is, so the person is back in the browser,
-        // which goes on signing in: to the tray when it was there, or when the browser started the app for this (the
-        // native host sets PLAINTEXT_FOR_BROWSER, once). Read before the window shows, which takes it out of the tray.
-        let tray = crate::tray::background() && window.upgrade().is_some_and(|w| !w.is_visible());
-        let started = std::env::var_os("PLAINTEXT_FOR_BROWSER").is_some() && !FOR_BROWSER_SEEN.swap(true, std::sync::atomic::Ordering::Relaxed);
-        // A tiling desktop would go to the workspace the window is on, and stay there once it hides: hidden first, it
-        // comes up in the one the browser is in.
-        if !app_unlocked(model) && window.upgrade().is_some_and(|w| w.is_visible() && !w.is_active() && !crate::ui::minimizes(&w)) {
-            back_to_tray(model, window);
-        }
+        // which goes on signing in.
+        let tray = came_from_tray(window) || for_browser();
+        come_here(model, window);
         unlocked_then(model, window, || {
-            if model.settings.borrow().step_aside {
-                step_aside(model, window, tray || started);
+            // Not from under a passkey request that waited for the same unlock: it asks in the window next.
+            if model.settings.borrow().step_aside && PASSKEY.with(|p| p.borrow().is_none()) {
+                step_aside(model, window, tray);
             }
         })
         .await?;
         still(model, p)?;
     }
     Ok(model.accounts.borrow().iter().map(|a| json!({ "key": a.id, "ok": true })).collect())
+}
+
+/// The window is in the tray, where it goes back after a request. Read before it shows, which takes it out of there.
+fn came_from_tray(window: &glib::WeakRef<adw::ApplicationWindow>) -> bool {
+    crate::tray::background() && window.upgrade().is_some_and(|w| !w.is_visible())
+}
+
+/// The browser started the app for this unlock (the native host sets PLAINTEXT_FOR_BROWSER), once: its window goes to
+/// the tray too.
+fn for_browser() -> bool {
+    std::env::var_os("PLAINTEXT_FOR_BROWSER").is_some() && !FOR_BROWSER_SEEN.swap(true, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A tiling desktop would go to the workspace the locked window is on, and stay there once it hides: hidden first, it
+/// comes up in the one the browser is in.
+fn come_here(model: &Model, window: &glib::WeakRef<adw::ApplicationWindow>) {
+    if !app_unlocked(model) && window.upgrade().is_some_and(|w| w.is_visible() && !w.is_active() && !crate::ui::minimizes(&w)) {
+        back_to_tray(model, window);
+    }
 }
 
 /// Hide the window again after a request brought it up: only with a tray to come back from, as closing the window does
@@ -607,6 +641,14 @@ fn step_aside(model: &Model, window: &glib::WeakRef<adw::ApplicationWindow>, tra
     }
 }
 
+/// The sync that started with the unlock is done, or `most` has passed, or the app locked again.
+async fn synced(model: &Model, most: Duration) {
+    let until = Instant::now() + most;
+    while app_unlocked(model) && model.syncing.get() && Instant::now() < until {
+        glib::timeout_future(Duration::from_millis(100)).await;
+    }
+}
+
 /// The app's own session of one open account (token and Account Key), after a prompt every time.
 async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, server: &str, username: &str) -> Result<Value, Fail> {
     use zeroize::Zeroize;
@@ -620,14 +662,14 @@ async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
     let epoch = unlocked(model, window).await?;
     // Unlocked here: the sync that started finds a session the server has ended, which a fingerprint or face unlock opens
     // from this computer's copies all the same, and the CLI would be lent.
-    let until = Instant::now() + WAIT;
-    while was_locked && app_unlocked(model) && model.syncing.get() && Instant::now() < until && !model.closing.get() {
-        glib::timeout_future(Duration::from_millis(100)).await;
+    if was_locked {
+        synced(model, WAIT).await;
     }
     let Some(k) = matching().filter(|k| model.account(&k.id).is_some()) else {
         return Err(fail("locked", format!("{username} on {host} is locked in Plaintext. Unlock it there, then try again.")));
     };
-    allowed(model, window, &tf("Let {name} unlock {account}? It stays unlocked there for 12 hours.", &[("name", &lookup(&p.name)), ("account", &k.name())]), "", None, epoch, || false).await?;
+    let message = tf("Let {name} unlock {account}? It stays unlocked there for 12 hours.", &[("name", &lookup(&p.name)), ("account", &k.name())]);
+    allowed(model, window, &Question { message: &message, ..Default::default() }, epoch, || false).await?;
     still(model, p)?;
     let id = k.id.clone();
     let mut u = model.call(move |c| c.unlock_data(id)).await?;
@@ -642,9 +684,25 @@ async fn session(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindo
 // ----- Passkeys (DESIGN "Passkeys in the browser") -----
 // The extension wraps the page's `navigator.credentials` and asks here; the keys never leave the app. Until a prompt
 // shows, an error lets the browser's own prompt answer instead (locked, no passkey here, a site Plaintext can't
-// serve), so sites that call on load never bring up the window. Once one has shown, the window has the focus, so the
-// browser would refuse the page anyway: every error from then on is `not_allowed`, which the page gets as
-// NotAllowedError.
+// serve). Sites also call on load, so a locked window comes up to be unlocked only for a call right after a click or a
+// key on the page (`active`). Once a prompt has shown, the window has the focus, so the browser would refuse the page
+// anyway: every error from then on is `not_allowed`, which the page gets as NotAllowedError, except when the person
+// picks the browser in it: the window steps aside first then.
+
+/// The person chose *Use the browser or a security key*; the browser hears `none`.
+const BROWSER: &str = "browser";
+
+fn use_browser() -> Fail {
+    fail(BROWSER, "The browser's own prompt answers.")
+}
+
+fn none_here() -> Fail {
+    fail("none", "Plaintext has no passkey for this site.")
+}
+
+fn locked() -> Fail {
+    fail("locked", "Plaintext is locked.")
+}
 
 fn b64(b: &[u8]) -> String {
     use base64::Engine;
@@ -678,7 +736,7 @@ fn request(msg: &Value, rp_id: &Value) -> Result<(String, String, Vec<u8>), Fail
 
 /// After a prompt showed: the page is told no (a removed pairing still says so, for the extension to forget it).
 fn not_allowed(f: Fail) -> Fail {
-    if f.0 == "unpaired" { f } else { Fail("not_allowed", f.1) }
+    if ["unpaired", BROWSER].contains(&f.0) { f } else { Fail("not_allowed", f.1) }
 }
 
 /// This passkey request's turn to ask, until dropped; none while another prompt is up, since the browser lets a page
@@ -770,24 +828,112 @@ fn short(s: &str, n: usize) -> String {
     if s.chars().count() > n { format!("{}…", s.chars().take(n).collect::<String>()) } else { s.into() }
 }
 
-fn who(k: &plaintext_ffi::PasskeyInfo) -> String {
+fn who(k: &PasskeyInfo) -> String {
     if k.user_name.trim().is_empty() { short(&k.title, 60) } else { short(&k.user_name, 60) }
 }
 
-async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
-    if !app_unlocked(model) {
-        return Err(fail("locked", "Plaintext is locked."));
+/// Sign in with a passkey or make one, and then the window out of the browser's way: where the request found it, or as
+/// after the browser's Unlock when it came up to be unlocked.
+async fn passkey(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
+    let was_locked = !app_unlocked(model);
+    // Signed out of every account, there's nothing to unlock.
+    if was_locked && (msg["active"] != true || model.known().is_empty()) {
+        return Err(locked());
     }
+    let tray = came_from_tray(window) || (was_locked && for_browser());
+    let r = if msg["action"] == "passkeyCreate" { passkey_create(model, window, p, msg, was_locked).await } else { passkey_get(model, window, p, msg, was_locked).await };
+    // Still locked, it stays up: the person may be typing the password, which mustn't end up in the page.
+    let done = if was_locked { app_unlocked(model) && model.settings.borrow().step_aside } else { tray };
+    // The browser's own prompt is next, and it answers only the page in front.
+    let browser = matches!(&r, Err(Fail(name, _)) if *name == BROWSER || (was_locked && app_unlocked(model) && *name == "none"));
+    // Nor from under something else to read or answer: another request's prompt, or why the passkey wasn't saved.
+    let free = !asking() && window.upgrade().is_some_and(|w| w.is_visible() && w.visible_dialog().is_none());
+    if browser || (done && free) {
+        step_aside(model, window, tray);
+    }
+    if browser {
+        let until = Instant::now() + Duration::from_secs(1);
+        while window.upgrade().is_some_and(|w| w.is_active()) && Instant::now() < until {
+            glib::timeout_future(Duration::from_millis(50)).await;
+        }
+    }
+    r.map_err(|f| if f.0 == BROWSER { Fail("none", f.1) } else { f })
+}
+
+/// The app unlocked by the person for a passkey request, in the window that comes up for it. Closed, hidden or
+/// minimized instead, or not answered in time, the browser's own prompt answers (`locked`).
+async fn unlocked_in_sight(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, asking: &Asking) -> Result<(), Fail> {
+    let _turn = turn().await?;
+    come_here(model, window);
+    shown(window)?;
+    let until = Instant::now() + WAIT;
+    let mut seen = false;
+    while !app_unlocked(model) {
+        if asking.cancelled() {
+            return Err(stopped());
+        }
+        let now = window.upgrade().is_some_and(|w| in_sight(&w));
+        if (seen && !now) || model.closing.get() || Instant::now() > until {
+            return Err(locked());
+        }
+        seen |= now;
+        glib::timeout_future(Duration::from_millis(100)).await;
+    }
+    Ok(())
+}
+
+/// On the screen. Wayland doesn't tell a window it's minimized, but a desktop stops drawing it (`SUSPENDED`), as one on
+/// another workspace.
+fn in_sight(w: &adw::ApplicationWindow) -> bool {
+    use gtk::gdk::{Toplevel, ToplevelState};
+    w.is_visible() && w.surface().and_downcast::<Toplevel>().is_some_and(|t| !t.state().intersects(ToplevelState::MINIMIZED | ToplevelState::SUSPENDED))
+}
+
+/// The passkey the person picked in the extension's list on the page, alone; without one, or once it's gone, all of them.
+/// Whether it was picked.
+fn picked(found: &mut Vec<PasskeyInfo>, pick: &Value) -> bool {
+    let is = |k: &PasskeyInfo| pick["account"] == *k.account_id && pick["vault"] == *k.vault_id && pick["id"] == *k.item_id && pick["credential"] == b64(&k.credential_id);
+    let there = found.iter().any(is);
+    if there {
+        found.retain(is);
+    }
+    there
+}
+
+async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value, was_locked: bool) -> Result<Value, Fail> {
     let (rp, origin, challenge) = request(msg, &msg["rpId"])?;
     let allow = ids(&msg["allow"])?;
-    let r = rp.clone();
-    let mut found = model.call(move |c| c.passkeys_for(r)).await;
-    found.retain(|k| allow.is_empty() || allow.contains(&k.credential_id));
-    if found.is_empty() {
-        return Err(fail("none", "Plaintext has no passkey for this site."));
+    let find = async || {
+        let r = rp.clone();
+        let mut found = model.call(move |c| c.passkeys_for(r)).await;
+        found.retain(|k| allow.is_empty() || allow.contains(&k.credential_id));
+        found
+    };
+    let mut found = if was_locked { vec![] } else { find().await };
+    if !was_locked && found.is_empty() {
+        return Err(none_here());
     }
     let asking = Asking::start(msg["request"].as_str().unwrap_or_default()).await?;
+    if was_locked {
+        unlocked_in_sight(model, window, &asking).await?;
+        found = find().await;
+        if found.is_empty() {
+            // Perhaps one another device just made.
+            synced(model, SYNC).await;
+            found = find().await;
+        }
+        still(model, p)?;
+        if !app_unlocked(model) {
+            return Err(locked_meanwhile());
+        }
+        if found.is_empty() {
+            return Err(none_here());
+        }
+    }
     let epoch = model.epoch();
+    // Settings → *Don't ask again for a passkey picked in the browser*: the pick was the person's say-so, where the
+    // browser vouches that nothing covered the list (`seen`; Firefox can't).
+    let unasked = picked(&mut found, &msg["pick"]) && msg["pick"]["seen"] == true && model.settings.borrow().trust_picks;
     let pick = Rc::new(Cell::new(0));
     let (message, extra) = if let [k] = found.as_slice() {
         (tf("Sign in to {site} as {user}?", &[("site", &rp), ("user", &who(k))]), None)
@@ -812,7 +958,8 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
     };
     let detail = tf("{name} asks to sign in with a passkey from Plaintext.", &[("name", &lookup(&p.name))]);
     let signed = async {
-        let r = allowed(model, window, &message, &detail, extra.as_ref(), epoch, || asking.cancelled()).await;
+        let q = Question { message: &message, detail: &detail, extra: extra.as_ref(), fresh: was_locked, browser: true };
+        let r = if unasked { Ok(()) } else { allowed(model, window, &q, epoch, || asking.cancelled()).await };
         asking.asked()?;
         r?;
         still(model, p)?;
@@ -836,7 +983,8 @@ async fn passkey_get(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationW
         }
         Ok(out)
     };
-    signed.await.map_err(not_allowed)
+    // Unasked, the browser still has the focus, so its own prompt can answer when this fails.
+    signed.await.map_err(|f| if unasked { f } else { not_allowed(f) })
 }
 
 /// Nothing picked (no vault of their own to save a new login in, say): the prompt's Allow waits for a pick.
@@ -922,10 +1070,7 @@ fn passkey_places(model: &Rc<Model>, list: impl Fn(String) -> Vec<PasskeyPlace> 
     (col.upcast(), pick)
 }
 
-async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value) -> Result<Value, Fail> {
-    if !app_unlocked(model) {
-        return Err(fail("locked", "Plaintext is locked."));
-    }
+async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::ApplicationWindow>, p: &Paired, msg: &Value, was_locked: bool) -> Result<Value, Fail> {
     let (rp, origin, challenge) = request(msg, &msg["rp"]["id"])?;
     let user_handle = bytes(&msg["user"]["id"]).filter(|u| !u.is_empty() && u.len() <= 64).ok_or_else(|| fail("refused", "That passkey request is malformed."))?;
     let text = |v: &Value| short(v.as_str().unwrap_or_default(), 256);
@@ -937,8 +1082,17 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
         return Err(fail("none", "Plaintext can't make the kind of passkey this site asks for."));
     }
     let (exclude, r) = (ids(&msg["exclude"])?, rp.clone());
-    let exists = model.call(move |c| c.passkeys_for(r)).await.iter().any(|k| exclude.contains(&k.credential_id));
     let asking = Asking::start(msg["request"].as_str().unwrap_or_default()).await?;
+    if was_locked {
+        unlocked_in_sight(model, window, &asking).await?;
+        // This computer's copies may be behind: the login to save it in, or the passkey the site has already.
+        synced(model, SYNC).await;
+        still(model, p)?;
+        if !app_unlocked(model) {
+            return Err(locked_meanwhile());
+        }
+    }
+    let exists = model.call(move |c| c.passkeys_for(r)).await.iter().any(|k| exclude.contains(&k.credential_id));
     let epoch = model.epoch();
     let user = (!user_name.is_empty()).then(|| short(&user_name, 60));
     if exists {
@@ -956,12 +1110,18 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
                 None => tf("Plaintext already has a passkey for {site}", &[("site", &rp)]),
             };
             let d = adw::AlertDialog::new(Some(&heading), Some(&tf("{name} asked to make another one. Sign in with the one you have.", &[("name", &lookup(&p.name))])));
+            // The person may have come for a second one, on a security key.
+            d.add_response(BROWSER, t("Use the browser or a security key"));
             d.add_response("ok", t("OK"));
             d.set_close_response("close");
             let r = chosen(&shown(window)?, &d).await;
             asking.asked()?;
             still(model, p)?;
-            if r == "ok" { Ok(()) } else { Err(fail("not_allowed", "Plaintext didn't make a passkey.")) }
+            match r.as_str() {
+                "ok" => Ok(()),
+                BROWSER => Err(use_browser()),
+                _ => Err(fail("not_allowed", "Plaintext didn't make a passkey.")),
+            }
         };
         seen.await.map_err(not_allowed)?;
         return Err(fail("exists", "Plaintext already has a passkey for this account on this site."));
@@ -977,7 +1137,8 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
     };
     let made = async {
         let (extra, pick) = passkey_places(model, list);
-        let r = allowed(model, window, &message, &detail, Some(&extra), epoch, || asking.cancelled()).await;
+        let q = Question { message: &message, detail: &detail, extra: Some(&extra), fresh: was_locked, browser: true };
+        let r = allowed(model, window, &q, epoch, || asking.cancelled()).await;
         asking.asked()?;
         r?;
         still(model, p)?;
@@ -1016,19 +1177,27 @@ async fn passkey_create(model: &Rc<Model>, window: &glib::WeakRef<adw::Applicati
     Ok(out)
 }
 
-/// The page's logins first, then everything matching the search, as many as fit in one message.
-fn list(names: &HashMap<String, String>, all: Vec<ItemSummary>, here: Vec<ItemSummary>, several: bool) -> Value {
+/// The page's logins and the items with a passkey it can ask for (`keys`) first, then everything matching the search, as
+/// many as fit in one message.
+fn list(names: &HashMap<String, String>, all: Vec<ItemSummary>, here: Vec<ItemSummary>, keys: Vec<PasskeyInfo>, several: bool) -> Value {
     let here: std::collections::HashSet<(String, String, String)> = here.into_iter().map(|s| (s.account_id, s.vault_id, s.id)).collect();
+    let mut passkeys: HashMap<(String, String, String), Vec<Value>> = HashMap::new();
+    for k in keys {
+        let passkey = json!({ "credential": b64(&k.credential_id), "user": k.user_name, "rp": k.rp_id });
+        passkeys.entry((k.account_id, k.vault_id, k.item_id)).or_default().push(passkey);
+    }
     let (mut first, mut rest) = (vec![], vec![]);
     for s in all {
-        let mine = here.contains(&(s.account_id.clone(), s.vault_id.clone(), s.id.clone()));
+        let id = (s.account_id.clone(), s.vault_id.clone(), s.id.clone());
+        let (mine, passkeys) = (here.contains(&id), passkeys.remove(&id).unwrap_or_default());
+        let up = mine || !passkeys.is_empty();
         let row = json!({
             "account": s.account_id, "account_name": names.get(&s.account_id).cloned().unwrap_or_default(), "vault": s.vault_id, "id": s.id,
             "vault_name": s.vault_name, "kind": s.kind, "title": s.title, "username": s.subtitle, "favorite": s.favorite, "here": mine,
             "has_password": s.has_password, "has_totp": s.has_totp, "writable": false,
-            "brand": s.brand,
+            "brand": s.brand, "passkeys": passkeys,
         });
-        if mine { first.push(row) } else { rest.push(row) }
+        if up { first.push(row) } else { rest.push(row) }
     }
     let mut size = 1024;
     let rows: Vec<Value> = first
@@ -1084,16 +1253,19 @@ async fn ask_pair(w: &adw::ApplicationWindow, name: &str, code: &str) -> bool {
 /// Allowed in the app's dialog, then with a finger (or the PIN or password typed instead) or the system's prompt when
 /// those unlock the app. The person
 /// chooses Allow first either way, so a finger on the reader never says yes to a prompt nobody saw.
-async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str, detail: &str, extra: Option<&gtk::Widget>, epoch: u64) -> Result<(), Fail> {
+async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, q: &Question<'_>, epoch: u64) -> Result<(), Fail> {
     let (finger, face) = {
         let s = model.settings.borrow();
-        (s.biometrics && model.fingerprint_ready(), s.face_unlock && model.face_ready())
+        (!q.fresh && s.biometrics && model.fingerprint_ready(), !q.fresh && s.face_unlock && model.face_ready())
     };
     let face = face && !finger;
     let next = if finger { t("Plaintext asks for your fingerprint next.") } else if face { t("Your system asks who you are next.") } else { "" };
-    let body = [detail, next].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
-    let d = adw::AlertDialog::new(Some(message), (!body.is_empty()).then_some(body.as_str()));
-    d.set_extra_child(extra);
+    let body = [q.detail, next].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
+    let d = adw::AlertDialog::new(Some(q.message), (!body.is_empty()).then_some(body.as_str()));
+    d.set_extra_child(q.extra);
+    if q.browser {
+        d.add_response(BROWSER, t("Use the browser or a security key"));
+    }
     d.add_response("cancel", t("Don't allow"));
     d.add_response("allow", t("Allow"));
     d.set_response_appearance("allow", adw::ResponseAppearance::Suggested);
@@ -1101,8 +1273,10 @@ async fn ask_allow(model: &Rc<Model>, w: &adw::ApplicationWindow, message: &str,
     d.set_close_response("cancel");
     // A lock closes the dialog (and cancels the checks below): that's no refusal.
     let no = |text: &str| if !app_unlocked(model) || model.epoch() != epoch { locked_meanwhile() } else { fail("refused", text) };
-    if chosen(w, &d).await != "allow" {
-        return Err(no("Plaintext didn't allow it."));
+    match chosen(w, &d).await.as_str() {
+        "allow" => {}
+        BROWSER => return Err(use_browser()),
+        _ => return Err(no("Plaintext didn't allow it.")),
     }
     let r = if finger {
         confirm(model, w, t("Touch the fingerprint reader")).await
@@ -1302,9 +1476,8 @@ fn install_manifests() {
     if !host.is_file() {
         return;
     }
-    // How the host starts this app when a browser asks for it while it isn't running: its AppImage, or its executable.
-    let me = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from).or_else(|| std::env::current_exe().ok());
-    if let Some(me) = me.and_then(|p| p.to_str().map(str::to_string)) {
+    // How the host starts this app when a browser asks for it while it isn't running.
+    if let Some(me) = crate::autostart::me() {
         let file = dir.join("app");
         if std::fs::read_to_string(&file).ok().as_deref() != Some(&*format!("{me}\n")) {
             let _ = std::fs::write(&file, format!("{me}\n"));
@@ -1365,6 +1538,45 @@ mod tests {
         assert!(ids(&json!(["!!!"])).is_err());
         assert!(ids(&json!(["AQID", 5])).is_err());
         assert!(ids(&json!("AQID")).is_err());
+    }
+
+    #[test]
+    fn a_pick_counts_only_where_it_still_is() {
+        let key = |item: &str, id: u8| PasskeyInfo { account_id: "a".into(), vault_id: "v".into(), item_id: item.into(), title: "GitHub".into(), rp_id: "github.com".into(), user_name: "me".into(), credential_id: vec![id; 3], user_handle: vec![] };
+        let pick = |item: &str, id: u8| json!({ "account": "a", "vault": "v", "id": item, "credential": b64(&[id; 3]) });
+        let mut found = vec![key("i", 1), key("i", 2), key("j", 2)];
+        assert!(picked(&mut found, &pick("i", 2)));
+        assert_eq!(found, vec![key("i", 2)]);
+        // Gone, not the site's, or none at all: as without one.
+        for pick in [pick("i", 3), pick("k", 1), json!({ "id": "i" }), json!({}), Value::Null] {
+            let mut found = vec![key("i", 1), key("j", 2)];
+            assert!(!picked(&mut found, &pick), "{pick}");
+            assert_eq!(found.len(), 2);
+        }
+    }
+
+    #[test]
+    fn a_page_passkey_is_never_cut_off_the_list() {
+        let item = |id: &str, title: String| ItemSummary {
+            account_id: "a".into(), vault_id: "v".into(), vault_name: "Personal".into(), id: id.into(), kind: "login".into(), icon: String::new(), title, subtitle: String::new(), favorite: false, archived: false,
+            trashed: 0, has_username: false, has_password: false, has_totp: false, tags: vec![], updated: 0, brand: String::new(), icon_host: String::new(), placed: false,
+        };
+        // More than fits, and the one with the passkey, which isn't a login for the page, last.
+        let mut all: Vec<_> = (0..200).map(|i| item(&format!("i{i}"), "x".repeat(10_000))).collect();
+        all.push(item("key", "GitHub".into()));
+        let key = PasskeyInfo { account_id: "a".into(), vault_id: "v".into(), item_id: "key".into(), title: "GitHub".into(), rp_id: "github.com".into(), user_name: "me".into(), credential_id: vec![1, 2, 3], user_handle: vec![] };
+        let l = list(&HashMap::new(), all.clone(), vec![all[7].clone()], vec![key], false);
+        let rows = l["rows"].as_array().unwrap();
+        assert!(rows.len() > 2 && rows.len() < 201);
+        assert_eq!((&rows[0]["id"], &rows[0]["here"], &rows[0]["passkeys"]), (&json!("i7"), &json!(true), &json!([])));
+        assert_eq!((&rows[1]["id"], &rows[1]["here"], &rows[1]["passkeys"]), (&json!("key"), &json!(false), &json!([{ "credential": "AQID", "user": "me", "rp": "github.com" }])));
+    }
+
+    #[test]
+    fn choosing_the_browser_is_no_refusal() {
+        assert_eq!(not_allowed(use_browser()).0, BROWSER);
+        assert_eq!(not_allowed(unpaired()).0, "unpaired");
+        assert_eq!(not_allowed(none_here()).0, "not_allowed");
     }
 
     #[test]

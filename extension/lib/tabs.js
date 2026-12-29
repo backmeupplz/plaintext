@@ -107,9 +107,12 @@ const CONTENT = ['lib/fields.js', 'content.js']
 export async function fillTab(tabId, request) {
   const ask = () => chrome.tabs.sendMessage(tabId, request, { frameId: 0 })
   try {
-    return await ask()
+    const r = await ask()
+    // Heard only by passkeys-relay.js, which is there before the page has loaded: no answer.
+    if (r === undefined) throw r
+    return r
   } catch {
-    // Opened before the extension was installed: no content script yet.
+    // Opened before the extension was installed, or still loading: no content script yet.
     // A page the browser keeps extensions out of (its own store, say) or a closed tab: not the browser's own words.
     const no = () => {
       throw fail('refused', /* i18n */ 'The browser doesn’t let Plaintext into this page, so it can’t fill it.')
@@ -143,13 +146,13 @@ export const siteFor = async (tabId, said) => (tabId == null ? (said ?? '') : (a
  *  login's one-time code (or null), asked only once the page has a field for
  *  it and `creds` has passed. With `submit` (an automatic sign-in, or a pick in
  *  the picker), only fields the person can see take it, and the page's own
- *  sign-in button is pressed after (content.js `fill`). Gives the page's address
- *  and the login's username. */
-export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
+ *  sign-in button is pressed after (content.js `fill`); `view` holds the fields to the same but presses nothing. Gives
+ *  the page's address and the login's username. */
+export async function fillLogin(tabId, creds, code, { submit = false, view = submit } = {}) {
   const page = await tabPage(tabId)
   if (!page) throw fail('refused', /* i18n */ 'Plaintext fills only web pages (http and https).')
   const c = await creds(page)
-  let r = await fillLoginIn(tabId, 0, page, c, creds, code, submit)
+  let r = await fillLoginIn(tabId, 0, page, c, creds, code, { submit, view })
   // No form in the page itself: a frame of the page's own origin, whose content is the site's whoever framed it, or
   // the company's own sign-in frame (lib/fields.js `LOGINS`). Never another origin's, even one of the same site (a tenant's subdomain in an
   // ad's frame, say).
@@ -158,7 +161,7 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
     const found = await frames(tabId, (url) => takesLogin(page, url))
     elsewhere = found.elsewhere
     for (const f of found.taken) {
-      const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code, submit)
+      const got = await fillLoginIn(tabId, f.frameId, f.url, c, creds, code, { submit, view })
       // A frame that went away or didn't answer hides none after it.
       if (!got) continue
       r = got
@@ -174,8 +177,8 @@ export async function fillLogin(tabId, creds, code, { submit = false } = {}) {
 }
 
 /** One frame's fill: the form's destinations and the one-time code are asked about as that frame needs them. */
-async function fillLoginIn(tabId, frameId, url, c, creds, code, submit) {
-  const req = { action: 'fill', username: c.username, password: c.password, origin: new URL(url).origin, submit }
+async function fillLoginIn(tabId, frameId, url, c, creds, code, how) {
+  const req = { action: 'fill', username: c.username, password: c.password, origin: new URL(url).origin, ...how }
   const ask = () => (frameId === 0 ? fillTab(tabId, req) : chrome.tabs.sendMessage(tabId, req, { frameId }).catch(() => null))
   let r = await ask()
   // The form posts somewhere else: fill only if the login is saved for that site too.

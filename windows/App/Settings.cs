@@ -49,9 +49,9 @@ sealed class SettingsPage
     }
 
     string Key() => string.Join("|", model.Known.Select(k => k.Name + (model.Account(k.Id)?.Pending ?? null))) + model.HelloAvailable + model.Store.Hello + model.Running.Contains(Model.HelloWork) + Passkeys.State + model.Running.Contains(PasskeyWork)
-        + string.Join(",", MainWindow.Instance.Pipe.Clients.Paired.Select(p => p.Id)) + MainWindow.Instance.Ssh.Taken + MainWindow.Instance.Updater.Version;
+        + string.Join(",", MainWindow.Instance.Pipe.Clients.Paired.Select(p => p.Id)) + (Startup.On, Startup.Fixed, Startup.OffInWindows, model.Running.Contains(StartupWork)) + MainWindow.Instance.Ssh.Taken + MainWindow.Instance.Updater.Version;
 
-    const string PasskeyWork = "passkeys";
+    const string PasskeyWork = "passkeys", StartupWork = "startup";
 
     /// <summary>Each server's version, asked once per page: absent until asked, null while asking.</summary>
     readonly Dictionary<string, string?> versions = [];
@@ -149,6 +149,7 @@ sealed class SettingsPage
         col.Children.Add(Muted(L("When you unlock Plaintext for the browser extension, its window goes out of the way by itself."), 12));
         col.Children.Add(Link(L("Generator history"), () => Dialogs.Run(model, () => GeneratorDialog.History(host.XamlRoot, model))).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left));
         col.Children.Add(Switch(L("Hide from screenshots and screen sharing"), s.HideFromCapture, on => { try { s.HideFromCapture = on; } finally { MainWindow.Instance.ApplyCapture(); } }));
+        ToggleSwitch pickedPasskeys = null!;
         if (Passkeys.Supported)
         {
             col.Children.Add(Switch(L("Save and use passkeys with Plaintext"), Passkeys.State != null,
@@ -162,7 +163,7 @@ sealed class SettingsPage
         // Windows takes only installed packages as passkey managers, so for the portable zip the browser extension asks.
         else if (!Native.StoreBuild)
         {
-            col.Children.Add(Switch(L("Save and use passkeys with Plaintext"), s.BrowserPasskeys, on => s.BrowserPasskeys = on));
+            col.Children.Add(Switch(L("Save and use passkeys with Plaintext"), s.BrowserPasskeys, on => { s.BrowserPasskeys = on; pickedPasskeys.IsEnabled = on; }));
             col.Children.Add(Muted(L("Works in the browsers paired with this app. Plaintext asks you each time."), 12));
         }
         col.Children.Add(Muted(
@@ -189,6 +190,12 @@ sealed class SettingsPage
         col.Children.Add(Muted(Native.StoreBuild ? L("Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks.")
             : L("Off, Plaintext stays unlocked in the notification area until the idle time or Windows locks, so your browser keeps filling."), 12));
 
+        col.Children.Add(Switch(L("Start at login"), Startup.On, on => model.Act(StartupWork, () => Startup.Set(on)),
+            enabled: !Startup.Fixed && !Startup.OffInWindows && !model.Running.Contains(StartupWork)));
+        col.Children.Add(Muted(L("Plaintext starts in the tray, locked, with no window."), 12));
+        if (Startup.OffInWindows)
+            col.Children.Add(new HyperlinkButton { Content = L("Open Windows Settings"), Padding = new Thickness(0, 4, 0, 4), NavigateUri = new Uri("ms-settings:startupapps") });
+
         col.Children.Add(Label(L("Browsers and the CLI")).Also(l => l.Margin = new Thickness(0, 16, 0, 0)));
         if (Native.StoreBuild)
         {
@@ -200,6 +207,14 @@ sealed class SettingsPage
         foreach (var p in clients.Paired)
             col.Children.Add(Spread(Col(0, T(p.Name, 15), Muted(Lf("Paired {date}", ("date", Text.Day((ulong)p.Added))), 12)).Also(c => c.VerticalAlignment = VerticalAlignment.Center),
                 Secondary(L("Remove"), () => clients.Remove(p.Id)).Also(b => AutomationProperties.SetName(b, Lf("Remove {name}", ("name", p.Name))))));
+
+        if (!Passkeys.Supported && !Native.StoreBuild)
+        {
+            // It means nothing while Plaintext doesn't answer passkeys, so it follows that switch.
+            col.Children.Add(pickedPasskeys = Switch(L("Don’t ask again for a passkey picked in the browser"), s.TrustsPickedPasskeys, on => s.TrustsPickedPasskeys = on, enabled: s.BrowserPasskeys));
+            col.Children.Add(Muted(L("While Plaintext is unlocked, picking a passkey in its list on a page signs you in at once. Whoever took over your browser could then use your passkeys too."), 12));
+            col.Children.Add(Muted(L("In Firefox and browsers built on it, Plaintext still asks: they can’t tell whether a page covers the list."), 12));
+        }
 
         MainWindow.Instance.Ssh.Settings(col, Build);
 

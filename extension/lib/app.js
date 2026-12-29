@@ -158,7 +158,13 @@ export function appMode(native, copied) {
   }
 
   /** What lib/auto.js signs in with. `unlock` asks the app, which asks the person (a finger, Windows Hello). */
-  const ops = { list: (tabId) => list(tabId, '', true), fill, fillItem, unlock: () => native('unlock') }
+  const ops = {
+    list: (tabId) => list(tabId, '', true),
+    fill,
+    fillItem,
+    unlock: () => native('unlock'),
+    newPassword: async (tabId, recipe) => fromPage({ action: 'fillPassword', tabId, password: (await native('generate', { recipe })).password }),
+  }
 
   return { fromPage, fillBest, offerSave, ops }
 }

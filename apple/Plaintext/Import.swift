@@ -570,12 +570,31 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
     /// Started while another app's password field has the keyboard (by the browser's Unlock, say): macOS wouldn't let it
     /// come in front (`Bridge.showApp`), and the lock screen's prompt would come up without the keyboard.
     func applicationDidFinishLaunching(_ n: Notification) {
+        // Settings' Start at login: the menu bar icon only. SwiftUI opens no window then; one that comes up anyway, a
+        // moment from now, goes.
+        if Self.launchedAtLogin {
+            guard UserDefaults.standard.bool(forKey: Prefs.keepRunning) else { return }
+            Task { @MainActor in
+                let until = Date().addingTimeInterval(5)
+                while !NSApp.isActive && Date() < until { // in front: the person opened it meanwhile
+                    for w in NSApp.windows where w.canBecomeMain && w.isVisible { w.close() }
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+            return
+        }
         guard !NSApp.isActive, !NSApp.isHidden, IsSecureEventInputEnabled() else { return }
         Task { @MainActor in
             let until = Date().addingTimeInterval(2)
             while !NSApp.windows.contains(where: { $0.canBecomeMain && $0.isVisible }) && Date() < until { try? await Task.sleep(for: .milliseconds(20)) }
             await Bridge.showApp()
         }
+    }
+
+    /// macOS started it as the person logged in: so says the event it's launched with, which is there until launching is done.
+    private static var launchedAtLogin: Bool {
+        guard let e = NSAppleEventManager.shared().currentAppleEvent, e.eventID == AEEventID(kAEOpenApplication) else { return false }
+        return e.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
     /// Opened again while it runs: SwiftUI brings a window forward, and a newer version now in this one's place offers

@@ -4,6 +4,7 @@
 
 use crate::l10n::{lookup, t, tf};
 use crate::model::Model;
+use crate::native::Question;
 use crate::store::SshAgentSettings;
 use adw::prelude::*;
 use gtk::glib;
@@ -113,7 +114,7 @@ impl SshPrompts for Prompts {
             }
             up(&w);
             let detail = if ask.forwarded { t("A server you're connected to is asking, through agent forwarding. Allow it only if you just started something there that needs this key.") } else { "" };
-            let ok = crate::native::allowed(&m, &w, &question(&ask), detail, None, m.epoch(), || false).await.is_ok();
+            let ok = crate::native::allowed(&m, &w, &Question { message: &question(&ask), detail, ..Default::default() }, m.epoch(), || false).await.is_ok();
             down(&m, &w);
             ok
         })

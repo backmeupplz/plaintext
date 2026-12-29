@@ -20,6 +20,6 @@ $out = "//*[local-name()='Capability' and @Name='unvirtualizedResources'] | //*[
 foreach ($n in @($xml.SelectNodes($out))) { $n.ParentNode.RemoveChild($n) | Out-Null }
 $p.RemoveAttribute('xmlns:desktop6')
 $p.RemoveAttribute('xmlns:virtualization')
-$p.SetAttribute('IgnorableNamespaces', 'uap rescap com')
+$p.SetAttribute('IgnorableNamespaces', 'uap rescap com desktop')
 if ($xml.OuterXml -match 'irtualiz') { throw "$path still mentions virtualization: $($Matches[0])" }
 $xml.Save($path)

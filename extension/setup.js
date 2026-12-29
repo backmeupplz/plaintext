@@ -30,6 +30,8 @@ async function refresh() {
   $('clip').value = String(st.clipboardSeconds)
   $('new-exact').checked = st.newExact
   $('passkeys').checked = st.passkeys
+  $('passkey-pick').checked = st.passkeyPick
+  pickRow()
   if ($('pin-form').hidden) $('pin').checked = st.pinOn
   $('accounts').replaceChildren(
     ...(st.accounts.length
@@ -486,6 +488,20 @@ $('passkeys').addEventListener('change', () => {
   ask('settings', { passkeys: $('passkeys').checked }).catch((x) => {
     $('fill-msg').textContent = explain(x)
     $('passkeys').checked = !$('passkeys').checked
+    pickRow()
+  })
+  pickRow()
+})
+/** Not in Firefox, which can't tell whether the page covers the list, so a pick there is always asked about. */
+function pickRow() {
+  $('passkey-pick-row').hidden = $('passkeys-row').hidden || !$('passkeys').checked || !('isVisible' in IntersectionObserverEntry.prototype)
+}
+
+$('passkey-pick').addEventListener('change', () => {
+  $('fill-msg').textContent = ''
+  ask('settings', { passkeyPick: $('passkey-pick').checked }).catch((x) => {
+    $('fill-msg').textContent = explain(x)
+    $('passkey-pick').checked = !$('passkey-pick').checked
   })
 })
 

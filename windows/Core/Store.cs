@@ -141,6 +141,8 @@ internal sealed class Store
     public bool StepAside { get => Get("stepAside", true); set => Set("stepAside", value); }
     /// <summary>The paired browsers' passkeys, where Plaintext can't be Windows' passkey manager (<see cref="IClientPrompts.AnswersPasskeys"/>).</summary>
     public bool BrowserPasskeys { get => Get("browserPasskeys", true); set => Set("browserPasskeys", value); }
+    /// <summary>A passkey picked in the paired browser's own list signs in without the prompt (Core/ClientPasskeys.cs).</summary>
+    public bool TrustsPickedPasskeys { get => Get("trustsPickedPasskeys", false); set => Set("trustsPickedPasskeys", value); }
     /// <summary>The portable zip looks for newer versions, and downloads them when Scoop installed it (App/Updater.cs).</summary>
     public bool LookForUpdates { get => Get("lookForUpdates", true); set => Set("lookForUpdates", value); }
     /// <summary>Unlocking with Windows Hello, when this PC has it.</summary>

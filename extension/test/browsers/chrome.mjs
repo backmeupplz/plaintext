@@ -178,6 +178,8 @@ const updateOffer = async (put, path = '/login') => {
   await site.bringToFront()
   await site.type('[name=email]', 'new@example.com')
   await put()
+  // The list, which offers the login typed above, off the button.
+  await site.keyboard.press('Escape')
   await site.click('button[type=submit]')
   await site.waitForSelector('#got')
   await sleep(1000)
@@ -532,7 +534,8 @@ for (const [path, name] of [['/postcode', 'postcode'], ['/cvv', 'security_code']
 }
 await site.goto(`${SITE}/split`)
 r = await popupFill('Demo shop')
-check((await field('d1')) === '' && r.said, `leaves a code split over one box per digit alone (${r.said})`)
+const six = (await Promise.all([1, 2, 3, 4, 5, 6].map((n) => field(`d${n}`)))).join('')
+check(codes().includes(six), `fills a code split over one box per digit (${six}, ${r.said})`)
 await site.goto(`${SITE}/otp-offsite`)
 r = await popupFill('Demo shop')
 check((await field('otp')) === '' && r.said, `no code into a form posting to another site (${r.said})`)

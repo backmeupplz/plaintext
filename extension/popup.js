@@ -235,7 +235,7 @@ async function passkeyPlaces() {
 }
 
 /** The browser's own prompt instead: another password manager, a phone or a security key. */
-const otherPasskey = () => el('button', { type: 'button', onclick: () => ask('passkeyOther', { request: PASSKEY }).finally(() => close()) }, t('Don’t use Plaintext'))
+const otherPasskey = () => el('button', { type: 'button', onclick: () => ask('passkeyOther', { request: PASSKEY }).finally(() => close()) }, t('Use the browser or a security key'))
 
 if (PASSKEY) {
   // The page gave up, or the background forgot (the browser stopped it): nothing to ask any more.
@@ -1250,6 +1250,8 @@ async function generator(names = false) {
     if (names) return regen()
     try {
       localStorage.setItem('generator', JSON.stringify(recipe))
+      // For the list under a new-password field, which makes one like it (lib/auto.js).
+      chrome.storage.local.set({ generator: spec() }).catch(() => {})
     } catch {}
     regen()
   }

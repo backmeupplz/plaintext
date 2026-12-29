@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Fyll i ett kort"
   },
+  "fillIdentity": {
+    "message": "Fyll i en identitet"
+  },
+  "newPassword": {
+    "message": "Generera ett lösenord"
+  },
   "cardAsk": {
     "message": "Fyll i $1?"
   },

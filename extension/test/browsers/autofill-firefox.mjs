@@ -102,6 +102,11 @@ async function pickRow(n, css) {
   const w = await d.executeScript(`return document.querySelector(${JSON.stringify(css)}) && innerWidth`)
   await d.actions().move({ x: Math.round(w - 366 + 114), y: Math.round(4 + 84 + 54 * n), origin: 'viewport' }).click().perform()
 }
+/** A pick that signs in: with Sign in automatically on, off till then so that the page waits for it. */
+async function signIn(n, css) {
+  await prefs({ auto: true, picker: true })
+  return pickRow(n, css)
+}
 async function waitUrl(re, timeout = 10000) {
   await d.switchTo().window(siteHandle)
   await d.switchTo().defaultContent()
@@ -117,7 +122,15 @@ await prefs({ auto: false, picker: true })
 await go(`${SITE}/login`)
 check(await picker(), 'the picker offers the site\'s login')
 await shot('02-picker-one')
+// Sign in automatically off: a pick fills, and the person presses the page's button.
 await pickRow(0, '[name=email]')
+await sleep(1500)
+const filledIn = await d.executeScript(`return [...document.querySelectorAll('input')].map((e) => e.value).join()`)
+check((await d.getCurrentUrl()).endsWith('/login') && filledIn === 'alice@example.com,hunter2-demo', `Sign in automatically off: a pick only fills (${filledIn})`)
+await forget()
+await go(`${SITE}/login`)
+await picker()
+await signIn(0, '[name=email]')
 check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'a pick fills and signs in')
 // The same tab, moments later: the loop guard takes it for the form coming back, so the picker asks.
 await prefs({ auto: true, picker: true })
@@ -147,7 +160,7 @@ await forget()
 await prefs({ auto: false, picker: true })
 await go(`${SITE}/steps/user`)
 check(await picker(), 'the picker on a username-first page')
-await pickRow(0, '#u')
+await signIn(0, '#u')
 check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()), `one pick: username, password, code (${await got()})`)
 
 // A code step on its own, by itself and from the popup.
@@ -347,9 +360,10 @@ await sleep(1000)
 await d.findElement(By.css('[data-identifier="alice@example.com"]')).click()
 await sleep(1000)
 check(await picker(), 'the picker on the Google-style password step')
-await pickRow(0, '#p')
+await signIn(0, '#p')
 check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 15000)) && codeOk(await got()), `through Google's steps from a pick (${await got()})`)
 await fresh()
+await prefs({ auto: false, picker: true })
 await go(`${OTHER}/gsite`)
 check(await picker(), 'next time: the picker offers Continue with Google')
 await shot('06-picker-google')

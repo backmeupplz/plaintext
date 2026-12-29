@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Isi kartu"
   },
+  "fillIdentity": {
+    "message": "Isi identitas"
+  },
+  "newPassword": {
+    "message": "Buat kata sandi"
+  },
   "cardAsk": {
     "message": "Isi $1?"
   },

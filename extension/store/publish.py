@@ -2,11 +2,14 @@
 """Submits a release's extension to one store (release.yml runs it, after `package.py store VERSION`):
 
     python3 extension/store/publish.py chrome|firefox|edge VERSION
+    python3 extension/store/publish.py firefox-signed VERSION   # after `package.py store VERSION.1`
     python3 extension/store/publish.py firefox-listing [--dry-run]
     python3 extension/store/publish.py source OUT.zip
 
-A newer release replaces an older version still waiting for review, and rerunning a release that Chrome or
-AMO already has changes nothing (Edge refuses the same version twice, which fails the job). Firefox also gets
+A newer release replaces an older version still waiting for review in Chrome, but not on AMO, where the wait starts
+over with each new version: there the one in the queue stays, and the first release after its review goes in. Rerunning
+a release that Chrome or AMO already has changes nothing (Edge refuses the same version twice, which fails the job).
+`firefox-signed` has AMO sign a copy outside the listing, for the release's own files. Firefox also gets
 the source (the files SOURCES names, which `source` writes), since the package holds the core compiled to WebAssembly, and each
 version carries the previous one's reviewer notes (the build steps and the reviewer account's sign-in), read
 from AMO and sent back unprinted, so that account's details live only in the stores. Each Firefox release also sends
@@ -140,6 +143,25 @@ def source_zip(path):
     return path
 
 
+def amo_versions():
+    """Every version, newest first"""
+    return call(ADDON + "versions/?filter=all_with_unlisted&page_size=50", amo_auth())["results"]
+
+
+def amo_submit(version, channel, versions):
+    """A new version with its sources and the reviewer notes of an earlier one, which AMO shows only their author"""
+    listed = [v for v in versions if v.get("channel") == "listed"]
+    notes = next((n for n in (call(ADDON + f"versions/{v['id']}/", amo_auth()).get("approval_notes") for v in listed[:5]) if n), "")
+    if not notes:
+        sys.exit("No earlier version has reviewer notes to carry over; submit this one by hand with them")
+    uuid_ = amo_upload(os.path.join(DIST, f"plaintext-firefox-{version}.xpi"), channel)
+    body, kind = multipart({"upload": uuid_, "license": "MIT", "approval_notes": notes}, {"source": source_zip(os.path.join(tempfile.mkdtemp(), f"plaintext-source-{version}.zip"))})
+    res = call(ADDON + "versions/", amo_auth(), method="POST", body=body, content_type=kind)
+    if not res.get("approval_notes"):
+        sys.exit(f"AMO created {version} without the reviewer notes: add them by hand at https://addons.mozilla.org/developers/")
+    print(f"AMO {version}: {res.get('file', {}).get('status')}")
+
+
 def firefox(version):
     have = call(ADDON + f"versions/v{version}/", amo_auth(), missing=True)
     if have:
@@ -147,25 +169,38 @@ def firefox(version):
             listing_after_release()
             return print(f"AMO already has {version}")
         sys.exit(f"AMO has {version} unlisted, disabled or rejected, so it can't be submitted for listing; release a new version")
-    listed = [v for v in call(ADDON + "versions/?filter=all_with_unlisted&page_size=50", amo_auth())["results"] if v.get("channel") == "listed"]
-    pending = [v for v in listed if v.get("file", {}).get("status") == "unreviewed" and not v.get("is_disabled")]
-    for v in pending:
-        if not older(v["version"], version):
-            sys.exit(f"AMO is reviewing {v['version']}, which is not older than {version}")
-    # The list is newest first, and an author's view of a version includes its reviewer notes.
-    notes = next((n for n in (call(ADDON + f"versions/{v['id']}/", amo_auth()).get("approval_notes") for v in listed[:5]) if n), "")
-    if not notes:
-        sys.exit("No earlier version has reviewer notes to carry over; submit this one by hand with them")
-    uuid_ = amo_upload(os.path.join(DIST, f"plaintext-firefox-{version}.xpi"), "listed")
-    body, kind = multipart({"upload": uuid_, "license": "MIT", "approval_notes": notes}, {"source": source_zip(os.path.join(tempfile.mkdtemp(), f"plaintext-source-{version}.zip"))})
-    # Only once the new one is ready to go: the older version leaves the review queue for it.
-    for v in pending:
-        call(ADDON + f"versions/{v['id']}/", amo_auth(), method="PATCH", body={"is_disabled": True})
-    res = call(ADDON + "versions/", amo_auth(), method="POST", body=body, content_type=kind)
-    if not res.get("approval_notes"):
-        sys.exit(f"AMO created {version} without the reviewer notes: add them by hand at https://addons.mozilla.org/developers/")
-    print(f"AMO {version}: {res.get('file', {}).get('status')}")
+    versions = amo_versions()
+    # AMO's reviewers take what has waited longest, and a new version takes the old one's place with a wait of its own:
+    # with a release every day or two, none was ever looked at.
+    waiting = [v["version"] for v in versions if v.get("channel") == "listed" and v.get("file", {}).get("status") == "unreviewed" and not v.get("is_disabled")]
+    if waiting:
+        return print(f"::warning::AMO is still reviewing {waiting[0]}, which keeps its place in the queue: {version} isn't submitted")
+    amo_submit(version, "listed", versions)
     listing_after_release()
+
+
+def firefox_signed(version):
+    """AMO's signature on the same extension outside the listing, as {version}.1, since a version number there is for one
+    channel only. Written to dist/ once it's signed, which takes minutes, or days when a person looks at it: then the
+    release goes out without it, and running this again later fetches it."""
+    mine = version + ".1"
+    if not call(ADDON + f"versions/v{mine}/", amo_auth(), missing=True):
+        amo_submit(mine, "unlisted", amo_versions())
+    for _ in range(20):
+        file = call(ADDON + f"versions/v{mine}/", amo_auth())["file"]
+        if file["status"] != "unreviewed":
+            break
+        time.sleep(15)
+    if file["status"] != "public":
+        return print(f"::warning::AMO hasn't signed {mine}: {file['status']}")
+    with urlopen(Request(file["url"], headers={"Authorization": amo_auth()}), timeout=300) as f:
+        xpi = f.read()
+    if file["hash"] != "sha256:" + hashlib.sha256(xpi).hexdigest():
+        sys.exit(f"{file['url']} isn't the file AMO describes")
+    path = os.path.join(DIST, f"plaintext-firefox-{version}-signed.xpi")
+    with open(path, "wb") as f:
+        f.write(xpi)
+    print(path)
 
 
 def firefox_listing(dry=False):
@@ -226,4 +261,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "source":
         source_zip(sys.argv[2])
     else:
-        {"chrome": chrome, "firefox": firefox, "edge": edge}[sys.argv[1]](sys.argv[2])
+        {"chrome": chrome, "firefox": firefox, "firefox-signed": firefox_signed, "edge": edge}[sys.argv[1]](sys.argv[2])

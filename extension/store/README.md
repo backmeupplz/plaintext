@@ -20,11 +20,13 @@ or the store build can't pair with the desktop apps. All three stores' origins a
 no native-messaging manifest into an Opera folder of its own yet, since Opera doesn't document where it looks:
 try pairing in Opera once its listing is live before adding one.
 
-An unlisted (self-distributed) 0.1.6.1, built from the v0.1.6 tag with `package.py store 0.1.6.1`, went to AMO
-alongside the listed 0.1.6, so that Firefox users could install a signed copy from getplaintext.org while the
-listed version waits for review. AMO hadn't signed it yet on 2026-12-10, so it isn't hosted anywhere. Firefox keeps
-a copy installed that way on the unlisted channel, which CI doesn't publish to, so it doesn't update itself: once
-the listing is live, point people at it instead.
+Each new version starts AMO's wait over, and people get the longest waiting first, so while one is in review the
+`firefox` job leaves it alone and the first release after that review goes in. Until 0.1.31 each release took the
+place of the one before, so none was reviewed. The unlisted 0.1.6.1, which nothing replaced, was signed on 2026-12-23.
+
+Each release also has `plaintext-firefox-<version>-signed.xpi` once Mozilla has signed it (`firefox-signed`): the same
+extension as version `<version>.1`, unlisted, since AMO takes a version number once. Firefox and Zen install only signed
+extensions. A copy installed that way isn't updated from the listing by us, so point people at the listing once it's live.
 
 CI publishes to Edge with Partner Center's Publish API: the repo variables `EDGE_PRODUCT_ID` and `EDGE_CLIENT_ID`
 and the secret `EDGE_API_KEY`. That key (Key_1) expires on 2027-02-23, so make a new one in Partner Center → Edge →

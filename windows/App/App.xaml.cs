@@ -34,11 +34,14 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         await Upgrade.Offer(Key);
+        var atLogin = Startup.Started(AppInstance.GetCurrent().GetActivatedEventArgs());
         // One Plaintext per data folder: two would each write back their own copy of plaintext.json and drop what the
         // other stored (a new account's Secret Key, say). Started again, it brings the open window to the front instead.
         var instance = AppInstance.FindOrRegisterForKey(Key);
         if (!instance.IsCurrent)
         {
+            // Started by the person before Windows got to it: that one stays as it is.
+            if (atLogin) { Exit(); return; }
             Native.AllowSetForegroundWindow(Native.ASFW_ANY);
             await instance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
             Exit();
@@ -57,6 +60,7 @@ public partial class App : Application
         catch (UnauthorizedAccessException) { owned = false; } // the other copy runs as administrator
         if (!owned)
         {
+            if (atLogin) { Exit(); return; }
             if (LinkIn(AppInstance.GetCurrent().GetActivatedEventArgs()) != null || !Upgrade.Raise(Key)) Native.MessageBox(IntPtr.Zero, L("Plaintext is already open in another copy of the app on this PC, with the same data. Close that one, then start Plaintext again."), "Plaintext", Native.MB_ICONERROR | Native.MessageBoxRtl);
             Exit();
             return;
@@ -73,6 +77,7 @@ public partial class App : Application
         }
         window = w;
         RegisterLinks();
+        Startup.Watch(w);
         // A settings write nothing else caught (a full disk, say) goes on the banner instead of closing the app. Anything
         // else still ends it, rather than leave the window in a state nothing expected (a lock cut short, say). Only
         // synchronous event handlers (Settings' lists and switches) reach this: an async void one ends the process before
@@ -92,7 +97,7 @@ public partial class App : Application
         // Started by Windows for a passkey: the window shows only if the operation needs it.
         var forPasskey = Passkeys.Packaged() && Environment.GetCommandLineArgs().Contains("-PluginActivated");
         Passkeys.Start(w, forPasskey);
-        if (!forPasskey) w.Activate();
+        if (!forPasskey && !atLogin) w.Activate();
         if (LinkIn(AppInstance.GetCurrent().GetActivatedEventArgs()) is { } first) w.OpenLink(first);
     }
 

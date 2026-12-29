@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Karte ausfüllen"
   },
+  "fillIdentity": {
+    "message": "Identität ausfüllen"
+  },
+  "newPassword": {
+    "message": "Passwort generieren"
+  },
   "cardAsk": {
     "message": "$1 ausfüllen?"
   },

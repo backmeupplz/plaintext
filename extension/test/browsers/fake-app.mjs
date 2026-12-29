@@ -3,7 +3,8 @@
 // localhost:8090, a card and an identity, and appends each question's action, page, username and copied text to
 // $FAKE_APP_LOG. With the file $FAKE_APP_OLD present it's an app from before the native copy (and before New login
 // and Words); with $FAKE_APP_LOCKED present it's locked, until an `unlock` (Touch ID, say yes) takes the file away.
-// With $FAKE_APP_MANY present it has nine logins for the site.
+// With $FAKE_APP_MANY present it has nine logins for the site; with $FAKE_APP_KEYS, two passkeys in the first and an
+// app that signs in with them (its answer to `no` in that file is a no).
 // Its signing-in settings (Safari's, in the Mac app) are the JSON in $FAKE_APP_AUTOFILL, else both on.
 import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { codes, totpSecret } from './totp.mjs'
@@ -22,6 +23,9 @@ const ITEMS = [
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) ITEMS.push({ ...ITEMS[2], id: 'work', title: 'Work card', subtitle: 'Mastercard •••• 4444', sections: [[['Cardholder name', 'text', 'Bob Example'], ['Number', 'card_number', '5555 5555 5555 4444'], ['Expiry date', 'month_year', '2030-09']], [['Street address', 'text', '2 Work Rd'], ['City', 'text', 'Shelbyville'], ['State', 'text', 'IN'], ['Postal code', 'text', '46176']]].map((fields) => ({ title: '', fields: fields.map(([label, type, value]) => ({ label, type, value })) })) })
 if (existsSync(process.env.FAKE_APP_MANY ?? '')) for (let n = 3; n < 10; n++) ITEMS.push({ ...ITEMS[1], id: `shop-${n}`, title: `Shop ${n}`, username: `user${n}@example.com` })
 const here = (page) => /^(http:\/\/localhost:8090|https:\/\/www\.plex\.tv|https:\/\/plex\.example)\//.test(page ?? '')
+const withKeys = () => existsSync(process.env.FAKE_APP_KEYS ?? '')
+const b64 = (x) => Buffer.from(x).toString('base64url')
+const KEYS = ['alice@example.com', 'alice-at-work'].map((user, n) => ({ credential: b64(`demo-key-${n}`), user, rp: 'localhost' }))
 const locked = () => existsSync(process.env.FAKE_APP_LOCKED ?? '')
 
 function answer(m) {
@@ -39,16 +43,22 @@ function answer(m) {
       return saved ? JSON.parse(saved) : { auto: true, picker: true, v: 2 }
     }
     case 'status':
-      return { native: true, unlock: 'Unlock with Touch ID', accounts: [{ key: ACCOUNT, server: 'https://plaintext.example', username: 'alice', unlocked: !locked() }], ...(existsSync(process.env.FAKE_APP_OLD) ? {} : { newLogin: true, words: true, usernames: true }) }
+      return { native: true, unlock: 'Unlock with Touch ID', accounts: [{ key: ACCOUNT, server: 'https://plaintext.example', username: 'alice', unlocked: !locked() }], ...(withKeys() && { passkeys: true }), ...(existsSync(process.env.FAKE_APP_OLD) ? {} : { newLogin: true, words: true, usernames: true }) }
     case 'list':
       return {
         several: false,
-        rows: ITEMS.map((i) => ({ account: ACCOUNT, account_name: 'alice', vault: 'v', id: i.id, vault_name: 'Private', kind: i.kind, title: i.title, username: i.username || i.subtitle || '', favorite: false, here: i.kind === 'login' && here(m.page), has_password: Boolean(i.password), has_totp: Boolean(i.totp), writable: false })),
+        rows: ITEMS.map((i) => ({ account: ACCOUNT, account_name: 'alice', vault: 'v', id: i.id, vault_name: 'Private', kind: i.kind, title: i.title, username: i.username || i.subtitle || '', favorite: false, here: i.kind === 'login' && here(m.page), has_password: Boolean(i.password), has_totp: Boolean(i.totp), writable: false, ...(withKeys() && i.id === 'demo' && here(m.page) && { passkeys: KEYS }) })),
       }
     case 'fill':
       if (!it || it.kind !== 'login') throw { name: 'not_found', message: 'that item' }
       if (!here(m.page)) throw { name: 'refused', message: `${it.title} isn't saved for this site` }
       return { username: it.username, password: it.password }
+    case 'passkeyGet': {
+      if (!withKeys()) throw { name: 'none', message: 'No passkey here.' }
+      if (readFileSync(process.env.FAKE_APP_KEYS, 'utf8') === 'no') throw { name: 'not_allowed', message: 'No.' }
+      const id = m.pick?.credential ?? KEYS[0].credential
+      return { credentialId: id, clientDataJSON: b64('{}'), authenticatorData: b64('data'), signature: b64('signature'), userHandle: b64(KEYS.find((k) => k.credential === id).user) }
+    }
     case 'item':
       if (!it) throw { name: 'not_found', message: 'that item' }
       return { title: it.title, kind: it.kind, username: it.username, password: it.password, totp: it.totp, urls: it.kind === 'login' ? ['http://localhost:8090'] : [], notes: '', conceal_notes: false, sections: it.sections }
@@ -107,7 +117,7 @@ process.stdin.on('data', (chunk) => {
   buf = Buffer.concat([buf, chunk])
   if (buf.length < 4 || buf.length < 4 + buf.readUInt32LE(0)) return
   const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)))
-  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page, username: m.username, text: m.text, title: m.title, quiet: m.quiet, ...(m.action === 'addLogin' && { id: m.id, password: m.password, url: m.url, notes: m.notes, exact: m.exact }), type: m.recipe?.type, ...(m.action === 'generated' && { value: m.value }) })}\n`)
+  appendFileSync(process.env.FAKE_APP_LOG, `${JSON.stringify({ action: m.action, page: m.page, username: m.username, text: m.text, title: m.title, quiet: m.quiet, ...(m.action === 'addLogin' && { id: m.id, password: m.password, url: m.url, notes: m.notes, exact: m.exact }), type: m.recipe?.type, ...(m.action === 'passkeyGet' && { pick: m.pick, active: m.active, launch: m.launch }), ...(m.action === 'generated' && { value: m.value }) })}\n`)
   let r
   try {
     const a = answer(m)

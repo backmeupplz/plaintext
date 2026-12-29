@@ -35,6 +35,7 @@ const profile = join(tmp, 'profile')
 const appLog = join(tmp, 'app.log')
 writeFileSync(appLog, '')
 const many = join(tmp, 'many')
+const keys = join(tmp, 'keys')
 if (PAIRED) {
   // The pairing's permission, which the settings page asks for, granted up front.
   const m = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'))
@@ -48,7 +49,7 @@ const browser = await puppeteer.launch({
   enableExtensions: true,
   pipe: !FIREFOX,
   userDataDir: FIREFOX ? undefined : profile,
-  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many },
+  env: { ...process.env, FAKE_APP_LOG: appLog, FAKE_APP_MANY: many, FAKE_APP_KEYS: keys },
   args: FIREFOX ? [] : ['--window-size=1200,900', '--no-sandbox', `--proxy-server=https=127.0.0.1:${await providers()}`, '--ignore-certificate-errors', `--force-dark-mode=${theme === 'dark'}`],
   extraPrefsFirefox: {
     'extensions.webextensions.uuids': JSON.stringify({ 'plaintext@getplaintext.org': 'b7d3f0a2-1c4e-4f5a-9b8c-0d1e2f3a4b5c' }),
@@ -105,7 +106,11 @@ await site.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]
 /** The picker's frame in the site's page, once it lists something, or null. */
 async function picker(timeout = 8000) {
   for (const end = Date.now() + timeout; Date.now() < end; await sleep(200)) {
-    const f = site.frames().find((f) => f.url().includes('/picker.html'))
+    // (Closed, it's kept out of sight for the next time.)
+    // (In a frame of the page the box may be out of the page's own tree, so there the list itself says whether it shows.)
+    const list = site.frames().find((f) => f.url().includes('/picker.html'))
+    const inner = list && list.parentFrame() !== site.mainFrame()
+    const f = (inner ? await list.evaluate(() => innerHeight).catch(() => 0) : (await ownBox((n) => attr(n, 'class') === 'picker'))?.h) > 1 && list
     // (A person doesn't click within a moment of the list showing, and Chrome says it's seen only after that.)
     if (f && (await f.$('.pick, .empty').catch(() => null))) return sleep(300).then(() => f)
   }
@@ -144,6 +149,13 @@ async function pickRow(f, title) {
   for (const r of rows) if ((await r.$eval('.title', (e) => e.textContent)) === title) return r.click()
   throw new Error(`no row ${title}`)
 }
+/** What the list says and shows after a pick, for a failed check. */
+const listSays = async (f) => f && f.evaluate(() => `${document.querySelector('#msg').textContent} [${document.querySelector('#rows').textContent}]`)
+/** Pick a login and sign in with it: with Sign in automatically on, off till then so the page waits for the pick. */
+async function signIn(f, title) {
+  await prefs({ auto: true, picker: true })
+  return pickRow(f, title)
+}
 
 // ---------- One login: the picker, then Sign in automatically ----------
 
@@ -154,7 +166,17 @@ let f = await picker()
 check(f && (await titles(f)).join() === (PAIRED ? 'Demo shop,Second shop' : 'Demo shop'), `the picker offers the site's logins (${f && (await titles(f))})`)
 await sleep(400)
 await site.screenshot({ path: `${shots}/02-picker-one-${theme}.png` })
+// Sign in automatically off: a pick fills, and the person presses the page's button.
+const says = f && (await f.$$eval('.pick', (e) => e[0].getAttribute('aria-label')))
 if (f) await pickRow(f, 'Demo shop')
+await sleep(1500)
+const both = await site.evaluate(() => [...document.querySelectorAll('input')].map((e) => e.value).join())
+check(site.url().endsWith('/login') && both === 'alice@example.com,hunter2-demo' && says === 'Fill Demo shop, alice@example.com', `Sign in automatically off: a pick only fills (${says}: ${both})`)
+check(!(await picker(1500)), 'and the list stays closed')
+await forget()
+await site.goto(`${SITE}/login`)
+f = await picker()
+if (f) await signIn(f, 'Demo shop')
 check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', 'a pick fills and signs in')
 
 // The same tab, moments later: the loop guard takes it for the form coming back, so the picker asks.
@@ -266,17 +288,45 @@ await prefs({ auto: false, picker: true })
 await site.goto(`${SITE}/steps/user`)
 f = await picker()
 check(f && (await titles(f)).includes('Demo shop'), 'the picker on a username-first page')
-if (f) await pickRow(f, 'Demo shop')
+if (f) await signIn(f, 'Demo shop')
 check((await waitUrl(/\/steps\/done/, 15000)) && codeOk(await got()) && (await got()).startsWith('alice@example.com'), `one pick: username, Next, password, Next, code, Next (${await got()})`)
 
 // Sign-in pages as real sites make them (site.mjs): each offers the picker, and a pick signs in.
-for (const [path, what] of [['/platform/login', "a username known only by its label (AWS's)"], ['/bank/login', 'the only field of a page that signs in'], ['/in-or-up', 'one step that signs in or up'], ['/Account/Login', "a login's password marked as a new one (confused.com's)"], ['/see-through', "a button drawn by the text under it (Amazon's)"], ['/x/login', "a see-through password box and a button that shows later (X's)"], ['/epic/login', "a password box off the page (Epic's)"], ['/icon/login', "a button that's just an icon (Ubiquiti's)"], ['/icon-eye/login', 'an icon that shows the password beside the real button'], ['/outside/login', "a button outside a form whose own is hidden (Orange's)"], ['/two-forms', 'a login beside a sign-up form']]) {
+for (const [path, what] of [['/platform/login', "a username known only by its label (AWS's)"], ['/bank/login', 'the only field of a page that signs in'], ['/in-or-up', 'one step that signs in or up'], ['/Account/Login', "a login's password marked as a new one (confused.com's)"], ['/see-through', "a button drawn by the text under it (Amazon's)"], ['/x/login', "a see-through password box and a button that shows later (X's)"], ['/epic/login', "a password box off the page (Epic's)"], ['/icon/login', "a button that's just an icon (Ubiquiti's)"], ['/icon-eye/login', 'an icon that shows the password beside the real button'], ['/outside/login', "a button outside a form whose own is hidden (Orange's)"], ['/two-forms', 'a login beside a sign-up form'], ['/readonly/login', 'a password read-only until the focus'], ['/keyed/login', 'a button that wakes on a key'], ['/human/login', "a captcha's button before the real one"], ['/up-or-in', 'one button for signing up or in'], ['/hello', '"Username or email" on a page that says Welcome'], ['/danish/login', 'a Danish page, its password marked as a new one']]) {
   await forget()
+  await prefs({ auto: false, picker: true })
   await site.goto(`${SITE}${path}`)
   f = await picker()
-  if (f) await pickRow(f, 'Demo shop')
+  if (f) await signIn(f, 'Demo shop')
   const done = f && (await waitUrl(/\/(welcome|steps\/done)/, 15000))
   check(done && (await got()).startsWith('alice@example.com'), `${what}: the picker, and a pick signs in (${f ? site.url() : 'no picker'})`)
+}
+
+// A page whose script hasn't taken the form over yet: the browser would send it itself, the password in the address.
+for (const path of ['/hydrating', '/hydrating-stopped', '/hydrating-inside', '/hydrating-hidden', '/by-script']) {
+  await forget()
+  await prefs({ auto: false, picker: true })
+  const asks = []
+  const see = (r) => asks.push(r.url())
+  await site.goto(`${SITE}${path}`)
+  site.on('request', see)
+  f = await picker()
+  if (f) await signIn(f, 'Demo shop')
+  await sleep(4500)
+  site.off('request', see)
+  if (path === '/hydrating') check((await got()) === 'sent ' && !asks.some((u) => /[?&]/.test(u)), `a form not taken over yet: held back, then sent once by the page (${await got()}, ${asks})`)
+  else if (path === '/by-script') check((await got()) === 'pressed ', `a javascript: form is pressed once (${await got()})`)
+  else check(f && !asks.some((u) => /hunter2/.test(u)) && !site.url().includes('hunter2'), `${path}: no password in the address (${site.url()})`)
+}
+
+// "Username or email" on a page that says nothing of signing in: the list, and nothing by itself.
+if (!PAIRED) {
+  await forget()
+  await prefs({ auto: true, picker: true })
+  await site.goto(`${SITE}/gift`)
+  f = await picker()
+  await sleep(1500)
+  check(f && site.url().endsWith('/gift') && (await site.$eval('[name=email]', (e) => e.value)) === '', `a field for whom a gift goes to: nothing by itself (${site.url()})`)
 }
 
 // A company's sign-in in a frame from another of its addresses (providers.mjs: Plex's), and the same frame in a page that
@@ -287,13 +337,13 @@ if (PAIRED) {
   f = await picker()
   if (f) await sleep(400)
   await site.screenshot({ path: `${shots}/03b-picker-frame-${theme}.png` })
-  if (f) await pickRow(f, 'Demo shop')
+  if (f) await signIn(f, 'Demo shop')
   await sleep(2500)
   const inFrame = async () => {
     const s = site.frames().find((x) => x.url().startsWith('https://app.plex.tv/'))
     return s ? s.evaluate(() => document.querySelector('#got')?.textContent ?? [...document.querySelectorAll('input')].map((i) => i.value).join()) : 'no frame'
   }
-  check((await inFrame()) === 'signed in: alice@example.com', `a sign-in framed from the company's other address: the picker, and a pick signs in (${await inFrame()})`)
+  check((await inFrame()) === 'signed in: alice@example.com', `a sign-in framed from the company's other address: the picker, and a pick signs in (${await inFrame()}, ${await listSays(f).catch(() => 'list gone')})`)
   await forget()
   await site.goto('https://plex.example/sign-in')
   check(!(await picker(3000)) && (await inFrame()) === ',', `the same frame in another company's page: nothing (${await inFrame()})`)
@@ -438,8 +488,190 @@ f = await picker()
 const early = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') === 'mark')
 const box = await site.$eval('#u', (e) => e.getBoundingClientRect().toJSON())
 check(early && early.x > box.left && early.x + early.w <= box.right && Math.abs(early.y + early.h / 2 - (box.top + box.bottom) / 2) < 3, `the mark is in a field that had the focus before Plaintext looked (${JSON.stringify(early)})`)
-if (f) await pickRow(f, 'Demo shop')
+if (f) await signIn(f, 'Demo shop')
 check((await waitUrl(/\/steps\/done/)) && codeOk(await got()), `a pick fills it and presses the button that was disabled till then (${site.url()})`)
+
+// ---------- Passkeys in the list ----------
+
+const row = (f) => f.$$eval('.pick', (e) => e.map((x) => [...x.querySelectorAll('.title, .sub')].map((y) => y.textContent).join(' | ')))
+const asked = (action) => readFileSync(appLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((a) => a.action === action)
+if (PAIRED) {
+  writeFileSync(keys, '')
+  await ext(() => chrome.runtime.sendMessage({ action: 'status' }))
+  await sleep(500)
+  // The page waits for one: both of the login's are offered, over its password, even with Sign in automatically on.
+  for (const [path, how] of [['/key', 'the page waits for a passkey'], ['/key-button', 'the page has a passkey button'], ['/key-late', "a passkey button that shows late (GitHub's)"], ['/key-later', 'one that comes later still']]) {
+    await forget()
+    await prefs({ auto: path !== '/key-later', picker: true })
+    await site.goto(`${SITE}${path}`)
+    f = await picker()
+    if (path === '/key-later') await sleep(4000)
+    const all = f && (await row(f))
+    check(all?.join(' / ') === 'alice@example.com | Passkey · Demo shop / alice-at-work | Passkey · Demo shop / alice@example.com | Demo shop / Second shop | second@example.com' && site.url().endsWith(path), `${how}: a row for each (${all?.join(' / ')})`)
+    await sleep(400)
+    await site.screenshot({ path: `${shots}/14-passkeys${path.replace('/', '-')}-${theme}.png` })
+    if (f) await pickRow(f, 'alice-at-work')
+    await site.waitForFunction(() => document.querySelector('#got').textContent, { timeout: 8000 }).catch(() => {})
+    const a = asked('passkeyGet').at(-1)
+    check((await got()) === `passkey ${Buffer.from('demo-key-1').toString('base64url')} alice-at-work` && a?.pick?.credential === Buffer.from('demo-key-1').toString('base64url') && a.pick.seen === true && a.active === true, `${how}: a pick signs in with that one, whatever the page puts on it (${await got()}, ${JSON.stringify(a)})`)
+    check(!(await picker(500)), `${how}: and the list closes`)
+  }
+  // A no in the app: the page goes on waiting, and another pick works.
+  writeFileSync(keys, 'no')
+  await forget()
+  await site.goto(`${SITE}/key`)
+  f = await picker()
+  if (f) await pickRow(f, 'alice@example.com')
+  await sleep(1500)
+  check((await got()) === '' && (await picker(500)), `a no: the page goes on waiting, and the list stays (${await got()})`)
+  writeFileSync(keys, '')
+  if (f) await pickRow(f, 'alice@example.com')
+  await site.waitForFunction(() => document.querySelector('#got').textContent, { timeout: 8000 }).catch(() => {})
+  check((await got()).endsWith(' alice@example.com'), `then a yes (${await got()})`)
+  // And its password, on the same page.
+  await forget()
+  await prefs({ auto: true, picker: true })
+  await site.goto(`${SITE}/key`)
+  f = await picker()
+  if (f) await (await f.$$('.pick'))[2].click()
+  check((await waitUrl(/\/welcome/)) && (await got()) === 'alice@example.com', `the password is there to pick too (${site.url()}, ${await listSays(f).catch(() => 'list gone')})`)
+  // A page that names the passkeys it takes learns nothing of them: the browser's own suggestions, and only the passwords here.
+  await forget()
+  await site.goto(`${SITE}/login`)
+  await site.evaluate((id) => void navigator.credentials.get({ mediation: 'conditional', publicKey: { challenge: new Uint8Array(16), rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob(id), (c) => c.charCodeAt(0)) }] } }).catch(() => {}), Buffer.from('demo-key-0').toString('base64'))
+  await sleep(1000)
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Demo shop,Second shop', `one that names the passkeys it takes: none in the list (${f && (await titles(f))})`)
+  // Gone elsewhere: the next page has no passkey waiting.
+  await site.goto(`${SITE}/key`)
+  await picker()
+  await forget()
+  await site.goto(`${SITE}/login`)
+  await sleep(500)
+  check(!(await ext(async () => Object.keys(await chrome.storage.session.get(null)).some((k) => k.startsWith('passkey:')))), 'the page left: nothing waits any more')
+  rmSync(keys)
+}
+
+// ---------- The list and the field ----------
+
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/slides/login`)
+f = await picker()
+check(f, 'a form that slides in: the picker, once it is there')
+await site.goto(`${SITE}/login`)
+f = await picker()
+const every = f && (await titles(f)).length
+const corner = await ownBox((n) => attr(n, 'class') === 'picker')
+await site.click('[name=email]')
+await sleep(300)
+const email = await site.$eval('[name=email]', (e) => e.getBoundingClientRect().toJSON())
+const below = await ownBox((n) => attr(n, 'class') === 'picker')
+check(corner.y < 20 && below.y >= email.bottom - 12 && below.x < email.right, `a click in the field brings the list from the corner to under it (${JSON.stringify([corner, below])})`)
+// Its see-through edge doesn't take the field's clicks, under it or, on a field low in the window, over it.
+const clicksThrough = () => site.$eval('[name=email]', (e) => {
+  const r = e.getBoundingClientRect()
+  return [r.top + 2, r.top + r.height / 2, r.bottom - 2].map((y) => document.elementFromPoint(r.left + 20, y) === e).join()
+})
+check((await clicksThrough()) === 'true,true,true', `the list under the field leaves it its clicks (${await clicksThrough()})`)
+await site.goto(`${SITE}/low`)
+await picker()
+await site.click('[name=email]')
+await sleep(400)
+{
+  const [top, box] = [await site.$eval('[name=email]', (e) => e.getBoundingClientRect().top), await ownBox((n) => attr(n, 'class') === 'picker')]
+  check(box?.y < top && (await clicksThrough()) === 'true,true,true', `and over it (${JSON.stringify([top, box])}, ${await clicksThrough()})`)
+}
+if (PAIRED) {
+  f = await picker()
+  await sleep(300)
+  if (f) await pickRow(f, 'Demo shop')
+  await sleep(1000)
+  check((await site.$eval('[name=password]', (e) => e.value)) === 'hunter2-demo', `cut there, it still counts as seen (${await listSays(f).catch(() => 'list gone')})`)
+}
+await site.goto(`${SITE}/login`)
+f = await picker()
+await site.click('[name=email]')
+await sleep(300)
+// Typed: the list goes by it, gone while nothing fits and back when the field is empty again.
+await site.keyboard.type('ali')
+await sleep(400)
+f = await picker(500)
+check(f && (await titles(f)).join() === 'Demo shop', `typing narrows the list (${f && (await titles(f))})`)
+await site.keyboard.type('zz')
+await sleep(400)
+check(!(await picker(500)), 'nothing fits what is typed: no list')
+for (let i = 0; i < 5; i++) await site.keyboard.press('Backspace')
+await sleep(400)
+f = await picker(500)
+check(f && (await titles(f)).length === every, `emptied, every login is back (${f && (await titles(f))})`)
+await site.keyboard.press('Escape')
+await sleep(300)
+check(!(await picker(500)), 'Escape closes it')
+await site.click('[name=email]')
+await sleep(300)
+check(await picker(500), 'and a click in the same field brings it back')
+// A page's script writing in the field, which the browser reports as typing, doesn't narrow the list; nor does what was
+// typed once the script has emptied the field.
+await site.evaluate(() => document.execCommand('insertText', false, 'nobody'))
+await sleep(400)
+f = await picker(500)
+check(f && (await titles(f)).length === every, `text the page puts in doesn't narrow it (${f && (await titles(f))})`)
+await site.evaluate(() => (document.querySelector('[name=email]').value = ''))
+await site.keyboard.type('zz')
+await sleep(300)
+await site.evaluate(() => (document.querySelector('[name=email]').value = ''))
+await site.click('h1')
+await site.click('[name=email]')
+await sleep(500)
+f = await picker(500)
+check(f && (await titles(f)).length === every, `emptied by the page: every login again (${f && (await titles(f))})`)
+// On the password after a username typed: that login's.
+await site.keyboard.type('alice@example.com')
+await site.keyboard.press('Tab')
+f = await picker(1000)
+check(f && (await titles(f)).join() === 'Demo shop', `on the password, the list goes by the username typed (${f && (await titles(f))})`)
+
+// A new password, offered under a sign-up's field, which fills both boxes and presses nothing.
+await forget()
+await site.goto(`${SITE}/signup`)
+await site.click('[name=pw1]')
+f = await picker()
+check(f && (await titles(f)).join() === 'Use a generated password', `a sign-up's password: one to use (${f && (await titles(f))})`)
+await sleep(300)
+await site.screenshot({ path: `${shots}/15-new-password-${theme}.png` })
+if (f) await f.click('.pick')
+await sleep(1500)
+const fresh2 = await site.evaluate(() => [document.querySelector('[name=pw1]').value, document.querySelector('[name=pw2]').value])
+check(fresh2[0].length >= 16 && fresh2[0] === fresh2[1] && site.url().endsWith('/signup'), `it goes into both boxes, and nothing is sent (${fresh2.map((x) => x.length)})`)
+// Identities, under an address's field, and none under a newsletter's.
+if (PAIRED) {
+  await site.goto(`${SITE}/checkout-more`)
+  await site.click('[name=fn]')
+  f = await picker()
+  check(f && (await titles(f)).join() === 'Alice at home', `an address form: the identities (${f && (await titles(f))})`)
+  await sleep(300)
+  await site.screenshot({ path: `${shots}/16-identities-${theme}.png` })
+  if (f) await pickRow(f, 'Alice at home')
+  await sleep(1500)
+  check((await site.$eval('[name=ln]', (e) => e.value)) === 'Example', 'and a pick fills it')
+}
+// A login and a card on one page: each field its own list, and back.
+await forget()
+await site.goto(`${SITE}/login-card`)
+await picker()
+for (const [name, want] of [['cardnumber', 'Demo Visa'], ['email', 'Demo shop'], ['cardnumber', 'Demo Visa'], ['password', 'Demo shop']]) {
+  // (The list covers the next field.)
+  await site.keyboard.press('Escape')
+  await sleep(300)
+  await site.click(`[name=${name}]`)
+  await sleep(900)
+  f = await picker()
+  check(f && (await titles(f))[0] === want, `a login and a card: a click into ${name} lists ${want} (${f && (await titles(f))})`)
+}
+await site.goto(`${SITE}/signup-after`)
+await site.click('[name=email]')
+check(!(await picker(1500)), 'an email address alone gets no identities')
 
 // ---------- Fields inside web components (Reddit's login) ----------
 
@@ -456,14 +688,16 @@ const mark = await ownBox((n) => n.nodeName === 'BUTTON' && attr(n, 'class') ===
 check(mark && mark.x > inside.left && mark.x + mark.w <= inside.right && Math.abs(mark.y + mark.h / 2 - (inside.top + inside.bottom) / 2) < 3, `fields in shadow roots: the mark is in the password field (${JSON.stringify(mark)})`)
 await site.screenshot({ path: `${shots}/08-components-${theme}.png` })
 f = await picker()
-if (f) await pickRow(f, 'Demo shop')
+if (f) await signIn(f, 'Demo shop')
 check((await waitUrl(/\/steps\/done/)) && (await got()) === 'alice@example.com right', `fields in shadow roots: a pick fills both and presses Log In (${await got()})`)
 await fresh()
+await prefs({ auto: false, picker: true })
 await site.goto(`${SITE}/components-form`)
 f = await picker()
-if (f) await pickRow(f, 'Demo shop')
+if (f) await signIn(f, 'Demo shop')
 check(await waitUrl(/\/welcome/), `components in a form: a pick fills and presses the component's button (${site.url()})`)
 await fresh()
+await prefs({ auto: false, picker: true })
 await site.goto(`${SITE}/components-offsite`)
 f = await picker()
 if (f) await pickRow(f, 'Demo shop')
@@ -499,14 +733,30 @@ if (PAIRED) {
   check((await titles(f)).join() === 'Shop 7', `nine logins: the search finds one (${await titles(f)})`)
   await sleep(300)
   await site.screenshot({ path: `${shots}/09-picker-search-${theme}.png` })
+  // The first click on a row further down, which also gives the list the focus.
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  await f.$eval('.rows', (e) => (e.scrollTop = 1e4))
+  await sleep(300)
+  const lowest = (await titles(f)).at(-1)
+  await (await f.$$('.pick')).at(-1).click()
+  await sleep(1200)
+  check((await site.$eval('[name=email]', (e) => e.value)) !== '', `one click on the last row of a scrolled list picks it (${lowest}, ${await site.$eval('[name=email]', (e) => e.value)}, ${await listSays(f).catch(() => 'list gone')})`)
+  await fresh()
+  await site.goto(`${SITE}/login`)
+  f = await picker()
+  await f.click('.find input')
   await f.$eval('.find input', (e) => ((e.value = 'nobody'), e.dispatchEvent(new Event('input'))))
   check((await f.$eval('.empty', (e) => e.textContent)) === 'No matches', 'nothing found says so')
   await site.keyboard.press('Escape')
   check((await titles(f)).length === 9, 'Escape clears the search')
   await f.type('.find input', 'user8')
+  await prefs({ auto: true, picker: true })
   await site.keyboard.press('Enter')
   check((await waitUrl(/\/welcome/)) && (await got()) === 'user8@example.com', `Enter signs in with the first match (${await got()})`)
   rmSync(many)
+  await prefs({ auto: false, picker: true })
 }
 for (const [label, there] of [['Generate a password', '.generated'], ['New login', '#e-title']]) {
   await fresh()
@@ -620,7 +870,8 @@ await prefs({ auto: true, picker: true })
   check([v.cardnumber, v.address1, v.zip, v.ship].join('|') === '4111111111111111|1 Main St|62701|', `the list opens from the card's address too (${JSON.stringify(v)})`)
   await open('/card-billing')
   await site.click('[name=ship]')
-  check(!(await picker(1500)), "but not from shipping's")
+  f = await picker(1500)
+  check(!f || !(await titles(f)).includes('Demo Visa'), `but not from shipping's, which gets identities (${f && (await titles(f))})`)
 
   // A form drawn anew for the card's country, a moment after the fill, gets the address again, and so does a second pick;
   // not once the person has changed something.
@@ -999,9 +1250,10 @@ await waitUrl(/\/steps\/chooser/)
 await site.click('[data-identifier="alice@example.com"]')
 await waitUrl(/\/steps\/password/)
 f = await picker()
-if (f) await pickRow(f, 'Demo shop')
+if (f) await signIn(f, 'Demo shop')
 check((await waitUrl(/127\.0\.0\.1:8091\/steps\/done/, 15000)) && codeOk(await got()), `through Google's steps from a pick (${(await got()) || `${Boolean(f)} ${site.url()}`})`)
 await fresh()
+await prefs({ auto: false, picker: true })
 await site.goto(`${OTHER}/gsite`)
 f = await picker()
 const offered = f && (await titles(f))

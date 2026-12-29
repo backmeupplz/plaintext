@@ -80,6 +80,13 @@ pub fn rows<T: AsyncTransport>(s: &Session<T>, r: &Value, page: &str) -> Result<
     Ok(items.flat_map(|(v, i, it)| it.passkeys.iter().filter(|p| fits(p)).map(move |p| row(v, i, it, p))).collect())
 }
 
+/// An item's passkeys the page at `page` could ask for, for the list under its login field: `[{credential, user, rp}]`,
+/// never a key.
+pub fn on(it: &Item, page: &str) -> Vec<Value> {
+    let fits = it.passkeys.iter().filter(|p| relying_party(&p.rp_id, page).is_some());
+    fits.map(|p| json!({ "credential": b64(&p.credential_id.0), "user": safe_text(&p.user_name, 60, false), "rp": p.rp_id })).collect()
+}
+
 /// Sign in with the passkey `credential` (as `rows` gave it) of an item: the answer passkeys.js builds the page's
 /// credential from. As the apps' `passkey_assert`: one that keeps a sign count (some imported ones do) counts on from
 /// the server's copy and is saved with it, and fails when that can't be; the others change nothing.

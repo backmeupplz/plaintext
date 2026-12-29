@@ -1353,6 +1353,10 @@ fn new_item_saved_again() {
     let n = app.items(None, None, "".into(), false).len();
     assert!(matches!(register(&app, None, "example.com".into(), String::new(), "alice".into(), b"uh".to_vec(), vec![]), Err(PlaintextError::Server { code: 507, .. })));
     let keys: Vec<_> = app.passkeys_for("example.com".into()).into_iter().map(|k| k.credential_id).collect();
+    // For a page: its site's, on the domain or under it, and never another site's or a page without WebAuthn.
+    let on = |page: &str| app.passkeys_on(page.into()).into_iter().map(|k| k.credential_id).collect::<Vec<_>>();
+    assert_eq!((on("https://login.example.com/x"), on("https://example.com")), (keys.clone(), keys.clone()));
+    assert!(on("https://example.org").is_empty() && on("http://example.com").is_empty());
     assert_eq!((keys, head(&app)), (vec![theirs.credential_id.clone()], (head(&phone).0, 1)));
     assert_eq!(app.item(a.clone(), personal.clone(), login.clone()).unwrap().password, "phone pw");
     assert_eq!(app.items(None, None, "".into(), false).len(), n, "no conflict copy");

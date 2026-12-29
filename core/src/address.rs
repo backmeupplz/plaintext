@@ -245,7 +245,7 @@ const COUNTRY_ALSO: &str = "\
     lao people s democratic republic LA|brunei darussalam BN|macedonia MK|swaziland SZ|burma MM|myanmar MM|cabo verde CV|ivory coast CI|congo CG|\
     congo democratic republic of CD|democratic republic of congo CD|hong kong HK|macau MO|macao MO|taiwan province of china TW|palestine PS|\
     palestine state of PS|state of palestine PS|vatican VA|holy see VA|holy see vatican city state VA|uae AE|east timor TL|\
-    micronesia federated states of FM|falkland islands malvinas FK";
+    micronesia federated states of FM|falkland islands malvinas FK|heard mcdonald islands HM|heard island mcdonald islands HM|saint helena SH|saint helena ascension tristan da cunha SH|french southern territories TF|french southern antarctic lands TF";
 
 /// The states and provinces whose menus go by either: the United States' and Canada's (`fields.js`'s `STATES`).
 const STATES: &str = "\

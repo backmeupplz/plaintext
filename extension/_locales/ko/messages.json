@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "카드 채우기"
   },
+  "fillIdentity": {
+    "message": "신원 정보 채우기"
+  },
+  "newPassword": {
+    "message": "비밀번호 생성"
+  },
   "cardAsk": {
     "message": "$1을(를) 채울까요?"
   },

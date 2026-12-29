@@ -11,7 +11,7 @@ globalThis.chrome = {
   // (Tab 4 was opened by tab 3.)
   tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined }) },
 }
-const { choose, defaults, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
+const { choose, defaults, fromLoginPage, lastUsed, onCard, onStep, setUsed } = await import('../lib/auto.js')
 const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -101,6 +101,54 @@ test('then the step before, the only login, the last used (for the shortcut); ot
   assert.equal(choose([alice, bob], {}, null, ids(bob)), bob)
   assert.equal(choose([alice, bob], {}, null, null), null)
   assert.equal(choose([], {}, null, ids(bob)), null)
+})
+
+test('a page that can take a saved passkey: the list, rather than the password by itself (#1965)', async () => {
+  const page = 'https://example.com/login'
+  const filled = []
+  const key = { credential: 'k', user: 'alice', rp: 'example.com' }
+  const ops = (waits, here = true) => ({
+    list: async () => ({ rows: [{ ...alice, here: true, kind: 'login', has_password: true, passkeys: [key] }] }),
+    fill: async (tab, _, __, id) => void filled.push(id),
+    passkeys: { here: async () => here, waiting: async () => waits },
+  })
+  const step = (tab, o, more = {}) => onStep(o, tab, page, { kind: 'password', submit: true, ...more })
+  // One the page waits for, by its site; or the page has a passkey button.
+  assert.ok((await step(5, ops({ rpId: '', allow: [] })))?.nonce)
+  assert.ok((await step(5, ops({ rpId: 'example.com', allow: [] })))?.nonce)
+  assert.ok((await step(5, ops(null), { passkey: true }))?.nonce)
+  assert.deepEqual(filled, [])
+  // None here it takes, or pages' passkeys don't come to Plaintext: the password.
+  for (const [tab, o] of [[6, ops({ rpId: 'other.example', allow: [] })], [8, ops(null)], [9, ops(null, false)]]) assert.equal(await step(tab, o, { passkey: tab === 9 }), null, `tab ${tab}`)
+  assert.equal(filled.splice(0).length, 3)
+  // What the page says while its step waits for one: its button shows, or the person types, and nothing signs in by itself.
+  const says = (tab, msg, o = ops(null)) => fromLoginPage(o, msg, { tab: { id: tab, url: page }, frameId: 0, url: page, origin: new URL(page).origin })
+  const later = async (tab, msg) => {
+    const r = step(tab, ops(null))
+    await new Promise((r) => setTimeout(r, 150))
+    await says(tab, msg)
+    return r
+  }
+  assert.ok((await later(21, { action: 'pickerShown', passkey: true }))?.nonce)
+  assert.equal(session['picker:21'].passkey, true)
+  assert.ok((await later(22, { action: 'pickerTyped', typed: 'bo' }))?.nonce)
+  assert.equal(session['picker:22'].mine, 'bo')
+  assert.ok((await later(24, { action: 'pickerTyped', typed: '' }))?.nonce, 'a username cleared, or a password typed')
+  // Another step, or a card's list, takes its place.
+  const first = step(23, ops(null))
+  const second = await step(23, ops({ rpId: '', allow: [] }))
+  assert.equal(await first, null)
+  assert.equal(session['picker:23'].nonce, second.nonce)
+  const under = step(25, ops({ rpId: 'other.example', allow: [] }))
+  const card = { list: async () => ({ rows: [{ kind: 'card' }] }) }
+  const { nonce } = await says(25, { action: 'cardStep', kind: 'card' }, card)
+  assert.equal(await under, null)
+  assert.equal(session['picker:25'].nonce, nonce)
+  // A step in another frame of the tab doesn't.
+  const inFrame = onStep(ops({ rpId: '', allow: [] }), 26, page, { kind: 'password', submit: true }, 7)
+  assert.equal(await step(26, ops(null), { kind: 'google' }), null)
+  assert.ok((await inFrame)?.nonce)
+  assert.deepEqual(filled, [])
 })
 
 test('a page that opens, with several logins: the picker asks, whichever was used last or by a sign-in before (#1955)', async () => {

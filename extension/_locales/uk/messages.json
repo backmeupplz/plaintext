@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Заповнити картку"
   },
+  "fillIdentity": {
+    "message": "Заповнити особисті дані"
+  },
+  "newPassword": {
+    "message": "Згенерувати пароль"
+  },
   "cardAsk": {
     "message": "Заповнити «$1»?"
   },

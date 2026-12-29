@@ -1459,6 +1459,26 @@ pub struct PasskeyPlace {
     pub picked: bool,
 }
 
+impl PlaintextApp {
+    fn passkeys_where(&self, fits: impl Fn(&core::item::Passkey) -> bool) -> Vec<PasskeyInfo> {
+        let rows = self.rows.read().expect("lock");
+        rows.iter()
+            .filter(|r| !r.item.archived)
+            .flat_map(|r| r.item.passkeys.iter().filter(|p| fits(p)).map(move |p| (r, p)))
+            .map(|(r, p)| PasskeyInfo {
+                account_id: r.account.clone(),
+                vault_id: r.vault.to_string(),
+                item_id: r.id.to_string(),
+                title: r.item.title.clone(),
+                rp_id: p.rp_id.clone(),
+                user_name: p.user_name.clone(),
+                credential_id: p.credential_id.0.clone(),
+                user_handle: p.user_handle.0.clone(),
+            })
+            .collect()
+    }
+}
+
 impl From<plaintext_client::PasskeyPlace> for PasskeyPlace {
     fn from(p: plaintext_client::PasskeyPlace) -> Self {
         PasskeyPlace { account: p.account, vault: p.vault, vault_name: p.vault_name, item: p.item, title: p.title, username: p.username, others: p.others, picked: p.picked }
@@ -4238,21 +4258,13 @@ impl PlaintextApp {
 
     /// Passkeys for the relying party `rp_id`.
     pub fn passkeys_for(&self, rp_id: String) -> Vec<PasskeyInfo> {
-        let rows = self.rows.read().expect("lock");
-        rows.iter()
-            .filter(|r| !r.item.archived)
-            .flat_map(|r| r.item.passkeys.iter().filter(|p| p.rp_id == rp_id).map(move |p| (r, p)))
-            .map(|(r, p)| PasskeyInfo {
-                account_id: r.account.clone(),
-                vault_id: r.vault.to_string(),
-                item_id: r.id.to_string(),
-                title: r.item.title.clone(),
-                rp_id: p.rp_id.clone(),
-                user_name: p.user_name.clone(),
-                credential_id: p.credential_id.0.clone(),
-                user_handle: p.user_handle.0.clone(),
-            })
-            .collect()
+        self.passkeys_where(|p| p.rp_id == rp_id)
+    }
+
+    /// The passkeys the page at `page` could ask for: those of its site, whichever relying party it names. For a paired
+    /// browser's list of logins, so it can offer them there.
+    pub fn passkeys_on(&self, page: String) -> Vec<PasskeyInfo> {
+        self.passkeys_where(|p| core::passkey::relying_party(&p.rp_id, &page).is_some())
     }
 
     /// Sign in to `rp_id` with a passkey: the request's clientDataJSON hashes to

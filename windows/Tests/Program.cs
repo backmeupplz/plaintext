@@ -57,6 +57,8 @@ File.WriteAllText(Path.Combine(scoopApp, "scoop-install.json"), """{"bucket": "p
 Check(Upgrade.ScoopRoot(scoopApp) == null, "nor one the person holds at its version");
 File.WriteAllText(Path.Combine(scoopApp, "scoop-install.json"), """{"bucket": "plaintext"}""");
 Check(Upgrade.ScoopRoot(scoopApp + Path.DirectorySeparatorChar) == Path.GetFullPath(scoopRoot) && Upgrade.ScoopRoot(scoopRoot) == null && Upgrade.ScoopRoot(Path.GetPathRoot(Path.GetFullPath(dir))!) == null, "Scoop's folder, from the app's");
+var version = Path.Combine(scoopRoot, "apps", "plaintext-desktop", "0.1.9", "Plaintext.exe");
+Check(Upgrade.Lasting(version) == Path.GetFullPath(Path.Combine(scoopApp, "Plaintext.exe")) && Upgrade.Lasting(Path.Combine(scoopApp, "Plaintext.exe")) == Path.GetFullPath(Path.Combine(scoopApp, "Plaintext.exe")) && Upgrade.Lasting(Path.Combine(dir, "Plaintext.exe")) == Path.Combine(dir, "Plaintext.exe"), "what starts at login outlasts Scoop's updates");
 Check(Upgrade.ScoopUpdate(scoopRoot, "0.1.10", 7) is var run && run.Contains("-Id 7 ") && run.Contains("it''s scoop") && !run.Contains("it's scoop"), "a quote in the folder's name stays inside it");
 Directory.Delete(scoopRoot, true);
 Check(wifi == """WIFI:T:WPA;S:Café\; 北京 \"5G\";P:p\;a\:s\,s\\w;;""" && Seen(wifi) == wifi, "a Wi-Fi item's code reads back whole");
@@ -981,8 +983,8 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     Clients.Wait = TimeSpan.FromSeconds(2);
     var turn = 0;
     var challenge = B64("a challenge"u8.ToArray());
-    Task<JsonObject> Get(string page = "https://webauthn.io/", string? rp = null, string[]? allow = null, bool active = false, string? request = null, object? prf = null) =>
-        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyGet", client = edge, page, rpId = rp ?? "webauthn.io", challenge, allow = allow ?? [], active, request = request ?? $"g{++turn}", prf }));
+    Task<JsonObject> Get(string page = "https://webauthn.io/", string? rp = null, string[]? allow = null, bool active = false, string? request = null, object? prf = null, object? pick = null) =>
+        clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyGet", client = edge, page, rpId = rp ?? "webauthn.io", challenge, allow = allow ?? [], active, request = request ?? $"g{++turn}", prf, pick }));
     Task<JsonObject> Create(string user, string[]? exclude = null, int alg = -7, string? attachment = null, string? request = null) =>
         clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCreate", client = edge, page = "https://webauthn.io/", rp = new { id = "webauthn.io", name = "WebAuthn.io" }, user = new { id = B64(Encoding.UTF8.GetBytes("h-" + user)), name = user, displayName = user }, challenge, algs = new[] { alg }, attachment, exclude = exclude ?? [], active = false, request = request ?? $"c{++turn}", prf = new { eval = new { first = B64("salt"u8.ToArray()) } } }));
 
@@ -1016,6 +1018,43 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     prompts.Yes = false;
     Check(Err(await Get()) == "not_allowed" && Err(await Create("carol")) == "not_allowed" && Err(await Create("bob", exclude: [fresh["credentialId"]!.GetValue<string>()])) == "not_allowed" && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "carol"), "a no tells the page no, and saves nothing");
     prompts.Yes = true;
+
+    // The list a browser gets says which passkeys the page could ask for.
+    JsonNode[] Listed(string? page) => [.. Ask(new { action = "list", page, client = edge })["ok"]!["rows"]!.AsArray().Select(x => x!)];
+    static int Keys(JsonNode row) => row["passkeys"]!.AsArray().Count;
+    var keyed = Listed("https://webauthn.io/login").Where(x => Keys(x) > 0).ToArray();
+    var offered = keyed.SelectMany(x => x["passkeys"]!.AsArray()).ToArray();
+    Check(offered.Length == m.Core.PasskeysFor("webauthn.io").Length && offered.Any(k => Un(k!["credential"]).SequenceEqual(pk.CredentialId) && k["user"]!.GetValue<string>() == "alice" && k["rp"]!.GetValue<string>() == "webauthn.io"), "the list names the site's passkeys");
+    Check(Listed("https://example.com/").Concat(Listed(null)).All(x => Keys(x) == 0), "and none for another site, or for no page");
+    var bobs = m.Core.PasskeysFor("webauthn.io").Single(k => k.UserName == "bob");
+    await m.Call(c => c.PutItem(bobs.AccountId, bobs.VaultId, bobs.ItemId, c.Item(bobs.AccountId, bobs.VaultId, bobs.ItemId) with { Urls = [] }));
+    var under = Listed("https://webauthn.io/");
+    var firstOther = Array.FindIndex(under, x => Keys(x) == 0 && !x["here"]!.GetValue<bool>());
+    Check(under.Any(x => Keys(x) > 0 && !x["here"]!.GetValue<bool>()) && firstOther > 0 && under[firstOther..].All(x => Keys(x) == 0), "an item whose passkey works there but whose login doesn't fill comes right after the logins that do");
+
+    // One the person picked in that list.
+    object Pick(PasskeyInfo k, bool seen = true) => new { account = k.AccountId, vault = k.VaultId, id = k.ItemId, credential = B64(k.CredentialId), seen };
+    bool By(JsonObject? reply, PasskeyInfo k) => reply?["ok"] is { } ok && Un(ok["credentialId"]).SequenceEqual(k.CredentialId);
+    askedThen = prompts.Asked.Count;
+    foreach (var k in new[] { pk, bobs }) Check(By(await Get(pick: Pick(k)), k) && prompts.Asked[^1].Contains(k.UserName), $"picked on the page, {k.UserName}'s passkey is the only one asked about");
+    Check(prompts.Asked.Count == askedThen + 2, "each with the usual prompt");
+    m.Store.TrustsPickedPasskeys = true;
+    var leftBefore = prompts.Left;
+    Check(By(await Get(pick: Pick(pk)), pk) && By(await Get(pick: Pick(bobs), allow: [B64(pk.CredentialId), B64(bobs.CredentialId)]), bobs) && prompts.Asked.Count == askedThen + 2 && prompts.Left == leftBefore, "with the setting on, the one picked signs in unasked, the window left alone");
+    Check(By(await Get(pick: Pick(pk, seen: false)), pk) && prompts.Asked.Count == askedThen + 3, "but not where the browser can't tell whether the list was covered (Firefox)");
+    askedThen++;
+    Check((await Get())["ok"] != null && prompts.Asked.Count == askedThen + 3, "and never without a pick");
+    Check((await Get(pick: Pick(bobs with { CredentialId = [1, 2] })))["ok"] != null && (await Get(pick: Pick(bobs with { ItemId = pk.ItemId })))["ok"] != null && prompts.Asked.Count == askedThen + 5, "one that isn't there any more is asked about as any other");
+    Check(By(await Get(pick: Pick(bobs), allow: [B64(pk.CredentialId)]), pk) && prompts.Asked.Count == askedThen + 6, "nor does a pick get past the site's allow list");
+    Check(Err(await Get("https://evil.example/", pick: Pick(pk))) == "refused" && Err(await Get("https://example.com/", "example.com", pick: Pick(pk))) == "none", "or to another site");
+    Check((await Create("erin"))["ok"] != null && prompts.Asked.Count == askedThen + 7, "and a new passkey always asks");
+    m.Store.TrustsPickedPasskeys = false;
+
+    // "Use the browser or a security key": not a no, so the browser asks, once it's in front.
+    leftBefore = prompts.Left;
+    prompts.Instead = true;
+    Check(Err(await Get()) == "none" && Err(await Create("frank")) == "none" && prompts.Left == leftBefore + 2 && prompts.Behind == prompts.Left && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "frank"), "asked for instead, the browser's own prompt answers, with the window out of the way first");
+    prompts.Instead = false;
 
     // The page gives up: before it was asked, and while the prompt is up. A retry waits for the first to close.
     askedThen = prompts.Asked.Count;
@@ -1594,9 +1633,14 @@ sealed class FakePrompts : IClientPrompts
     /// <summary>A prompt left open until the page gives up.</summary>
     public bool Hold;
     async Task Held(CancellationToken ct) { if (Hold) try { await Task.Delay(-1, ct); } catch (OperationCanceledException) { } }
-    public async Task<int> PickPasskey(string message, string detail, IReadOnlyList<PasskeyInfo> found, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); return await Allow($"{message} {detail}") ? found.Count - 1 : -1; }
-    public async Task<PasskeyPlace?> PlacePasskey(WebauthnRequest r, string detail, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); return await Allow($"{r.UserName} on {r.RpId}: {detail}") ? Place!(r) : null; }
+    public async Task<int> PickPasskey(string message, string detail, IReadOnlyList<PasskeyInfo> found, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); if (Instead) throw new BrowserInstead(); return await Allow($"{message} {detail}") ? found.Count - 1 : -1; }
+    public async Task<PasskeyPlace?> PlacePasskey(WebauthnRequest r, string detail, bool verify, CancellationToken ct) { Verified.Add(verify); await Held(ct); if (Instead) throw new BrowserInstead(); return await Allow($"{r.UserName} on {r.RpId}: {detail}") ? Place!(r) : null; }
     public Func<WebauthnRequest, PasskeyPlace>? Place;
+    /// <summary>The person chooses the browser or a security key.</summary>
+    public bool Instead;
+    public Task OutOfFront() { Behind = Left; return Task.CompletedTask; }
+    /// <summary><see cref="Left"/> when the window was last waited for to be out of the way.</summary>
+    public int Behind;
     public Task<bool> PasskeyExists(string message, string detail, CancellationToken ct) => Allow($"{message}. {detail}");
     public void Notify(string text) => Notes.Add(text);
 }

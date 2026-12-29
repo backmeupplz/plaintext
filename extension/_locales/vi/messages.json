@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Điền thẻ"
   },
+  "fillIdentity": {
+    "message": "Điền danh tính"
+  },
+  "newPassword": {
+    "message": "Tạo mật khẩu"
+  },
   "cardAsk": {
     "message": "Điền $1?"
   },

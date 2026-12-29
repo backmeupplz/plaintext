@@ -24,7 +24,8 @@
 #                       CHROME_PUBLISHER_ID, and CHROME_ITEM_ID once the item exists)
 #     Firefox Add-ons   with the source, as AMO asks for the WebAssembly (secrets AMO_JWT_ISSUER/SECRET, Plain Wallet's
 #                       key: an account has one, so never regenerate it), once var AMO_LISTED is true: the first listed
-#                       version is submitted by hand, with the reviewer notes later ones carry over
+#                       version is submitted by hand, with the reviewer notes later ones carry over. While AMO reviews
+#                       one, later releases leave it its place in the queue
 #     Edge Add-ons      once vars EDGE_PRODUCT_ID and EDGE_CLIENT_ID and secret EDGE_API_KEY exist
 #   Snap Store    the snap plaintext (packaging/snap: the command line and the app, from this release's x86_64 builds) in
 #                 the stable channel (secret SNAPCRAFT_STORE_CREDENTIALS, `snapcraft export-login` for that snap only,
@@ -883,8 +884,8 @@ jobs:
   # apple/release.sh --direct and added to the release by hand isn't in the signed SHA256SUMS and gets no cask from
   # here: write Casks/plaintext.rb with cask.sh from a sums file of its own, or wait for the next release.
   release:
-    needs: [build, mcpb, packages-check, appimage-check, mac-app]
-    if: ${{ !cancelled() && github.event_name == 'release' && needs.build.result == 'success' && needs.mcpb.result == 'success' && needs.packages-check.result == 'success' && needs.appimage-check.result == 'success' }}
+    needs: [build, mcpb, packages-check, appimage-check, mac-app, extension, firefox-signed]
+    if: ${{ !cancelled() && github.event_name == 'release' && (needs.extension.result == 'success' || needs.extension.result == 'skipped') && needs.build.result == 'success' && needs.mcpb.result == 'success' && needs.packages-check.result == 'success' && needs.appimage-check.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -897,6 +898,11 @@ jobs:
           pattern: plaintext-*
           path: dist
           merge-multiple: true
+      - if: needs.extension.result == 'success'
+        uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          name: extension
+          path: dist
       - run: |
           command -v ssh-keygen && command -v gh && command -v jq ||
             for i in 1 2 3; do
@@ -908,13 +914,15 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
           DMG: ${{ needs.mac-app.result == 'success' && 'plaintext-macos.dmg' || '' }}
+          EXTENSION: ${{ needs.extension.result == 'success' && 'yes' || '' }}
         run: |
           # a download or an upload cut short passes too (see the top): don't sign fewer files (the DMG only if mac-app made it)
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           (cd dist && ls plaintext-{,server-}{aarch64,x86_64}-{apple-darwin,unknown-linux-musl}.tar.gz \
             plaintext-x86_64-pc-windows-gnu.zip plaintext-mcp.mcpb "plaintext-linux-$version-x86_64".{tar.gz,AppImage} \
             "plaintext-$version-"{amd64.deb,arm64.deb,x86_64.rpm,aarch64.rpm} \
-            "plaintext-desktop-$version-"{amd64.deb,x86_64.rpm} $DMG >/dev/null)
+            "plaintext-desktop-$version-"{amd64.deb,x86_64.rpm} $DMG \
+            ${EXTENSION:+"plaintext-chrome-$version.zip" "plaintext-firefox-$version.xpi"} >/dev/null)
           (cd dist && sha256sum plaintext-* > SHA256SUMS && cat SHA256SUMS)
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
@@ -1516,12 +1524,36 @@ jobs:
           python3 extension/package.py store "$VERSION"
           mv extension/dist "$GITHUB_WORKSPACE/extension/dist.part" # another disk, so a copy; then all at once
           mv "$GITHUB_WORKSPACE/extension/dist.part" "$GITHUB_WORKSPACE/extension/dist"
-      - if: github.event_name == 'release' # only the store jobs, which run on releases, download it
+      - if: github.event_name == 'release' # only `release` and the store jobs, which run on releases, download it
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           if-no-files-found: error
           name: extension
           path: extension/dist/plaintext-*
+
+  # The Firefox extension signed by Mozilla outside its listing, one of the release's files: Firefox and Zen install only
+  # signed ones. When a person at Mozilla looks first, which takes days, the release goes out without it: run
+  # `publish.py firefox-signed` again once it's signed and add the file by hand.
+  firefox-signed:
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease && vars.AMO_LISTED == 'true' && vars.STORE_FIREFOX_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 extension/package.py store "${TAG#v}.1"
+          python3 extension/store/publish.py firefox-signed "${TAG#v}"
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          if-no-files-found: error
+          name: plaintext-firefox-signed
+          path: extension/dist/plaintext-firefox-*-signed.xpi
 
   chrome:
     needs: [extension, release] # never a store release for a version whose binaries didn't ship

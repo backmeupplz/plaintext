@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Kaart invullen"
   },
+  "fillIdentity": {
+    "message": "Identiteit invullen"
+  },
+  "newPassword": {
+    "message": "Wachtwoord genereren"
+  },
   "cardAsk": {
     "message": "$1 invullen?"
   },

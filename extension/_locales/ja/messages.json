@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "カードを入力"
   },
+  "fillIdentity": {
+    "message": "個人情報を入力"
+  },
+  "newPassword": {
+    "message": "パスワードを生成"
+  },
   "cardAsk": {
     "message": "$1を入力しますか？"
   },

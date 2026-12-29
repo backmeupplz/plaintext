@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -5,6 +6,9 @@ using System.Text.Json.Nodes;
 using uniffi.plaintext_ffi;
 
 namespace Plaintext;
+
+/// <summary>The person chose the browser or a security key in a passkey's prompt (<see cref="IClientPrompts.PickPasskey"/>, <see cref="IClientPrompts.PlacePasskey"/>).</summary>
+internal sealed class BrowserInstead : Exception;
 
 /// <summary>What the app asks the person when a paired program wants something (the window's side).</summary>
 internal interface IClientPrompts
@@ -27,6 +31,8 @@ internal interface IClientPrompts
     bool InSight { get; }
     /// <summary>The paired browsers' passkeys are answered here (ClientPasskeys.cs): Windows can't call this copy of Plaintext for them, and the person didn't turn it off.</summary>
     bool AnswersPasskeys { get; }
+    /// <summary>After <see cref="Done"/> or <see cref="StepAside"/>: the browser has the keyboard again (or didn't get it in a moment). Its own prompt answers only a page in front.</summary>
+    Task OutOfFront();
     /// <summary>Which of <paramref name="found"/> signs in, or -1 for a no; <paramref name="verify"/>: with Windows Hello, where it's set up. The window stays up until <see cref="Done"/>, as for the next two.</summary>
     Task<int> PickPasskey(string message, string detail, IReadOnlyList<PasskeyInfo> found, bool verify, CancellationToken ct);
     /// <summary>Where the new passkey <paramref name="r"/> asks for goes; null for a no.</summary>
@@ -595,13 +601,14 @@ internal sealed partial class Clients(Model model, IClientPrompts prompts)
         if (!Paired.Contains(p)) throw new Refusal("unpaired", "This isn't paired with the Plaintext app. Pair it again.");
     }
 
-    /// <summary>The page's logins first, then everything matching the search, as many as fit in one message.</summary>
+    /// <summary>The page's logins first, then the items with a passkey for its site, then everything matching the search, as many as fit in one message.</summary>
     async Task<JsonNode> List(string? page, string query)
     {
         var names = model.Known.ToDictionary(k => k.Id, k => k.Name);
-        var (all, here) = await model.Call(c => (c.Items(null, null, query, false), page == null ? [] : c.LoginsFor(page)));
+        var (all, here, keys) = await model.Call(c => (c.Items(null, null, query, false), page == null ? [] : c.LoginsFor(page), page == null ? [] : c.PasskeysOn(page)));
         var mine = here.Select(s => (s.AccountId, s.VaultId, s.Id)).ToHashSet();
-        var rows = all.Select(s => (Here: mine.Contains((s.AccountId, s.VaultId, s.Id)), S: s)).OrderBy(r => r.Here ? 0 : 1);
+        var passkeys = keys.ToLookup(k => (k.AccountId, k.VaultId, k.ItemId));
+        var rows = all.Select(s => (Here: mine.Contains((s.AccountId, s.VaultId, s.Id)), S: s)).OrderBy(r => r.Here ? 0 : passkeys.Contains((r.S.AccountId, r.S.VaultId, r.S.Id)) ? 1 : 2);
         var list = new JsonArray();
         var size = 1024;
         foreach (var (isHere, s) in rows)
@@ -612,6 +619,7 @@ internal sealed partial class Clients(Model model, IClientPrompts prompts)
                 ["vault_name"] = s.VaultName, ["kind"] = s.Kind, ["title"] = s.Title, ["username"] = s.Subtitle, ["favorite"] = s.Favorite,
                 ["here"] = isHere, ["has_password"] = s.HasPassword, ["has_totp"] = s.HasTotp, ["writable"] = false,
                 ["brand"] = s.Brand,
+                ["passkeys"] = new JsonArray([.. passkeys[(s.AccountId, s.VaultId, s.Id)].Select(k => (JsonNode?)new JsonObject { ["credential"] = Base64Url.EncodeToString(k.CredentialId), ["user"] = k.UserName, ["rp"] = k.RpId })]),
             };
             size += Encoding.UTF8.GetByteCount(row.ToJsonString()) + 1;
             if (size >= MaxReply) break;

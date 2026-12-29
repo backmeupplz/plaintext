@@ -251,7 +251,7 @@ def self_test():
     fallback = re.search(r"\|\| '(\[\{\"os\".*?\])'", yml).group(1)
     assert json.loads(fallback) == list(LEGS.values()), fallback
     _, blocks, needs = jobs_of(yml)
-    assert needs["release"] == {"build", "mcpb", "packages-check", "appimage-check", "mac-app"} and needs["packages-check"] == {"packages"}
+    assert needs["release"] == {"build", "mcpb", "packages-check", "appimage-check", "mac-app", "extension", "firefox-signed"} and needs["packages-check"] == {"packages"}
     # the desktop job's if, and each of its checks' steps, go by the outputs of the groups it checks for
     desktop = "\n".join(blocks["desktop"])
     for group in ("desktop", "packages", "appimage", "snap", "mcpb"):

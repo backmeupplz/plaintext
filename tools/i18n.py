@@ -81,6 +81,8 @@ MESSAGES = {
     "unlockFromToolbar": "Click Plaintext in the toolbar to unlock it. This page signs in once it’s open.",
     "openApp": "Open the Plaintext app on this computer.",
     "fillCard": "Fill a card",
+    "fillIdentity": "Fill an identity",
+    "newPassword": "Generate a password",
     "cardAsk": "Fill {title}?",
     "openForCard": "Click Plaintext in the toolbar to continue.",
 }

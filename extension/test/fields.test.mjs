@@ -330,6 +330,14 @@ test("an edit is the person's only when it put in just what the browser said, at
   assert.ok(edited(at('abc def', '', 'deleteWordBackward'), 'abc '))
   assert.ok(edited(at('wxyz', 'p', 'insertText', { start: 0, clean: false }), 'p'))
   assert.ok(edited(at('ab', 'か', 'insertCompositionText', { base: 'ab' }), 'abか'))
+  // An email field, which has no caret to tell.
+  const none = { start: null, end: null }
+  assert.ok(edited(at('', 'a', 'insertText', none), 'a'))
+  assert.ok(edited(at('ab', 'c', 'insertText', none), 'abc'))
+  assert.ok(edited(at('ab', 'c', 'insertText', { ...none, clean: false }), 'c'))
+  assert.ok(edited(at('abc', '', 'deleteContentBackward', none), 'ab'))
+  assert.ok(!edited(at('ab', 'c', 'insertText', none), 'cab'))
+  assert.ok(!edited(at('ab', 'c', 'insertText', { ...none, clean: false }), 'abc'))
   // The page put something in around it, kept what it planted, or moved the caret so the person's text lands elsewhere.
   assert.ok(!edited(at('abc', 'd'), 'abcXd'))
   assert.ok(!edited(at('', 'd'), 'EvilPassword'))
@@ -342,23 +350,26 @@ test("an edit is the person's only when it put in just what the browser said, at
   assert.ok(!edited(at('ab', 'か', 'insertCompositionText', { base: null }), 'abか'))
 })
 
-test('a button that moves a sign-in on, in fourteen languages, and never one that goes another way', () => {
+test('a button that moves a sign-in on, in twenty-one languages, and never one that goes another way', () => {
   const { movesOn, signingUp, signsIn } = globalThis.plaintextFields
-  for (const s of ['Next', 'Proceed', 'Let’s go', "Let's go", 'Sign in', 'Log in', 'Continue', 'Verify', 'Submit form', 'Weiter', 'Anmelden', 'Se connecter', 'Suivant', 'Iniciar sesión', 'Siguiente', 'Próximo', 'Accedi', 'Volgende', 'Zaloguj się', 'Далее', 'Войти', 'Продолжить', 'Увійти', 'Далі', '登录', '登 录', '下一步', 'ログイン', '次へ', '로그인', '다음', 'Giriş yap', 'Devam et'])
+  for (const s of ['Next', 'Proceed', 'Let’s go', "Let's go", 'Sign in', 'Log in', 'Continue', 'Verify', 'Submit form', 'Weiter', 'Anmelden', 'Se connecter', 'Suivant', 'Iniciar sesión', 'Siguiente', 'Próximo', 'Accedi', 'Volgende', 'Zaloguj się', 'Далее', 'Войти', 'Продолжить', 'Увійти', 'Далі', '登录', '登 录', '下一步', 'ログイン', '次へ', '로그인', '다음', 'Giriş yap', 'Devam et', 'Abschicken', 'Log ind', 'Fortsæt', 'Logg inn', 'Logga in', 'Nastavi', 'Prijava', 'Пријави се', 'Belépés', 'Tovább', 'כניסה', 'המשך', 'Kirish', 'Sign up / Log in', 'Log in or register', 'Sign Up or Log In', 'Registrieren oder anmelden', 'Log in to Humana', 'Sign in to Human Resources', 'Log in to UptimeRobot', 'Sign in to Gemini', 'Log in to Mentor', 'Log in to Drugs.com', 'Log in to Platinum', 'Log in to Andrea', 'Weiter gemeinsam'])
     assert.ok(movesOn(s), s)
-  for (const s of ['Forgot password?', 'Create account', 'Sign in with Google', 'Next step: pay', 'Nextcloud', 'Signing', 'Konto löschen', 'Weiter mit Google', 'Weiter zur Kasse', 'Passwort vergessen', 'Créer un compte', 'Continuer avec Apple', 'Continuar con Apple', 'Continuar com Google', 'Doorgaan met Google', 'Удалить аккаунт', 'Подтвердить', 'Забыли пароль?', 'Продолжить через Google', 'Pagar', 'Zapłać', '登录/注册', '微信登录', '继续支付', '新規登録', '続行して支払う', '회원가입', '계속 결제', 'Devam et ve öde', 'Google ile devam et', '确认删除'])
+  for (const s of ['Forgot password?', 'Create account', 'Sign in with Google', 'Next step: pay', 'Nextcloud', 'Signing', 'Konto löschen', 'Weiter mit Google', 'Weiter zur Kasse', 'Passwort vergessen', 'Créer un compte', 'Continuer avec Apple', 'Continuar con Apple', 'Continuar com Google', 'Doorgaan met Google', 'Удалить аккаунт', 'Подтвердить', 'Забыли пароль?', 'Продолжить через Google', 'Pagar', 'Zapłać', '登录/注册', '微信登录', '继续支付', '新規登録', '続行して支払う', '회원가입', '계속 결제', 'Devam et ve öde', 'Google ile devam et', '确认删除', 'Verify you’re human', 'Verify you are not a robot', 'Glemt adgangskode', 'Log ind med MitID', 'Logga in med BankID', 'Fortsæt til betaling', 'Nastavi preko Googlea', 'Prijava problema', 'Belépés Google-fiókkal', 'Belépés Facebookkal', 'כניסה באמצעות Google', 'Google bilan kirish', 'Kirish Telegram orqali', 'Sign up', 'Sign up or learn more', 'Sign up with Google / Log in', 'Join or create a team', 'Verify I am human', 'Verify human', 'Verificar que eres humano',
+    'Nastavi s brisanjem', 'Nastavi na plaćanje', 'Nastavi na blagajnu', 'Nastavi i plati', 'Настави са брисањем', 'Настави на плаћање', 'Настави на благајну', 'Folytatás és törlés', 'Tovább a megrendeléshez', 'Tovább az átutaláshoz', 'Tovább a pénztárhoz', 'Tovább a megszüntetéshez', 'Tovább a fizetéshez', 'המשך למחיקת החשבון', 'המשך לקופה', 'המשך לקנייה', 'המשך לסגירת החשבון', 'המשך לתשלום', 'Fortsätt till kassan', 'Fortsätt avsluta konto', 'Fortsätt och betala', 'Fortsæt opsigelse', 'Fortsæt og slet', 'Fortsett og slett', 'Fortsett til betaling', 'Davom etish va to‘lov', 'Davom etish va o‘chirish'])
     assert.ok(!movesOn(s), s)
   assert.ok(signsIn('Вход в аккаунт') && signsIn('Anmeldung') && signsIn('Sign in to GitHub') && !signsIn('Design'))
   assert.ok(signingUp('Регистрация') && signingUp('Créer un compte') && signingUp('Sign up') && !signingUp('Sign in'))
 })
 
 test('one line that signs in or up, a password being chosen, and a field that says it takes a username', () => {
-  const { signsInOrUp, newPassword, saysUsername, saysNotUsername } = globalThis.plaintextFields
+  const { signsInOrUp, newPassword, saysUsername, saysEitherName, saysNotUsername } = globalThis.plaintextFields
   for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up', 'Create an account or sign in', '登录/注册']) assert.ok(signsInOrUp(s), s)
   for (const s of ['Create your account. Have one? Sign in', 'Create your account. Already a member: log in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
   for (const s of ['Reset your password', 'Choose a password', 'Create your new password', 'Passwort zurücksetzen', 'Nouveau mot de passe']) assert.ok(newPassword(s), s)
   for (const s of ['Password', 'Enter your password', 'Welcome back', 'Login']) assert.ok(!newPassword(s), s)
   for (const s of ['Username', 'User ID', 'Login ID', 'Email or phone', 'Email address', 'Benutzername', 'Identifiant', 'Usuario', 'Логин']) assert.ok(saysUsername(s), s)
+  for (const s of ['Username or email', 'Email or username', 'Email address or username', 'Benutzername oder E-Mail', 'ユーザー名またはメールアドレス']) assert.ok(saysEitherName(s), s)
+  for (const s of ['Email', 'Username', 'Your email address', 'Search by username or email', 'Invite by username or email']) assert.ok(!saysEitherName(s), s)
   for (const s of ['Search users', 'Workspace URL', 'Email for our newsletter', 'Password', 'First name', 'Phone number']) assert.ok(!saysUsername(s), s)
   for (const s of ['Search users', '검색어를 입력하세요', 'Ürün ara', '请输入关键词', 'キーワードを入力']) assert.ok(saysNotUsername(s), s)
   for (const s of ['Parola', 'Müşteri numarası', '아이디', 'ログインID']) assert.ok(!saysNotUsername(s), s)
@@ -374,4 +385,12 @@ test('the networks have the spellings core/src/card.rs has', () => {
   const ours = [...read('../lib/fields.js', 'const NETWORKS', '\n  ]\n').matchAll(/\[(\[.*?\]), (\[.*?\])\]/g)].map((m) => [words(m[1]), words(m[2])])
   assert.equal(core.length, 16)
   assert.deepEqual(ours, core)
+})
+
+test("a site's own way in with a passkey, and not one that makes or explains them", () => {
+  const { passkeyWay } = globalThis.plaintextFields
+  for (const s of ['Sign in with a passkey', 'Use passkey', 'Continue with passkey', 'Passkey', 'Mit Passkey anmelden', 'Se connecter avec une clé d’accès', 'Iniciar sesión con llave de acceso', 'Войти с ключом доступа', 'パスキーでログイン', '使用通行密钥登录'])
+    assert.ok(passkeyWay(s), s)
+  for (const s of ['Create a passkey', 'Add passkey', 'Manage passkeys', 'What are passkeys?', 'Learn more about passkeys', 'Passkey erstellen', 'Créer une clé d’accès', 'パスキーを作成', 'Sign in', `Sign in with a passkey ${'and more '.repeat(9)}`])
+    assert.ok(!passkeyWay(s), s)
 })

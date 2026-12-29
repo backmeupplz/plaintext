@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "कार्ड भरें"
   },
+  "fillIdentity": {
+    "message": "पहचान भरें"
+  },
+  "newPassword": {
+    "message": "पासवर्ड जनरेट करें"
+  },
   "cardAsk": {
     "message": "$1 भरें?"
   },

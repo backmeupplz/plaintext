@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "Preencher um cartão"
   },
+  "fillIdentity": {
+    "message": "Preencher uma identidade"
+  },
+  "newPassword": {
+    "message": "Gerar uma senha"
+  },
   "cardAsk": {
     "message": "Preencher $1?"
   },

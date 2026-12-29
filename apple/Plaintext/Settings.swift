@@ -1,4 +1,7 @@
 import AuthenticationServices
+#if os(macOS)
+import ServiceManagement
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -259,6 +262,7 @@ struct QuickAccessSection: View {
     @AppStorage(Prefs.lockOnClose) private var lockOnClose = false
     /// `HotKey.taken`, read again after each change.
     @State private var taken = HotKey.taken
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         Section {
@@ -279,11 +283,28 @@ struct QuickAccessSection: View {
                 Text("Off, Plaintext stays unlocked in the menu bar until the idle time or a screen lock, so your browser keeps filling.")
             }
             .disabled(!keepRunning)
+            Toggle(isOn: Binding(get: { atLogin }, set: startAtLogin)) {
+                Text("Start at login")
+                Text("Plaintext starts in the menu bar, locked, with no window.")
+            }
+            .disabled(!keepRunning && !atLogin)
+            // Back from System Settings, say, where it can be turned off too.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                atLogin = SMAppService.mainApp.status == .enabled
+            }
         } header: {
             Text("Quick Access")
         } footer: {
             Text(footer)
         }
+    }
+
+    private func startAtLogin(_ on: Bool) {
+        let app = SMAppService.mainApp
+        if on { try? app.register() } else { try? app.unregister() }
+        // Turned off in System Settings, only the person can turn it on again, there.
+        if on, app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        atLogin = app.status == .enabled
     }
 
     private var footer: String {

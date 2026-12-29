@@ -125,6 +125,9 @@ pub struct Settings {
     pub link_page: String,
     /// The browsers and CLIs paired with the app.
     pub paired: Vec<Paired>,
+    /// A paired browser signs in with a passkey the person picked in its list, without the app asking again (native.rs
+    /// `passkey_get`). Off unless turned on.
+    pub trust_picks: bool,
     pub ssh_agent: SshAgentSettings,
     /// Closing the window leaves Plaintext running in the tray (when there's a tray to show it).
     pub keep_running: bool,
@@ -173,6 +176,7 @@ impl Default for Settings {
             session_ids: HashMap::new(),
             link_page: String::new(),
             paired: vec![],
+            trust_picks: false,
             ssh_agent: SshAgentSettings::default(),
             keep_running: true,
             lock_on_close: false,
@@ -188,7 +192,7 @@ impl Default for Settings {
     }
 }
 
-fn xdg(var: &str, fallback: &str) -> PathBuf {
+pub fn xdg(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(fallback)
     })
@@ -558,6 +562,7 @@ mod tests {
         assert_eq!(s.clipboard_seconds, 90);
         assert!(!s.minimize_after_copy);
         assert!(s.step_aside);
+        assert!(!s.trust_picks);
         assert_eq!(s.gen_account.kind, GenKind::Words);
         assert!(s.biometrics);
         let k = Known { id: "ab".into(), server: "https://vault.example.com:8443".into(), username: "alex".into() };

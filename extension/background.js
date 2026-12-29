@@ -8,8 +8,9 @@
 //            seckeys: {salt, account_id, keys: [{name, cred, session, sealed, added}]}, the security
 //            keys that unlock it here, each sealing a session of its own (DESIGN "Security keys"))
 //            local:<key>  this device's vault and keyring copies, sealed with the Account Key
-//            settings {lockMinutes, clipboardSeconds, newExact, passkeys}  passkeys: this browser's own accounts answer
-//            pages' passkey calls (off unless the person turns it on)
+//            settings {lockMinutes, clipboardSeconds, newExact, passkeys, passkeyPick}  passkeys: this browser's own
+//            accounts answer pages' passkey calls; passkeyPick: one picked in the list on a page signs in without the
+//            prompt (both off unless the person turns them on)
 //            app {id, secret}  the pairing with the Plaintext app on this computer: while it's set, every page
 //            question goes to the app instead (lib/app.js, DESIGN "Unlocking through the desktop app")
 //            appVersion  the app's version when it last answered, for the popup to compare with this one's when it doesn't
@@ -25,7 +26,7 @@
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, passkeyAsked, passkeyOrder, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
-import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPickerPort, pickerFrame } from './lib/auto.js'
+import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPasskeyWaiting, onPickerPort, pickerFrame } from './lib/auto.js'
 import { send } from './lib/net.js'
 import { generatedHistory } from './lib/generated.js'
 import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, loginPage, offerSave, pending, rememberFill, said, shownPending, signupField, siteFor, stale, tabPage, updates, words } from './lib/tabs.js'
@@ -97,7 +98,7 @@ const history = generatedHistory({
     return (await accounts()).flatMap((a) => (s[`session:${a.key}`] ? [[a.key, Generated.restore(s[`session:${a.key}`])]] : []))
   },
 })
-const settings = async () => ({ lockMinutes: 10, clipboardSeconds: 90, newExact: true, passkeys: false, ...(await local('settings')) })
+const settings = async () => ({ lockMinutes: 10, clipboardSeconds: 90, newExact: true, passkeys: false, passkeyPick: false, ...(await local('settings')) })
 /** `lockMinutes` with no idle time: only when this device locks (where the browser says so) or the browser closes. */
 const ON_DEVICE_LOCK = -1
 
@@ -220,7 +221,7 @@ async function touch(atLeast = 0) {
 async function lockNow() {
   const all = await chrome.storage.session.get(null)
   // What it read, not what an unlock wrote since: that one stays, as if it came after. So does what the PIN opens.
-  await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin'))
+  await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin' && !k.startsWith('passkey:')))
   chrome.alarms.clear('autolock')
   serial(() => lock(all)).catch(() => {})
 }
@@ -232,7 +233,7 @@ async function lock(all = null) {
   seen.clear()
   if (!all) {
     all = await chrome.storage.session.get(null)
-    await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin'))
+    await chrome.storage.session.remove(Object.keys(all).filter((k) => k !== 'pin' && !k.startsWith('passkey:')))
     chrome.alarms.clear('autolock')
   }
   // Sign-ins the server finished hold sessions and trust: end them, not just forget them.
@@ -396,6 +397,12 @@ const own = {
     })
     return fillForm(tabId, item, picked, frame)
   },
+  newPassword: (tabId, recipe) =>
+    serial(async () => {
+      await lockIfIdle()
+      if (!(await unlocked()).length) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+      return fromPage({ action: 'fillPassword', tabId, password: (await fromPage({ action: 'generate', recipe })).password })
+    }),
   // The password is typed into the popup, never into a page's frame.
   unlock: null,
 }
@@ -509,6 +516,7 @@ async function fromPage(msg) {
       if ('clipboardSeconds' in msg) now.clipboardSeconds = [30, 90, 300].includes(Number(msg.clipboardSeconds)) ? Number(msg.clipboardSeconds) : 90
       if ('newExact' in msg) now.newExact = Boolean(msg.newExact)
       if ('passkeys' in msg) now.passkeys = Boolean(msg.passkeys)
+      if ('passkeyPick' in msg) now.passkeyPick = Boolean(msg.passkeyPick)
       await chrome.storage.local.set({ settings: now })
       // A new idle time counts from now (lockAt is set only while something is unlocked).
       if ('lockMinutes' in msg && (await session('lockAt'))) await touch()
@@ -1314,11 +1322,11 @@ async function toApp(action, args = {}) {
 }
 
 let askedPasskeys = false
-/** Whether the Windows app answers passkeys (an update or its settings change it), asked without starting it: as the browser
+/** Whether the app answers passkeys, and so may be brought up for one (an update or its settings change it), asked without starting it: as the browser
  *  starts, and with this worker's first question that it answers, since the popup may never open. */
 async function appPasskeys() {
   askedPasskeys = true
-  if ((await chrome.runtime.getPlatformInfo()).os !== 'win') return
+  if (!['win', 'linux'].includes((await chrome.runtime.getPlatformInfo()).os)) return
   toApp('status', { launch: false }).catch(() => (askedPasskeys = false))
 }
 
@@ -1395,10 +1403,15 @@ function passkeyScripts() {
   return (scriptsSynced = scriptsSynced.then(sync, sync))
 }
 
-async function syncPasskeyScripts() {
+/** Whether pages' passkey calls come to Plaintext here. */
+async function answersPasskeys() {
   const { os } = await chrome.runtime.getPlatformInfo()
   // Firefox for Android has no windows to ask in.
-  const want = (await local('app')) ? os === 'linux' || (os === 'win' && Boolean(await local('appPasskeys'))) : os !== 'android' && (await settings()).passkeys
+  return (await local('app')) ? os === 'linux' || (os === 'win' && Boolean(await local('appPasskeys'))) : os !== 'android' && (await settings()).passkeys
+}
+
+async function syncPasskeyScripts() {
+  const want = await answersPasskeys()
   const have = (await chrome.scripting.getRegisteredContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })).length > 0
   if (want && !have) await chrome.scripting.registerContentScripts(PASSKEY_SCRIPTS)
   if (!want && have) await chrome.scripting.unregisterContentScripts({ ids: PASSKEY_SCRIPTS.map((s) => s.id) })
@@ -1429,6 +1442,45 @@ function passkeyCancel(tabId, id) {
     // The latest few: a page can send any number.
     if (passkeyGone.size > 64) passkeyGone.delete(passkeyGone.values().next().value)
   }
+  if (id != null) passkeyWaiting(tabId).then((w) => w?.id === id && chrome.storage.session.remove(`passkey:${tabId}`))
+}
+
+/** The tab's sign-in that waits for a passkey picked in the list under its login field (conditional mediation), its id
+ *  and the request's fields, or null. Kept in storage.session, since the page may wait longer than this worker lives. */
+const passkeyWaiting = async (tabId) => (await session(`passkey:${tabId}`)) ?? null
+/** Tab → the passkey picked in the list there, for the page's next call: the one its own passkey button makes, which
+ *  the pick pressed. */
+const passkeyPicks = new Map()
+const PICK_MS = 20_000
+function takePick(tabId, page) {
+  const p = passkeyPicks.get(tabId)
+  passkeyPicks.delete(tabId)
+  return p && Date.now() - p.at < PICK_MS && new URL(page).origin === p.origin ? p.pick : null
+}
+
+/** What lib/auto.js's list does with passkeys. A `pick` is `{account, vault, id, credential, seen}`,
+ *  `seen` when the browser vouches that nothing covered the list: only then may the second question be left out. */
+const passkeyOps = {
+  here: answersPasskeys,
+  waiting: async (tabId, page) => {
+    const w = await passkeyWaiting(tabId)
+    return w && new URL(w.page).origin === new URL(page).origin ? w : null
+  },
+  /** Sign in with `pick`: the page's waiting call, when it takes it (`waits`), else the one its button makes. */
+  sign: async (tabId, page, pick, waits) => {
+    if (!waits) {
+      passkeyPicks.set(tabId, { pick, origin: new URL(page).origin, at: Date.now() })
+      return chrome.tabs.sendMessage(tabId, { action: 'picker', op: 'clickPasskey' }).catch(() => {})
+    }
+    const w = await passkeyWaiting(tabId)
+    const tab = await chrome.tabs.get(tabId)
+    if (!w || passkeyAsking.has(tabId)) throw fail('refused', /* i18n */ 'The page changed before Plaintext could fill it. Try again.')
+    const { id, page: url, ...fields } = w
+    const answer = await askPasskey('get', fields, { url, tab, id, used: true, active: true }, pick)
+    // A no, or the app's word that something else answers: the page goes on waiting, and the list stays.
+    if (!answer?.credential) throw fail('not_allowed', 'Not signed in.')
+    await chrome.tabs.sendMessage(tabId, { action: 'passkeyAnswer', id, answer, origin: new URL(url).origin }, { frameId: 0 })
+  },
 }
 
 /** Whether the app would answer: asked once for every page that wants to know within a few seconds. */
@@ -1455,28 +1507,47 @@ async function passkey(msg, sender) {
   if (!app && !(await settings()).passkeys) return null
   // Only the tab in front learns whether the app would answer, so a page left in the background can't watch it.
   // Locked, this browser's own accounts would too: the prompt unlocks them.
+  if (msg.op === 'waiting') {
+    // One that names the passkeys it takes is the browser's: from whether the list has one, the page would learn which are saved.
+    if (msg.data?.allow?.length !== 0) return null
+    if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return null
+    await chrome.storage.session.set({ [`passkey:${tab.id}`]: { ...passkeyFields('get', msg.data), id: msg.id, page: sender.url } })
+    // Given up on meanwhile.
+    if (passkeyGone.delete(`${tab.id}:${msg.id}`)) await chrome.storage.session.remove(`passkey:${tab.id}`)
+    else await onPasskeyWaiting(tab.id)
+    return null
+  }
   if (msg.op === 'available') return tab.active ? (app ? passkeyAvailable() : (await accounts()).length > 0) : false
   if ((msg.op !== 'get' && msg.op !== 'create') || !tab.active) return null
   if (passkeyGone.delete(`${tab.id}:${msg.id}`)) return STOPPED
   if (passkeyAsking.has(tab.id)) return { error: 'NotAllowedError', message: 'A request is already pending.' }
+  const chosen = msg.op === 'get' ? takePick(tab.id, sender.url) : null
+  return askPasskey(msg.op, passkeyFields(msg.op, msg.data), { url: sender.url, tab, id: msg.id, used: msg.used, active: msg.active === true || Boolean(chosen) }, chosen)
+}
+
+/** Only the request's fields (passkeys.js `request`): nothing else the page adds goes on. */
+function passkeyFields(op, d) {
+  d ??= {}
+  const str = (v) => (typeof v === 'string' ? v : '')
+  const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+  const salts = (v) => ({ first: str(v?.first), ...(typeof v?.second === 'string' && { second: v.second }) })
+  const prf = d.prf && { ...(d.prf.eval && { eval: salts(d.prf.eval) }), evalByCredential: Object.fromEntries(Object.entries(d.prf.evalByCredential ?? {}).map(([id, v]) => [id, salts(v)])) }
+  return op === 'get'
+    ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow), prf }
+    : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude), prf }
+}
+
+/** The request `fields`, asked by the page at `from.url` in `from.tab` as `from.id`, to the app or to this browser's own
+ *  accounts. `chosen`: the passkey the person picked in the list on the page, the only one asked about then. */
+async function askPasskey(op, fields, from, chosen) {
+  const { tab, active } = from
   const request = crypto.randomUUID()
-  passkeyAsking.set(tab.id, { request, id: msg.id })
+  passkeyAsking.set(tab.id, { request, id: from.id })
   try {
-    // Only the request's fields (passkeys.js `request`): nothing else the page adds goes on.
-    const d = msg.data ?? {}
-    const str = (v) => (typeof v === 'string' ? v : '')
-    const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
-    const salts = (v) => ({ first: str(v?.first), ...(typeof v?.second === 'string' && { second: v.second }) })
-    const prf = d.prf && { ...(d.prf.eval && { eval: salts(d.prf.eval) }), evalByCredential: Object.fromEntries(Object.entries(d.prf.evalByCredential ?? {}).map(([id, v]) => [id, salts(v)])) }
-    const pick =
-      msg.op === 'get'
-        ? { rpId: str(d.rpId), challenge: str(d.challenge), allow: strs(d.allow), prf }
-        : { rp: { id: str(d.rp?.id), name: str(d.rp?.name) }, user: { id: str(d.user?.id), name: str(d.user?.name), displayName: str(d.user?.displayName) }, challenge: str(d.challenge), algs: Array.isArray(d.algs) ? d.algs.filter(Number.isInteger) : [], attachment: typeof d.attachment === 'string' ? d.attachment : null, exclude: strs(d.exclude), prf }
-    if (!app) return await ownPasskey(request, msg, pick, sender)
-    // Right after a click or a key on the page, the Windows app also comes up when it's locked or not running.
-    const active = msg.active === true
+    if (!(await local('app'))) return await ownPasskey(request, op, fields, from, chosen)
+    // Right after a click or a key on the page, the app also comes up when it's locked or not running.
     const launch = active && Boolean(await local('appPasskeys'))
-    return { credential: await toApp(msg.op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...pick, page: sender.url, request, active, ...(launch && { launch }) }) }
+    return { credential: await toApp(op === 'get' ? 'passkeyGet' : 'passkeyCreate', { ...fields, page: from.url, request, active, ...(launch && { launch }), ...(chosen && { pick: chosen }) }) }
   } catch (e) {
     // Fixed words: the app's own may name a contact or quote the server, which the page mustn't read.
     if (e.name === 'not_allowed') return { error: 'NotAllowedError' }
@@ -1497,9 +1568,9 @@ const prompts = new Map()
 const refused = new Set()
 const PROMPT = { width: 380, height: 480 }
 
-async function ownPasskey(request, msg, pick, sender) {
+async function ownPasskey(request, op, fields, { url: page, tab, used, active }, chosen) {
   await ready
-  const [op, r, page, tab] = [msg.op, JSON.stringify(pick), sender.url, sender.tab]
+  const r = JSON.stringify(fields)
   let asked
   try {
     asked = JSON.parse(passkeyAsked(r, page))
@@ -1507,11 +1578,15 @@ async function ownPasskey(request, msg, pick, sender) {
     return null // One the browser would refuse, or that Plaintext can't make: the browser says so.
   }
   // A sync stuck on a server that doesn't answer mustn't hold every site's passkeys up: the browser answers then.
+  let only // the picked one, while it's still there
   const rows = await Promise.race([
     serial(async () => {
       await lockIfIdle()
       const on = await unlocked()
-      return on.length ? passkeyRows(on, r, page) : null
+      const all = on.length ? passkeyRows(on, r, page) : null
+      const it = chosen && all?.find((x) => x.account === chosen.account && x.vault === chosen.vault && x.id === chosen.id && x.credential === chosen.credential)
+      only = it?.credential
+      return it ? [it] : all
     }),
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ])
@@ -1519,14 +1594,17 @@ async function ownPasskey(request, msg, pick, sender) {
   // Sites also call as they load, so for a new passkey, or while locked, when nobody knows whether there's one here (the
   // window asks to unlock first), the window opens only on a page the person has used; and after a no in this tab, only
   // right after a click or a key there, so a page can't keep bringing it up.
-  if ((op === 'create' || !rows) && !msg.used) return null
-  if (refused.has(tab.id) && !msg.active) return null
+  if ((op === 'create' || !rows) && !used) return null
+  if (refused.has(tab.id) && !active) return null
   refused.delete(tab.id)
   if (!rows && !(await accounts()).length) return null
+  const sure = (await settings()).passkeyPick
   if (passkeyAsking.get(tab.id)?.request !== request) return STOPPED
   return new Promise((resolve) => {
-    prompts.set(request, { op, r, page, ...asked, tab: tab.id, from: tab.windowId, rows, resolve })
-    openPrompt(request, tab.windowId).catch(() => endPrompt(request, null))
+    prompts.set(request, { op, r, page, ...asked, tab: tab.id, from: tab.windowId, rows, only, resolve })
+    // Picked in the list just now, and the person turned the second question off.
+    if (only && chosen.seen && sure) serial(() => OWN_PASSKEYS.passkeyAllow(request, 0)).catch(() => endPrompt(request, { error: 'NotAllowedError' }))
+    else openPrompt(request, tab.windowId).catch(() => endPrompt(request, null))
   })
 }
 
@@ -1574,7 +1652,7 @@ const OWN_PASSKEYS = {
   passkeyPrompt: async (request) => {
     const p = prompts.get(request)
     if (!p) return null
-    p.rows = passkeyRows(await unlocked(), p.r, p.page)
+    p.rows = passkeyRows(await unlocked(), p.r, p.page).filter((x) => !p.only || x.credential === p.only)
     // Unlocked for nothing: the browser may have one.
     if (p.op === 'get' && !p.rows.length) return void (await endPrompt(request, null))
     return { op: p.op, site: p.site, user: p.user, rows: p.rows.map(({ title, user }) => ({ title, user })) }
@@ -1637,7 +1715,7 @@ const HISTORY = {
 }
 
 /** Who signs in from the content script's steps and the picker: the app's vaults once paired, else this browser's. */
-const autoOps = async () => ((await local('app')) ? viaApp.ops : own)
+const autoOps = async () => ({ ...((await local('app')) ? viaApp.ops : own), passkeys: passkeyOps })
 
 /** An item as its page shows it: a card's Type says its number's network where nothing else is (DESIGN "Payment cards"). */
 const shown = (it) => (it.kind === 'card' ? { ...it, sections: JSON.parse(shownSections(it.kind, JSON.stringify(it.sections ?? []))) } : it)
@@ -1703,7 +1781,8 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   refused.delete(tabId)
-  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`])
+  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`, `passkey:${tabId}`])
+  passkeyPicks.delete(tabId)
   passkeyCancel(tabId)
 })
 

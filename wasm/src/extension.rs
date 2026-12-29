@@ -222,9 +222,10 @@ pub fn list<T: AsyncTransport>(s: &Session<T>, page: Option<&str>, query: &str) 
             let here = page.is_some_and(|p| it.matches_page(p));
             let row = json!({
                 "vault": vid.to_string(), "id": iid.to_string(), "vault_name": v.meta.name, "kind": it.kind,
-                "subtitle": (it.kind == "card").then(|| it.subtitle()),
+                "subtitle": matches!(it.kind.as_str(), "card" | "identity").then(|| it.subtitle()),
                 "title": it.title, "username": it.username, "url": it.urls.first(), "favorite": it.favorite, "brand": brand(it),
                 "here": here, "has_password": !it.password.is_empty(), "has_totp": !it.totp.is_empty(), "writable": writable,
+                "passkeys": page.map(|p| crate::passkeys::on(it, p)).unwrap_or_default(),
             });
             out.push((here, it, row));
         }

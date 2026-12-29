@@ -68,6 +68,22 @@ pub fn settings(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>, account: Opti
     }));
     let client_list = boxed_list();
     clients.add(&client_list);
+    // No browser reaches the app in a snap.
+    if !crate::store::in_snap() {
+        let trust = adw::SwitchRow::new();
+        trust.set_title(t("Don’t ask again for a passkey picked in the browser"));
+        trust.set_subtitle(&format!("{}\n{}", t("While Plaintext is unlocked, picking a passkey in its list on a page signs you in at once. Whoever took over your browser could then use your passkeys too."), t("In Firefox and browsers built on it, Plaintext still asks: they can’t tell whether a page covers the list.")));
+        trust.set_active(model.settings.borrow().trust_picks);
+        let m = model.clone();
+        trust.connect_active_notify(move |r| {
+            m.settings.borrow_mut().trust_picks = r.is_active();
+            m.save_settings();
+        });
+        let own = boxed_list();
+        own.append(&trust);
+        own.set_margin_top(12);
+        clients.add(&own);
+    }
     // Drawn again after what changes them here (an unlock, a sign-out, a new vault, a pairing).
     let refresh: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     let r2 = Rc::downgrade(&refresh);
@@ -395,6 +411,22 @@ fn quick_group(model: &Rc<Model>) -> adw::PreferencesGroup {
         m.save_settings();
     });
     g.add(&lock);
+    if crate::autostart::offered() {
+        let start = adw::SwitchRow::new();
+        start.set_title(t("Start at login"));
+        start.set_subtitle(t("Plaintext starts in the tray, locked, with no window."));
+        start.set_active(crate::autostart::on());
+        let m = model.clone();
+        start.connect_active_notify(move |r| {
+            if r.is_active() != crate::autostart::on()
+                && let Err(e) = crate::autostart::set(r.is_active())
+            {
+                m.toast(&e.to_string());
+                r.set_active(crate::autostart::on());
+            }
+        });
+        g.add(&start);
+    }
     let key = adw::ActionRow::new();
     key.set_title(t("Shortcut"));
     key.set_subtitle(&glib::markup_escape_text(&shortcut_text(&crate::shortcut::status())));

@@ -432,7 +432,7 @@ globalThis.plaintextFields = (() => {
     'venezuela bolivarian republic of VE|lao people s democratic republic LA|brunei darussalam BN|macedonia MK|swaziland SZ|burma MM|myanmar MM|' +
     'cabo verde CV|ivory coast CI|congo CG|congo democratic republic of CD|democratic republic of congo CD|hong kong HK|macau MO|macao MO|' +
     'taiwan province of china TW|palestine PS|palestine state of PS|state of palestine PS|vatican VA|holy see VA|holy see vatican city state VA|uae AE|' +
-    'east timor TL|micronesia federated states of FM|falkland islands malvinas FK'
+    'east timor TL|micronesia federated states of FM|falkland islands malvinas FK|heard mcdonald islands HM|heard island mcdonald islands HM|saint helena SH|saint helena ascension tristan da cunha SH|french southern territories TF|french southern antarctic lands TF'
   const STATES =
     'AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|' +
     'HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|' +
@@ -505,6 +505,8 @@ globalThis.plaintextFields = (() => {
    *  input method's text after what was there, or with all of the field selected, replacing it. */
   function edited(e, after) {
     const { before, data, start, end, clean, type, base } = e
+    // An email field doesn't say where its caret is: at the end, or all of it selected.
+    if (end == null && !/Composition/.test(type)) return [before.length, 0].some((s) => edited({ ...e, start: s, end: before.length }, after))
     if (/Composition/.test(type)) return base != null && after === base + data
     const insert = /^insert/.test(type)
     if (before.length && start === 0 && end === before.length) return after === (insert ? data : '')
@@ -519,7 +521,8 @@ globalThis.plaintextFields = (() => {
   // A button that moves a sign-in on starts with one of NEXT's words; one that says any of NOT_NEXT's goes another
   // way (another way in, a new account, help, going back) or does something else (deletes, pays, saves, changes,
   // confirms), so it's never pressed, and a form behind one is filled at most. English, German, French, Spanish,
-  // Portuguese, Italian, Dutch, Polish, Russian, Ukrainian, Chinese, Japanese, Korean and Turkish; a page in another language gets its fields filled and
+  // Portuguese, Italian, Dutch, Polish, Russian, Ukrainian, Chinese, Japanese, Korean, Turkish, Danish, Norwegian, Swedish,
+  // Croatian and Serbian, Hungarian, Hebrew and Uzbek; a page in another language gets its fields filled and
   // the person presses its button. Each language's words that never move on stand beside its words that do, so a
   // button only gets pressed in a language whose refusals are listed too. (`(?!\p{L})`, not `\b`, which only knows
   // ASCII letters: "Далее" would never end a word.)
@@ -527,7 +530,7 @@ globalThis.plaintextFields = (() => {
     '^(' +
       [
         'next|continue|proceed|let.s go|sign ?in|log ?in|log ?on|sign ?on|verify|submit',
-        'weiter|anmelden|einloggen|fortfahren|bestätigen und weiter',
+        'weiter|anmelden|einloggen|fortfahren|bestätigen und weiter|abschicken',
         'suivant|continuer|se connecter|connexion|valider',
         'siguiente|continuar|iniciar sesión|acceder|entrar|verificar',
         'próximo|avançar|seguinte|iniciar sessão',
@@ -539,13 +542,20 @@ globalThis.plaintextFields = (() => {
         '登 ?[录錄入]|下一步|继续|繼續',
         'ログイン(する)?|サインイン(する)?|次へ|続ける|続行(する)?',
         '로그인(하기)?|다음|계속(하기)?',
-        'giriş yap|oturum aç|devam( et)?|ileri|sonraki',
+        'giriş yap|oturum aç|devam( et)?|[iİ]leri|sonraki',
+        'log ind|fortsæt|næste|logg (inn|på)|fortsett|neste|logga in|fortsätt|nästa',
+        'prijavi se|prijava|uloguj se|nastavi|dalje|sljedeće|sledeće|пријави се|пријава|настави|даље|следеће',
+        'belépés|belépek|bejelentkezés|bejelentkezem|tovább|folytatás|következő',
+        'כניסה|התחברות|התחבר|להתחבר|המשך|הבא',
+        'kirish|davom etish|keyingi',
       ].join('|') +
       ')(?!\\p{L})',
     'iu',
   )
   const NOT_NEXT = new RegExp(
     [
+      // A captcha's button ("Verify you're human").
+      '(you.re|are|am|i.m|be|verify|a) (not |a |an )*(human|robot)(?!\\p{L})|(êtes|es|sou|é|sei|soy|eres) (une? |uma? )?(humain|humano|umano|robot)|captcha',
       'forgot|reset|create|sign ?up|register|join|google|apple|facebook|microsoft|github|twitter|passkey|security key|another|different|back|cancel|resend|send|help|try|use |delete|remove|close|deactivate|pay|purchase|buy|order|checkout|save|change|update|transfer|confirm|authori[sz]e|approve|allow',
       'vergessen|zurücksetzen|erstellen|registrier|konto anlegen|passkey|sicherheitsschlüssel|ander|zurück|abbrechen|erneut|senden|hilfe|löschen|entfernen|schließen|zahl|kauf|bestell|kasse|speichern|ändern|aktualisier|überweis|autorisier|genehmig|erlaub|(?<!\\p{L})mit ',
       'oubli|réinitialis|créer|inscri|autre|retour|annuler|renvoyer|envoyer|aide|supprimer|retirer|fermer|pay|achet|command|enregistrer|modifier|mettre à jour|virement|confirmer|autoriser|approuver|avec ',
@@ -553,30 +563,50 @@ globalThis.plaintextFields = (() => {
       'esquec|redefinir|criar|outra|outro|voltar|reenviar|enviar|ajuda|excluir|remover|fechar|pagar|comprar|salvar|alterar|atualizar|confirmar|autorizar|aprovar|permitir|(?<!\\p{L})com ',
       'dimentica|reimposta|crea|registra|altr|indietro|annulla|invia|aiuto|elimina|rimuovi|chiudi|paga|acquista|ordina|salva|modifica|aggiorna|conferma|autorizza|approva|consenti|(?<!\\p{L})con ',
       'vergeten|herstel|aanmaken|registreer|ander|terug|annuleer|verstuur|stuur|hulp|verwijder|sluit|betaal|koop|bestel|opslaan|wijzig|bijwerken|bevestig|autoriseer|goedkeur|toestaan|(?<!\\p{L})met ',
-      'zapomnia|resetuj|utwórz|załóż|zarejestruj|inn|wstecz|wróć|anuluj|wyślij|pomoc|usuń|zamknij|zapłać|płać|kup|zamów|zapisz|zmień|aktualizuj|przelew|potwierdź|autoryzuj|zatwierdź|zezwól|przez ',
+      'zapomnia|resetuj|utwórz|załóż|zarejestruj|inn\\p{L}|wstecz|wróć|anuluj|wyślij|pomoc|usuń|zamknij|zapłać|płać|kup|zamów|zapisz|zmień|aktualizuj|przelew|potwierdź|autoryzuj|zatwierdź|zezwól|przez ',
       'забыл|сброс|создать|регистр|друг|назад|отмена|отменить|отправить|повторно|помощь|удалить|закрыть|оплат|купить|заказ|сохранить|изменить|обновить|перевод|подтвердить(?! вход)|разрешить|через ',
       'забул|скинути|створити|реєстр|інш|назад|скасувати|надіслати|повторно|допомога|видалити|закрити|оплат|купити|замов|зберегти|змінити|оновити|переказ|підтвердити|дозволити|через ',
       '忘记|忘記|重置|重設|注册|註冊|创建|建立|其他|返回|取消|发送|發送|获取|獲取|帮助|幫助|删除|刪除|移除|关闭|關閉|支付|付款|购买|購買|订单|訂單|保存|儲存|更改|修改|更新|转账|轉帳|确认|確認|授权|授權|批准|允许|允許|微信|手机|手機|短信|扫码|掃碼|使用',
       '忘れ|リセット|登録|作成|別の|他の|戻る|キャンセル|再送|送信|ヘルプ|削除|閉じる|支払|購入|注文|変更|振込|送金|承認|許可|パスキー',
       '잊|재설정|가입|만들기|생성|다른|뒤로|취소|다시|보내기|전송|도움말|삭제|제거|닫기|결제|구매|주문|저장|변경|수정|업데이트|이체|송금|확인|승인|허용|패스키',
       'unut|sıfırla|oluştur|kaydol|kayıt|üye ol|başka|farklı|geri|iptal|yeniden|gönder|yardım|(?<!\\p{L})sil|kaldır|kapat|(?<!\\p{L})öde|satın|sipariş|kaydet|değiştir|güncelle|aktar|havale|onayla|yetkilendir|izin ver| ile ',
+      '(?<!\\p{L})(glemt|nulstil|opret|tilmeld|registrer|tilbage|annuller|hjælp|slet|fjern|betal|køb|bestil|ændr|opdater|overfør|bekræft|godkend|tillad|opsig|afslut|kasse|med |(anden|andet|andre|send|luk|gem|skift)(?!\\p{L}))',
+      '(?<!\\p{L})(tilbakestill|opprett|tilbake|avbryt|hjelp|slett|kjøp|bestill|lagre|endre|oppdater|bekreft|godkjenn|tillat|avslutt|(annen|annet|lukk|bytt)(?!\\p{L}))',
+      '(?<!\\p{L})(glömt|återställ|skapa|registrera|tillbaka|skicka|hjälp|ta bort|radera|stäng|köp|beställ|spara|ändra|uppdatera|överför|bekräfta|godkänn|tillåt|kassa|avsluta|(annan|annat|andra|byt)(?!\\p{L}))',
+      '(?<!\\p{L})(zaborav|reset|stvori|kreiraj|napravi|registr|natrag|nazad|odustani|odustaj|otkaž|otkaz|pošalji|slanj|pomoć|izbri|obriši|brisanj|uklon|uklanj|zatvori|zatvaranj|plaća|naruč|kupnj|kupovin|blagajn|spremi|sačuvaj|promijen|promen|ažurir|prijenos|prenos|potvrdi|odobri|dopusti|dozvoli|problem|preko |putem |(plati|kupi|drug[aeiou]|drugi[mh])(?!\\p{L}))',
+      '(?<!\\p{L})(заборав|ресет|направи|региструј|отказ|откаж|пошаљи|слањ|помоћ|обриши|брисањ|уклон|уклањ|затвори|затварањ|плат|плаћ|купи|куповин|благајн|наруч|сачувај|промен|ажурир|пренос|потврди|одобри|дозволи|проблем|преко |путем )',
+      '(?<!\\p{L})(elfelejt|létrehoz|regisztr|vissza|mégse|küld|segítség|töröl|törl|eltávolít|bezár|megszünt|lezár|fizet|kifizet|vásárl|megvásárl|vétel|rendel|megrendel|pénztár|mentés|mentsd|módosít|változtat|frissít|utal|átutal|jóváhagy|megerősít|engedélyez|más(ik)?(?!\\p{L}))|fiókkal|(?<=\\p{L})-[vk][ae]l(?!\\p{L})',
+      'שכח|איפוס|אפס|צור |יצירת|הרשמה|הירשם|אחר|חזרה|חזור|ביטול|בטל|שלח|עזרה|מחק|הסר|סגור|תשלום|שלם|קנה|קני|רכישה|קופה|הזמנה|מחיק|סגיר|שמור|שנה|עדכן|העבר|אשר|אישור|אפשר|באמצעות|(?<!\\p{L})עם ',
+      '(?<!\\p{L})(unut|tikla|yarat|ro.yxat|boshqa|orqaga|bekor|qayta|yubor|yordam|o.chir|yopish|yoping|to.la|to.lov|sotib|xarid|buyurtma|saqla|o.zgartir|yangila|tasdiq|ruxsat)| bilan ?| orqali ?',
     ].join('|'),
     'iu',
   )
   /** The button moves a sign-in on: Plaintext may press it. */
-  const movesOn = (says) => NEXT.test(says) && !NOT_NEXT.test(says)
+  const movesOn = (says) => (NEXT.test(says) && !NOT_NEXT.test(says)) || signsUpToo(says)
+  /** "Sign up / Log in", in either order and nothing more: one button for both. */
+  const signsUpToo = (says) => {
+    const parts = says.trim().split(/\s*(?:[/|·&]|(?<!\p{L})(?:or|and|oder|und|ou|et|o|y|e|of|en|lub|i)(?!\p{L}))\s*/iu)
+    return parts.length === 2 && parts.some((p) => SIGN_UP.test(p)) && parts.some((p) => IN.test(p) && NEXT.test(p) && !NOT_NEXT.test(p))
+  }
+  const SIGN_UP = /^(sign ?up|register|join|create (an )?account|registrieren|s.inscrire|registrarse|crear cuenta|registrar|criar conta|registrati|registreren|zarejestruj się)$/i
   /** The page says it signs up or subscribes, not in. */
-  const UP = /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис|注册|註冊|订阅|訂閱|创建|建立帳|登録|作成|購読|가입|만들기|구독|kaydol|kayıt ol|üye ol|oluştur|abone/iu
+  const UP = /sign ?up|register|create|join|subscribe|newsletter|registrier|erstellen|inscri|créer|abonn|regist|crear|criar|suscrib|assinar|iscriviti|crea |aanmaken|abonneer|zarejestruj|utwórz|załóż|subskryb|регистр|создать|подпис|реєстр|створити|підпис|注册|註冊|订阅|訂閱|创建|建立帳|登録|作成|購読|가입|만들기|구독|kaydol|kayıt ol|üye ol|oluştur|abone|(?<!\p{L})(opret|opprett|tilmeld|skapa|stvori|kreiraj|napravi|létrehoz|ro.yxatdan)|регистру|הרשמה|הירשם/iu
   const signingUp = (says) => UP.test(says)
   /** The page says it signs in (a username-first page that doesn't mark its field as the username). */
-  const IN = /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід)(?!\p{L})|登[录錄入]|ログイン|サインイン|로그인|giriş yap|oturum aç/iu
+  const IN = /(?<!\p{L})((sign|log) ?(in|on)|anmelden|einloggen|anmeldung|se connecter|connexion|iniciar sesi[oó]n|acceder|iniciar sessão|entrar|accedi|accesso|inloggen|aanmelden|zaloguj|logowanie|войти|вход|увійти|вхід|log ind|logg (inn|på)|logga in|inloggning|innlogging|prijava|prijavi se|uloguj se|пријава|пријави се|belépés|bejelentkezés|kirish|כניסה|התחברות|התחבר)(?!\p{L})|登[录錄入]|ログイン|サインイン|로그인|giriş yap|oturum aç/iu
   const signsIn = (says) => IN.test(says)
   /** One line that offers both ("Sign in or create an account"): the same step does either. Not a sign-up's "Already have
    *  an account? Sign in". */
   const signsInOrUp = (says) => IN.test(says) && UP.test(says) && !/[?？]|already|have an account/i.test(says)
   /** Words for choosing a new password: a password field there is for a new one, on whatever page. */
   const newPassword = (says) =>
-    /reset|recover|forgot|(new|choose|create|set|change|update) (a |your )*(new )?password|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль|重置|重設|找回|设置密码|設定密碼|新密码|新密碼|再設定|新しいパスワード|재설정|새 비밀번호|yeni (şifre|parola)/iu.test(says)
+    /reset|recover|forgot|(new|choose|create|set|change|update) (a |your )*(new )?password|zurücksetzen|vergessen|neues passwort|oubli|réinitialis|nouveau mot|olvid|restablec|nueva contrase|esquec|redefinir|nova senha|dimenticat|reimposta|nuova password|vergeten|nieuw wachtwoord|zapomnia|nowe hasło|забыл|сброс|новый пароль|забул|скинути|новий пароль|重置|重設|找回|设置密码|設定密碼|新密码|新密碼|再設定|新しいパスワード|재설정|새 비밀번호|yeni (şifre|parola)|glemt|nulstil|ny adgangskode|tilbakestill|nytt passord|glömt|återställ|nytt lösenord|zaborav|nova lozinka|заборав|нова лозинка|elfelejt|új jelszó|שכח|איפוס|סיסמה חדשה|unutdi|yangi parol/iu.test(says)
+
+  /** A site's own way in with a passkey ("Sign in with a passkey", "Use a passkey"): never one that makes, manages or
+   *  explains them. */
+  const PASSKEY = /pass ?key|clés? d.(accès|identification)|(llaves?|claves?) de (acceso|paso)|chaves? de acesso|chiav[ei] d.accesso|toegangssleutel|klucz\p{L}* dostępu|ключ\p{L}* (доступа|доступу|входа)|geçiş anahtar|lösennyck|kunci sandi|khóa truy cập|พาสคีย์|مفاتيح المرور|مفتاح( ال)?مرور|पासकी|パスキー|패스키|通行密[钥鑰]|通行金[钥鑰]|密碼金鑰/iu
+  const NOT_PASSKEY = /creat|\badd|set ?up|regist|manag|delet|remov|renam|learn|what|why|about|help|how |more info|erstell|hinzuf|einricht|verwalt|entfern|lösch|erfahr|was ist|créer|ajout|configur|gérer|supprim|savoir|crear|añad|agreg|gestion|elimin|más info|criar|adicion|geren|gerir|remover|saiba|crea|aggiung|gestis|rimuov|scopri|aanmaken|toevoeg|beheer|verwijder|utwórz|dodaj|zarządz|usuń|созда|добав|управл|удал|подробн|створ|дода|керува|видал|作成|追加|管理|削除|創建|创建|添加|新增|刪除|删除|만들|추가|관리|삭제|oluştur|ekle|yönet|kaldır|[?？]/iu
+  const passkeyWay = (says) => says.length < 60 && PASSKEY.test(says) && !NOT_PASSKEY.test(says)
 
   // ---------- A username field known only by what the person reads (content.js `usernameFor`) ----------
   const USERNAME =
@@ -584,8 +614,11 @@ globalThis.plaintextFields = (() => {
   const NOT_USERNAME = /search|filter|captcha|domain|work ?space|company|organi[sz]ation|tenant|coupon|promo|voucher|invite|newsletter|subscri|phone number|first ?name|last ?name|surname|full ?name|birth|post ?code|\bzip\b|street|amount|\bcity\b|\bsuche|recherch|busca|cerca|zoek|szuk|поиск|пошук|検索|キーワード|搜索|关键词|關鍵詞|검색|(?<!\p{L})ara(?!\p{L})/iu
   /** Words that say a field takes a username or an email address. */
   const saysUsername = (says) => USERNAME.test(says) && !NOT_USERNAME.test(says)
+  /** "Username or email": a sign-in's, since a newsletter or a sign-up asks for one of them. */
+  const saysEitherName = (says) =>
+    saysUsername(says) && /user ?name|benutzername|nutzername|nom d.utilisateur|identifiant|usuario|usuário|nome utente|gebruikersnaam|użytkownik|имя пользователя|ім.я користувача|ユーザー|用户名|用戶名|아이디/iu.test(says) && /mail|correo|почт|пошт|メール|邮箱|郵箱|이메일/iu.test(says)
   /** Words that say it takes something else. */
   const saysNotUsername = (says) => NOT_USERNAME.test(says)
 
-  return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, saysUsername, saysNotUsername }
+  return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, passkeyWay, saysUsername, saysEitherName, saysNotUsername }
 })()

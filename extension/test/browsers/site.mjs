@@ -80,7 +80,7 @@ const scripted = page('Scripted sign-in', `<h1>Demo shop</h1><form action="javas
 <label>Email<input name=email type=email autocomplete=username></label>
 <label>Password<input name=password type=password></label><button type=submit>Sign in</button></form>`)
 // One-time-code steps: marked, named, together with the password, and posting to another site; and fields that
-// aren't one: a postcode, a card's security code, a promo code and a code split over one box per digit.
+// aren't one: a postcode, a card's security code, and a promo code. And a code over six boxes.
 const otp = page('Demo shop: one-time code', `<h1>Two-step sign-in</h1><form method=post action=/welcome>
 <label>Code<input name=otp autocomplete=one-time-code inputmode=numeric></label><button type=submit>Verify</button></form>
 <form action=/news><label>Newsletter<input name=email type=email></label></form>`)
@@ -99,7 +99,7 @@ const notCode = (name, extra) => page('Demo shop: sign in and pay', `<h1>Demo sh
 <label>Password<input name=password type=password></label>
 <label>Other<input name=${name} ${extra}></label><button type=submit>Sign in</button></form>`)
 const split = page('Demo shop: code in boxes', `<h1>Two-step sign-in</h1><form method=post action=/welcome>
-${[1, 2, 3, 4, 5, 6].map((n) => `<input name=d${n} inputmode=numeric maxlength=1 ${n === 1 ? 'autocomplete=one-time-code' : ''}>`).join('')}<button type=submit>Verify</button></form>`)
+${[1, 2, 3, 4, 5, 6].map((n) => `<input name=d${n} style="display:inline-block;width:44px" inputmode=numeric maxlength=1 ${n === 1 ? 'autocomplete=one-time-code' : ''}>`).join('')}<button type=submit>Verify</button></form>`)
 const otpOffsite = page('Off-site code', `<h1>Two-step sign-in</h1><form method=post action=http://127.0.0.1:${process.argv[3]}/steal>
 <label>Code<input name=otp autocomplete=one-time-code></label><button type=submit>Verify</button></form>`)
 // A username-first page with an unrelated numeric code field in another form, and a code step whose code box is a
@@ -245,10 +245,55 @@ const steps = (title, body) => page(title, `<script>const q = new URLSearchParam
 const stepUser = steps('Sign in', `<h1>Sign in</h1><label>Email<input id=u type=email name=identifier autocomplete="username webauthn"></label>
 <div role=button tabindex=0 id=next style="padding:10px;background:#1a73e8;color:#fff;text-align:center">Next</div><button type=button>Create account</button>
 <script>next.onclick = () => u.value && go('/steps/password', { u: u.value })</script>`)
+// A login that takes a passkey: with `wait`, one picked under its field (conditional mediation), and then, as GitHub's
+// script does, with a `toJSON` of the page's own put on what came back; with `button`, from its own passkey button.
+const passkeyLogin = (wait, button) => login.replace('</form>', `</form>${button ? '<button type=button id=key>Sign in with a passkey</button><button type=button>Create a passkey</button>' : ''}<p id=got></p><script>'use strict'
+const signedIn = async (mediation) => {
+  try {
+    const c = await navigator.credentials.get({ mediation, publicKey: { challenge: new Uint8Array(16), rpId: 'localhost', allowCredentials: [] } })
+    c.toJSON = () => ({ id: c.id })
+    got.textContent = 'passkey ' + JSON.parse(JSON.stringify(c)).id + ' ' + new TextDecoder().decode(c.response.userHandle)
+  } catch (e) { got.textContent = e.name + ' ' + e.message }
+}
+${wait ? "signedIn('conditional')" : ''}
+${button ? "key.onclick = () => signedIn('optional')" : ''}</script>`)
+// One whose passkey button is hidden until its script has looked at the browser, as GitHub's, or comes long after.
+const passkeyLate = passkeyLogin(false, true).replace('id=key>', 'id=key hidden>').replace('</body>', '<script>setTimeout(() => (key.hidden = false), 450)</script></body>')
+const passkeyLater = passkeyLogin(false, true).replace('</body>', '<script>{ const k = document.getElementById("key"); k.remove(); setTimeout(() => got.before(k), 3000) }</script></body>')
+// A server's page whose script takes the form over late: until then the browser would send it itself, with GET. And one
+// where a listener keeps the event from getting far, and never takes the form over.
+const hydrating = page('Demo shop: sign in', `<h1>Demo shop</h1><form><label>Email<input name=email type=email autocomplete=username></label>
+<label>Password<input name=password type=password autocomplete=current-password></label><button type=submit>Sign in</button></form><p id=got></p>
+<script>setTimeout(() => (document.forms[0].onsubmit = (e) => { e.preventDefault(); got.textContent += e.target.password.value === 'hunter2-demo' ? 'sent ' : 'wrong ' }), 2500)</script>`)
+const hydratingStopped = hydrating.replace(/<script>.*<\/script>/s, "<script>document.addEventListener('submit', (e) => e.stopPropagation(), true)</script>")
+// The same in a component's shadow root, one whose password a hidden field sends, and one that a script handles though its
+// action is `javascript:`, which counts its presses.
+const hydratingInside = page('Demo shop: sign in', `<h1>Demo shop</h1><div id=box></div><p id=got></p><script>
+box.attachShadow({ mode: 'open' }).innerHTML = '<form><label>Email<input name=email type=email autocomplete=username></label><label>Password<input name=password type=password autocomplete=current-password></label><button type=submit>Sign in</button></form>'
+</script>`)
+const hydratingHidden = page('Demo shop: sign in', `<h1>Demo shop</h1><form oninput="this.p.value = pw.value"><label>Email<input name=email type=email autocomplete=username></label>
+<label>Password<input id=pw type=password autocomplete=current-password></label><input type=hidden name=p><button type=submit>Sign in</button></form><p id=got></p>`)
+const byScript = login.replace('method=post action=/welcome', 'action="javascript:void(0)"').replace('type=submit', 'type=submit onclick="got.textContent += \'pressed \'"').replace('</form>', '</form><p id=got></p>')
+// A page that names whom a gift goes to like a login's field.
+const gift = page('Demo shop: gifts', `<h1>Send a gift</h1><form method=post action=/welcome><label>Username or email<input name=email></label><button type=submit>Continue</button></form>`)
+// What other sites' sign-ins do (#1965): a password that's read-only until the focus, a button that wakes on a key, one of
+// a captcha before the real one, one button for signing in or up, a page that only says Welcome, and a Danish one.
+const readOnly = login.replace('name=password', 'name=password readonly onfocus="this.readOnly = false"')
+const keyed = login.replace('type=submit>', 'type=submit disabled>').replace('<form', '<form onkeyup="this.lastElementChild.disabled = !this.password.value"')
+const human = login.replace('<button', `<button type=button onclick="document.forms[0].password.value = ''">Verify you’re human</button><button`)
+const upOrIn = login.replace('>Sign in<', '>Sign up / Log in<').replace('sign in', 'welcome')
+const danish = page('Demo shop', `<h1>Velkommen</h1><form method=post action=/welcome><label>Bruger<input name=email></label><label>Adgangskode<input name=password type=password autocomplete=new-password></label><button type=submit>Log ind</button></form>`)
+const low = login.replace('<form', '<style>body{padding-top:420px!important}</style><form')
+// A login and a card on one page.
+const loginAndCard = login.replace('</form>', '</form><form><label>Card number<input name=cardnumber autocomplete=cc-number></label></form>')
+// One that slides in, see-through till it's there.
+const slides = login.replace('<form', '<style>form{animation:in 2s}@keyframes in{from{opacity:0;transform:translateY(80px)}}</style><form')
 // Sign-ins as real sites make them (#1948). AWS's: only the label says it's the username, and only the address that the
 // page signs in. confused.com's: the email in a locked box, and the password marked as a new one. One step that signs in
 // or up (Amazon), and a sign-up form beside the login's own (Hacker News).
 const nextTo = (id) => `<script>next.onclick = () => ${id}.value && go('/steps/password', { u: ${id}.value })</script>`
+const welcomeName = steps('Demo shop', `<h1>Welcome</h1><label for=who>Username or email</label><input id=who type=text>
+<button type=button id=next>Continue</button>${nextTo('who')}`)
 const labelOnly = steps('Amazon Web Services', `<div>Sign in</div><label for=awsui-input-0>Username</label><input id=awsui-input-0 type=text autocomplete=on>
 <button type=button id=next>Next</button>${nextTo("document.getElementById('awsui-input-0')")}`)
 const soleField = steps('Login', `<label for=db-input--0>Demo Bank ID</label><input id=db-input--0 name=oneid autocomplete=off><button type=button id=next>Continue</button>${nextTo("document.getElementById('db-input--0')")}`)
@@ -343,6 +388,6 @@ function serve(port, routes) {
   }).listen(port, '127.0.0.1')
 }
 const [a, b] = [Number(process.argv[2]), Number(process.argv[3])]
-serve(a, { '/pay-page': payPage, '/login': login, '/eye': eye, '/signup': signup, '/signup-user': signupUser, '/signup-rails': signupRails, '/signup-bare': signupBare, '/signup-plain': signupPlain, '/signup-email': signupEmail, '/signup-after': signupAfter, '/signup-first': signupFirst, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/framed': framed, '/framed-elsewhere': framedElsewhere, '/csp-sandbox': login, '/framed-sandbox': framedSandbox, '/checkout': checkout, '/card-redraw': cardRedraw, '/checkout-more': checkoutMore, '/login-rewrite': loginRewrite, '/login-caret': loginCaret, '/login-drop': loginDrop, '/card-only': cardOnly, '/card-code': cardCode, '/card-billing': cardBilling, '/pay-hidden': payHidden, '/pay-short': payShort, '/pay-split': paySplit, '/pay-one': payOne, '/pay-address': payAddress, '/only-address': onlyAddress, '/pay-tricks': payTricks, '/pay-inner': payInner, '/pay-nested': payNested, '/pay': payFrames(`http://127.0.0.1:${process.argv[3]}`), '/platform/login': labelOnly, '/bank/login': soleField, '/in-or-up': inOrUp, '/Account/Login': markedNew, '/see-through': seeThrough, '/two-forms': twoForms, '/x/login': hiddenNext('opacity:0', 'hidden>Continue'), '/epic/login': hiddenNext('position:absolute;left:-9999px', '>Continue'), '/icon/login': iconOnly, '/icon-eye/login': iconEye, '/outside/login': buttonOutside, '/news/login': newsOnly, '/over/login': signupOver, '/login/reset': chooses('Reset your password'), '/login/new': chooses('Create your account'), '/login/workspace': workspace, '/steps/user': stepUser, '/steps/waiting': stepWaiting, '/steps/password': stepPassword, '/steps/code': stepCode, '/steps/done': stepDone, '/steps/ways': stepWays, '/steps/chooser': chooser, '/reauth': reauth, '/covered-login': coveredLogin, '/components': components(), '/components-form': components('/welcome'), '/components-offsite': components(`http://127.0.0.1:${process.argv[3]}/steal`), '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p><a id=out href=/login>Sign out</a>`) })
+serve(a, { '/pay-page': payPage, '/login': login, '/eye': eye, '/key': passkeyLogin(true, false), '/key-button': passkeyLogin(false, true), '/key-late': passkeyLate, '/key-later': passkeyLater, '/login-card': loginAndCard, '/hydrating': hydrating, '/hydrating-stopped': hydratingStopped, '/hydrating-inside': hydratingInside, '/hydrating-hidden': hydratingHidden, '/by-script': byScript, '/gift': gift, '/readonly/login': readOnly, '/keyed/login': keyed, '/human/login': human, '/up-or-in': upOrIn, '/hello': welcomeName, '/danish/login': danish, '/low': low, '/slides/login': slides, '/signup': signup, '/signup-user': signupUser, '/signup-rails': signupRails, '/signup-bare': signupBare, '/signup-plain': signupPlain, '/signup-email': signupEmail, '/signup-after': signupAfter, '/signup-first': signupFirst, '/offsite': offsite, '/formaction': formaction, '/outside': outside, '/mailto': mailto, '/image': image, '/scripted': scripted, '/otp': otp, '/otp-named': otpNamed, '/login-otp': loginOtp, '/postcode': postcode, '/cvv': notCode('security_code', 'inputmode=numeric maxlength=4'), '/promo': notCode('code', 'maxlength=8'), '/split': split, '/otp-offsite': otpOffsite, '/user-first': userFirst, '/otp-hidden': otpHidden, '/otp-switch': otpSwitch, '/framed': framed, '/framed-elsewhere': framedElsewhere, '/csp-sandbox': login, '/framed-sandbox': framedSandbox, '/checkout': checkout, '/card-redraw': cardRedraw, '/checkout-more': checkoutMore, '/login-rewrite': loginRewrite, '/login-caret': loginCaret, '/login-drop': loginDrop, '/card-only': cardOnly, '/card-code': cardCode, '/card-billing': cardBilling, '/pay-hidden': payHidden, '/pay-short': payShort, '/pay-split': paySplit, '/pay-one': payOne, '/pay-address': payAddress, '/only-address': onlyAddress, '/pay-tricks': payTricks, '/pay-inner': payInner, '/pay-nested': payNested, '/pay': payFrames(`http://127.0.0.1:${process.argv[3]}`), '/platform/login': labelOnly, '/bank/login': soleField, '/in-or-up': inOrUp, '/Account/Login': markedNew, '/see-through': seeThrough, '/two-forms': twoForms, '/x/login': hiddenNext('opacity:0', 'hidden>Continue'), '/epic/login': hiddenNext('position:absolute;left:-9999px', '>Continue'), '/icon/login': iconOnly, '/icon-eye/login': iconEye, '/outside/login': buttonOutside, '/news/login': newsOnly, '/over/login': signupOver, '/login/reset': chooses('Reset your password'), '/login/new': chooses('Create your account'), '/login/workspace': workspace, '/steps/user': stepUser, '/steps/waiting': stepWaiting, '/steps/password': stepPassword, '/steps/code': stepCode, '/steps/done': stepDone, '/steps/ways': stepWays, '/steps/chooser': chooser, '/reauth': reauth, '/covered-login': coveredLogin, '/components': components(), '/components-form': components('/welcome'), '/components-offsite': components(`http://127.0.0.1:${process.argv[3]}/steal`), '/welcome': (b) => page('Welcome', `<h1>Welcome</h1><p id=got>${new URLSearchParams(b).get('email') ?? ''}</p><a id=out href=/login>Sign out</a>`) })
 serve(b, { '/login': login, '/gsite': googleSite(`http://localhost:${a}`), '/steps/done': stepDone, '/card-only': cardOnly, '/otp': otp, '/frame': page('Framing page', `<h1>Another site</h1><iframe src="http://localhost:${a}/login" width=460 height=420></iframe>`), '/steal': 'stolen' })
 console.log('site up')

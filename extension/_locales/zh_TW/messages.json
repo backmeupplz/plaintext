@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "填入支付卡"
   },
+  "fillIdentity": {
+    "message": "填入身分"
+  },
+  "newPassword": {
+    "message": "產生密碼"
+  },
   "cardAsk": {
     "message": "要填入「$1」嗎？"
   },

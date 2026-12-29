@@ -41,6 +41,12 @@
   "fillCard": {
     "message": "ملء بطاقة"
   },
+  "fillIdentity": {
+    "message": "ملء هوية"
+  },
+  "newPassword": {
+    "message": "توليد كلمة مرور"
+  },
   "cardAsk": {
     "message": "هل تريد ملء $1؟"
   },
