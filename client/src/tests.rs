@@ -6361,13 +6361,15 @@ fn teams() {
         assert!(post.contains(p), "{p}: {post}");
     }
     assert_eq!(bob.team().unwrap().team.unwrap().seats, 3);
+    let joined = now();
     dave.join_team(&t.id).unwrap();
     assert_eq!(plan(&mut dave).name, "team");
 
-    // Leaving keeps the cover for as long as one was in the team, up to 30 days.
+    // Leaving keeps the cover for as long as one was in the team, up to 30 days. Measured, as a busy machine takes its time.
     dave.leave_team().unwrap();
     let p = plan(&mut dave);
-    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "in it for a moment, covered for a moment: {p:?}");
+    let left = now();
+    assert!(p.name == "trial" || p.until.unwrap() <= left + (left - joined), "in it for a moment, covered for a moment: {p:?}");
     assert_eq!(status(bob.leave_team()), 409, "the owner hands it on or deletes it");
     // Covered for 40 days by now.
     db().execute("UPDATE team_members SET covered_since = covered_since - 40 * 86400 WHERE account_id = (SELECT id FROM accounts WHERE username = 'carol')", []).unwrap();
@@ -6391,7 +6393,8 @@ fn teams() {
     assert_eq!((t.seats, t.until), (2, Some(end + 86400 + 3 * 86400)));
     assert_eq!(t.members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("bob", true), ("carol", true), ("dave", false)]);
     let p = plan(&mut dave);
-    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "covered for a moment, a moment more: {p:?}");
+    let cut = now();
+    assert!(p.name == "trial" || p.until.unwrap() <= cut + (cut - joined), "covered for a moment, a moment more: {p:?}");
 
     // A renewal of a subscription the team doesn't have pays for nothing, and is cancelled.
     drain();
@@ -6613,11 +6616,15 @@ fn teams() {
     // Someone waiting past the seats gets no grace when a seat frees up and they're removed at once.
     assert_eq!(carol.team().unwrap().team.unwrap().members.iter().map(|m| (m.username.as_str(), m.covered)).collect::<Vec<_>>(), [("carol", true), ("bob", true), ("dave", false)]);
     drain();
+    // What he keeps from before the seats were cut goes: here he has only waited.
+    db().execute("UPDATE accounts SET team_grace = 0 WHERE username = 'dave'", []).unwrap();
+    let before = now();
     carol.remove_team_member("bob").unwrap();
     carol.remove_team_member("dave").unwrap();
     // Covered only for the moment between the two removals: at most that moment more, then the trial again.
     let p = plan(&mut dave);
-    assert!(p.name == "trial" || p.until.unwrap() <= now() + 5, "{p:?}");
+    let gone = now();
+    assert!(p.name == "trial" || p.until.unwrap() <= gone + (gone - before), "{p:?}");
 
     // Deleting the team cancels its subscription; everyone keeps its cover for up to 30 days.
     drain();

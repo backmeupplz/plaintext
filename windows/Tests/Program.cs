@@ -1023,7 +1023,10 @@ Check(site.VerifyData((byte[])[.. replyAd, .. cdh], sig, HashAlgorithmName.SHA25
     Check(Err(await Get(request: "early")) == "not_allowed" && prompts.Asked.Count == askedThen, "a request whose cancel came first asks nothing");
     prompts.Hold = true;
     Clients.Wait = TimeSpan.FromSeconds(30); // the held one outlasts the checks here, on a busy machine too
+    var promptedThen = prompts.Verified.Count;
     var open = Create("dave", request: "held");
+    // Up before the next one asks: no window's thread puts the two in order here, as it does in the app.
+    await Until(() => prompts.Verified.Count > promptedThen, "a new passkey's prompt comes up");
     Check(Err(await Get()) == "not_allowed", "one request at a time");
     _ = clients.Answer(JsonSerializer.SerializeToNode(new { action = "passkeyCancel", request = "held", client = edge }));
     Check(Err(await open) == "not_allowed" && !m.Core.PasskeysFor("webauthn.io").Any(k => k.UserName == "dave"), "given up on, its prompt closes and nothing is saved");
