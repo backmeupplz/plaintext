@@ -787,6 +787,17 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
     if let Some(f) = f {
         f();
     }
+    // Back from People: a team joined or left there changed the plan here.
+    let (m, id, f2) = (model.clone(), k.id.clone(), Rc::downgrade(&fill));
+    let plan = RefCell::new(m.account(&id).and_then(|a| a.plan));
+    page.connect_showing(move |_| {
+        let now = m.account(&id).and_then(|a| a.plan);
+        if plan.replace(now.clone()) != now
+            && let Some(f) = f2.upgrade().and_then(|f| f.borrow().clone())
+        {
+            f();
+        }
+    });
     let m = model.clone();
     let stop = Rc::new(move || {
         // An unlock waiting for the security key ends here, or a later sign-in could finish it.
@@ -797,7 +808,13 @@ fn account_page(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, refres
     });
     // Back to the list, or Settings closed (a lock, a sign-out, Escape), which doesn't hide the page first.
     let s2 = stop.clone();
-    page.connect_hidden(move |_| s2());
+    page.connect_hidden(move |p| {
+        // Not when People opened on top of it: it comes back.
+        let nav = p.ancestor(adw::NavigationView::static_type()).and_downcast::<adw::NavigationView>();
+        if !nav.is_some_and(|n| n.navigation_stack().iter::<adw::NavigationPage>().flatten().any(|x| x == *p)) {
+            s2();
+        }
+    });
     d.connect_closed(move |_| stop());
     page
 }
@@ -836,7 +853,21 @@ fn account_content(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, ref
     if info.is_none() {
         page.add(&unlock_group(model, k, refresh, again, keying));
     } else {
-        page.add(&crate::team::group(model, k, again));
+        let people = group("");
+        let row = adw::ActionRow::new();
+        row.set_title(t("People"));
+        row.set_subtitle(t("Your team and its payment, your invites, and who’s in your vaults"));
+        row.add_prefix(&gtk::Image::from_icon_name("system-users-symbolic"));
+        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        row.set_activatable(true);
+        let (m, id, dd) = (model.clone(), k.id.clone(), d.downgrade());
+        row.connect_activated(move |_| {
+            if let Some(d) = dd.upgrade().filter(|_| m.account(&id).is_some()) {
+                d.push_subpage(&crate::people::page(&m, &id).0);
+            }
+        });
+        people.add(&row);
+        page.add(&people);
         page.add(&device_group(model, k));
         page.add(&crate::signin_keys::group_for(model, k));
         let g = group(t("Emergency Kit and password"));
@@ -877,9 +908,6 @@ fn account_content(d: &adw::PreferencesDialog, model: &Rc<Model>, k: &Known, ref
         mine.connect_activated(move |b| crate::sharing::links_dialog(b, &m, &id));
         links.add(&mine);
         page.add(&links);
-        if info.as_ref().is_some_and(|a| a.admin) {
-            page.add(&people_group(model, k));
-        }
     }
 
     let out = group("");
@@ -1549,181 +1577,6 @@ fn sessions_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
     let keep = RefCell::new(Some(fill));
     list.connect_destroy(move |_| drop(keep.take()));
     g
-}
-
-/// An admin's People (UI.md "Settings"): everyone else on the server, and *Invite someone*.
-fn people_group(model: &Rc<Model>, k: &Known) -> adw::PreferencesGroup {
-    let g = group(t("People"));
-    g.set_description(Some(t("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.")));
-    let inv = ui::button(t("Invite someone"), &["flat"]);
-    inv.set_valign(gtk::Align::Center);
-    let (m, id) = (model.clone(), k.id.clone());
-    inv.connect_clicked(move |b| crate::sharing::invite(b, &m, &id));
-    g.set_header_suffix(Some(&inv));
-    let list = boxed_list();
-    list.set_visible(false);
-    g.add(&list);
-    let fill: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
-    let f2 = Rc::downgrade(&fill);
-    let (m, k2, l) = (model.clone(), k.clone(), list.downgrade());
-    *fill.borrow_mut() = Some(Rc::new(move || {
-        let Some(f) = f2.upgrade() else { return };
-        let (m, k, l, e) = (m.clone(), k2.clone(), l.clone(), m.epoch());
-        glib::spawn_future_local(async move {
-            let id = k.id.clone();
-            let r = m.call(move |c| c.users(id)).await;
-            let Some(l) = l.upgrade() else { return };
-            if m.epoch() != e || m.account(&k.id).is_none() {
-                return;
-            }
-            l.remove_all();
-            match r {
-                Ok(people) => {
-                    for p in people.into_iter().filter(|p| p.username != k.username) {
-                        l.append(&person_row(&m, &k, p, &f));
-                    }
-                }
-                Err(e) => {
-                    let row = adw::ActionRow::new();
-                    row.set_title(&glib::markup_escape_text(&error_text(&e)));
-                    let retry = ui::button(t("Try again"), &["flat"]);
-                    retry.set_valign(gtk::Align::Center);
-                    let f = f.clone();
-                    retry.connect_clicked(move |_| {
-                        let g = f.borrow().clone();
-                        if let Some(g) = g {
-                            g();
-                        }
-                    });
-                    row.add_suffix(&retry);
-                    l.append(&row);
-                }
-            }
-            l.set_visible(l.first_child().is_some());
-        });
-    }));
-    let f = fill.borrow().clone();
-    if let Some(f) = f {
-        f();
-    }
-    // Kept with the list (the fill holds the list only weakly).
-    let keep = RefCell::new(Some(fill));
-    list.connect_destroy(move |_| drop(keep.take()));
-    g
-}
-
-/// One person in People (UI.md "People"): their name, what they are, and *Disable* (confirmed first), or *Enable* and
-/// *Delete* (which asks for the admin's password) once disabled.
-fn person_row(m: &Rc<Model>, k: &Known, p: plaintext_ffi::UserData, again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) -> adw::ActionRow {
-    let row = adw::ActionRow::new();
-    row.set_title(&glib::markup_escape_text(&p.username));
-    let about: Vec<String> = [
-        p.owner.as_ref().filter(|_| p.is_agent).map(|o| tf("agent of {name}", &[("name", o)])),
-        p.admin.then(|| t("admin").to_string()),
-        p.disabled.then(|| t("disabled").to_string()),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    if !about.is_empty() {
-        row.set_subtitle(&glib::markup_escape_text(&about.join(" · ")));
-    }
-    let name = p.username.clone();
-    let button = |text: &str, label: String, classes: &[&str]| {
-        let b = ui::button(text, classes);
-        b.set_valign(gtk::Align::Center);
-        b.update_property(&[gtk::accessible::Property::Label(&label)]);
-        row.add_suffix(&b);
-        b
-    };
-    let refill = |again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>| {
-        let g = again.borrow().clone();
-        if let Some(g) = g {
-            g();
-        }
-    };
-    if p.disabled {
-        let on = button(t("Enable"), tf("Enable {name}", &[("name", &name)]), &["flat"]);
-        let (m2, id, n, again2) = (m.clone(), k.id.clone(), name.clone(), again.clone());
-        on.connect_clicked(move |b| switch_person(b, &m2, &id, &n, true, &again2));
-        let gone = button(t("Delete"), tf("Delete {name}", &[("name", &name)]), &["flat", "error"]);
-        let (m, k, again, agent) = (m.clone(), k.clone(), again.clone(), p.is_agent);
-        gone.connect_clicked(move |b| {
-            let (m2, kk, n, again) = (m.clone(), k.clone(), name.clone(), again.clone());
-            let run: PasswordRun = Rc::new(move |password| {
-                let (m, kk, n, again) = (m2.clone(), kk.clone(), n.clone(), again.clone());
-                Box::pin(async move {
-                    let sk = m.keys.secret_key(&kk.id).ok_or(t("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."))?.to_string();
-                    let (e, id, n2) = (m.epoch(), kk.id.clone(), n.clone());
-                    match m.call(move |c| c.delete_user(id, n2, sk, password.to_string())).await {
-                        Ok(()) => {
-                            m.toast(&tf("Deleted {name}", &[("name", &n)]));
-                            refill(&again);
-                            Ok(())
-                        }
-                        Err(x) if m.epoch() == e => Err(error_text(&x)),
-                        Err(_) => Ok(()),
-                    }
-                })
-            });
-            let text = if agent {
-                tf("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", &[("name", &name)])
-            } else {
-                tf("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", &[("name", &name)])
-            };
-            let text = format!("{text}\n\n{}", tf("Enter your own password, the one for {name}, to confirm.", &[("name", &k.username)]));
-            password_dialog(b, &tf("Delete {name}?", &[("name", &name)]), &text, None, t("Delete"), t("Deleting"), true, run);
-        });
-        return row;
-    }
-    let off = button(t("Disable"), tf("Disable {name}", &[("name", &name)]), &["flat", "error"]);
-    let (m, id, again, agent) = (m.clone(), k.id.clone(), again.clone(), p.is_agent);
-    off.connect_clicked(move |b| {
-        let body = if agent {
-            t("The agent can’t sign in any more. You can enable it again here, or delete it.").to_string()
-        } else {
-            format!(
-                "{}\n\n{}",
-                t("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account."),
-                t("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.")
-            )
-        };
-        let (m, id, n, again, bw) = (m.clone(), id.clone(), name.clone(), again.clone(), b.downgrade());
-        ui::confirm(b, &tf("Disable {name}?", &[("name", &name)]), &body, t("Disable"), move || {
-            if let Some(b) = bw.upgrade() {
-                switch_person(&b, &m, &id, &n, false, &again);
-            }
-        });
-    });
-    row
-}
-
-/// Turn `name`'s account on or off, then read the list again.
-fn switch_person(b: &gtk::Button, m: &Rc<Model>, id: &str, name: &str, on: bool, again: &Rc<RefCell<Option<Rc<dyn Fn()>>>>) {
-    ui::busy(b, if on { t("Enabling") } else { t("Disabling") });
-    let (m, id, name, again, bw, e) = (m.clone(), id.to_string(), name.to_string(), again.clone(), b.downgrade(), m.epoch());
-    glib::spawn_future_local(async move {
-        let n = name.clone();
-        let r = m.call(move |c| if on { c.enable_user(id, n) } else { c.disable_user(id, n) }).await;
-        if m.epoch() != e {
-            return;
-        }
-        match r {
-            Ok(()) => {
-                m.toast(&if on { tf("{name} can sign in again.", &[("name", &name)]) } else { tf("Disabled {name}.", &[("name", &name)]) });
-                let g = again.borrow().clone();
-                if let Some(g) = g {
-                    g();
-                }
-            }
-            Err(x) => {
-                if let Some(b) = bw.upgrade() {
-                    ui::unbusy(&b);
-                }
-                m.show(&x);
-            }
-        }
-    });
 }
 
 /// The devices in `l`, in place of what it showed.

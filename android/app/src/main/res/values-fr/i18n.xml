@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Accès</string>
     <string name="t_42533893eaba">Accès terminé</string>
     <string name="t_25aeb1f2db14">Accès de {name}</string>
+    <string name="t_0c4aa2d5254b">Accès à {vault}</string>
     <string name="t_85dfa32c97d8">Compte</string>
     <string name="t_25d74dd58e6d">Numéro de compte</string>
     <string name="t_36bae31694f8">Comptes</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Ajouter un identifiant</string>
     <string name="t_0545db8a5834">Ajouter un nombre</string>
     <string name="t_0a1b2214bcce">Ajouter un code à usage unique</string>
+    <string name="t_b9b03fb716eb">Ajouter une place et inviter</string>
     <string name="t_347e530ed156">Ajouter une clé de sécurité</string>
     <string name="t_98b0ed858ae4">Ajouter un compte</string>
     <string name="t_fa3b05b89fd9">Ajoutez un compte sur n’importe quel serveur : celui de votre famille, celui de votre travail ou Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Ajouter une pièce jointe</string>
     <string name="t_039c63152c67">Ajouter un champ</string>
     <string name="t_ef0b752c71bf">Ajouter de nouveaux éléments</string>
+    <string name="t_b9c735ea3637">Ajouter des personnes</string>
     <string name="t_9a817cb097b6">Ajouter un élément associé</string>
     <string name="t_f2cd7c777e16">Ajouter une section</string>
     <string name="t_36d1115300fb">Ajouter quelqu’un</string>
@@ -78,7 +81,7 @@
     <string name="t_bc1db2cc400b">Le retirer aussi de {vaults} (chacun reçoit une nouvelle clé)</string>
     <string name="t_6b447040136c">Une adresse seule n’apparaît pas dans « À proximité ». Utilisez votre position actuelle, ou collez des coordonnées ou un lien d’une app de cartes.</string>
     <string name="t_735a770a53f3">Un agent est un compte pour un script ou un assistant IA.\n\nIl n’accède qu’aux coffres que vous lui donnez, et vous demande ici quand il lui en faut davantage.</string>
-    <string name="t_35d6cfa3159e">Une invitation ne sert qu’une fois. Elle contient votre empreinte de clé : la personne invitée et vous êtes ainsi vérifiés l’un pour l’autre.</string>
+    <string name="t_7022f5c01199">Un agent utilise le forfait de son propriétaire et ne peut donc pas faire partie d’une équipe.</string>
     <string name="t_01a4c15c7633">Une autre app s’affiche par-dessus Plaintext : cet appui a donc été ignoré. Fermez-la ou désactivez sa superposition, puis réessayez.</string>
     <string name="t_2ace78d04891">Un autre appareil vient de modifier un coffre : rien n’a été supprimé. Réessayez.</string>
     <string name="t_3977be67f0d4">Un autre appareil n’a cessé de modifier ce coffre. Il sera envoyé au serveur lors d’une prochaine synchronisation.</string>
@@ -112,6 +115,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Compromis</string>
     <string name="t_32f11636b4c3">Sites compromis</string>
+    <string name="t_0db6d5ebc773">Par nom d’utilisateur</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, autres)</string>
     <string name="t_adab5090ac6a">Calendrier</string>
     <string name="t_4da9c9af9631">Caméra</string>
@@ -259,6 +263,7 @@
     <string name="t_8cf787b11baa">Désactiver {name}</string>
     <string name="t_c553eeed3ee4">Désactiver {name} ?</string>
     <string name="t_f4f4473df8cb">Désactivé</string>
+    <string name="t_940a9e62d700">{name} désactivé.</string>
     <string name="t_fa8fc0432141">Abandonner les modifications</string>
     <string name="t_4cd0172b9fca">Abandonner vos modifications ?</string>
     <string name="t_70afe9eff3f2">Ignorer</string>
@@ -301,7 +306,6 @@
     <string name="t_87dfa7a708a1">Toutes les personnes de ce coffre peuvent l’utiliser.</string>
     <string name="t_4ab362c19c4f">Toutes les personnes de {vault} le perdent. Les éléments créés à partir de ce modèle restent tels quels.</string>
     <string name="t_1e185af7ec88">Toute personne ayant accès à {vault} pourra aussi utiliser cette clé d’accès : {names}.</string>
-    <string name="t_57010e2e5885">Tout le monde sur ce serveur</string>
     <string name="t_59dba69289bd">Tout, comme une personne qui peut consulter</string>
     <string name="t_6d1704748e0c">Développé</string>
     <string name="t_3a0e54982d6e">Expirés ou bientôt expirés</string>
@@ -338,6 +342,7 @@
     <string name="t_7e568a90221d">Prénom</string>
     <string name="t_86939e6cb3f3">Pour un gestionnaire de mots de passe</string>
     <string name="t_5a75eaa92f5b">Pour un assistant IA, ajoutez le serveur MCP : commande plaintext, argument mcp, avec les deux premières variables.</string>
+    <string name="t_63b461567311">Pour une personne qui découvre Plaintext : elle s’inscrit avec ce lien, et vous êtes vérifiés l’un pour l’autre. Il ne sert qu’une fois, pendant 7 jours.</string>
     <string name="t_807c4d1e2190">Pour votre famille ou votre équipe. Vous payez le forfait de tous, et personne ne peut voir les éléments des autres.</string>
     <string name="t_041a5dec481d">Format</string>
     <string name="t_3f66052a107e">Depuis</string>
@@ -356,6 +361,7 @@
     <string name="t_c846258109b1">Donner accès</string>
     <string name="t_3c5ed9b97837">Donner accès à un coffre…</string>
     <string name="t_bd3c1fb7b933">Donner accès à d’autres coffres</string>
+    <string name="t_f3e05c0c5909">Lui donner une place dans {team}</string>
     <string name="t_e80d8526bec1">Donner à {name} l’accès à</string>
     <string name="t_61dedcf053ff">Bon</string>
     <string name="t_56502bbc7304">Google Play ne peut pas vendre le forfait sur cet appareil pour le moment. Vérifiez que le Play Store est connecté et à jour, puis rouvrez cet écran.</string>
@@ -367,6 +373,7 @@
     <string name="t_171a0606f7c7">Groupe</string>
     <string name="t_d4783e0f2521">Transférer</string>
     <string name="t_843b701e41fa">Transférer l’équipe</string>
+    <string name="t_9531d46b0734">Transférer l’équipe à {name} ?</string>
     <string name="t_2a37335eebda">Cœur</string>
     <string name="t_d4c2792a7245">Masqué</string>
     <string name="t_34d8b60fe253">Masquer</string>
@@ -379,6 +386,7 @@
     <string name="t_765da6aa6646">Approchez votre clé de sécurité du dos du téléphone, ou branchez-la et touchez-la quand elle clignote.</string>
     <string name="t_70f8bb9a8a53">Maison</string>
     <string name="t_c983a1551dcb">Nom d’hôte</string>
+    <string name="t_da0a8d127e86">Façon d’ajouter</string>
     <string name="t_6c1d83e2a5a4">Tirets</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Icône</string>
@@ -404,14 +412,12 @@
     <string name="t_06c9925cbc1b">Dans un jour</string>
     <string name="t_1dc93741a97a">Dans une semaine</string>
     <string name="t_7e237696233b">Dans une heure</string>
+    <string name="t_f9636a1f3015">Dans votre équipe</string>
     <string name="t_091bcc1746c0">Dans {vault}</string>
     <string name="t_44caf74675ce">Boîte de réception</string>
     <string name="t_d937d21f8115">Vers</string>
     <string name="t_b136609f0684">Inviter</string>
     <string name="t_e91cf27d1adf">Code d’invitation</string>
-    <string name="t_9768ea31dce2">Inviter quelqu’un</string>
-    <string name="t_d674facf16b3">Inviter dans votre équipe</string>
-    <string name="t_9c3731f160b3">Inviter, désactiver et supprimer des personnes</string>
     <string name="t_53469df1c48f">Invité</string>
     <string name="t_f09b5d564f83">{name} invité.</string>
     <string name="t_478832afa8bb">Délivré le</string>
@@ -436,7 +442,6 @@
     <string name="t_0f6c67e69f4f">L’élément reste dans {vault}, donc ces personnes et agents verront tout ce qu’il contient : {names}</string>
     <string name="t_83b83cbe891b">Il s’arrête après l’élément en cours. Ce qu’il a importé jusque-là reste dans vos coffres : importer à nouveau ce fichier ajouterait donc ces éléments en double.</string>
     <string name="t_c4ddf42058bc">Il ne s’ouvrira plus pour personne, définitivement.</string>
-    <string name="t_ba954c3b8032">Il ne sert qu’une fois, pendant 7 jours, pour une personne qui découvre Plaintext : en s’inscrivant avec ce lien, elle est invitée dans votre équipe, et vous êtes vérifiés l’un pour l’autre.</string>
     <string name="t_754caa6b8157">Elle est supprimée définitivement des coffres dont vous êtes propriétaire.\n\nL’activité de chaque coffre indique que vous l’avez effacée.</string>
     <string name="t_9c685cd04efe">Il disparaît de tous les appareils, avec ses pièces jointes et son historique. Cette action est irréversible.</string>
     <string name="t_820e642b5197">Elle figure sur votre kit d’urgence et commence par A1. Les tirets et les majuscules n’ont pas d’importance.</string>
@@ -522,7 +527,7 @@
     <string name="t_2cacb9081128">Créé par une ancienne version de Plaintext, donc on ne sait pas ce qu’il montre.</string>
     <string name="t_92379cbb8ecf">Courrier</string>
     <string name="t_5835f188d452">Créer une équipe</string>
-    <string name="t_c9d9d1a647e2">Créer plutôt un lien d’invitation</string>
+    <string name="t_e00ce0783962">Créer un lien d’invitation</string>
     <string name="t_10c0592387a7">Créez d’abord un autre coffre à partager.\n\nVotre coffre du compte ne peut pas être partagé : il contient l’identifiant de votre compte Plaintext.</string>
     <string name="t_321c8b300bc5">Créer de nouveaux codes</string>
     <string name="t_6851e28fc55b">Créer l’équipe</string>
@@ -585,16 +590,15 @@
     <string name="t_4a91d6da8265">Nouvel élément</string>
     <string name="t_79c15ebad75d">Nouvel identifiant</string>
     <string name="t_00df5eeb7566">Remplir les nouveaux identifiants uniquement sur leur sous-domaine</string>
-    <string name="t_d43bded873fb">Nouveau propriétaire</string>
     <string name="t_d850ee188c7c">Nouveau mot de passe</string>
     <string name="t_90b8afc8b2b7">Nouveaux codes de récupération</string>
     <string name="t_f1473aca0d09">Nouveaux codes de récupération ?</string>
-    <string name="t_ea053b953491">Nouveau coffre d’équipe</string>
     <string name="t_865095cff927">Nouveau modèle</string>
     <string name="t_f8658c6b97aa">Nouveau coffre</string>
     <string name="t_33b6b7f7b3e5">Nouvel élément : {kind}</string>
     <string name="t_c864fd9d1b4b">Suivant : {code}</string>
     <string name="t_078312c70926">Sans 2FA</string>
+    <string name="t_63bde5f75456">Aucun accès</string>
     <string name="t_6deb6ed1502f">Aucune app de cet appareil n’ouvre les cartes.</string>
     <string name="t_a81299a42afd">Aucune app de ce téléphone ne peut ouvrir la page d’approbation. Installez un navigateur web, puis réessayez.</string>
     <string name="t_35dc5f2223ff">Aucune app de ce téléphone ne peut ouvrir la page de paiement. Installez un navigateur web, puis réessayez.</string>
@@ -609,10 +613,14 @@
     <string name="t_ca7d9e54b112">Sans clé d’accès</string>
     <string name="t_097d20b0fbac">Aucun lieu trouvé pour cette adresse.</string>
     <string name="t_50224ddd712e">Sans place</string>
+    <string name="t_19810a0647fe">Aucune place n’est libre dans {team}. Retirez d’abord quelqu’un ou annulez une invitation.</string>
+    <string name="t_e8b27c3df66a">Aucune place n’est libre dans {team}. Retirez d’abord quelqu’un, annulez une invitation ou ajoutez des places.</string>
+    <string name="t_4c6cfdfb7136">Aucune place n’est libre et votre équipe a changé entre-temps : fermez cette fenêtre et réessayez.</string>
     <string name="t_0ebedf366f8e">Aucun lien de partage n’est ouvert pour le moment. Pour en créer un, ouvrez un élément et choisissez Partager.</string>
     <string name="t_7199f93c9cd9">Aucun coffre</string>
     <string name="t_5983df8639fd">Personne d’autre n’est dans ce coffre : il sera donc supprimé définitivement, avec tout son contenu.</string>
     <string name="t_26b6d7858054">Personne n’a encore de compte sur ce serveur : le vôtre en devient donc l’administrateur.</string>
+    <string name="t_e2124c968e0c">Personne ici pour le moment. Ajoutez des personnes pour partager vos coffres avec elles.</string>
     <string name="t_7f5db066a3e9">Aucun des comptes déjà présents sur ce téléphone n’était déverrouillé quand vous avez ajouté celui-ci : il s’ouvre donc avec son mot de passe jusqu’à ce que l’un d’eux soit déverrouillé en même temps que lui. Ensuite, il s’ouvre comme les autres.</string>
     <string name="t_e45714907316">Pas maintenant</string>
     <string name="t_4e2ee04cd59f">Injoignable</string>
@@ -648,6 +656,7 @@
     <string name="t_08d86e9e612e">Activé. Connectez-vous avec les clés d’accès de Plaintext, et enregistrez-y les nouvelles</string>
     <string name="t_eb3dd81a4eb9">Une fois ajoutée, se connecter sur un nouvel appareil exigera aussi cette clé, en plus de votre mot de passe et de votre clé secrète. Vous recevrez des codes de récupération pour les cas où vous ne l’avez pas.</string>
     <string name="t_512a64d8300d">Une fois l’équipe payée, invitez les personnes qu’elle couvre.</string>
+    <string name="t_776238844d88">Une place de plus coûte 0,99 $ par mois ou 3,49 $ par an sur Plaintext Cloud. Elle est immédiatement débitée sur votre carte.</string>
     <string name="t_dee4b6b29e23">Encore une fois : éloignez la clé de sécurité (ou débranchez-la), puis approchez-la de nouveau du téléphone, ou rebranchez-la et touchez-la (2 sur 2).</string>
     <string name="t_6da15b58ef10">Code à usage unique</string>
     <string name="t_38f3403e5077">Seul un propriétaire du coffre peut faire cela.</string>
@@ -658,6 +667,7 @@
     <string name="t_f09bdfd40d53">Uniquement les éléments étiquetés (facultatif)</string>
     <string name="t_5ac940e3ed9f">Une seule consultation</string>
     <string name="t_77ded87dd54a">Seules les personnes créent, modifient et suppriment des modèles.</string>
+    <string name="t_969b160ebe30">Seule une personne qui peut gérer un coffre peut le partager.</string>
     <string name="t_5e9c82da86d0">Seuls vos propres agents peuvent demander un accès : cette demande ne peut donc pas être accordée ici.</string>
     <string name="t_cf9b77061f7b">Ouvrir</string>
     <string name="t_f7efa82ae57c">Ouvrez Plaintext et reconnectez-vous.</string>
@@ -670,6 +680,7 @@
     <string name="t_26db1e94e3de">Ou un code de récupération</string>
     <string name="t_9f45bca90edf">Ou affichez le code de cet appareil. Sur le nouveau, choisissez Scanner votre kit d’urgence ou un autre appareil.</string>
     <string name="t_8834f28507a4">Autres identifiants</string>
+    <string name="t_39d49577b1ea">Autres personnes</string>
     <string name="t_f9150d7868a4">D’autres personnes utilisent un coffre dont seule cette personne est propriétaire, ou pour lequel aucune des autres n’a assez de place, donc rien n’a été supprimé : activez le compte et demandez-lui de le transmettre d’abord.</string>
     <string name="t_51e174d34b4b">Les propriétaires ne peuvent pas avoir de date d’expiration ; donnez-leur plutôt un accès en modification avec une date d’expiration.</string>
     <string name="t_3adadd31e712">Code PIN</string>
@@ -693,7 +704,6 @@
     <string name="t_a390184f4f10">Collez le code d’invitation</string>
     <string name="t_239f0e3e0595">Collez la clé privée ou choisissez son fichier.</string>
     <string name="t_96facb0637ff">Payer sur {host}</string>
-    <string name="t_14c86294b8c1">Payer pour votre famille ou votre équipe</string>
     <string name="t_190337834e59">Payez pour votre famille ou votre équipe : une seule personne paie le forfait de tous, et personne ne peut voir les éléments des autres.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="one">Payer {n} place</item>
@@ -781,7 +791,9 @@
     <string name="t_7ba5ac8c7dd5">Retirer l’agent</string>
     <string name="t_f4e036059f93">Retirer le champ</string>
     <string name="t_a0831985eb91">Retirer des favoris</string>
+    <string name="t_7e742119ab89">Retirer de l’équipe</string>
     <string name="t_5b3c8d80461c">Retirer du coffre</string>
+    <string name="t_d3ff5bbc9f1d">Retirer de {vault}</string>
     <string name="t_e7eaff78b315">Retirer la section</string>
     <string name="t_917b0e6f64fb">Pour descendre sous le nombre de personnes dans l’équipe, retirez d’abord quelqu’un.</string>
     <string name="t_bc7b89e404fd">Retirer l’étiquette</string>
@@ -878,6 +890,7 @@
     <string name="t_d51f0a5ccd5f">Envoyer un élément…</string>
     <string name="t_c431a2625852">Envoyer des commentaires</string>
     <string name="t_761dc27ae292">Envoyer des commentaires…</string>
+    <string name="t_1c69452e80ca">Envoyez-le vous-même à cette personne. Elle scanne le code avec Plaintext en créant son compte, ou y colle le lien.</string>
     <string name="t_29a667607dbc">Envoyer à une personne</string>
     <string name="t_f2bf07900c5d">Envoyer à {name}</string>
     <string name="t_881a7c1efea9">Envoyé à {name}</string>
@@ -896,10 +909,13 @@
     <string name="t_c7f73bb54d92">Paramètres</string>
     <string name="t_b45818b1270a">Code de configuration</string>
     <string name="t_09ca55ca52d2">Partager</string>
+    <string name="t_c41556695eb9">Partager un coffre</string>
     <string name="t_dbcc1e50dcbe">Partager l’invitation</string>
     <string name="t_efb6d4014a72">Liens de partage</string>
+    <string name="t_4fbfbb727854">Partager avec {name}</string>
     <string name="t_c5d39978d81e">Partager {title}</string>
     <string name="t_3a8ea503e4bf">Partagé avec {names}</string>
+    <string name="t_89a478798ca2">Partagé avec {name}.</string>
     <string name="t_24897bc1ceb8">Partager…</string>
     <string name="t_d97d1ee339e4">Afficher</string>
     <string name="t_2df2dd29d7b9">Afficher le code QR</string>
@@ -1000,7 +1016,6 @@
     <string name="t_3e3754ad1823">Retirer à {name} l’accès à {vault} ?</string>
     <string name="t_736b77d527d7">Lui retirer tout droit de modification donne une nouvelle clé au coffre, comme lors du retrait d’une personne.</string>
     <string name="t_218887269ad5">Équipe</string>
-    <string name="t_a63546803f56">Coffre d’équipe</string>
     <string name="t_c3328c39b0e2">Texte</string>
     <string name="t_e0f881d77847">Ce code PIN est incorrect. Vérifiez-le, puis réessayez.</string>
     <string name="t_0749866c9029">Cette clé secrète appartient à {name}, déjà présent sur ce téléphone. Déverrouillez d’abord Plaintext, puis ajoutez-le à nouveau depuis Paramètres.</string>
@@ -1028,6 +1043,7 @@
     <string name="t_e361ea7f1b64">Cette version est illisible.</string>
     <string name="t_be9664a276ef">Ce n’est pas le mot de passe de ce compte. Vérifiez-le, puis réessayez.</string>
     <string name="t_ca9c28f67e70">C’est le code qu’affiche un nouvel appareil. Scannez-le depuis un appareil déjà connecté, sous Paramètres → votre compte → Ajouter un appareil.</string>
+    <string name="t_a196306889c5">C’est vous.</string>
     <string name="t_228432f42546">Le serveur Plaintext que vous ou votre famille gérez. Vos coffres y arrivent aussi déjà chiffrés : personne qui s’y introduit ne peut les lire.</string>
     <string name="t_90bfc0a2300c">L’identifiant du compte n’a pas encore atteint votre coffre du compte sur le serveur.</string>
     <string name="t_515ebc061646">L’agent ne pourra plus se connecter. Vous pouvez le réactiver ici, ou le supprimer.</string>
@@ -1070,12 +1086,14 @@
     <string name="t_882c02d5f99a">Il n’y a aucun autre coffre où vous pouvez le déplacer.</string>
     <string name="t_fa58cd73cc33">Ces réglages ne changent qu’une fois qu’un compte déjà présent sur ce téléphone est lui aussi déverrouillé.</string>
     <string name="t_84aef2c6b61d">Cette personne ne pourra plus se connecter ni synchroniser, sur aucun appareil. Vous pouvez la réactiver ici, ou supprimer le compte.</string>
-    <string name="t_c10730e6be09">La personne rejoint l’équipe depuis Équipe dans son propre Plaintext.</string>
+    <string name="t_25ba6c329e8c">Cette personne reçoit les coffres la prochaine fois que vous ouvrez Plaintext après son inscription. D’ici là, quiconque a le lien peut l’utiliser : ne l’envoyez donc qu’à elle.</string>
+    <string name="t_c72cca1b4117">La personne rejoint l’équipe depuis Personnes dans son propre Plaintext.</string>
     <string name="t_e92547f65343">Ces personnes restent couvertes par l’équipe aussi longtemps qu’elles en ont fait partie, jusqu’à 30 jours, puis leur propre forfait s’applique. Leurs éléments restent les leurs.</string>
     <string name="t_34fd82543ae3">Cette personne la gérera dès lors.</string>
     <string name="t_cea5466cc6c7">Ils n’obtiennent jamais plus que ce que {name} peut faire, et s’arrêtent quand l’accès de {name} prend fin.</string>
     <string name="t_7a3f9553dafa">Ils étaient déjà tous dans {name}.</string>
     <string name="t_8a1f94af4a29">Ils sont dans vos coffres.</string>
+    <string name="t_abacd735051c">Cette personne n’est plus sur votre page Personnes.</string>
     <string name="t_ea8ff1a98943">Ce compte Google a déjà un abonnement Plaintext. Gérez-le dans les abonnements de Google Play, ou achetez avec un autre compte Google.</string>
     <string name="t_60a680bf4e99">Ce compte Google a déjà un abonnement Plaintext. Rouvrez Paramètres → votre compte une fois la synchronisation faite, ou gérez-le dans Google Play.</string>
     <string name="t_d03545c86e1f">Ce compte Google paie déjà pour un autre compte Plaintext. Résiliez d’abord cet abonnement sous Gérer l’abonnement dans cet autre compte, ou achetez avec un autre compte Google.</string>
@@ -1170,6 +1188,7 @@
     <string name="t_768e0c1c6957">Titre</string>
     <string name="t_c39a969ac23a">Titre ajouté</string>
     <string name="t_a7295b1d19fe">Titres, noms d’utilisateur, sites web, étiquettes et noms de champs</string>
+    <string name="t_9feebd924834">Trop de personnes sont invitées dans l’équipe : annulez d’abord quelques invitations.</string>
     <string name="t_11c3766ce901">Trop de codes PIN incorrects d’affilée. Éloignez ou débranchez la clé de sécurité, puis réessayez.</string>
     <string name="t_153bc11b75f6">Trop faible pour le mot de passe de votre compte. Allongez-le ou ajoutez des chiffres ou des symboles.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1233,10 +1252,13 @@
     <string name="t_3f5615577edd">Coffre {id}.</string>
     <string name="t_dcbd796de262">Coffres</string>
     <string name="t_4d756d86cd96">Coffres et partage</string>
+    <string name="t_1ab066b33a63">Coffres que cette personne peut ouvrir</string>
+    <string name="t_3f5e89a675d1">Coffres à partager</string>
     <string name="t_ed4784fd9b2d">Coffres portant les mêmes noms</string>
     <string name="t_6d5f5f12427f">Cryptogramme</string>
     <string name="t_aed3b8c6a7c0">Vérifié</string>
     <string name="t_dda6ac27b9d3">Vérifier</string>
+    <string name="t_fbc6575f7dff">Vérifiez d’abord cette personne si possible, pour que votre serveur ne puisse pas remplacer sa clé par la sienne.</string>
     <string name="t_7efd55919dba">Vérifier {name}</string>
     <string name="t_2da600bf9404">Version</string>
     <string name="t_b126169f50f9">Version du {date}</string>
@@ -1269,6 +1291,7 @@
     <string name="t_45f44a4ed9a6">Code QR du réseau Wi-Fi</string>
     <string name="t_5c83612a439e">Mot de passe Wi-Fi</string>
     <string name="t_90c2a9ec2462">Avec Google Play</string>
+    <string name="t_6ae392a4100a">Avec un lien</string>
     <string name="t_289611081051">Avec un code qui lui est propre, un agent qui peut modifier un coffre pourrait aussi en faire disparaître des éléments, comme toute personne qui peut le modifier.</string>
     <string name="t_69b689754087">Avec Noms uniquement, il voit des empreintes au lieu des valeurs. Il peut savoir quels éléments partagent un mot de passe, mais jamais quel est ce mot de passe.</string>
     <string name="t_89f79d7869ed">Sans coffre</string>
@@ -1287,6 +1310,8 @@
     <string name="t_8bc8a7f88b26">Vous pouvez de nouveau modifier ce coffre : ces modifications partiront à la prochaine synchronisation.</string>
     <string name="t_984843f4f19d">Vous comptez pour une personne.</string>
     <string name="t_bf5c5caac787">Vous comptez pour une place. Sur Plaintext Cloud, chacune coûte 0,99 $ par mois ou 3,49 $ par an.</string>
+    <string name="t_0a2c12d9caa4">Vous n’êtes propriétaire d’aucune équipe.</string>
+    <string name="t_2408b09f1b01">Vous ne partagez aucun coffre avec cette personne.</string>
     <string name="t_361d712463a5">Vous ne pourrez plus vous connecter à ce site avec elle sur aucun de vos appareils. Cette action est irréversible.</string>
     <string name="t_68eb769c1b62">Vous en êtes le seul propriétaire : les autres le conservent, mais plus personne ne pourra y ajouter de personnes ni remplacer sa clé.</string>
     <string name="t_0338b953c66d">Vous n’êtes pas membre de ce coffre.</string>
@@ -1310,6 +1335,7 @@
     <string name="t_3b4958302623">Votre session a pris fin.</string>
     <string name="t_6b3318a9e02f">Vos liens de partage</string>
     <string name="t_ec097608b5df">Votre abonnement pour celle-ci est résilié : elle expirera sauf si son propriétaire s’abonne.</string>
+    <string name="t_47bb20b2983a">Votre équipe et son paiement, vos invitations et qui est dans vos coffres</string>
     <string name="t_adcfed38b9b5">Vos modèles</string>
     <string name="t_ab44f81632a7">Votre code de vérification</string>
     <string name="t_7afa037bb198">Vous faites maintenant partie de l’équipe {team} de {owner}.</string>
@@ -1324,8 +1350,10 @@
     <string name="t_97c178f0c94a">un modèle a besoin d’un nom</string>
     <string name="t_1e8a71ec9a58">un coffre a besoin d’un nom</string>
     <string name="t_d4572e4b743d">ajoute des éléments</string>
+    <string name="t_d033e22ae348">administrateur</string>
     <string name="t_67d57850a64e">agent de {name}</string>
     <string name="t_60c6d277a8bd">alex</string>
+    <string name="t_f2387ead8168">un agent utilise le forfait de son propriétaire et ne peut donc pas faire partie d’une équipe</string>
     <string name="t_aa888ba06b7c">un autre appareil vient de modifier un coffre, rien n’a donc été supprimé : réessayez</string>
     <string name="t_659ed8f354e0">un autre appareil l’a modifié pendant son déplacement, il est donc maintenant dans les deux coffres : celui d’ici contient la dernière modification</string>
     <string name="t_53149c230d6c">accès API</string>
@@ -1336,6 +1364,7 @@
     <string name="t_420e0a6ca20c">compare les valeurs</string>
     <string name="t_80fc0fa133f4">portefeuille crypto</string>
     <string name="t_6d613a1ee01e">base de données</string>
+    <string name="t_07596f183f5e">désactivé</string>
     <string name="t_4f8278c89ad1">document</string>
     <string name="t_ed23c71e54e5">permis de conduire</string>
     <string name="t_5381659b2ac4">modifie</string>
@@ -1353,11 +1382,13 @@
     <string name="t_99ef7e9bc502">adhésion</string>
     <string name="t_98f8dae3be76">jamais connecté</string>
     <string name="t_8fae4f2a021e">aucune modification</string>
+    <string name="t_ca86c1fcc7c5">aucune place n’est libre et votre équipe a changé entre-temps : fermez cette fenêtre et réessayez</string>
     <string name="t_c51048b7325d">note</string>
     <string name="t_5eef0df48609">sur {server}</string>
     <string name="t_bc9b5f0a6324">seuls les propriétaires d’un coffre peuvent le donner à un agent</string>
     <string name="t_08fd9d1f530b">seul un agent crée des agents enfants (les personnes créent des agents)</string>
     <string name="t_a5dac9672f7a">seules les personnes créent, modifient et suppriment des modèles</string>
+    <string name="t_059d280a20dc">seule une personne qui peut gérer un coffre peut le partager</string>
     <string name="t_c6e22b49eb21">d’autres personnes utilisent un coffre dont seule cette personne est propriétaire, ou pour lequel aucune des autres n’a assez de place, donc rien n’a été supprimé : activez le compte et demandez-lui de le transmettre d’abord</string>
     <string name="t_a3404013c754">passeport</string>
     <string name="t_5baa61e4c9b9">mot de passe</string>
@@ -1380,6 +1411,7 @@
     <string name="t_c31327a72526">cet élément est mal formé</string>
     <string name="t_b4b823a14ee1">ce modèle est mal formé</string>
     <string name="t_7a740882e884">cette version est illisible</string>
+    <string name="t_28389f66011c">c’est vous</string>
     <string name="t_5bf0143c4dcb">l’identifiant du compte n’est pas encore arrivé dans votre coffre du compte sur le serveur</string>
     <string name="t_63befe3f3a67">le secret de la clé de sécurité n’a pas la bonne longueur</string>
     <string name="t_4e78df4728c5">le serveur a changé ce que demande ce code : il n’a donc pas été utilisé</string>
@@ -1397,12 +1429,13 @@
     <string name="t_314083f30828">l’état enregistré de cette connexion est endommagé ; reconnectez-vous</string>
     <string name="t_e5475ec9fbd8">ce coffre a déjà un modèle portant ce nom</string>
     <string name="t_2005a5cf4540">ce coffre n’a plus de place pour d’autres modèles</string>
+    <string name="t_47d8679da7db">trop de personnes sont invitées dans l’équipe : annulez d’abord quelques invitations</string>
     <string name="t_b798a191169a">jusqu’au {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wi-fi</string>
     <string name="t_9c4fdc130613">vous pouvez seulement consulter ce coffre : ses éléments ne peuvent donc pas être modifiés</string>
     <string name="t_6d42441efbe6">vous pouvez seulement consulter ce coffre : cet identifiant ne peut donc pas être modifié</string>
-    <string name="t_ef114622f5b2">vous, le propriétaire</string>
+    <string name="t_4bd96442f2b4">vous n’êtes propriétaire d’aucune équipe</string>
     <string name="t_8b1c816e9c41">votre agent</string>
     <string name="t_ede5f74b249f">votre coffre</string>
     <string name="t_44fde3f0ec5e">{counts} dans {file}</string>

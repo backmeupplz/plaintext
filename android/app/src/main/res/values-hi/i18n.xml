@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">एक्सेस</string>
     <string name="t_42533893eaba">एक्सेस खत्म हो गया</string>
     <string name="t_25aeb1f2db14">{name} का एक्सेस</string>
+    <string name="t_0c4aa2d5254b">{vault} का एक्सेस</string>
     <string name="t_85dfa32c97d8">खाता</string>
     <string name="t_25d74dd58e6d">खाता संख्या</string>
     <string name="t_36bae31694f8">खाते</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">लॉगिन जोड़ें</string>
     <string name="t_0545db8a5834">एक संख्या जोड़ें</string>
     <string name="t_0a1b2214bcce">वन-टाइम कोड जोड़ें</string>
+    <string name="t_b9b03fb716eb">सीट जोड़ें और आमंत्रित करें</string>
     <string name="t_347e530ed156">सुरक्षा कुंजी जोड़ें</string>
     <string name="t_98b0ed858ae4">खाता जोड़ें</string>
     <string name="t_fa3b05b89fd9">किसी भी सर्वर पर खाता जोड़ें: आपके परिवार का, आपके दफ़्तर का या Plaintext Cloud।</string>
     <string name="t_8577cafbeb48">अटैचमेंट जोड़ें</string>
     <string name="t_039c63152c67">फ़ील्ड जोड़ें</string>
     <string name="t_ef0b752c71bf">नए आइटम जोड़ें</string>
+    <string name="t_b9c735ea3637">लोगों को जोड़ें</string>
     <string name="t_9a817cb097b6">संबंधित आइटम जोड़ें</string>
     <string name="t_f2cd7c777e16">सेक्शन जोड़ें</string>
     <string name="t_36d1115300fb">किसी को जोड़ें</string>
@@ -78,7 +81,7 @@
     <string name="t_bc1db2cc400b">उन्हें {vaults} से भी हटाएं (हर एक को नई कुंजी मिलेगी)</string>
     <string name="t_6b447040136c">सिर्फ़ पता होने पर आइटम “आस-पास” में नहीं दिखता। अपनी मौजूदा लोकेशन इस्तेमाल करें, या निर्देशांक या किसी मैप ऐप का लिंक चिपकाएं।</string>
     <string name="t_735a770a53f3">एजेंट किसी स्क्रिप्ट या AI असिस्टेंट का खाता होता है।\n\nयह सिर्फ़ उन्हीं वॉल्ट तक पहुंचता है जो आप इसे देते हैं, और ज़्यादा की ज़रूरत होने पर यहां आपसे पूछता है।</string>
-    <string name="t_35d6cfa3159e">आमंत्रण एक ही बार काम करता है। इसमें आपका कुंजी फ़िंगरप्रिंट होता है, इसलिए आप और आपका आमंत्रित व्यक्ति एक-दूसरे के लिए सत्यापित हो जाते हैं।</string>
+    <string name="t_7022f5c01199">एजेंट अपने मालिक का प्लान इस्तेमाल करता है, इसलिए वह किसी टीम में नहीं हो सकता।</string>
     <string name="t_01a4c15c7633">कोई दूसरा ऐप Plaintext के ऊपर दिख रहा है, इसलिए वह टैप अनदेखा कर दिया गया। उसे बंद करें या उसका ओवरले बंद करें, फिर से कोशिश करें।</string>
     <string name="t_2ace78d04891">किसी दूसरे डिवाइस ने अभी-अभी एक वॉल्ट बदला है, इसलिए कुछ नहीं मिटाया गया: फिर से कोशिश करें।</string>
     <string name="t_3977be67f0d4">कोई दूसरा डिवाइस इस वॉल्ट को लगातार बदलता रहा। यह बाद के किसी सिंक में सर्वर पर जाएगा।</string>
@@ -112,6 +115,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">लीक हुए</string>
     <string name="t_32f11636b4c3">लीक हुई साइटें</string>
+    <string name="t_0db6d5ebc773">उपयोगकर्ता नाम से</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, अन्य)</string>
     <string name="t_adab5090ac6a">कैलेंडर</string>
     <string name="t_4da9c9af9631">कैमरा</string>
@@ -259,6 +263,7 @@
     <string name="t_8cf787b11baa">{name} को बंद करें</string>
     <string name="t_c553eeed3ee4">{name} को बंद करें?</string>
     <string name="t_f4f4473df8cb">बंद</string>
+    <string name="t_940a9e62d700">{name} को बंद कर दिया गया।</string>
     <string name="t_fa8fc0432141">बदलाव छोड़ें</string>
     <string name="t_4cd0172b9fca">अपने बदलाव छोड़ दें?</string>
     <string name="t_70afe9eff3f2">खारिज करें</string>
@@ -301,7 +306,6 @@
     <string name="t_87dfa7a708a1">इस वॉल्ट में मौजूद सभी लोग इसका इस्तेमाल कर सकते हैं।</string>
     <string name="t_4ab362c19c4f">यह {vault} में मौजूद सभी लोगों के लिए हट जाएगा। इससे बने आइटम वैसे ही रहेंगे।</string>
     <string name="t_1e185af7ec88">{vault} में मौजूद सभी लोग भी इस पासकी का इस्तेमाल कर सकेंगे: {names}।</string>
-    <string name="t_57010e2e5885">इस सर्वर पर हर कोई</string>
     <string name="t_59dba69289bd">सब कुछ, देख सकने वाले किसी व्यक्ति की तरह</string>
     <string name="t_6d1704748e0c">फैला हुआ</string>
     <string name="t_3a0e54982d6e">समाप्त या जल्द समाप्त होने वाले</string>
@@ -338,6 +342,7 @@
     <string name="t_7e568a90221d">पहला नाम</string>
     <string name="t_86939e6cb3f3">किसी पासवर्ड मैनेजर के लिए</string>
     <string name="t_5a75eaa92f5b">AI असिस्टेंट के लिए MCP सर्वर जोड़ें: कमांड plaintext, आर्ग्युमेंट mcp, पहले दो वेरिएबल के साथ।</string>
+    <string name="t_63b461567311">Plaintext पर नए किसी व्यक्ति के लिए: वे इससे साइन अप करते हैं, और आप दोनों एक-दूसरे के लिए सत्यापित हो जाते हैं। यह एक ही बार, 7 दिन तक काम करता है।</string>
     <string name="t_807c4d1e2190">आपके परिवार या टीम के लिए। आप सबके प्लान का भुगतान करते हैं, और कोई भी किसी और के आइटम नहीं देख सकता।</string>
     <string name="t_041a5dec481d">फ़ॉर्मैट</string>
     <string name="t_3f66052a107e">कहां से</string>
@@ -356,6 +361,7 @@
     <string name="t_c846258109b1">एक्सेस दें</string>
     <string name="t_3c5ed9b97837">किसी वॉल्ट का एक्सेस दें…</string>
     <string name="t_bd3c1fb7b933">और वॉल्ट का एक्सेस दें</string>
+    <string name="t_f3e05c0c5909">इन्हें {team} में सीट दें</string>
     <string name="t_e80d8526bec1">{name} को इसका एक्सेस दें</string>
     <string name="t_61dedcf053ff">अच्छा</string>
     <string name="t_56502bbc7304">Google Play अभी इस डिवाइस पर यह प्लान नहीं बेच सकता। जांचें कि Play Store में साइन इन है और वह अपडेट है, फिर यह स्क्रीन दोबारा खोलें।</string>
@@ -367,6 +373,7 @@
     <string name="t_171a0606f7c7">समूह</string>
     <string name="t_d4783e0f2521">सौंपें</string>
     <string name="t_843b701e41fa">टीम सौंपें</string>
+    <string name="t_9531d46b0734">टीम {name} को सौंपें?</string>
     <string name="t_2a37335eebda">दिल</string>
     <string name="t_d4c2792a7245">छिपा हुआ</string>
     <string name="t_34d8b60fe253">छिपाएं</string>
@@ -379,6 +386,7 @@
     <string name="t_765da6aa6646">अपनी सुरक्षा कुंजी को फ़ोन के पीछे लगाएं, या उसे प्लग इन करें और ब्लिंक करने पर छुएं।</string>
     <string name="t_70f8bb9a8a53">घर</string>
     <string name="t_c983a1551dcb">होस्टनेम</string>
+    <string name="t_da0a8d127e86">कैसे जोड़ें</string>
     <string name="t_6c1d83e2a5a4">हाइफ़न</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">आइकन</string>
@@ -404,14 +412,12 @@
     <string name="t_06c9925cbc1b">एक दिन में</string>
     <string name="t_1dc93741a97a">एक हफ़्ते में</string>
     <string name="t_7e237696233b">एक घंटे में</string>
+    <string name="t_f9636a1f3015">आपकी टीम में</string>
     <string name="t_091bcc1746c0">{vault} में</string>
     <string name="t_44caf74675ce">इनबॉक्स</string>
     <string name="t_d937d21f8115">कहां</string>
     <string name="t_b136609f0684">आमंत्रित करें</string>
     <string name="t_e91cf27d1adf">आमंत्रण कोड</string>
-    <string name="t_9768ea31dce2">किसी को आमंत्रित करें</string>
-    <string name="t_d674facf16b3">अपनी टीम में आमंत्रित करें</string>
-    <string name="t_9c3731f160b3">लोगों को आमंत्रित करें, बंद करें और मिटाएं</string>
     <string name="t_53469df1c48f">आमंत्रित</string>
     <string name="t_f09b5d564f83">{name} को आमंत्रित किया गया।</string>
     <string name="t_478832afa8bb">जारी करने की तिथि</string>
@@ -436,7 +442,6 @@
     <string name="t_0f6c67e69f4f">यह आइटम {vault} में ही रहता है, इसलिए ये लोग और एजेंट इसमें मौजूद सब कुछ देख पाएंगे: {names}</string>
     <string name="t_83b83cbe891b">यह मौजूदा आइटम के बाद रुकता है। तब तक जो इंपोर्ट हुआ, वह आपके वॉल्ट में रहता है, इसलिए यह फ़ाइल फिर से इंपोर्ट करने पर वे आइटम दो बार जुड़ जाएंगे।</string>
     <string name="t_c4ddf42058bc">जिनके पास यह लिंक है, उनमें से किसी के लिए भी यह फिर कभी नहीं खुलेगा।</string>
-    <string name="t_ba954c3b8032">यह 7 दिन के लिए, एक बार, Plaintext पर नए किसी व्यक्ति के लिए काम करता है: इससे साइन अप करने पर वे आपकी टीम में आमंत्रित हो जाते हैं, और आप दोनों एक-दूसरे के लिए सत्यापित हो जाते हैं।</string>
     <string name="t_754caa6b8157">जिन वॉल्ट के आप मालिक हैं, उनसे यह हमेशा के लिए मिट जाती है।\n\nहर वॉल्ट की अपनी गतिविधि में दर्ज होता है कि आपने इसे साफ़ किया।</string>
     <string name="t_9c685cd04efe">यह अपने अटैचमेंट और इतिहास के साथ हर डिवाइस से हट जाएगा। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="t_820e642b5197">यह आपकी इमरजेंसी किट पर लिखी है और A1 से शुरू होती है। डैश और बड़े अक्षरों से फ़र्क नहीं पड़ता।</string>
@@ -522,7 +527,7 @@
     <string name="t_2cacb9081128">इसे Plaintext के पुराने वर्शन ने बनाया था, इसलिए पता नहीं कि इसमें क्या दिखता है।</string>
     <string name="t_92379cbb8ecf">मेल</string>
     <string name="t_5835f188d452">टीम बनाएं</string>
-    <string name="t_c9d9d1a647e2">इसके बजाय आमंत्रण लिंक बनाएं</string>
+    <string name="t_e00ce0783962">आमंत्रण लिंक बनाएं</string>
     <string name="t_10c0592387a7">शेयर करने के लिए पहले एक और वॉल्ट बनाएं।\n\nआपका खाता वॉल्ट शेयर नहीं किया जा सकता: इसमें आपके Plaintext खाते का लॉगिन है।</string>
     <string name="t_321c8b300bc5">नए कोड बनाएं</string>
     <string name="t_6851e28fc55b">टीम बनाएं</string>
@@ -585,16 +590,15 @@
     <string name="t_4a91d6da8265">नया आइटम</string>
     <string name="t_79c15ebad75d">नया लॉगिन</string>
     <string name="t_00df5eeb7566">नए लॉगिन सिर्फ़ उनके सबडोमेन पर भरें</string>
-    <string name="t_d43bded873fb">नया मालिक</string>
     <string name="t_d850ee188c7c">नया पासवर्ड</string>
     <string name="t_90b8afc8b2b7">नए रिकवरी कोड</string>
     <string name="t_f1473aca0d09">नए रिकवरी कोड बनाएं?</string>
-    <string name="t_ea053b953491">नया टीम वॉल्ट</string>
     <string name="t_865095cff927">नया टेम्पलेट</string>
     <string name="t_f8658c6b97aa">नया वॉल्ट</string>
     <string name="t_33b6b7f7b3e5">नया आइटम: {kind}</string>
     <string name="t_c864fd9d1b4b">अगला: {code}</string>
     <string name="t_078312c70926">2FA नहीं</string>
+    <string name="t_63bde5f75456">कोई एक्सेस नहीं</string>
     <string name="t_6deb6ed1502f">इस डिवाइस पर कोई ऐप मैप नहीं खोलता।</string>
     <string name="t_a81299a42afd">इस फ़ोन पर कोई भी ऐप मंज़ूरी पेज नहीं खोल सकता। कोई वेब ब्राउज़र इंस्टॉल करें, फिर से कोशिश करें।</string>
     <string name="t_35dc5f2223ff">इस फ़ोन पर कोई भी ऐप भुगतान पेज नहीं खोल सकता। कोई वेब ब्राउज़र इंस्टॉल करें, फिर से कोशिश करें।</string>
@@ -609,10 +613,14 @@
     <string name="t_ca7d9e54b112">पासकी नहीं</string>
     <string name="t_097d20b0fbac">उस पते के लिए कोई जगह नहीं मिली।</string>
     <string name="t_50224ddd712e">कोई सीट नहीं</string>
+    <string name="t_19810a0647fe">{team} में कोई सीट खाली नहीं है। पहले किसी को हटाएं या कोई आमंत्रण रद्द करें।</string>
+    <string name="t_e8b27c3df66a">{team} में कोई सीट खाली नहीं है। पहले किसी को हटाएं, कोई आमंत्रण रद्द करें या सीटें जोड़ें।</string>
+    <string name="t_4c6cfdfb7136">कोई सीट खाली नहीं है और इस बीच आपकी टीम बदल गई है: इसे बंद करें और फिर से कोशिश करें।</string>
     <string name="t_0ebedf366f8e">अभी कोई शेयर लिंक खुला नहीं है। लिंक बनाने के लिए कोई आइटम खोलें और “शेयर करें” चुनें।</string>
     <string name="t_7199f93c9cd9">कोई वॉल्ट नहीं</string>
     <string name="t_5983df8639fd">इस वॉल्ट में और कोई नहीं है, इसलिए यह अपनी हर चीज़ के साथ हमेशा के लिए मिट जाएगा।</string>
     <string name="t_26b6d7858054">इस सर्वर पर अभी किसी का खाता नहीं है, इसलिए आपका खाता इसका एडमिन बनेगा।</string>
+    <string name="t_e2124c968e0c">यहां अभी कोई नहीं है। लोगों को जोड़ें, ताकि आप उनके साथ अपने वॉल्ट शेयर कर सकें।</string>
     <string name="t_7f5db066a3e9">जब आपने यह खाता जोड़ा, तब इस फ़ोन पर पहले से मौजूद कोई भी खाता अनलॉक नहीं था, इसलिए यह अपने पासवर्ड से तब तक खुलेगा जब तक उनमें से कोई एक इसके साथ अनलॉक न हो। उसके बाद, यह बाकी खातों की तरह खुलेगा।</string>
     <string name="t_e45714907316">अभी नहीं</string>
     <string name="t_4e2ee04cd59f">पहुंच से बाहर</string>
@@ -648,6 +656,7 @@
     <string name="t_08d86e9e612e">चालू है। Plaintext की पासकी से साइन इन करें, और नई पासकी उसमें सेव करें</string>
     <string name="t_eb3dd81a4eb9">जुड़ने के बाद, नए डिवाइस पर साइन इन करने के लिए आपके पासवर्ड और सीक्रेट कुंजी के अलावा यह कुंजी भी चाहिए होगी। जब यह आपके पास न हो, उस समय के लिए आपको रिकवरी कोड मिलेंगे।</string>
     <string name="t_512a64d8300d">भुगतान होने के बाद, उन लोगों को आमंत्रित करें जिनके लिए यह भुगतान करती है।</string>
+    <string name="t_776238844d88">Plaintext Cloud पर एक और सीट $0.99 प्रति माह या $3.49 प्रति वर्ष की है। इसकी रकम तुरंत आपके कार्ड से ली जाएगी।</string>
     <string name="t_dee4b6b29e23">एक बार और: सुरक्षा कुंजी हटाएं (या अनप्लग करें), फिर उसे दोबारा फ़ोन से लगाएं, या वापस प्लग इन करके छुएं (2 में से 2)।</string>
     <string name="t_6da15b58ef10">वन-टाइम कोड</string>
     <string name="t_38f3403e5077">ऐसा सिर्फ़ वॉल्ट का मालिक कर सकता है।</string>
@@ -658,6 +667,7 @@
     <string name="t_f09bdfd40d53">सिर्फ़ इन टैग वाले आइटम (वैकल्पिक)</string>
     <string name="t_5ac940e3ed9f">सिर्फ़ एक बार देखा जा सके</string>
     <string name="t_77ded87dd54a">टेम्पलेट सिर्फ़ लोग बनाते, बदलते और मिटाते हैं।</string>
+    <string name="t_969b160ebe30">कोई वॉल्ट वही शेयर कर सकता है जो उसे मैनेज कर सकता है।</string>
     <string name="t_5e9c82da86d0">सिर्फ़ आपके अपने एजेंट एक्सेस मांग सकते हैं, इसलिए यह अनुरोध यहां मंज़ूर नहीं किया जा सकता।</string>
     <string name="t_cf9b77061f7b">खोलें</string>
     <string name="t_f7efa82ae57c">Plaintext खोलें और फिर से साइन इन करें।</string>
@@ -670,6 +680,7 @@
     <string name="t_26db1e94e3de">या रिकवरी कोड</string>
     <string name="t_9f45bca90edf">या इस डिवाइस का कोड दिखाएं। नए डिवाइस पर अपनी इमरजेंसी किट या दूसरा डिवाइस स्कैन करें चुनें।</string>
     <string name="t_8834f28507a4">दूसरे लॉगिन</string>
+    <string name="t_39d49577b1ea">दूसरे लोग</string>
     <string name="t_f9150d7868a4">दूसरे लोग ऐसा वॉल्ट इस्तेमाल करते हैं जिसका मालिक सिर्फ़ यही व्यक्ति है, या जिसके लिए बाकी किसी के पास जगह नहीं है, इसलिए कुछ नहीं मिटाया गया: खाता चालू करें और उनसे कहें कि पहले उसे किसी और को सौंप दें।</string>
     <string name="t_51e174d34b4b">मालिकों के लिए समय-सीमा तय नहीं की जा सकती; इसके बजाय उन्हें समय-सीमा के साथ बदलाव करने का एक्सेस दें।</string>
     <string name="t_3adadd31e712">PIN</string>
@@ -693,7 +704,6 @@
     <string name="t_a390184f4f10">आमंत्रण कोड पेस्ट करें</string>
     <string name="t_239f0e3e0595">प्राइवेट कुंजी पेस्ट करें या उसकी फ़ाइल चुनें।</string>
     <string name="t_96facb0637ff">{host} पर भुगतान करें</string>
-    <string name="t_14c86294b8c1">अपने परिवार या टीम के लिए भुगतान करें</string>
     <string name="t_190337834e59">अपने परिवार या टीम के लिए भुगतान करें: एक व्यक्ति सबके प्लान का भुगतान करता है, और कोई भी किसी और के आइटम नहीं देख सकता।</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="one">{n} सीट का भुगतान करें</item>
@@ -781,7 +791,9 @@
     <string name="t_7ba5ac8c7dd5">एजेंट हटाएं</string>
     <string name="t_f4e036059f93">फ़ील्ड हटाएं</string>
     <string name="t_a0831985eb91">पसंदीदा से हटाएं</string>
+    <string name="t_7e742119ab89">टीम से हटाएं</string>
     <string name="t_5b3c8d80461c">वॉल्ट से हटाएं</string>
+    <string name="t_d3ff5bbc9f1d">{vault} से हटाएं</string>
     <string name="t_e7eaff78b315">सेक्शन हटाएं</string>
     <string name="t_917b0e6f64fb">इसमें मौजूद लोगों से कम सीटों पर जाने के लिए पहले किसी को हटाएं।</string>
     <string name="t_bc7b89e404fd">टैग हटाएं</string>
@@ -878,6 +890,7 @@
     <string name="t_d51f0a5ccd5f">कोई आइटम भेजें…</string>
     <string name="t_c431a2625852">फ़ीडबैक भेजें</string>
     <string name="t_761dc27ae292">फ़ीडबैक भेजें…</string>
+    <string name="t_1c69452e80ca">इसे आप खुद उन्हें भेजें। वे अपना खाता बनाते समय Plaintext से कोड स्कैन करते हैं, या लिंक वहां पेस्ट करते हैं।</string>
     <string name="t_29a667607dbc">किसी व्यक्ति को भेजें</string>
     <string name="t_f2bf07900c5d">{name} को भेजें</string>
     <string name="t_881a7c1efea9">{name} को भेजा गया</string>
@@ -896,10 +909,13 @@
     <string name="t_c7f73bb54d92">सेटिंग</string>
     <string name="t_b45818b1270a">सेटअप कोड</string>
     <string name="t_09ca55ca52d2">शेयर करें</string>
+    <string name="t_c41556695eb9">वॉल्ट शेयर करें</string>
     <string name="t_dbcc1e50dcbe">आमंत्रण शेयर करें</string>
     <string name="t_efb6d4014a72">शेयर लिंक</string>
+    <string name="t_4fbfbb727854">{name} के साथ शेयर करें</string>
     <string name="t_c5d39978d81e">{title} शेयर करें</string>
     <string name="t_3a8ea503e4bf">{names} के साथ शेयर किया गया</string>
+    <string name="t_89a478798ca2">{name} के साथ शेयर किया गया।</string>
     <string name="t_24897bc1ceb8">शेयर करें…</string>
     <string name="t_d97d1ee339e4">दिखाएं</string>
     <string name="t_2df2dd29d7b9">QR कोड दिखाएं</string>
@@ -1000,7 +1016,6 @@
     <string name="t_3e3754ad1823">{name} से {vault} वापस लें?</string>
     <string name="t_736b77d527d7">इसकी बदलने की सारी अनुमति हटाने पर वॉल्ट को नई कुंजी मिलती है, जैसे किसी को हटाने पर मिलती है।</string>
     <string name="t_218887269ad5">टीम</string>
-    <string name="t_a63546803f56">टीम वॉल्ट</string>
     <string name="t_c3328c39b0e2">टेक्स्ट</string>
     <string name="t_e0f881d77847">यह PIN गलत है। इसे जांचें, फिर से कोशिश करें।</string>
     <string name="t_0749866c9029">यह सीक्रेट कुंजी {name} की है, जो पहले से इस फ़ोन पर है। पहले Plaintext अनलॉक करें, फिर सेटिंग से इसे दोबारा जोड़ें।</string>
@@ -1028,6 +1043,7 @@
     <string name="t_e361ea7f1b64">वह वर्शन पढ़ा नहीं जा सकता।</string>
     <string name="t_be9664a276ef">यह इस खाते का पासवर्ड नहीं है। इसे जांचें, फिर से कोशिश करें।</string>
     <string name="t_ca9c28f67e70">यह वह कोड है जो नया डिवाइस दिखाता है। इसे किसी ऐसे डिवाइस से स्कैन करें जिस पर पहले से साइन इन है, सेटिंग → आपका खाता → डिवाइस जोड़ें में।</string>
+    <string name="t_a196306889c5">यह आप हैं।</string>
     <string name="t_228432f42546">वह Plaintext सर्वर जिसे आप या आपका परिवार चलाता है। आपके वॉल्ट उस तक भी पहले से एन्क्रिप्ट होकर पहुंचते हैं, इसलिए सेंध लगाने वाला कोई भी उन्हें पढ़ नहीं सकता।</string>
     <string name="t_90bfc0a2300c">खाते का लॉगिन अभी सर्वर पर आपके खाता वॉल्ट तक नहीं पहुंचा है।</string>
     <string name="t_515ebc061646">एजेंट फिर साइन इन नहीं कर सकेगा। आप उसे यहां फिर से चालू कर सकते हैं या मिटा सकते हैं।</string>
@@ -1070,12 +1086,14 @@
     <string name="t_882c02d5f99a">ऐसा कोई दूसरा वॉल्ट नहीं है जिसमें आप इसे ले जा सकें।</string>
     <string name="t_fa58cd73cc33">ये सेटिंग तभी बदलेंगी जब इस फ़ोन पर पहले से मौजूद कोई खाता भी अनलॉक हो।</string>
     <string name="t_84aef2c6b61d">वे फिर किसी भी डिवाइस पर साइन इन या सिंक नहीं कर सकेंगे। आप उन्हें यहां फिर से चालू कर सकते हैं या खाता मिटा सकते हैं।</string>
-    <string name="t_c10730e6be09">वे अपने Plaintext में टीम से शामिल होते हैं।</string>
+    <string name="t_25ba6c329e8c">उनके साइन अप करने के बाद जब आप अगली बार Plaintext खोलेंगे, तब उन्हें वॉल्ट मिलेंगे। तब तक जिसके पास भी लिंक है, वह इसका इस्तेमाल कर सकता है, इसलिए इसे सिर्फ़ उन्हीं को भेजें।</string>
+    <string name="t_c72cca1b4117">वे अपने Plaintext में “लोग” से शामिल होते हैं।</string>
     <string name="t_e92547f65343">टीम में जितने समय वे रहे, उतने समय तक, ज़्यादा से ज़्यादा 30 दिन, उन्हें टीम का कवर मिलता रहेगा, फिर उनका अपना प्लान लागू होगा। उनके आइटम उन्हीं के रहेंगे।</string>
     <string name="t_34fd82543ae3">उसके बाद से वे इसे मैनेज करेंगे।</string>
     <string name="t_cea5466cc6c7">इन्हें कभी भी {name} से ज़्यादा अनुमति नहीं मिलती, और {name} का अपना एक्सेस खत्म होने पर ये भी रुक जाते हैं।</string>
     <string name="t_7a3f9553dafa">वे सब पहले से {name} में थे।</string>
     <string name="t_8a1f94af4a29">वे आपके वॉल्ट में हैं।</string>
+    <string name="t_abacd735051c">वे अब आपके “लोग” पेज पर नहीं हैं।</string>
     <string name="t_ea8ff1a98943">इस Google खाते में पहले से Plaintext सब्सक्रिप्शन है। इसे Google Play के सब्सक्रिप्शन में मैनेज करें, या किसी दूसरे Google खाते से खरीदें।</string>
     <string name="t_60a680bf4e99">इस Google खाते में पहले से Plaintext सब्सक्रिप्शन है। सिंक होने के बाद सेटिंग → आपका खाता फिर से खोलें, या इसे Google Play में मैनेज करें।</string>
     <string name="t_d03545c86e1f">यह Google खाता पहले से किसी दूसरे Plaintext खाते के लिए भुगतान करता है। पहले उस खाते में सब्सक्रिप्शन मैनेज करें में जाकर वह सब्सक्रिप्शन रद्द करें, या किसी दूसरे Google खाते से खरीदें।</string>
@@ -1170,6 +1188,7 @@
     <string name="t_768e0c1c6957">शीर्षक</string>
     <string name="t_c39a969ac23a">शीर्षक जोड़ा गया</string>
     <string name="t_a7295b1d19fe">शीर्षक, उपयोगकर्ता नाम, वेबसाइट, टैग और फ़ील्ड के नाम</string>
+    <string name="t_9feebd924834">टीम में बहुत ज़्यादा लोगों को आमंत्रित किया गया है: पहले कुछ आमंत्रण रद्द करें।</string>
     <string name="t_11c3766ce901">लगातार बहुत ज़्यादा गलत PIN डाले गए। सुरक्षा कुंजी हटाएं या अनप्लग करें, फिर से कोशिश करें।</string>
     <string name="t_153bc11b75f6">आपके खाते के पासवर्ड के लिए यह बहुत कमज़ोर है। इसे लंबा करें या अंक या चिह्न जोड़ें।</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1233,10 +1252,13 @@
     <string name="t_3f5615577edd">वॉल्ट {id}।</string>
     <string name="t_dcbd796de262">वॉल्ट</string>
     <string name="t_4d756d86cd96">वॉल्ट और शेयरिंग</string>
+    <string name="t_1ab066b33a63">जो वॉल्ट वे खोल सकते हैं</string>
+    <string name="t_3f5e89a675d1">शेयर किए जाने वाले वॉल्ट</string>
     <string name="t_ed4784fd9b2d">इन्हीं नामों वाले वॉल्ट</string>
     <string name="t_6d5f5f12427f">वेरिफ़िकेशन नंबर</string>
     <string name="t_aed3b8c6a7c0">सत्यापित</string>
     <string name="t_dda6ac27b9d3">सत्यापित करें</string>
+    <string name="t_fbc6575f7dff">हो सके तो पहले उन्हें सत्यापित करें, ताकि आपका सर्वर उनकी कुंजी को अपनी कुंजी से न बदल सके।</string>
     <string name="t_7efd55919dba">{name} को सत्यापित करें</string>
     <string name="t_2da600bf9404">वर्शन</string>
     <string name="t_b126169f50f9">{date} का वर्शन</string>
@@ -1269,6 +1291,7 @@
     <string name="t_45f44a4ed9a6">Wi-Fi QR कोड</string>
     <string name="t_5c83612a439e">वायरलेस पासवर्ड</string>
     <string name="t_90c2a9ec2462">Google Play से</string>
+    <string name="t_6ae392a4100a">लिंक से</string>
     <string name="t_289611081051">अपने कोड से, कोई एजेंट जो वॉल्ट बदल सकता है, उसमें से आइटम गायब भी कर सकता है, जैसे वॉल्ट बदल सकने वाला कोई भी कर सकता है।</string>
     <string name="t_69b689754087">सिर्फ़ नाम होने पर, यह मान की जगह उनके कुंजी फ़िंगरप्रिंट देखता है। यह बता सकता है कि किन आइटम में एक ही पासवर्ड है, पर कभी यह नहीं कि वह पासवर्ड क्या है।</string>
     <string name="t_89f79d7869ed">बिना वॉल्ट के</string>
@@ -1287,6 +1310,8 @@
     <string name="t_8bc8a7f88b26">आप इस वॉल्ट में फिर से लिख सकते हैं, इसलिए ये बदलाव अगले सिंक के साथ भेजे जाएंगे।</string>
     <string name="t_984843f4f19d">आप भी एक गिने जाते हैं।</string>
     <string name="t_bf5c5caac787">आप भी एक गिने जाते हैं। Plaintext Cloud पर हर सीट $0.99 प्रति माह या $3.49 प्रति वर्ष की है।</string>
+    <string name="t_0a2c12d9caa4">आप किसी टीम के मालिक नहीं हैं।</string>
+    <string name="t_2408b09f1b01">आप दोनों के बीच कोई शेयर किया गया वॉल्ट नहीं है।</string>
     <string name="t_361d712463a5">आप अपने किसी भी डिवाइस पर इससे उस साइट में साइन इन नहीं कर पाएंगे। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="t_68eb769c1b62">आप इसके अकेले मालिक हैं: बाकी लोगों के पास यह रहेगा, लेकिन फिर कोई भी इसमें लोगों को नहीं जोड़ सकेगा या इसकी कुंजी नहीं बदल सकेगा।</string>
     <string name="t_0338b953c66d">आप इस वॉल्ट के सदस्य नहीं हैं।</string>
@@ -1310,6 +1335,7 @@
     <string name="t_3b4958302623">आपका सेशन खत्म हो गया।</string>
     <string name="t_6b3318a9e02f">आपके शेयर लिंक</string>
     <string name="t_ec097608b5df">इसके लिए आपका सब्सक्रिप्शन रद्द हो गया है, इसलिए यह खत्म हो जाएगा, जब तक कि इसका मालिक सब्सक्राइब न करे।</string>
+    <string name="t_47bb20b2983a">आपकी टीम और उसका भुगतान, आपके आमंत्रण, और आपके वॉल्ट में कौन-कौन है</string>
     <string name="t_adcfed38b9b5">आपके टेम्पलेट</string>
     <string name="t_ab44f81632a7">आपका सत्यापन कोड</string>
     <string name="t_7afa037bb198">अब आप {owner} की टीम {team} में हैं।</string>
@@ -1324,8 +1350,10 @@
     <string name="t_97c178f0c94a">टेम्पलेट का नाम होना ज़रूरी है</string>
     <string name="t_1e8a71ec9a58">वॉल्ट का नाम होना ज़रूरी है</string>
     <string name="t_d4572e4b743d">आइटम जोड़ता है</string>
+    <string name="t_d033e22ae348">एडमिन</string>
     <string name="t_67d57850a64e">{name} का एजेंट</string>
     <string name="t_60c6d277a8bd">alex</string>
+    <string name="t_f2387ead8168">एजेंट अपने मालिक का प्लान इस्तेमाल करता है, इसलिए वह किसी टीम में नहीं हो सकता</string>
     <string name="t_aa888ba06b7c">किसी दूसरे डिवाइस ने अभी-अभी एक वॉल्ट बदला है, इसलिए कुछ नहीं मिटाया गया: फिर से कोशिश करें</string>
     <string name="t_659ed8f354e0">ले जाते समय किसी दूसरे डिवाइस ने इसे बदल दिया, इसलिए अब यह दोनों वॉल्ट में है: यहां वाले में सबसे नया बदलाव है</string>
     <string name="t_53149c230d6c">API क्रेडेंशियल</string>
@@ -1336,6 +1364,7 @@
     <string name="t_420e0a6ca20c">मान मिलाता है</string>
     <string name="t_80fc0fa133f4">क्रिप्टो वॉलेट</string>
     <string name="t_6d613a1ee01e">डेटाबेस</string>
+    <string name="t_07596f183f5e">बंद</string>
     <string name="t_4f8278c89ad1">दस्तावेज़</string>
     <string name="t_ed23c71e54e5">ड्राइविंग लाइसेंस</string>
     <string name="t_5381659b2ac4">बदलता है</string>
@@ -1353,11 +1382,13 @@
     <string name="t_99ef7e9bc502">सदस्यता</string>
     <string name="t_98f8dae3be76">कभी साइन इन नहीं किया</string>
     <string name="t_8fae4f2a021e">कोई बदलाव नहीं</string>
+    <string name="t_ca86c1fcc7c5">कोई सीट खाली नहीं है और इस बीच आपकी टीम बदल गई है: इसे बंद करें और फिर से कोशिश करें</string>
     <string name="t_c51048b7325d">नोट</string>
     <string name="t_5eef0df48609">{server} पर</string>
     <string name="t_bc9b5f0a6324">सिर्फ़ वॉल्ट के मालिक ही इसे किसी एजेंट को दे सकते हैं</string>
     <string name="t_08fd9d1f530b">चाइल्ड एजेंट सिर्फ़ एजेंट बनाते हैं (एजेंट लोग बनाते हैं)</string>
     <string name="t_a5dac9672f7a">टेम्पलेट सिर्फ़ लोग बनाते, बदलते और मिटाते हैं</string>
+    <string name="t_059d280a20dc">कोई वॉल्ट वही शेयर कर सकता है जो उसे मैनेज कर सकता है</string>
     <string name="t_c6e22b49eb21">दूसरे लोग ऐसा वॉल्ट इस्तेमाल करते हैं जिसका मालिक सिर्फ़ यही व्यक्ति है, या जिसके लिए बाकी किसी के पास जगह नहीं है, इसलिए कुछ नहीं मिटाया गया: खाता चालू करें और उनसे कहें कि पहले उसे किसी और को सौंप दें</string>
     <string name="t_a3404013c754">पासपोर्ट</string>
     <string name="t_5baa61e4c9b9">पासवर्ड</string>
@@ -1380,6 +1411,7 @@
     <string name="t_c31327a72526">वह आइटम गलत फ़ॉर्मैट में है</string>
     <string name="t_b4b823a14ee1">वह टेम्पलेट गलत फ़ॉर्मैट में है</string>
     <string name="t_7a740882e884">वह वर्शन पढ़ा नहीं जा सकता</string>
+    <string name="t_28389f66011c">यह आप हैं</string>
     <string name="t_5bf0143c4dcb">खाते का लॉगिन अभी सर्वर पर आपके खाता वॉल्ट तक नहीं पहुंचा है</string>
     <string name="t_63befe3f3a67">सुरक्षा कुंजी के सीक्रेट की लंबाई गलत है</string>
     <string name="t_4e78df4728c5">सर्वर ने बदल दिया कि वह कोड क्या मांगता है, इसलिए उसका इस्तेमाल नहीं किया गया</string>
@@ -1397,12 +1429,13 @@
     <string name="t_314083f30828">इस साइन-इन की सेव की गई स्थिति खराब हो गई है; फिर से साइन इन करें</string>
     <string name="t_e5475ec9fbd8">इस वॉल्ट में इस नाम का टेम्पलेट पहले से है</string>
     <string name="t_2005a5cf4540">इस वॉल्ट में और टेम्पलेट के लिए जगह नहीं है</string>
+    <string name="t_47d8679da7db">टीम में बहुत ज़्यादा लोगों को आमंत्रित किया गया है: पहले कुछ आमंत्रण रद्द करें</string>
     <string name="t_b798a191169a">{date} तक</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>
     <string name="t_9c4fdc130613">आप यह वॉल्ट सिर्फ़ देख सकते हैं, इसलिए इसके आइटम बदले नहीं जा सकते</string>
     <string name="t_6d42441efbe6">आप यह वॉल्ट सिर्फ़ देख सकते हैं, इसलिए यह लॉगिन बदला नहीं जा सकता</string>
-    <string name="t_ef114622f5b2">आप, मालिक</string>
+    <string name="t_4bd96442f2b4">आप किसी टीम के मालिक नहीं हैं</string>
     <string name="t_8b1c816e9c41">आपका एजेंट</string>
     <string name="t_ede5f74b249f">आपका वॉल्ट</string>
     <string name="t_44fde3f0ec5e">{file} में {counts}</string>

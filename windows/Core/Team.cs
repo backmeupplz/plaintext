@@ -53,12 +53,24 @@ internal static partial class Text
     /// <summary>"3 seats paid for (4 asked for)".</summary>
     public static string Seats(TeamInfo t) => Lf("{n} seats paid for", ("n", t.Seats)) + (t.Asked != t.Seats ? " " + Lf("({count} asked for)", ("count", t.Asked)) : "");
 
-    /// <summary>A member's line under their name: "You, the owner", or when they joined and last signed in, and "No seat".</summary>
-    public static string TeamMember(TeamMemberInfo m)
+    /// <summary>
+    /// Who someone on the People page is, in a line: on their own page (<paramref name="full"/>) with where they stand,
+    /// which the list's headings say, and in the list with how many vaults they're in.
+    /// </summary>
+    public static string Person(PersonRow p, bool full)
     {
-        List<string> parts = m.IsMe ? [L("you, the owner")] : [Lf("joined {date}", ("date", DayOr(m.Joined))), m.LastActive is ulong l ? Lf("last signed in {date}", ("date", DayOr(l))) : L("never signed in")];
-        if (!m.Covered) parts.Add(L("No seat"));
-        var s = string.Join(" · ", parts);
-        return s[..1].ToUpper(System.Globalization.CultureInfo.GetCultureInfo(L10n.Language)) + s[1..];
+        var (m, n) = (p.Member, p.Vaults.Count(v => v.Role != null));
+        var s = string.Join(" · ", new[]
+        {
+            p.IsAgent ? Lf("agent of {name}", ("name", p.Owner)) : null,
+            p.Admin ? L("admin") : null,
+            full && p.Disabled ? L("disabled") : null,
+            full && p.Group == PersonGroup.Invited ? L("Invited") : null,
+            full && m != null ? Lf("joined {date}", ("date", DayOr(m.Joined))) : null,
+            m == null ? null : m.LastActive is ulong l ? Lf("last signed in {date}", ("date", DayOr(l))) : L("never signed in"),
+            m is { Covered: false } ? L("No seat") : null,
+            !full && !p.IsAgent && n > 0 ? Lf("{n} vaults", ("n", n)) : null,
+        }.Where(x => x != null));
+        return s.Length == 0 ? s : s[..1].ToUpper(System.Globalization.CultureInfo.GetCultureInfo(L10n.Language)) + s[1..];
     }
 }

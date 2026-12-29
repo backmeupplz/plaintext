@@ -1134,7 +1134,8 @@ var s5 = new Store(dir2, new FakeProtector());
 Check(s5.Known.Count == 1 && s5.SecretKey(signup.Account.Id) == signup.SecretKey, "the next write that works saves them");
 
 // ----- Sharing, the Inbox and agents -----
-var invite = await m.Call(c => c.Invite(acct));
+var firstShared = await m.Call(c => c.CreateVault(acct, "Welcome"));
+var invite = await m.Call(c => c.AddByLink(acct, false, null, [new VaultPick(firstShared, Role.Reader)]));
 var mb = new Model(Path.Combine(dir, "bob"), "bob's PC", new FakeProtector(), new FakeHello(), new FakeClipboard());
 // ----- Share links -----
 var linkParts = (await m.Call(c => c.ShareParts(acct, vault, id))).Where(p => p.Id == "username").Select(p => p.Id).ToArray();
@@ -1148,6 +1149,8 @@ Check(await mb.Added(bs.Account, bs.Unlock, bs.SecretKey, useHello: false), "bob
 var bob = bs.Account.Id;
 var bobCode = await mb.Call(c => c.MyVerifyCode(bob));
 await m.Call(c => c.Sync(acct)); // picks up the invite's proof
+Check((await m.Call(c => c.PeoplePage(acct))) is { Admin: true, Link: true } peopled && peopled.People.Single(p => p.Username == "bob") is { Group: PersonGroup.Other, Verified: true } bobRow
+    && bobRow.Vaults.Single(v => v.Id == firstShared) is { Role: Role.Reader, Manage: true } && Text.Person(bobRow, false) == "1 vault" && Text.Person(bobRow, true) == "", "bob is on the People page, in the vault his invite carried");
 Check(m.Shareable(acct).Any(v => v.IsDefault) && m.Shareable(acct).All(v => !v.IsAccount), "the vault made at signup can be shared, never the Account vault");
 var family = await m.Call(c => c.CreateVault(acct, "Family"));
 m.Reload();
@@ -1254,14 +1257,14 @@ Check(removed.Disabled && removed.Access.Length == 0 && Model.Listed([removed]).
 Check(Text.RoleName(Role.Owner) == "Can manage" && Text.RoleName(null) == "Access ended", "roles as the apps word them");
 
 // ----- Teams: Remove against the server, then its steps against stand-ins -----
-Check(await m.Call(c => c.Team(acct)) is { Team: null, Invites.Length: 0 }, "a server with teams offers Make a team");
+Check(await m.Call(c => c.PeoplePage(acct)) is { Teams: { Team: null, Invites.Length: 0 }, Seat: Seat.NoTeam }, "a server with teams offers Make a team");
 await m.Call(c => c.CreateTeam(acct, "Fam", 2));
-Check((await m.Call(c => c.Team(acct)))?.Team is { IsOwner: true, Name: "Fam", Asked: 2, Until: null }, "a new team, not paid for yet");
+Check(await m.Call(c => c.PeoplePage(acct)) is { Teams.Team: { IsOwner: true, Name: "Fam", Asked: 2, Until: null }, Seat: Seat.Unpaid }, "a new team, not paid for yet");
 var teamVault = await m.Call(c => c.CreateVault(acct, "Team"));
-await m.Call(c => c.ShareVault(acct, teamVault, "bob", Role.Reader, null));
+await m.Call(c => c.AddPerson(acct, "bob", false, null, [new VaultPick(teamVault, Role.Reader)]));
 m.Reload();
 var bobVaults = await m.Call(c => c.TeamVaults(acct, "bob"));
-Check(bobVaults.SequenceEqual([teamVault]), "the vaults alex owns that list bob");
+Check(bobVaults.ToHashSet().SetEquals([firstShared, teamVault]), "the vaults alex owns that list bob");
 var outOfTeam = new TeamRemoval("bob", [.. bobVaults.Select(v => (v, Text.VaultName(m.Vault(acct, v)!)))], () => m.Call(c => c.RemoveTeamMember(acct, "bob")), v => m.Call(c => c.Revoke(acct, v, "bob")));
 Check(await outOfTeam.Run(alsoVaults: true) == "bob is out of your team and its vaults." && outOfTeam.Removed, "the server's \"they aren't in the team\" counts as out already");
 Check((await m.Call(c => c.TeamVaults(acct, "bob"))).Length == 0, "and he's out of the vault");
@@ -1282,11 +1285,13 @@ catch (PlaintextException.Server) { Check(!refused.Removed && refused.Vaults.Cou
 Check(await new TeamRemoval("erin", [("v1", "Family")], () => Task.CompletedTask, _ => throw new InvalidOperationException()).Run(alsoVaults: false) == "erin is out of your team.", "leaving the vaults alone touches none");
 var fam = new TeamInfo("id", "Fam", "bob", true, 3, 4, 1798545600, true, true, [], [], null, null);
 Check(Text.Seats(fam) == "3 seats paid for (4 asked for)" && Text.Seats(fam with { Seats = 1, Asked = 1 }) == "1 seat paid for" && Text.DayOr(ulong.MaxValue) == "a day this PC can't show", "a team's seats and how long it's paid");
-Check(Text.TeamMember(new TeamMemberInfo("carol", 1798545600, null, false, false, false)) == "Joined Dec 29, 2026 · never signed in · No seat"
-    && Text.TeamMember(new TeamMemberInfo("bob", 1798545600, 1798545600, true, true, true)) == "You, the owner", "a member's line");
+var carol = new PersonRow("carol", PersonGroup.Team, false, false, null, true, false, new TeamMemberInfo("carol", 1798545600, null, false, false, false), [new PersonVault("v1", "Family", Role.Reader, null, true), new PersonVault("v2", "Work", null, null, true)]);
+Check(Text.Person(carol, true) == "Admin · joined Dec 29, 2026 · never signed in · No seat" && Text.Person(carol, false) == "Admin · never signed in · No seat · 1 vault", "a member's line on their page, and in the list");
+Check(Text.Person(carol with { Member = null, Admin = false, Group = PersonGroup.Invited, Vaults = [] }, true) == "Invited" && Text.Person(carol with { Username = "bot", IsAgent = true, Owner = "bob", Member = null, Admin = false, Disabled = true, Group = PersonGroup.Disabled }, true) == "Agent of bob · disabled",
+    "someone invited, and an agent");
 
 // ----- Security keys for signing in, and deleting the account -----
-var kimInvite = await m.Call(c => c.Invite(acct));
+var kimInvite = await m.Call(c => c.AddByLink(acct, false, null, []));
 var hello4 = new FakeHello();
 var m4 = new Model(Path.Combine(dir, "fourth"), "test PC 4", new FakeProtector(), hello4, new FakeClipboard()) { HelloAvailable = true };
 const string kimPassword = "a long password for kim";

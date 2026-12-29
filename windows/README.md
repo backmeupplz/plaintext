@@ -94,7 +94,9 @@ sleeps or hibernates.
 The sidebar's **Vaults and sharing** lists each account's vaults. A vault you manage can be shared with a person, who
 can view, edit or manage it, for good or until a date, and its members show who is verified. **Verify** compares
 fingerprints, shows your code for them to scan, and reads theirs from the webcam, the screen, an image or a paste.
-Admins (and everyone on an open server) also get **Invite someone** there. An item's **Share** sends it to a person's
+**People** there, or in Settings → an account, is everyone the account has to do with: **Add people** by username or with
+an invite link, sharing vaults and giving a seat in your team at once, your team and its payment, and each person's own
+page with the vaults they can open. A server's admin also disables, enables and deletes accounts there. An item's **Share** sends it to a person's
 Inbox or makes a link. The **Inbox** (Ctrl+I) shows what people sent you, your agents' requests for access and their sessions waiting at a
 vault set to **Ask me first** (with **Allow** and **Turn down**, checked every 30 seconds while unlocked, each new one
 also a Windows notification from the notification-area icon that opens the Inbox), and its count also shows on
@@ -144,10 +146,10 @@ Windows' October 2026 update on; https://webauthn.io's advanced settings and Cor
   clipboard, and Auto-Type's keys and window checks. `Tray.cs` is the notification-area icon and the global shortcut,
   `Restart.cs` asks to restart an older version still running into this one, `Updater.cs` looks for a newer one and has Scoop install it,
   `QuickAccess.cs` is the Quick Access window, `Watchtower.cs` the Watchtower page, and `Dialogs.cs` the dialogs for
-  vaults, Move to vault, import and export, with Windows' Open and Save dialogs. `Sharing.cs`, `Inbox.cs` and
-  `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick Access lists
-  first, and `Core/Import.cs` what the Import dialog says while it reads, imports and stops a file. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the password, its
-  devices and, for an admin, everyone on the server with Disable), and `Scan.cs` reads a sign-in QR code from the
+  vaults, Move to vault, import and export, with Windows' Open and Save dialogs. `Sharing.cs`, `People.cs`,
+  `Inbox.cs` and `Agents.cs` are the sharing pages. `Core/AutoType.cs` decides what Auto-Type presses and what Quick Access lists
+  first, and `Core/Import.cs` what the Import dialog says while it reads, imports and stops a file. `Account.cs` is Settings → an account (its plan, Add a device, the Emergency Kit again, the password and
+  its devices), and `Scan.cs` reads a sign-in QR code from the
   webcam, the screen or an image, with `Core/Qr.cs` (ZXing) decoding it.
 
 For checking the UI: `PLAINTEXT_HOME=<dir>` keeps the data elsewhere, `PLAINTEXT_THEME=light|dark` overrides Windows' app mode, `PLAINTEXT_LANG=<code>` (`de`, `ar`, `zh-Hant`…) overrides Settings → Language and Windows' languages,

@@ -29,6 +29,9 @@
 # a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
 # With SHARE=1 it shares an empty vault from the bar over its list with bob, offered by name, changes his role where he's
 # listed and removes him.
+# With PEOPLE=1 it makes a team, adds people by username, with a seat and vaults, and with a link, and changes what one
+# of them may open, disables and enables him, takes him out of the team and its vault, and deletes his account, all on the
+# People page (UI.md "People").
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
@@ -57,6 +60,7 @@ tmp=$(mktemp -d)
 cargo build -q -p plaintext-server -p plaintext-cli
 [ "${STORE:-}" = 1 ] && export PLAINTEXT_TRIAL_DAYS=14 PLAINTEXT_TRIAL_QUOTA_MB=1024 PLAINTEXT_APPLE_BUNDLE_ID=com.borodutch.plaintext \
   PLAINTEXT_APPLE_PRODUCTS=com.borodutch.plaintext.cloud.monthly,com.borodutch.plaintext.cloud.yearly
+[ "${PEOPLE:-}" = 1 ] && export PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open PLAINTEXT_SETUP_CODE=first-run-code
 PLAINTEXT_ADDR=127.0.0.1:7984 PLAINTEXT_DB="$tmp/db" target/debug/plaintext-server >"$tmp/server.log" 2>&1 &
 server=$!
 # The page: a login form that says whether it got alice's password.
@@ -126,7 +130,7 @@ auth.onclick = async () => {
 HTML
 (cd "$tmp" && exec python3 -m http.server 7985 --bind 127.0.0.1 >/dev/null 2>"$tmp/site.log") &
 site=$!
-trap 'kill $server $site ${matcher:-} ${pairer:-} ${hinger:-} ${relabeler:-} 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'kill $server $site ${matcher:-} ${pairer:-} ${hinger:-} ${relabeler:-} ${payer:-} 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
 url=http://127.0.0.1:7984
 pw="alice's long password"
@@ -160,7 +164,7 @@ if [ "${STORE:-}" = 1 ]; then
   pt add "Old forum" --username alice --url http://forum.example --password >/dev/null
   pt rm "Plaintext (127.0.0.1:7984)" >/dev/null # the login signup saved: a local address doesn't belong in the shots
 else
-  sk=$(pt signup --server $url --username alice | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
+  sk=$(pt signup --server $url --username alice ${PLAINTEXT_SETUP_CODE:+--invite $PLAINTEXT_SETUP_CODE} | grep -o 'A1-[A-Z0-9-]*' | sed -n 1p)
   pt add "Local site" --username alice@example.com --password --url http://localhost:7985 >/dev/null
   pt add "Visa" --kind card --field "Number=4242 4242 4242 4242" --field "Verification number=123" --field "PIN=9999" >/dev/null
   if [ "${HISTORY:-}" = 1 ]; then
@@ -197,11 +201,13 @@ else
   if [ "${RATE:-}" = 1 ]; then
     for i in $(seq 8); do pt add "Site $i" --username alice --url "https://site$i.example" --generate >/dev/null; done
   fi
-  if [ "${SHARE:-}" = 1 ]; then
+  if [ "${SHARE:-}" = 1 ] || [ "${PEOPLE:-}" = 1 ]; then
     invite=$(pt user invite | grep -o -- '--invite [^ ]*' | cut -d' ' -f2 | tr -d '\r')
     env PT_PW="$pw" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username bob --invite "$invite" >/dev/null
     pt vault create Family >/dev/null
   fi
+  # carol signs up by herself, so nobody has verified her.
+  [ "${PEOPLE:-}" = 1 ] && env PT_PW="$pw" PLAINTEXT_HOME="$tmp/carol" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username carol >/dev/null
   if [ "${SELECT:-}" = 1 ]; then
     pt add GitHub --username octo --url https://github.com --generate --tag work >/dev/null
     pt add Figma --username alice --url https://figma.com --generate --tag work >/dev/null
@@ -235,6 +241,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
 [ "${SELECT:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSelectMany
 [ "${SHARE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSharesAVault
+[ "${PEOPLE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPeople
 [ "${LINK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testShareLinkFields
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${RATE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRatingDialog
@@ -265,6 +272,24 @@ print(json.dumps({l: {"Items": t(l, "Items"), "Watchtower": t(l, "Watchtower"), 
     sleep 0.5
   done) &
   relabeler=$!
+fi
+if [ "${PEOPLE:-}" = 1 ]; then
+  # Stripe's and bob's part: the test writes `paid`, `subscribed` or `joined` to PT_PAY and waits for that to be done.
+  export TEST_RUNNER_PT_PAY="$tmp/pay"
+  (while :; do
+    if [ -f "$tmp/pay" ]; then
+      set=
+      case $(cat "$tmp/pay") in
+        joined) env PT_PW="$pw" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext team join >/dev/null || { sleep 1; continue; } ;;
+        paid) set="until = CAST(strftime('%s', 'now') AS INTEGER) + 30 * 86400, seats = 2" ;;
+        *) set="subscription = 'sub_test', buyer = owner" ;;
+      esac
+      [ -z "$set" ] || sqlite3 -cmd '.timeout 5000' "$tmp/db" "UPDATE teams SET $set"
+      rm -f "$tmp/pay"
+    fi
+    sleep 0.5
+  done) &
+  payer=$!
 fi
 [ -n "${SHOT_LANG:-}" ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testLanguageScreens && export TEST_RUNNER_PT_LANG=$SHOT_LANG
 if [ "${PAIR:-}" = 1 ]; then

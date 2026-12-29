@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -265,6 +267,16 @@ fun dateSample(c: android.content.Context): String = dateSample(
 fun dateSample(region: java.util.Locale): String =
     java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, region).format(java.util.GregorianCalendar(2033, 10, 22).time)
 fun dayText(seconds: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, appLocale()).format(java.util.Date(seconds * 1000))
+
+/** Asks before [go], whose button says [label]. */
+@Composable
+fun Confirm(title: String, text: String, label: String, onDismiss: () -> Unit, danger: Boolean = true, go: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
+    confirmButton = { TextButton(modifier = Modifier.unobscured(), onClick = { onDismiss(); go() }) { Text(label, color = if (danger) P.danger else P.accent) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel")) } },
+)
 
 @Composable
 fun RowSpaced(content: @Composable () -> Unit) {

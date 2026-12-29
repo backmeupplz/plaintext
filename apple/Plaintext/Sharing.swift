@@ -67,6 +67,9 @@ struct VaultsView: View {
                     Button { creating = a.id } label: { Label("New vault", systemImage: "plus") }
                         .disabled(busy)
                         .listRowBackground(Palette.surface)
+                    // Its own for each account: in the iPad's and Mac's columns one takes another's place.
+                    NavigationLink { PeopleView(account: a.id).id(a.id) } label: { Label("People", systemImage: "person.2") }
+                        .listRowBackground(Palette.surface)
                 } header: {
                     Text(model.accounts.count > 1 ? accountLabel(a) : t("Vaults"))
                 }
@@ -204,7 +207,10 @@ struct VaultDetail: View {
                             NavigationLink { VerifyView(account: account, username: m.username) } label: { Text("Verify").foregroundStyle(Palette.warn) }
                                 .fixedSize()
                         }
-                        if manages && !m.isMe { access(m) }
+                        if manages && !m.isMe {
+                            RoleMenu(label: t("Access for {name}", ["name": m.username]), role: m.role) { change(m, $0) } remove: { removing = m }
+                                .disabled(working != nil)
+                        }
                     }
                     .frame(minHeight: 52)
                     .listRowBackground(Palette.surface)
@@ -272,26 +278,6 @@ struct VaultDetail: View {
         }
     }
 
-    /// What someone may do here, changed where it stands, and taking them out.
-    private func access(_ m: MemberInfo) -> some View {
-        Menu {
-            Picker(t("Access for {name}", ["name": m.username]), selection: Binding(get: { m.role }, set: { change(m, $0) })) {
-                ForEach([Role.reader, .writer, .owner], id: \.self) { Text(roleName($0)).tag($0) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Button("Remove from vault", role: .destructive) { removing = m }
-        } label: {
-            HStack(spacing: 4) { Text(roleName(m.role)); Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)) }
-        }
-        .menuStyle(.button)
-        .buttonStyle(.borderless)
-        .fixedSize()
-        .disabled(working != nil)
-        .accessibilityLabel(t("Access for {name}", ["name": m.username]))
-        .accessibilityValue(roleName(m.role))
-    }
-
     private func change(_ m: MemberInfo, _ role: Role) {
         guard working == nil, role != m.role else { return }
         let rank: (Role) -> Int = { $0 == .reader ? 0 : $0 == .writer ? 1 : 2 }
@@ -333,6 +319,32 @@ struct VaultDetail: View {
                 model.flash(t("Removed {name}", ["name": m.username]))
             } catch { model.show(error) }
         }
+    }
+}
+
+/// What someone may do in a vault, changed where it stands, and taking them out.
+struct RoleMenu: View {
+    let label: String
+    let role: Role
+    let change: (Role) -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        Menu {
+            Picker(label, selection: Binding(get: { role }, set: change)) {
+                ForEach([Role.reader, .writer, .owner], id: \.self) { Text(roleName($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Button("Remove from vault", role: .destructive, action: remove)
+        } label: {
+            HStack(spacing: 4) { Text(roleName(role)); Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)) }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .accessibilityLabel(label)
+        .accessibilityValue(roleName(role))
     }
 }
 
@@ -583,6 +595,64 @@ struct AuditView: View {
     }
 }
 
+/// Who *Find* found, and whether they're verified.
+struct FoundPerson {
+    let name: String
+    let verified: Bool
+}
+
+/// Someone by their exact username. What comes next goes only to `found`, whose key Find pinned, as a typo can be
+/// someone else.
+struct FindPerson: View {
+    @EnvironmentObject var model: AppModel
+    let account: String
+    @Binding var username: String
+    @Binding var found: FoundPerson?
+    @Binding var busy: Bool
+    @Binding var error: String?
+
+    private var typed: String { username.lowercased().trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        HStack {
+            TextField("Their username", text: $username).plainInput().onSubmit(lookUp)
+            Button("Find", action: lookUp).buttonStyle(.borderless).disabled(typed.isEmpty || busy)
+        }
+        // A changed name isn't the person found.
+        .onChanged(of: username) { found = nil }
+        if let found {
+            HStack(spacing: 6) {
+                Text(found.name).fontWeight(.semibold).foregroundStyle(Palette.fg)
+                Label(found.verified ? t("Verified") : t("Not verified yet"), systemImage: "checkmark.seal")
+                    .foregroundStyle(found.verified ? Palette.accent : Palette.warn)
+                    .font(.subheadline)
+            }
+        }
+    }
+
+    private func lookUp() {
+        let u = typed
+        // Return in the field doesn't go through the disabled button.
+        guard !u.isEmpty, !busy else { return }
+        busy = true
+        error = nil
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await model.call { [account] in try $0.fingerprint(account: account, username: u) } // pins their key on first sight
+                let v = (try? await model.call { [account] in $0.isVerified(account: account, username: u) }) ?? false
+                // The field changed meanwhile: this answer is about someone else.
+                guard typed == u else { return }
+                found = FoundPerson(name: u, verified: v)
+            } catch {
+                guard typed == u else { return }
+                found = nil
+                self.error = errorText(error)
+            }
+        }
+    }
+}
+
 /// Send one item to a person, sealed to their key, or make a link.
 struct ShareItemSheet: View {
     @EnvironmentObject var model: AppModel
@@ -592,8 +662,7 @@ struct ShareItemSheet: View {
     let title: String
     @State private var mode = 0
     @State private var username = ""
-    /// Who Find found and whether they're verified: Send goes only to them, as a typo can be someone else.
-    @State private var found: (name: String, verified: Bool)?
+    @State private var found: FoundPerson?
     @State private var personExpiry = 0
     @State private var linkExpiry = 86_400
     @State private var oneView = false
@@ -618,18 +687,7 @@ struct ShareItemSheet: View {
                 .listRowBackground(Color.clear)
                 if mode == 0 {
                     Section {
-                        HStack {
-                            TextField("Their username", text: $username).plainInput().onSubmit(lookUp)
-                            Button("Find", action: lookUp).disabled(username.isEmpty || busy)
-                        }
-                        if let found {
-                            HStack(spacing: 6) {
-                                Text(found.name).fontWeight(.semibold).foregroundStyle(Palette.fg)
-                                Label(found.verified ? t("Verified") : t("Not verified yet"), systemImage: "checkmark.seal")
-                                    .foregroundStyle(found.verified ? Palette.accent : Palette.warn)
-                                    .font(.subheadline)
-                            }
-                        }
+                        FindPerson(account: ref.account, username: $username, found: $found, busy: $busy, error: $error)
                         Picker("Expires", selection: $personExpiry) {
                             Text("Never").tag(0)
                             Text("In a day").tag(86_400)
@@ -689,8 +747,6 @@ struct ShareItemSheet: View {
                     }
                 }
             }
-            // A changed name isn't the person found.
-            .onChanged(of: username) { found = nil }
             .task { parts = try? await model.call { $0.shareParts(account: ref.account, vault: ref.vault, id: ref.item) } }
         }
         // On the stack, not the form, which goes when it pushes *Your share links*.
@@ -704,28 +760,6 @@ struct ShareItemSheet: View {
             .frame(width: 460, height: 380)
         }
         #endif
-    }
-
-    private func lookUp() {
-        let u = username.lowercased().trimmingCharacters(in: .whitespaces)
-        // Return in the field doesn't go through the disabled button.
-        guard !u.isEmpty, !busy else { return }
-        busy = true
-        error = nil
-        Task {
-            defer { busy = false }
-            do {
-                _ = try await model.call { try $0.fingerprint(account: ref.account, username: u) } // pins their key on first sight
-                let v = (try? await model.call { $0.isVerified(account: ref.account, username: u) }) ?? false
-                // The field changed meanwhile: this answer is about someone else.
-                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
-                found = (u, v)
-            } catch {
-                guard username.lowercased().trimmingCharacters(in: .whitespaces) == u else { return }
-                found = nil
-                self.error = errorText(error)
-            }
-        }
     }
 
     private func send() {

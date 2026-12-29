@@ -575,7 +575,7 @@ sealed class HomeScreen : IScreen
 
     static bool Down(VirtualKey k) => Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
-    static IEnumerable<DependencyObject> Descendants(DependencyObject e)
+    public static IEnumerable<DependencyObject> Descendants(DependencyObject e)
     {
         for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(e); i++)
         {

@@ -854,7 +854,12 @@ enum UserCmd {
     /// Everyone on this server
     Ls,
     /// An invite code for someone new (admins)
-    Invite,
+    Invite {
+        /// A vault to share with whoever signs up with it, as VAULT or VAULT:ROLE (reader, writer or owner; default:
+        /// writer). Repeat for more. They get it the next time one of your devices syncs after that
+        #[arg(long)]
+        vault: Vec<String>,
+    },
     /// Show a user's fingerprint; with --yes, mark it verified after comparing.
     /// With --fingerprint (theirs, as they read it to you), verify against that:
     /// it also replaces keys the server had substituted for theirs.
@@ -908,6 +913,10 @@ enum TeamCmd {
         /// An invite code that also signs them up (and verifies both of you)
         #[arg(long, conflicts_with = "user")]
         code: bool,
+        /// A vault to share with them too, as VAULT or VAULT:ROLE (reader, writer or owner; default: writer). Repeat
+        /// for more. With --code, they get it the next time one of your devices syncs after they sign up
+        #[arg(long)]
+        vault: Vec<String>,
     },
     /// Take an invite back
     Uninvite { user: String },
@@ -3607,8 +3616,8 @@ fn user_cmd(u: UserCmd) -> Res<()> {
                 say!("{:<20} {:<16} {}{}", id.username, tag, if verified { "verified" } else { "" }, if u.disabled { " disabled" } else { "" });
             }
         }
-        UserCmd::Invite => {
-            let code = s.invite()?;
+        UserCmd::Invite { vault } => {
+            let code = s.invite_code(false, &vault_roles(&s, &vault)?)?;
             let cfg = state::load_config()?;
             say!("Send this to the person you're inviting (valid 7 days, one use):\n");
             say!("  plaintext signup --server {} --username THEIR_NAME --invite {code}\n", cfg.server);
@@ -3664,6 +3673,14 @@ fn user_cmd(u: UserCmd) -> Res<()> {
     Ok(())
 }
 
+/// Without a seat to give, in the CLI's words: it can't buy one along with an invite.
+fn no_seat(e: plaintext_client::Error) -> plaintext_client::Error {
+    match e {
+        plaintext_client::Error::Refused(m) if m.starts_with("no seat is free") => plaintext_client::Error::Refused("no seat is free in your team: add some with plaintext team seats, or remove someone".into()),
+        e => e,
+    }
+}
+
 /// The date of `t` (seconds since 1970) where you are, as the apps show it; in UTC (and
 /// saying so) where the CLI can't tell the time zone.
 fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
@@ -3676,16 +3693,22 @@ fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
             s.create_team(&name, seats)?;
             after(&s)?;
         }
-        Some(TeamCmd::Invite { code: true, .. }) => {
-            let code = s.invite_code(true)?;
+        Some(TeamCmd::Invite { code: true, vault, .. }) => {
+            let vaults = vault_roles(&s, &vault)?;
+            let code = s.add_by_link(true, None, &vaults).map_err(no_seat)?;
             let cfg = state::load_config()?;
             say!("Send this to the person you're inviting (valid 7 days, one use):\n");
             say!("  plaintext signup --server {} --username THEIR_NAME --invite {code}\n", cfg.server);
             say!("Once they've signed up, they join your team with plaintext team join. Your devices verify their keys automatically.");
         }
-        Some(TeamCmd::Invite { user, .. }) => {
+        Some(TeamCmd::Invite { user, vault, .. }) => {
             let user = user.unwrap_or_default();
-            s.team_invite(&user)?;
+            let vaults = vault_roles(&s, &vault)?;
+            let r = s.add_person(&user, true, None, &vaults).map_err(no_seat);
+            kept(&s, r)?;
+            for (id, _) in &vaults {
+                say!("Shared {} with {user}.", s.vaults[id].meta.name);
+            }
             say!("Invited {user}. They join with plaintext team join (or in their app).");
         }
         Some(TeamCmd::Uninvite { user }) => {
@@ -3757,6 +3780,23 @@ fn team_cmd(cmd: Option<TeamCmd>) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// `--vault VAULT[:ROLE]` of an invite.
+fn vault_roles(s: &S, vaults: &[String]) -> Res<Vec<(plaintext_client::plaintext_core::api::Hex, Role)>> {
+    vaults
+        .iter()
+        .map(|v| {
+            // A vault's own name may have a colon in it: only a role after the last one counts.
+            let (name, role) = match v.rsplit_once(':') {
+                Some((n, "reader")) => (n, Role::Reader),
+                Some((n, "writer")) => (n, Role::Writer),
+                Some((n, "owner")) => (n, Role::Owner),
+                _ => (v.as_str(), Role::Writer),
+            };
+            Ok((s.vault(name)?, role))
+        })
+        .collect()
 }
 
 fn show_team(v: &plaintext_client::plaintext_core::api::TeamView, s: &S) -> Res<()> {

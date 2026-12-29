@@ -288,6 +288,180 @@ final class AutoFillTests: XCTestCase {
         _ = wait(app.staticTexts["Can manage · 1 member"])
     }
 
+    /// The People page (PEOPLE=1), on iPhone and iPad: alice makes a team, invites bob to it with a vault, sees that one
+    /// more seat costs money (and doesn't buy it), shares a vault with carol, whom she hasn't verified, makes a link, and
+    /// on bob's page changes his access, takes the invite and the vault back, disables him and enables him again. Then bob
+    /// joins after all, she removes him from the team and its vault at once, and deletes his account.
+    func testPeople() throws {
+        func text(_ start: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
+        func button(_ start: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
+        func tap(_ e: XCUIElement) {
+            for _ in 0..<5 where !(e.exists && e.isHittable) { app.swipeUp() }
+            wait(e).tap()
+        }
+        func pay(_ what: String) throws {
+            let file = try XCTUnwrap(env["PT_PAY"])
+            try what.write(toFile: file, atomically: true, encoding: .utf8)
+            for _ in 0..<20 where FileManager.default.fileExists(atPath: file) { sleep(1) }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file), "not \(what)")
+            // The page reads it when it's opened.
+            app.navigationBars["People"].buttons.firstMatch.tap()
+            tap(button("People"))
+            _ = wait(app.navigationBars["People"])
+        }
+        func find(_ name: String) {
+            wait(app.textFields["Their username"]).tap()
+            app.typeText(name + "\n")
+            _ = wait(app.staticTexts[name])
+        }
+        func pick(_ vault: String, _ role: String) {
+            tap(button("Access to \(vault)"))
+            wait(app.buttons[role].firstMatch).tap()
+        }
+        try signIn(autoFill: false)
+        let tab = app.tabBars.buttons["Settings"]
+        if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
+        wait(app.staticTexts["alice"]).tap()
+        tap(button("People"))
+        _ = wait(button("bob"))
+        XCTAssertTrue(button("carol").label.contains("Not verified yet"))
+        shot("people")
+
+        // A team nobody paid for yet has no seats to give.
+        tap(app.buttons["Make a team"])
+        wait(app.textFields["Name"]).tap()
+        app.typeText("Home")
+        app.buttons["Make team"].tap()
+        _ = wait(text("Home: 0 seats paid for (2 asked for), not paid for yet."))
+        shot("team")
+        app.buttons["Add people"].tap()
+        _ = wait(app.navigationBars["Add people"])
+        _ = wait(app.staticTexts["Once it’s paid for, invite the people it pays for."])
+        XCTAssertFalse(app.switches["Give them a seat in Home"].exists)
+        app.buttons["Cancel"].tap()
+
+        // Paid: bob gets its free seat, and a vault.
+        try pay("paid")
+        _ = wait(text("Home: 2 seats paid for, paid until"))
+        app.buttons["Add people"].tap()
+        find("bob")
+        XCTAssertEqual(app.switches["Give them a seat in Home"].value as? String, "1")
+        pick("Family", "Can view")
+        shot("add-with-a-seat")
+        tap(app.buttons["Invite"])
+        _ = wait(app.staticTexts["Invited"])
+        shot("invited")
+
+        // No seat left: one more would charge the card, which only a button that says so does. Shared without one.
+        try pay("subscribed")
+        app.buttons["Add people"].tap()
+        find("carol")
+        let seat = app.switches["Give them a seat in Home"]
+        let sells = seat.isEnabled
+        if sells {
+            for _ in 0..<3 where !app.buttons["Add a seat and invite"].exists { app.swipeUp() }
+            _ = wait(text("One more seat costs"))
+            XCTAssertTrue(app.buttons["Add a seat and invite"].isEnabled)
+        } else {
+            _ = wait(app.staticTexts["No seat is free in Home. Remove someone or cancel an invite first."])
+        }
+        shot(sells ? "add-buys-a-seat" : "add-no-seat")
+        if sells { seat.switches.firstMatch.tap() }
+        let share = app.buttons.matching(NSPredicate(format: "label == 'Share'")).firstMatch
+        XCTAssertFalse(share.isEnabled, "nothing to share yet")
+        pick("Family", "Can edit")
+        shot("add-shares-only")
+        tap(share)
+        wait(button("carol")).tap()
+        _ = wait(app.staticTexts["Vaults they can open"])
+        XCTAssertEqual(wait(button("Access to Family")).value as? String, "Can edit")
+        shot("carol")
+        app.navigationBars["carol"].buttons.firstMatch.tap()
+
+        // A link, with a vault for whoever signs up with it.
+        app.buttons["Add people"].tap()
+        wait(app.buttons["With a link"]).tap()
+        if seat.exists && seat.isEnabled { seat.switches.firstMatch.tap() }
+        pick("Family", "Can view")
+        _ = wait(text("They get the vaults the next time you open Plaintext"))
+        tap(app.buttons["Make an invite link"])
+        _ = wait(app.buttons["Copy invite"], 30)
+        shot("link")
+        app.buttons["Done"].tap()
+
+        // bob's page stays open while he moves from one group to another behind it.
+        tap(button("bob"))
+        let access = wait(button("Access to Family"))
+        XCTAssertEqual(access.value as? String, "Can view")
+        access.tap()
+        wait(app.buttons["Can edit"].firstMatch).tap()
+        expectation(for: NSPredicate(format: "value == 'Can edit'"), evaluatedWith: access)
+        waitForExpectations(timeout: 20)
+        shot("bob")
+        tap(app.buttons["Cancel invite"])
+        XCTAssertTrue(app.buttons["Cancel invite"].waitForNonExistence(timeout: 20))
+        tap(access)
+        wait(app.buttons["Remove from vault"].firstMatch).tap()
+        wait(app.buttons["Remove from Family"].firstMatch).tap()
+        _ = wait(app.staticTexts["You share no vault with them."])
+        tap(app.buttons["Disable bob"])
+        shot("disable")
+        wait(app.buttons["Disable"].firstMatch).tap()
+        tap(app.buttons["Enable bob"])
+        _ = wait(app.buttons["Disable bob"])
+        // Shared with again from his page.
+        tap(app.buttons["Share a vault"])
+        _ = wait(app.navigationBars["Share with bob"])
+        pick("Family", "Can view")
+        shot("share-with-bob")
+        tap(share)
+        XCTAssertEqual(wait(access).value as? String, "Can view")
+
+        shot("shared-from-his-page")
+        app.navigationBars["bob"].buttons.firstMatch.tap()
+
+        // In the team after all, then out of it and its vault in one go.
+        app.buttons["Add people"].tap()
+        find("bob")
+        tap(app.buttons["Invite"])
+        _ = wait(app.staticTexts["Invited"])
+        try pay("joined")
+        _ = wait(app.staticTexts["In your team"])
+        shot("joined")
+        tap(button("bob"))
+        tap(app.buttons["Hand over the team"])
+        _ = wait(text("They manage it from then on."))
+        shot("hand-over")
+        app.buttons["Cancel"].tap()
+        tap(app.buttons["Remove from team"])
+        _ = wait(app.switches["Also remove them from Family (each gets a new key)"])
+        shot("remove-from-team")
+        wait(app.navigationBars["Remove bob?"].buttons["Remove"]).tap()
+        _ = wait(app.staticTexts["You share no vault with them."], 30)
+        XCTAssertFalse(app.buttons["Remove from team"].exists)
+
+        // Deleted: back to everyone, without him.
+        tap(app.buttons["Disable bob"])
+        wait(app.buttons["Disable"].firstMatch).tap()
+        tap(app.buttons["Delete bob"])
+        let pw = wait(app.secureTextFields["Password"])
+        pw.tap()
+        UIPasteboard.general.string = try XCTUnwrap(env["PT_PASSWORD"])
+        pw.doubleTap()
+        if app.menuItems["Paste"].waitForExistence(timeout: 3) { app.menuItems["Paste"].tap() } else { pw.typeText(env["PT_PASSWORD"]!) }
+        app.navigationBars["Delete bob?"].buttons["Delete"].tap()
+        _ = wait(app.buttons["Add people"], 60)
+        XCTAssertTrue(button("bob").waitForNonExistence(timeout: 10))
+        shot("deleted")
+
+        // The other way in: beside the account's vaults.
+        for bar in ["People", "alice@127.0.0.1:7984"] { app.navigationBars[bar].buttons.firstMatch.tap() }
+        tap(app.buttons["Vaults and sharing"])
+        tap(app.buttons["People"].firstMatch)
+        _ = wait(button("carol"))
+        shot("from-vaults")
+    }
+
     /// Selecting many, kinds and tags (SELECT=1), on iPhone and iPad: *Select* two items, delete them with one Undo,
     /// show the Wi-Fi kind and the tag work from the vault menu (the iPad's sidebar), and rename the tag.
     func testSelectMany() throws {

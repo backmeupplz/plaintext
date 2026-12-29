@@ -239,7 +239,8 @@ final class PlaintextTests: XCTestCase {
         XCTAssertEqual(k.name, "alice@vault.example.com:8443")
     }
 
-    /// Outside the US storefront the Team screen says nothing about buying, and a seat change can't charge the card.
+    /// Outside the US storefront People says nothing about buying, and neither a seat change nor an invite can charge the
+    /// card.
     func testTeamPayGate() {
         XCTAssertEqual(outsideLink("https://checkout.stripe.com/c/x", linkOut: true)?.host(), "checkout.stripe.com")
         XCTAssertNil(outsideLink("https://checkout.stripe.com/c/x", linkOut: false))
@@ -253,6 +254,10 @@ final class PlaintextTests: XCTestCase {
         XCTAssertTrue(offersSeats(team(paid: true, bought: true), linkOut: true))
         XCTAssertTrue(offersSeats(team(paid: false, bought: true), linkOut: false))
         XCTAssertTrue(offersSeats(team(paid: true, bought: false), linkOut: false))
+        XCTAssertTrue(givesSeat(.free, linkOut: false))
+        XCTAssertTrue(givesSeat(.buy, linkOut: true))
+        XCTAssertFalse(givesSeat(.buy, linkOut: false))
+        for s in [Seat.full, .unpaid, .noTeam] { XCTAssertFalse(givesSeat(s, linkOut: true)) }
     }
 
     /// The sidebar's kinds (in the core's order) and tags (by name, whatever the case), each with how many.

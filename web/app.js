@@ -36,9 +36,9 @@ const SECRET = new Set(['concealed', 'password', 'ssh_key', 'card_number', 'otp'
 
 /** What the home page shows: which list (`all`, `favorites`, `nearby` (`near`), `kind` or `tag` with `kind` or `tag`, `archive`,
  *  `deleted`; `all` with `key` and `vault` is a vault's), the search, the selected item, and sync problems. */
-const ui = { accounts: [], which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, rows: [], problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null }
+const ui = { accounts: [], which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, rows: [], problems: [], editing: null, account: null, person: null, people: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null }
 /** Settings, Watchtower, Agents, Vaults and sharing, and the Inbox: pages of their own, with no list beside them. */
-const page = () => ['settings', 'watchtower', 'agents', 'inbox', 'sharing'].includes(ui.which)
+const page = () => ['settings', 'watchtower', 'agents', 'inbox', 'sharing', 'people'].includes(ui.which)
 /** The list and the item side by side (UI.md "Desktop selection"), as the layout in style.css has them. */
 const sideBySide = () => matchMedia('(min-width: 760px)').matches
 // A window that widens to show list and item side by side selects one, as UI.md "Desktop selection" has it.
@@ -205,7 +205,7 @@ function forgetPage() {
   dragged = null
   clearInterval(approvalTimer)
   approvalRun++ // an Inbox read still running is dropped
-  Object.assign(ui, { which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null, every: null })
+  Object.assign(ui, { which: 'all', near: null, kind: null, tag: null, key: null, vault: null, query: '', selected: null, picked: [], anchor: null, focus: null, rows: [], vaults: null, problems: [], editing: null, account: null, person: null, people: null, agent: null, changed: null, breached: null, breachError: null, checking: false, inbox: [], approvals: [], version: null, versionItem: null, every: null })
   badge()
 }
 
@@ -1182,7 +1182,7 @@ function shortcutsSheet() {
 /** Go to a list or a page from the sidebar or the menu. */
 function go(sel) {
   if (ui.editing && !confirmLeave()) return
-  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, account: null, agent: null, picked: [] }, sel)
+  Object.assign(ui, { which: 'all', kind: null, tag: null, key: null, vault: null, account: null, person: null, people: null, agent: null, picked: [] }, sel)
   ui.selected = ui.editing = null
   shell.classList.remove('side-open', 'detail-open')
   renderSide()
@@ -1501,8 +1501,8 @@ async function renderList(top = false) {
     shell.classList.remove('nothing')
     shell.classList.add('wide-detail')
     // Watchtower is drawn again only if what it shows changed (a sync calls this), keeping your place. Agents is
-    // drawn by whoever opened it, never again by a sync: that would ask the server for everything once more.
-    if (ui.which === 'agents') return
+    // drawn by whoever opened it, never again by a sync: that would ask the server for everything once more. So is People.
+    if (ui.which === 'agents' || ui.which === 'people') return
     return ui.which === 'watchtower' ? renderWatch(true) : renderDetail()
   }
   shell.classList.remove('wide-detail')
@@ -2056,6 +2056,7 @@ async function renderDetail() {
   }
   if (ui.which === 'inbox') return detail.replaceChildren(inboxPage())
   if (ui.which === 'sharing') return detail.replaceChildren(sharingPage())
+  if (ui.which === 'people') return detail.replaceChildren(peoplePage())
   if (ui.which === 'watchtower' && !ui.editing) return renderWatch()
   if (ui.editing) return detail.replaceChildren(editor(ui.editing))
   if (many()) return detail.replaceChildren(el('div', { class: 'empty many' }, el('span', { class: 'tile' }, icon('layers')), el('h2', {}, t('{n} items selected', { n: ui.picked.length })), el('p', { class: 'muted' }, MAC ? t('⌘+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.') : t('Ctrl+click adds or removes an item, and Shift+click selects a range. Escape goes back to one.')), manyActions()))
@@ -3393,10 +3394,13 @@ function sharingPage() {
           ),
         ),
       ),
-      el('button', { type: 'button', class: 'new-vault', onclick: () => newVault(a) }, icon('folder-plus'), several ? t('New vault for {name}', { name: a.username }) : t('New vault')),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'new-vault', onclick: () => newVault(a) }, icon('folder-plus'), several ? t('New vault for {name}', { name: a.username }) : t('New vault')), peopleLink(a)),
     ]),
   )
 }
+
+/** The way to an account's People page. */
+const peopleLink = (a) => el('button', { type: 'button', onclick: () => go({ which: 'people', account: a.key }) }, icon('users'), t('People'))
 
 function newVault(a) {
   nameSheet(ui.vaults?.length > 1 ? t('New vault for {name}', { name: a.username }) : t('New vault'), '', t('Create'), async (name) => {
@@ -4791,9 +4795,6 @@ function accountPage(key) {
     const signinKeys = el('div', { class: 'signin-keys' })
     drawSigninKeys(signinKeys, a)
     const mine = el('div', {}, el('p', { class: 'note' }, t('Looking it up…')))
-    const people = el('div', { class: 'people-box' })
-    const team = el('div', { class: 'team-box' })
-    drawTeam(team, a)
     parts.push(
       el('h3', {}, t('Add a device')),
       el('p', { class: 'note' }, t('On the new device, choose Sign in, then Show a code to scan, and scan it here.')),
@@ -4821,12 +4822,13 @@ function accountPage(key) {
       el('h3', {}, t('Share links')),
       el('p', { class: 'note' }, t('See the ones you made, and delete them')),
       el('button', { type: 'button', onclick: () => linksSheet(a.key) }, icon('link'), t('Your share links')),
-      team,
+      el('h3', {}, t('People')),
+      el('p', { class: 'note' }, t('Your team and its payment, your invites, and who’s in your vaults')),
+      peopleLink(a),
       el('h3', {}, t('Your fingerprint')),
       mine,
-      people,
     )
-    drawPeople(mine, people, a)
+    drawMine(mine, a)
   }
   return el(
     'article',
@@ -5206,95 +5208,401 @@ function recoveryCodes(codes) {
   )
 }
 
-/** Your fingerprint, and People (UI.md "People"): admins see everyone, with Disable, then Enable or Delete, and
- *  invite; on open servers everyone can invite. */
-async function drawPeople(mine, box, a) {
-  let me, info
+/** Your fingerprint, and the code others scan to verify you. */
+async function drawMine(box, a) {
+  let me
   try {
-    ;[me, info] = await Promise.all([ask('me', { key: a.key }), ask('info', { server: a.server }).catch(() => ({}))])
+    me = await ask('me', { key: a.key })
   } catch (x) {
-    return mine.isConnected && mine.replaceChildren(el('p', { class: 'note' }, explain(x)))
+    return box.isConnected && box.replaceChildren(el('p', { class: 'note' }, explain(x)))
   }
-  if (!mine.isConnected) return
-  mine.replaceChildren(
+  if (!box.isConnected) return
+  box.replaceChildren(
     fingerprint(me.fingerprint),
     el('div', { class: 'verify-code' }, qr(me.code, t('Your verification code'))),
     el('p', { class: 'note' }, t('People who verify you compare this with what their Plaintext shows for you, or scan this code from their Verify screen.')),
   )
-  if (!me.admin && !info.open) return
-  const inviteBtn = el('button', { type: 'button' }, icon('user-plus'), t('Invite someone'))
-  const shown = el('div', { class: 'device-code' })
-  inviteBtn.onclick = async () => {
-    busy(inviteBtn, true)
-    try {
-      const link = await ask('invite', { key: a.key })
-      if (!shown.isConnected) return
-      fill(
-        shown,
-        qr(link, t('Invite code')),
-        el('code', { class: 'invite mono' }, link),
-        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: () => copy(link) }, icon('copy'), t('Copy invite')), navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ text: link }).catch(() => {}) }, icon('share-2'), t('Share invite'))),
-      )
-    } catch (x) {
-      say(explain(x))
-    } finally {
-      busy(inviteBtn, false)
-    }
-  }
-  const list = el('ul', { class: 'accounts' })
-  fill(box, el('h3', {}, t('People')), inviteBtn, shown, el('p', { class: 'note' }, t('An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.')), me.admin && list)
-  if (!me.admin) return
-  const draw = async () => {
-    let ps
-    try {
-      ps = await ask('people', { key: a.key })
-    } catch (x) {
-      return list.replaceChildren(el('li', {}, el('p', { class: 'note' }, explain(x))))
-    }
-    if (!list.isConnected) return
-    list.replaceChildren(
-      ...ps
-        .filter((p) => p.username !== me.username)
-        .map((p) => {
-          const name = p.username
-          const act = async (b, action, said) => {
-            busy(b, true)
-            try {
-              await ask(action, { key: a.key, username: name })
-              say(said)
-              draw()
-            } catch (x) {
-              say(explain(x))
-              busy(b, false)
-            }
-          }
-          const off = !p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': t('Disable {name}', { name }), onclick: () => {
-            const what = p.agent
-              ? t('The agent can’t sign in any more. You can enable it again here, or delete it.')
-              : `${t('They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.')}\n\n${t('This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.')}`
-            if (confirm(`${t('Disable {name}?', { name })}\n\n${what}`)) act(off, 'disableUser', t('Disabled {name}.', { name }))
-          } }, t('Disable'))
-          const on = p.disabled && el('button', { type: 'button', 'aria-label': t('Enable {name}', { name }), onclick: () => act(on, 'enableUser', t('{name} can sign in again.', { name })) }, t('Enable'))
-          const gone = p.disabled && el('button', { type: 'button', class: 'danger', 'aria-label': t('Delete {name}', { name }), onclick: async () => {
-            const why = p.agent
-              ? t('This deletes the agent {name} for good, so its key never works again. Nobody can undo this.', { name })
-              : t('This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.', { name })
-            const done = await withPassword(a, t('Delete {name}?', { name }), why, (password) => ask('deleteUser', { key: a.key, username: name, password }).then(() => true), t('Delete'), 'primary danger-fill')
-            if (done) (say(t('Deleted {account}.', { account: name })), draw())
-          } }, t('Delete'))
-          const about = [p.agent && t('agent of {name}', { name: p.owner }), p.admin && t('admin'), p.disabled && t('disabled')].filter(Boolean).join(' · ')
-          return el('li', {}, el('span', { class: 'person' }, icon(p.agent ? 'key-round' : 'user'), el('span', {}, el('strong', {}, p.username), about && el('span', { class: 'note' }, cap(about)))), p.verified && !p.disabled && verifiedBadge(), on, gone, off)
-        }),
-    )
-  }
-  draw()
 }
 
-// ---------- Teams (UI.md "Team") ----------
+// ---------- People (UI.md "People") ----------
 
 /** `dayOf`, for a day a server sent that may be past what JavaScript holds. */
 const dayOr = (s) => dayOf(s) ?? t('a day this browser can’t show')
 const LEAVING = t('They keep the team’s cover for as long as they were in it, up to 30 days, then their own plan applies. Their items stay theirs.')
+
+/** An account's People page: its team and payment, then everyone, or one person of them (`ui.person`). Drawn as it's
+ *  opened and after each change here, never by a sync. */
+function peoplePage() {
+  const a = ui.accounts.find((x) => x.key === ui.account && x.unlocked)
+  if (!a) return (ui.which = 'settings'), (ui.account = null), settingsPage()
+  const box = el('div', { class: 'people-box' })
+  box.addEventListener('focusin', (e) => (box.at = [controlKey(e.target), alike(box, controlKey(e.target)).indexOf(e.target)]))
+  drawPeople(box, a)
+  const back = ui.person ? iconButton('arrow-left', t('Back to People'), closePerson) : iconButton('arrow-left', t('Back'), () => go({ which: 'all' }), 'icon-btn only-narrow')
+  return el(
+    'article',
+    { class: 'item settings' },
+    el('header', { class: 'item-head' }, back, el('div', {}, el('h2', { tabindex: -1 }, ui.person ?? t('People')), el('p', { class: 'muted' }, t('{name} on {server}', { name: a.username, server: hostOf(a.server) })))),
+    box,
+  )
+}
+
+/** Back from someone's page to everyone, on their row. */
+function closePerson() {
+  const name = ui.person
+  ui.person = null
+  renderDetail()
+  detail.querySelector(`.people-box [data-person="${CSS.escape(name)}"]`)?.focus()
+}
+
+/** What the page's controls are found again by after it's drawn anew. */
+const controlKey = (x) => x.getAttribute('aria-label') ?? x.dataset.person ?? x.textContent
+/** Those with one key: two vaults may have the same name. */
+const alike = (box, key) => [...box.querySelectorAll('button, select')].filter((x) => controlKey(x) === key)
+
+/** Draws the People page. After a `change`, which made what was read last wrong, that stays with its controls off until
+ *  it's read again; otherwise it shows at once meanwhile. */
+async function drawPeople(box, a, change) {
+  const turn = (box.turn = (box.turn ?? 0) + 1)
+  const show = () => {
+    // Drawing again (or turning them off) takes the focus with it: back to the same control, or the page's name.
+    const lost = box.at && (box.contains(document.activeElement) || document.activeElement === document.body)
+    const p = ui.person && ui.people.people.find((x) => x.username === ui.person)
+    fill(box, ...(ui.person ? (p ? personPart(box, a, p) : [el('p', { class: 'note' }, t('They’re not on your People page any more.'))]) : everyonePart(box, a, ui.people)))
+    if (lost) (alike(box, box.at[0])[box.at[1]] ?? detail.querySelector('h2'))?.focus()
+  }
+  if (change) {
+    ui.people = null
+    for (const b of box.querySelectorAll('button, select')) b.disabled = true
+  } else if (ui.people?.key === a.key) show()
+  else box.replaceChildren(skeleton())
+  try {
+    const got = await ask('peoplePage', { key: a.key })
+    // A change since then draws the page itself.
+    if (!box.isConnected || box.turn !== turn) return
+    ui.people = { ...got, key: a.key }
+    show()
+  } catch (x) {
+    if (box.isConnected && box.turn === turn) fill(box, el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawPeople(box, a, true) }, t('Try again')))
+  }
+}
+
+/** Runs one change from button `b` on the People page, says `done` and draws the page again. */
+async function peopleDo(box, a, b, method, args, done) {
+  busy(b, true)
+  // What's being read is from before this.
+  box.turn++
+  try {
+    await ask(method, { key: a.key, ...args })
+    if (done) say(done)
+    drawPeople(box, a, true)
+    return true
+  } catch (x) {
+    say(explain(x))
+    drawPeople(box, a)
+  }
+}
+const textButton = (label, ico, onclick, cls, name) => el('button', { type: 'button', class: cls, 'aria-label': name, onclick: (e) => onclick(e.currentTarget) }, ico && icon(ico), label)
+
+function everyonePart(box, a, page) {
+  const own = page.teams?.team?.is_owner
+  const heads = { team: t('In your team'), invited: t('Invited'), other: page.teams && t('Other people'), disabled: t('Disabled') }
+  const row = (p) =>
+    el(
+      'li',
+      {},
+      el(
+        'button',
+        { type: 'button', class: 'person open-vault', 'data-person': p.username, onclick: () => ((ui.person = p.username), renderDetail(), detail.querySelector('h2')?.focus()) },
+        icon(p.agent ? 'key-round' : 'user'),
+        el('span', {}, el('strong', {}, p.username), el('span', { class: 'note' }, aboutPerson(p, false))),
+      ),
+      !p.agent && p.group !== 'disabled' && (p.verified ? verifiedBadge() : el('span', { class: 'warn' }, t('Not verified'))),
+    )
+  return [
+    el('div', { class: 'actions' }, textButton(t('Add people'), 'user-plus', () => addPeople(a, page, () => drawPeople(box, a, true)), 'primary')),
+    page.teams && teamPart(box, a, page),
+    ...Object.entries(heads).flatMap(([group, title]) => {
+      const some = page.people.filter((p) => p.group === group)
+      return some.length ? [title && el('h3', {}, title), el('ul', { class: 'people sharing' }, some.map(row))] : []
+    }),
+    !page.people.length && el('p', { class: 'note' }, t('Nobody here yet. Add people to share your vaults with them.')),
+    own &&
+      el(
+        'div',
+        { class: 'actions' },
+        textButton(t('Delete team'), 'trash-2', async (b) => {
+          const name = page.teams.team.name
+          if (!confirm(t('Delete {team}? Its subscription is cancelled, and everyone in it keeps its cover for as long as they were in it, up to 30 days. Nobody’s items or vaults change.', { team: name }))) return
+          peopleDo(box, a, b, 'teamDo', { action: 'delete' }, t('{team} is deleted.', { team: name }))
+        }, 'danger'),
+      ),
+  ]
+}
+
+/** What someone is, in a line: on their page (`full`) with where they stand, which the list's headings say, and in the
+ *  list with how many vaults they're in. */
+function aboutPerson(p, full) {
+  const m = p.member
+  const n = p.vaults.filter((v) => v.role).length
+  return cap(
+    [
+      p.agent && t('agent of {name}', { name: p.owner }),
+      p.admin && t('admin'),
+      full && p.disabled && t('disabled'),
+      full && p.group === 'invited' && t('Invited'),
+      full && m && t('joined {date}', { date: dayOr(m.joined) }),
+      m && (m.last_active ? t('last signed in {date}', { date: dayOr(m.last_active) }) : t('never signed in')),
+      m && !m.covered && t('No seat'),
+      !full && !p.agent && n > 0 && t('{n} vaults', { n }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  )
+}
+
+/** The team, its seats and payment, on top of People: the owner's; a member's team and Leave; an invitee's Join and
+ *  Decline. Paying always shows here: the web app sells outside any store. */
+function teamPart(box, a, { teams: v }) {
+  const redraw = () => drawPeople(box, a, true)
+  const run = (b, action, arg, done) => peopleDo(box, a, b, 'teamDo', { action, arg }, done)
+  const invites = v.invites.map((i) =>
+    el(
+      'div',
+      { class: 'team-invite' },
+      el('p', {}, t('{owner}’s team {team} invites you.', { owner: i.owner, team: el('strong', {}, i.name) })),
+      el(
+        'div',
+        { class: 'actions' },
+        textButton(t('Join'), 'users', async (b) => {
+          if (!confirm(t('Join {owner}’s team {team}? It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.', { owner: i.owner, team: i.name }))) return
+          if (await run(b, 'join', i.team, t('You’re in {owner}’s team {team} now.', { owner: i.owner, team: i.name }))) syncNow()
+        }, 'primary'),
+        textButton(t('Decline'), null, (b) => run(b, 'decline', i.team, t('Declined {owner}’s team {team}.', { owner: i.owner, team: i.name }))),
+      ),
+    ),
+  )
+  const team = v.team
+  const part = (...kids) => el('section', { class: 'team-box', 'aria-label': t('Team') }, el('h3', {}, t('Team')), invites, kids)
+  if (!team) {
+    return part(
+      !invites.length && el('p', { class: 'note' }, t('Pay for your family or team: one person pays for everyone’s plan, and nobody can see anyone else’s items.')),
+      !invites.length && textButton(t('Make a team'), 'users', () => newTeam(a, redraw)),
+    )
+  }
+  // Whether and until when it's paid for, as whole sentences: one node for the team's name, for el().
+  const paid = { owner: team.owner, team: el('strong', {}, team.name), date: team.until == null ? '' : dayOr(team.until) }
+  if (!team.is_owner) {
+    return part(
+      el('p', {}, team.until == null ? t('You’re in {owner}’s team {team}, not paid for yet.', paid) : team.paid ? t('You’re in {owner}’s team {team}, paid until {date}.', paid) : t('You’re in {owner}’s team {team}, its payment ran out on {date}.', paid)),
+      // A former owner whose card still pays for it (a handover) manages that subscription, and leaving cancels it.
+      manageLink(team),
+      textButton(t('Leave team'), 'log-out', async (b) => {
+        const paying = team.bought ? ` ${t('Your subscription for it is cancelled, so it runs out unless its owner subscribes.')}` : ''
+        if (!confirm(`${t('Leave {owner}’s team {team}? It keeps paying for your plan for as long as you were in it, up to 30 days, then your own plan applies. Your items stay yours.', { owner: team.owner, team: team.name })}${paying}`)) return
+        run(b, 'leave', '', t('You’ve left {team}.', { team: team.name }))
+      }, 'danger'),
+    )
+  }
+  const seats = `${t('{n} seats paid for', { n: team.seats })}${team.asked !== team.seats ? ` ${t('({count} asked for)', { count: team.asked })}` : ''}`
+  let pay = null
+  try {
+    if (team.checkout) pay = el('a', { href: team.checkout, target: '_blank', rel: 'noopener noreferrer' }, t('Pay for {n} seats at {host}', { n: team.asked, host: new URL(team.checkout).host }), icon('external-link'))
+  } catch {}
+  return part(
+    el('p', {}, team.until == null ? t('{team}: {seats}, not paid for yet.', { ...paid, seats }) : team.paid ? t('{team}: {seats}, paid until {date}.', { ...paid, seats }) : t('{team}: {seats}, its payment ran out on {date}.', { ...paid, seats })),
+    el('p', { class: 'note' }, t('You count as one. On Plaintext Cloud each costs $0.99 a month or $3.49 a year.')),
+    team.until == null && el('p', { class: 'note' }, t('Once it’s paid for, invite the people it pays for.')),
+    pay && el('p', {}, pay),
+    manageLink(team),
+    el('div', { class: 'actions' }, textButton(t('Seats'), 'credit-card', () => teamSeats(a, team, redraw))),
+  )
+}
+
+/** Someone's page: every vault they're in with their role there, and what you can do about them. */
+function personPart(box, a, p) {
+  const name = p.username
+  const redraw = () => drawPeople(box, a, true)
+  const run = (b, method, args, done) => peopleDo(box, a, b, method, args, done)
+  const team = ui.people.teams?.team
+  const theirs = p.vaults.filter((v) => v.role)
+  const vault = (v) => {
+    const title = vaultName(v)
+    const live = !v.expires || v.expires > Date.now() / 1000
+    const change = async (x, method, args, done) => {
+      // One change at a time, and the vault's key is replaced meanwhile.
+      for (const b of box.querySelectorAll('button, select')) b.disabled = true
+      await run(x, method, { vault: v.id, username: name, ...args }, done)
+      renderSide()
+    }
+    const roles = v.manage && choose(Object.entries(ROLES), v.role, t('Access to {vault}', { vault: title }))
+    if (roles) {
+      roles.onchange = () => {
+        const role = roles.value
+        const said = { name, vault: title }
+        // When it ends stays as it was, but an owner's access never does.
+        change(roles, 'shareVault', { role, expires: role === 'owner' ? null : v.expires }, role === 'reader' ? t('{name} can view {vault} now.', said) : role === 'writer' ? t('{name} can edit {vault} now.', said) : t('{name} can manage {vault} now.', said))
+      }
+    }
+    const remove =
+      v.manage &&
+      textButton(t('Remove'), null, (b) => {
+        if (!confirm(t('Remove {name} from {vault}? The vault gets a new key, so they can’t open anything added from now on. Anything they already saw may still be on their devices.', { name, vault: title }))) return
+        change(b, 'revoke', {}, t('Removed {name}. The vault has a new key.', { name }))
+      }, 'danger', t('Remove from {vault}', { vault: title }))
+    const note = [!roles && ROLES[v.role], v.expires && (live ? t('until {date}', { date: day(v.expires) }) : t('expired {date}', { date: day(v.expires) }))].filter(Boolean).join(' · ')
+    return el('li', {}, el('span', { class: 'person' }, icon('folder'), el('span', {}, el('strong', {}, title), note && el('span', { class: 'note' }, note))), roles, remove)
+  }
+  const teamActions = team?.is_owner && [
+    p.member && textButton(t('Hand over the team'), 'users', () => teamOwner(a, team, name, redraw)),
+    p.member && textButton(t('Remove from team'), 'user-x', () => removeFromTeam(a, name, redraw), 'danger'),
+    p.group === 'invited' && textButton(t('Cancel invite'), null, (b) => run(b, 'teamDo', { action: 'uninvite', arg: name }, t('{name} isn’t invited any more.', { name }))),
+  ]
+  return [
+    el('p', { class: 'muted' }, aboutPerson(p, true)),
+    !p.agent &&
+      el(
+        'div',
+        { class: 'person-verify' },
+        p.verified ? verifiedBadge() : [el('p', { class: 'note' }, t('Verify them first if you can, so your server can’t swap their key for its own.')), textButton(t('Verify'), 'shield-check', () => verifySheet(a.key, name, redraw), 'warn', t('Verify {name}', { name }))],
+      ),
+    !p.agent && el('h3', {}, t('Vaults they can open')),
+    !p.agent && (theirs.length ? el('ul', { class: 'people' }, theirs.map(vault)) : el('p', { class: 'note' }, t('You share no vault with them.'))),
+    theirs.some((v) => v.manage) && el('p', { class: 'note' }, t('Lowering someone’s access replaces the vault key, as removing them does.')),
+    !p.agent && !p.disabled && p.vaults.some((v) => !v.role) && el('div', { class: 'actions' }, textButton(t('Share a vault'), 'user-plus', () => addPeople(a, ui.people, redraw, p), 'primary')),
+    teamActions && teamActions.some(Boolean) && [el('h3', {}, t('Team')), el('div', { class: 'actions' }, teamActions)],
+    adminActions(a, p, run, redraw),
+  ]
+}
+
+/** The server admin's *Disable*, then *Enable* or *Delete*. */
+function adminActions(a, p, run, redraw) {
+  if (!ui.people.admin) return null
+  const name = p.username
+  return [
+    el('h3', {}, t('Account')),
+    el(
+      'div',
+      { class: 'actions' },
+      p.disabled && textButton(t('Enable'), null, (b) => run(b, 'enableUser', { username: name }, t('{name} can sign in again.', { name })), null, t('Enable {name}', { name })),
+      p.disabled
+        ? textButton(t('Delete'), 'trash-2', async () => {
+            const why = p.agent
+              ? t('This deletes the agent {name} for good, so its key never works again. Nobody can undo this.', { name })
+              : t('This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.', { name })
+            const done = await withPassword(a, t('Delete {name}?', { name }), why, (password) => ask('deleteUser', { key: a.key, username: name, password }).then(() => true), t('Delete'), 'primary danger-fill')
+            if (done) (say(t('Deleted {account}.', { account: name })), (ui.person = ui.people = null), renderDetail(), detail.querySelector('h2')?.focus())
+          }, 'danger', t('Delete {name}', { name }))
+        : textButton(t('Disable'), null, (b) => {
+            const what = p.agent
+              ? t('The agent can’t sign in any more. You can enable it again here, or delete it.')
+              : `${t('They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.')}\n\n${t('This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back.')}`
+            if (confirm(`${t('Disable {name}?', { name })}\n\n${what}`)) run(b, 'disableUser', { username: name }, t('Disabled {name}.', { name }))
+          }, 'danger', t('Disable {name}', { name })),
+    ),
+  ]
+}
+
+/** *Add people*: by username or with an invite link, the vaults to share with them at once, and a seat in your team,
+ *  buying one when none is free. With `person` (someone's page), only vaults for them. */
+function addPeople(a, page, done, person) {
+  const team = !person && page.teams?.team?.is_owner && page.teams.team
+  const buy = page.seat === 'buy'
+  let link = false
+  const err = el('p', { class: 'error', role: 'alert' })
+  // Not a submit button: Enter in a field submits the form, and only pressing the button may buy a seat.
+  const go = el('button', { class: 'primary', type: 'button', onclick: () => add() })
+  const seat = el('input', { type: 'checkbox', checked: buy || page.seat === 'free', disabled: !buy && page.seat !== 'free', onchange: () => draw() })
+  const price = el('p', { class: 'note' }, t('One more seat costs $0.99 a month or $3.49 a year on Plaintext Cloud. Your card is charged for it right away.'))
+  // The vaults you can share, each with what they get.
+  const offered = (person ? person.vaults.filter((v) => !v.role) : (ui.vaults?.find((x) => x.key === a.key)?.vaults ?? []).filter(manages)).map((v) => ({ id: v.id, name: vaultName(v), pick: choose([['', t('No access')], ...Object.entries(ROLES)], '', t('Access to {vault}', { vault: vaultName(v) })) }))
+  for (const v of offered) v.pick.onchange = () => draw()
+  const picked = () => offered.filter((v) => v.pick.value).map((v) => ({ id: v.id, role: v.pick.value }))
+  const find = person ? null : finder(a.key, () => draw())
+  const tab = (on, label) => el('label', {}, el('input', { type: 'radio', name: 'add-how', checked: on === link, onchange: () => ((link = on), (err.textContent = ''), draw()) }), label)
+  const linkNote = el('p', { class: 'note' }, t('For someone new to Plaintext: they sign up with it, and the two of you are verified to each other. It works once, for 7 days.'))
+  const later = el('p', { class: 'note' }, t('They get the vaults the next time you open Plaintext after they sign up. Until then, whoever has the link can use it, so send it only to them.'))
+  const joins = el('p', { class: 'note' }, t('They join from People in their own Plaintext.'))
+  const draw = () => {
+    if (find) find.hidden = link
+    linkNote.hidden = !link
+    later.hidden = !link || !picked().length
+    const seated = team && seat.checked
+    price.hidden = !seated || !buy
+    joins.hidden = !seated
+    go.replaceChildren(icon(link ? 'link' : 'user-plus'), seated && buy ? t('Add a seat and invite') : link ? t('Make an invite link') : seated ? t('Invite') : t('Share'))
+    go.disabled = !link && ((!person && !find.found) || (!seated && !picked().length))
+  }
+  const shown = el('div', { class: 'device-code' })
+  const buying = () => !!team && buy && seat.checked
+  const add = async () => {
+    if (go.disabled) return
+    const name = person?.username ?? find.found?.username
+    const seated = !!team && seat.checked
+    err.textContent = ''
+    busy(go, true)
+    d.hold(true)
+    // Nothing in it changes mid-call: the button would come back, and what came of it would show as something else.
+    form.inert = true
+    try {
+      const got = await ask('addPeople', { key: a.key, what: { username: link ? undefined : name, team: seated, seats: seated && buy ? page.next_seats : null, vaults: picked() } })
+      done()
+      renderSide()
+      if (!link) {
+        d.hold(false)
+        say(seated ? t('Invited {name}.', { name }) : t('Shared with {name}.', { name }))
+        return d.close()
+      }
+      form.replaceWith(shown)
+      fill(
+        shown,
+        qr(got, t('Invite code')),
+        el('code', { class: 'invite mono' }, got),
+        el('p', { class: 'note' }, t('Send it to them yourself. They scan the code with Plaintext as they create their account, or paste it there.')),
+        el(
+          'div',
+          { class: 'actions' },
+          el('button', { type: 'button', class: 'primary', onclick: () => copy(got) }, icon('copy'), t('Copy invite')),
+          navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ text: got }).catch(() => {}) }, icon('share-2'), t('Share invite')),
+          el('button', { type: 'button', onclick: () => (d.hold(false), d.close()) }, t('Done')),
+        ),
+      )
+      shown.querySelector('button').focus()
+      // The button that opened this was drawn again behind it.
+      d.addEventListener('close', () => document.activeElement === document.body && detail?.querySelector('.people-box button')?.focus())
+    } catch (x) {
+      err.textContent = explain(x)
+      // What did work shows behind it, a seat bought too: the next try doesn't buy another.
+      done()
+    } finally {
+      // The link shows only here: only Done closes it.
+      d.hold(shown.isConnected)
+      form.inert = false
+      busy(go, false)
+      if (d.isConnected) draw()
+    }
+  }
+  const form = el(
+    'form',
+    { onsubmit: (e) => (e.preventDefault(), buying() || add()) },
+    !person && page.link && el('div', { class: 'segmented', role: 'radiogroup', 'aria-label': t('How to add them') }, tab(false, t('By username')), tab(true, t('With a link'))),
+    find,
+    linkNote,
+    team && page.seat !== 'unpaid' && el('label', { class: 'check' }, seat, ' ', t('Give them a seat in {team}', { team: team.name })),
+    team && page.seat === 'unpaid' && el('p', { class: 'note' }, t('Once it’s paid for, invite the people it pays for.')),
+    team && page.seat === 'full' && el('p', { class: 'note' }, t('No seat is free in {team}. Remove someone, cancel an invite or add seats first.', { team: team.name })),
+    joins,
+    offered.length > 0 && el('h3', {}, t('Vaults to share')),
+    el('ul', { class: 'people' }, offered.map((v) => el('li', {}, el('span', { class: 'person' }, icon('folder'), el('strong', {}, v.name)), v.pick))),
+    later,
+    price,
+    err,
+    el('div', { class: 'actions' }, go, el('button', { type: 'button', class: 'cancel', onclick: () => d.close() }, t('Cancel'))),
+  )
+  const d = sheet(person ? t('Share with {name}', { name: person.username }) : t('Add people'), form)
+  draw()
+  find?.input.focus()
+}
 
 /** *Manage subscription* (Stripe's portal), for whoever bought the team's subscription, owner or not. */
 function manageLink(team) {
@@ -5335,117 +5643,6 @@ function formSheet(title, body, go, run, ...after) {
   return d
 }
 
-/** Account → Team: the owner's members, seats, invites and payment; a member's team and Leave; an invitee's
- *  Join and Decline. Nothing on a server without teams. Paying always shows here: the web app sells outside any store. */
-async function drawTeam(box, a) {
-  let v
-  try {
-    v = await ask('team', { key: a.key })
-  } catch (x) {
-    return box.isConnected && fill(box, el('h3', {}, t('Team')), el('p', { class: 'note' }, explain(x)), el('button', { type: 'button', onclick: () => drawTeam(box, a) }, t('Try again')))
-  }
-  if (!box.isConnected) return
-  if (!v) return box.replaceChildren()
-  const redraw = () => box.isConnected && drawTeam(box, a)
-  const run = async (b, action, arg, done) => {
-    busy(b, true)
-    try {
-      await ask('teamDo', { key: a.key, action, arg })
-      if (done) say(done)
-      redraw()
-      return true
-    } catch (x) {
-      say(explain(x))
-      busy(b, false)
-    }
-  }
-  const btn = (label, ico, onclick, cls) => el('button', { type: 'button', class: cls, onclick: (e) => onclick(e.currentTarget) }, ico && icon(ico), label)
-  const invites = v.invites.map((i) =>
-    el(
-      'div',
-      { class: 'team-invite' },
-      el('p', {}, t('{owner}’s team {team} invites you.', { owner: i.owner, team: el('strong', {}, i.name) })),
-      el(
-        'div',
-        { class: 'actions' },
-        btn(t('Join'), 'users', async (b) => {
-          if (!confirm(t('Join {owner}’s team {team}? It pays for your plan then. A subscription of your own goes on until you cancel it where you bought it.', { owner: i.owner, team: i.name }))) return
-          if (await run(b, 'join', i.team, t('You’re in {owner}’s team {team} now.', { owner: i.owner, team: i.name }))) syncNow()
-        }, 'primary'),
-        btn(t('Decline'), null, (b) => run(b, 'decline', i.team, t('Declined {owner}’s team {team}.', { owner: i.owner, team: i.name }))),
-      ),
-    ),
-  )
-  const team = v.team
-  if (!team) {
-    return fill(
-      box,
-      el('h3', {}, t('Team')),
-      invites,
-      !invites.length && el('p', { class: 'note' }, t('Pay for your family or team: one person pays for everyone’s plan, and nobody can see anyone else’s items.')),
-      !invites.length && btn(t('Make a team'), 'users', () => newTeam(a, redraw)),
-    )
-  }
-  // Whether and until when it's paid for, as whole sentences: one node for the team's name, for el().
-  const paid = { owner: team.owner, team: el('strong', {}, team.name), date: team.until == null ? '' : dayOr(team.until) }
-  if (!team.is_owner) {
-    return fill(
-      box,
-      el('h3', {}, t('Team')),
-      invites,
-      el('p', {}, team.until == null ? t('You’re in {owner}’s team {team}, not paid for yet.', paid) : team.paid ? t('You’re in {owner}’s team {team}, paid until {date}.', paid) : t('You’re in {owner}’s team {team}, its payment ran out on {date}.', paid)),
-      // A former owner whose card still pays for it (a handover) manages that subscription, and leaving cancels it.
-      manageLink(team),
-      btn(t('Leave team'), 'log-out', async (b) => {
-        const paying = team.bought ? ` ${t('Your subscription for it is cancelled, so it runs out unless its owner subscribes.')}` : ''
-        if (!confirm(`${t('Leave {owner}’s team {team}? It keeps paying for your plan for as long as you were in it, up to 30 days, then your own plan applies. Your items stay yours.', { owner: team.owner, team: team.name })}${paying}`)) return
-        run(b, 'leave', '', t('You’ve left {team}.', { team: team.name }))
-      }, 'danger'),
-    )
-  }
-  const others = team.members.filter((m) => !m.is_me)
-  const seats = `${t('{n} seats paid for', { n: team.seats })}${team.asked !== team.seats ? ` ${t('({count} asked for)', { count: team.asked })}` : ''}`
-  const member = (m) => {
-    const seen = m.last_active ? t('last signed in {date}', { date: dayOr(m.last_active) }) : t('never signed in')
-    const about = [m.is_me ? t('you, the owner') : t('joined {date}', { date: dayOr(m.joined) }), !m.is_me && seen, !m.covered && t('No seat')].filter(Boolean).join(' · ')
-    return el(
-      'li',
-      {},
-      el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, m.username), el('span', { class: 'note' }, cap(about)))),
-      m.verified ? verifiedBadge() : el('button', { type: 'button', class: 'warn', 'aria-label': t('Verify {name}', { name: m.username }), onclick: () => verifySheet(a.key, m.username, redraw) }, t('Verify')),
-      !m.is_me && el('button', { type: 'button', class: 'danger', 'aria-label': t('Remove {name}', { name: m.username }), onclick: () => removeFromTeam(a, m.username, redraw) }, t('Remove')),
-    )
-  }
-  const invited = (u) =>
-    el('li', {}, el('span', { class: 'person' }, icon('user'), el('span', {}, el('strong', {}, u), el('span', { class: 'note' }, t('Invited')))), btn(t('Cancel invite'), null, (b) => run(b, 'uninvite', u, t('{name} isn’t invited any more.', { name: u }))))
-  let pay = null
-  try {
-    if (team.checkout) pay = el('a', { href: team.checkout, target: '_blank', rel: 'noopener noreferrer' }, t('Pay for {n} seats at {host}', { n: team.asked, host: new URL(team.checkout).host }), icon('external-link'))
-  } catch {}
-  fill(
-    box,
-    el('h3', {}, t('Team')),
-    invites,
-    el('p', {}, team.until == null ? t('{team}: {seats}, not paid for yet.', { ...paid, seats }) : team.paid ? t('{team}: {seats}, paid until {date}.', { ...paid, seats }) : t('{team}: {seats}, its payment ran out on {date}.', { ...paid, seats })),
-    pay && el('p', {}, pay),
-    team.until == null && el('p', { class: 'note' }, t('Once it’s paid for, invite the people it pays for.')),
-    manageLink(team),
-    el('ul', { class: 'accounts team-members' }, team.members.map(member), team.invited.map(invited)),
-    el(
-      'div',
-      { class: 'actions' },
-      btn(t('Invite'), 'user-plus', () => teamInvite(a, redraw), 'primary'),
-      btn(t('Team vault'), 'folder-plus', () => teamVault(a)),
-      btn(t('Seats'), 'credit-card', () => teamSeats(a, team, redraw)),
-      others.length > 0 && btn(t('Hand over'), 'users', () => teamOwner(a, team, others, redraw)),
-      btn(t('Delete team'), 'trash-2', async (b) => {
-        if (!confirm(t('Delete {team}? Its subscription is cancelled, and everyone in it keeps its cover for as long as they were in it, up to 30 days. Nobody’s items or vaults change.', { team: team.name }))) return
-        run(b, 'delete', '', t('{team} is deleted.', { team: team.name }))
-      }, 'danger'),
-    ),
-  )
-}
-
 /** Make a team: its name and how many people it pays for, the owner included. */
 function newTeam(a, done) {
   const name = input({ required: true, maxlength: 64 })
@@ -5462,45 +5659,6 @@ function newTeam(a, done) {
       await ask('teamDo', { key: a.key, action: 'create', arg: JSON.stringify({ name: name.value.trim(), seats: +seats.value }) })
       done()
     },
-  )
-  name.focus()
-}
-
-/** Invite someone to the team by username, or make an invite link that brings whoever signs up with it in. */
-function teamInvite(a, done) {
-  const name = input({ required: true, maxlength: 64, autocapitalize: 'none' })
-  const shown = el('div', { class: 'device-code' })
-  const linkBtn = el('button', { type: 'button' }, icon('link'), t('Make an invite link instead'))
-  linkBtn.onclick = async () => {
-    busy(linkBtn, true)
-    try {
-      const link = await ask('teamDo', { key: a.key, action: 'invite_link' })
-      if (!shown.isConnected) return
-      fill(
-        shown,
-        qr(link, t('Invite code')),
-        el('code', { class: 'invite mono' }, link),
-        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', onclick: () => copy(link) }, icon('copy'), t('Copy invite')), navigator.share && el('button', { type: 'button', onclick: () => navigator.share({ text: link }).catch(() => {}) }, icon('share-2'), t('Share invite'))),
-        el('p', { class: 'note' }, t('It works once, for 7 days, for someone new to Plaintext: signing up with it invites them to your team, and verifies the two of you to each other.')),
-      )
-    } catch (x) {
-      say(explain(x))
-    } finally {
-      busy(linkBtn, false)
-    }
-  }
-  formSheet(
-    t('Invite to your team'),
-    [field(t('Username'), name, t('They join from Team in their own Plaintext.'))],
-    t('Invite'),
-    async () => {
-      const u = name.value.trim().toLowerCase()
-      await ask('teamDo', { key: a.key, action: 'invite', arg: u })
-      say(t('Invited {name}.', { name: u }))
-      done()
-    },
-    linkBtn,
-    shown,
   )
   name.focus()
 }
@@ -5541,21 +5699,12 @@ async function removeFromTeam(a, username, done) {
       } catch (x) {
         throw new Error(t('{name} is out of your team, but still in {vaults}: {error}', { name: username, vaults: names.textContent, error: explain(x) }))
       } finally {
+        done()
         renderSide()
       }
       say(t('{name} is out of your team and its vaults.', { name: username }))
     },
   )
-}
-
-/** A vault for the team: made, then its people, to add the team's members with a role. */
-function teamVault(a) {
-  nameSheet(t('New team vault'), '', t('Create'), async (name) => {
-    const id = await ask('createVault', { key: a.key, name })
-    ui.vaults = await ask('vaults')
-    renderSide()
-    vaultSheet(a.key, id)
-  })
 }
 
 /** How many people the team pays for. Once it pays, Stripe charges or credits the difference at once. */
@@ -5573,16 +5722,15 @@ function teamSeats(a, team, done) {
   seats.select()
 }
 
-/** Hand the team to another member. */
-function teamOwner(a, team, others, done) {
-  const pick = el('select', {}, others.map((m) => el('option', { value: m.username }, m.username)))
+/** Hand the team to `name`, a member. */
+function teamOwner(a, team, name, done) {
   formSheet(
-    t('Hand over the team'),
-    [field(t('New owner'), pick, `${t('They manage it from then on.')}${team.bought ? ` ${t('Its subscription keeps billing your card until they subscribe themselves, and it’s cancelled then.')}` : ''}`)],
+    t('Hand over the team to {name}?', { name }),
+    [el('p', {}, `${t('They manage it from then on.')}${team.bought ? ` ${t('Its subscription keeps billing your card until they subscribe themselves, and it’s cancelled then.')}` : ''}`)],
     t('Hand over'),
     async () => {
-      await ask('teamDo', { key: a.key, action: 'owner', arg: pick.value })
-      say(t('{name} owns the team now.', { name: pick.value }))
+      await ask('teamDo', { key: a.key, action: 'owner', arg: name })
+      say(t('{name} owns the team now.', { name }))
       done()
     },
   )
@@ -6833,6 +6981,7 @@ addEventListener('keydown', (e) => {
     if (ui.version && ui.version.s === ui.selected && !page()) return closeVersion()
     // Esc leaves Settings, Watchtower, Agents, Vaults and sharing and the Inbox too, as the shortcuts say.
     if (ui.which === 'agents' && ui.agent) return closeAgent()
+    if (ui.which === 'people' && ui.person) return closePerson()
     if (page()) {
       go({ which: 'all' })
       return search.focus()
@@ -6868,6 +7017,7 @@ function layers() {
     if (ui.which !== 'all' || ui.vault) out.push(() => go({ which: 'all' }))
     if (ui.which === 'settings' && ui.account) out.push(() => ((ui.account = null), renderDetail()))
     if (ui.which === 'agents' && ui.agent) out.push(closeAgent)
+    if (ui.which === 'people' && ui.person) out.push(closePerson)
     if (item) out.push(back)
     if (ui.version && ui.version.s === ui.selected && !page()) out.push(closeVersion)
     if (ui.editing) out.push(leaveEditor)

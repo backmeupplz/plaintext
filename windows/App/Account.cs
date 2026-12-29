@@ -9,9 +9,9 @@ using static Plaintext.Ui;
 namespace Plaintext;
 
 /// <summary>
-/// Settings → an account, as Android's account screen: who it is, its plan, its team, Add a device (scanning the new
+/// Settings → an account, as Android's account screen: who it is, its plan, People, Add a device (scanning the new
 /// device's code, or showing this PC's), the Emergency Kit again, changing the password, its devices, its security keys
-/// for signing in, everyone on the server for an admin (with Disable), signing out and deleting the account. A locked
+/// for signing in, signing out and deleting the account. A locked
 /// account opens here with its password (and its security key, when it asks for one).
 /// </summary>
 sealed class AccountPage
@@ -22,18 +22,16 @@ sealed class AccountPage
     readonly Border host = new();
     readonly PasswordBox pw;
     SessionData[]? sessions;
-    UserData[]? users;
-    string? sessionsError, usersError, error, code;
+    string? sessionsError, error, code;
     bool busy;
     /// <summary>An unlock waiting for the account's security key, kept across redraws so the key is asked once.</summary>
     KeyStep? keyStep;
     int codeShown;
     /// <summary>Change password, kept while it's open so a sync redrawing the page doesn't clear what's typed.</summary>
     UIElement? changing;
-    readonly TeamSection team;
-    /// <summary>Verify, from Team: kept while it's open so a sync redrawing doesn't stop its camera.</summary>
-    VerifyPage? verify;
-    /// <summary>Add a device → Scan a code on the new device, kept as <see cref="verify"/> is.</summary>
+    /// <summary>The People page opened from here.</summary>
+    PeopleScreen? people;
+    /// <summary>Add a device → Scan a code on the new device, kept while it's open so a sync redrawing doesn't stop its camera.</summary>
     UIElement? pairing;
     QrInput? pairScan;
     readonly SigninKeysSection signinKeys;
@@ -45,9 +43,8 @@ sealed class AccountPage
         this.known = known;
         this.close = close;
         pw = Password(L("Password"), "", _ => { }, () => _ = Unlock());
-        team = new TeamSection(model, known.Id, ShowVerify);
         signinKeys = new SigninKeysSection(model, known.Id) { SessionsEnded = () => _ = Load() };
-        // Devices (and people) are read again whenever the page comes back on screen, after a failed read too.
+        // Devices are read again whenever the page comes back on screen, after a failed read too.
         host.Loaded += (_, _) => { if (Info != null && (sessions != null || sessionsError != null)) _ = Load(); };
         Refresh();
     }
@@ -60,10 +57,10 @@ sealed class AccountPage
     public void Refresh()
     {
         if (model.KnownAccount(known.Id) == null) { close(); return; }
-        if (verify != null) { verify.Refresh(); return; }
+        if (people != null) { people.Refresh(); return; }
         if (pairing != null) { if (Info != null) return; ClosePairing(); }
         var info = Info;
-        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep != null && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{(users == null ? "" : string.Join(",", users.Select(u => u.Username + (u.Disabled ? "-" : ""))))}|{usersError}|{model.Running.Count(r => r.StartsWith($"disable/{known.Id}/"))}|{model.Running.Contains("pair/" + known.Id)}";
+        var now = $"{info != null}|{info?.Admin}|{info?.Fingerprint}|{info?.Plan}|{keyStep != null && model.KeyPage != null}|{busy}|{error}|{code}|{(sessions == null ? "" : string.Join(",", sessions.Select(x => x.Id)))}|{sessionsError}|{model.Running.Count(r => r.StartsWith("session/"))}|{model.Running.Contains("pair/" + known.Id)}";
         if (now == shown) return;
         var opened = info != null && !shown.StartsWith("True");
         shown = now;
@@ -73,15 +70,9 @@ sealed class AccountPage
 
     async Task Load()
     {
-        _ = team.Load();
         _ = signinKeys.Load();
         try { sessions = [.. await model.Call(c => c.Sessions(known.Id))]; sessionsError = null; }
         catch (Exception e) { sessionsError = Text.Error(e); }
-        if (Info?.Admin == true)
-        {
-            try { users = [.. await model.Call(c => c.Users(known.Id))]; usersError = null; }
-            catch (Exception e) { usersError = Text.Error(e); }
-        }
         Refresh();
     }
 
@@ -104,7 +95,7 @@ sealed class AccountPage
     void Build()
     {
         if (changing != null) { host.Child = changing; return; }
-        if (verify != null) { host.Child = verify.View; return; }
+        if (people != null) { host.Child = people.View; return; }
         if (pairing != null) { host.Child = pairing; return; }
         var info = Info;
         var sk = model.Store.SecretKey(known.Id);
@@ -152,7 +143,8 @@ sealed class AccountPage
         }
         else
         {
-            col.Children.Add(team.View.Detach());
+            col.Children.Add(Card(SharingPage.RowButton(Spread(Row(12, Glyph("\uE716", 18, P.Accent).Also(g => g.VerticalAlignment = VerticalAlignment.Center), Col(0, T(L("People"), 15), Muted(L("Your team and its payment, your invites, and who’s in your vaults"), 12))),
+                Glyph(Chevron, 12, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center)), L("People"), ShowPeople), 4));
             col.Children.Add(Label(L("Add a device")).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             col.Children.Add(Muted(L("On the new device, choose Sign in, then Show a code to scan, and scan it here.")));
             col.Children.Add(Primary(L("Scan a code on the new device"), ShowPairing, sk != null && !model.Running.Contains("pair/" + known.Id))
@@ -223,8 +215,6 @@ sealed class AccountPage
             col.Children.Add(Secondary(L("Your share links"), () => Dialogs.Run(model, () => ShareLinks.Show(model, host.XamlRoot, known.Id))).Also(b => b.HorizontalAlignment = HorizontalAlignment.Left));
 
             col.Children.Add(signinKeys.View.Detach());
-
-            if (info.Admin) People(col, info);
         }
 
         var signOut = new Button
@@ -253,87 +243,6 @@ sealed class AccountPage
         }
         AutomationProperties.SetName(col, known.Name);
         host.Child = Ui.Page(col, 640);
-    }
-
-    /// <summary>Everyone else on the server, as Android's People: an admin disables anyone but themselves.</summary>
-    void People(StackPanel col, AccountInfo info)
-    {
-        col.Children.Add(Label(L("Everyone on this server")).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
-        if (usersError != null) { col.Children.Add(ErrorNote(usersError)); return; }
-        if (users == null) { col.Children.Add(Skeleton("users/" + info.Id)); return; }
-        var others = users.Where(u => u.Username != info.Username).ToArray();
-        if (others.Length == 0) { col.Children.Add(Muted(L("Nobody else has an account here yet."))); return; }
-        var list = Col(0);
-        foreach (var u in others)
-        {
-            var key = $"disable/{known.Id}/{u.Username}";
-            var who = Col(0, T(u.Username, 15, u.Disabled ? P.Muted : null)).Also(c => c.VerticalAlignment = VerticalAlignment.Center);
-            if (u.IsAgent) who.Children.Add(Muted(u.Owner is { } o ? Lf("Agent of {owner}", ("owner", o)) : L("Agent"), 12));
-            if (u.Disabled) who.Children.Add(Muted(L("Disabled"), 12));
-            Button Act(string label, string name, Microsoft.UI.Xaml.Media.Brush? color, Func<Task> run) => new Button
-            {
-                Content = T(label, 14, color),
-                IsEnabled = !model.Running.Contains(key),
-                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-            }.Also(b => { AutomationProperties.SetName(b, name); b.Click += async (_, _) => await run(); });
-            void Switch(bool on) => model.Act(key, async () =>
-            {
-                try
-                {
-                    await model.Call(c => { if (on) c.EnableUser(known.Id, u.Username); else c.DisableUser(known.Id, u.Username); });
-                    if (on) model.Flash(Lf("{name} can sign in again.", ("name", u.Username)));
-                }
-                finally { await Load(); }
-            });
-            var row = Spread(who, u.Disabled
-                ? Row(0,
-                    Act(L("Enable"), Lf("Enable {name}", ("name", u.Username)), null, () => { Switch(true); return Task.CompletedTask; }),
-                    Act(L("Delete"), Lf("Delete {name}", ("name", u.Username)), P.Danger, () =>
-                    {
-                        if (model.Store.SecretKey(known.Id) == null) model.Say(Model.LostKey);
-                        else Dialogs.Run(model, () => DeleteUser(u));
-                        return Task.CompletedTask;
-                    }))
-                : Act(L("Disable"), Lf("Disable {name}", ("name", u.Username)), P.Danger, async () =>
-                {
-                    if (await Confirm(host.XamlRoot, Lf("Disable {name}?", ("name", u.Username)),
-                        u.IsAgent ? L("The agent can’t sign in any more. You can enable it again here, or delete it.")
-                            : L("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.") + "\n\n"
-                                + L("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back."),
-                        L("Disable"))) Switch(false);
-                }));
-            row.MinHeight = 52;
-            list.Children.Add(row);
-        }
-        col.Children.Add(Card(list, 12));
-    }
-
-    /// <summary>The admin deletes someone's disabled account for good (UI.md "People"), with the admin's own password.</summary>
-    async Task DeleteUser(UserData u)
-    {
-        var error = SharingPage.ErrorText();
-        var password = Password(L("Password"), "", _ => { });
-        var body = Col(12,
-            T(u.IsAgent ? Lf("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", ("name", u.Username))
-                : Lf("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", ("name", u.Username))),
-            password,
-            Muted(Lf("Enter your own password, the one for {name}, to confirm.", ("name", known.Username)), 12),
-            error);
-        body.MaxWidth = 440;
-        var d = SharingPage.Sheet(host.XamlRoot, Lf("Delete {name}?", ("name", u.Username)), body, L("Delete"), error, async () =>
-        {
-            var pw = password.Password;
-            var sk = model.Store.SecretKey(known.Id) ?? throw new UserError(Model.LostKey);
-            await model.Call(c => c.DeleteUser(known.Id, u.Username, sk, pw));
-            password.Password = "";
-            model.Flash(Lf("Deleted {name}", ("name", u.Username)));
-            _ = Load();
-            return true;
-        }, () => password.Password.Length > 0);
-        password.PasswordChanged += (_, _) => d.IsPrimaryButtonEnabled = password.Password.Length > 0;
-        password.Loaded += (_, _) => password.Focus(FocusState.Programmatic);
-        await d.ShowAsync();
     }
 
     /// <summary>
@@ -436,15 +345,10 @@ sealed class AccountPage
         return true;
     }
 
-    void ShowVerify(string username)
+    void ShowPeople()
     {
-        verify = new VerifyPage(model, known.Id, username, done: () =>
-        {
-            verify = null;
-            shown = ""; // drawn and read again, the team with it
-            Refresh();
-        });
-        host.Child = verify.View;
+        people = new PeopleScreen(model, known.Id, known.Username, () => { people = null; shown = ""; Refresh(); });
+        host.Child = people.View;
     }
 
     /// <summary>Back to Settings. An unlock waiting for the security key ends here, or a later sign-in could finish it.</summary>

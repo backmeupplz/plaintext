@@ -500,6 +500,22 @@ impl Vault {
         Ok(q + &format!("&at={}", p.counter))
     }
 
+    /// Whether any roster after version `since` lists `username`. `rosters` are the server's, so they count only as the
+    /// whole chain from there to the roster verified here.
+    pub fn listed_since(&self, since: u64, rosters: &[Signed], username: &str) -> Result<bool, Error> {
+        let (mut version, mut hash) = (self.roster.as_ref().ok_or(Error::Tampered)?.version, self.roster_hash.clone());
+        let mut listed = false;
+        for s in rosters.iter().rev() {
+            let r: Roster = serde_json::from_slice(&s.body.0).map_err(|_| Error::BadJson)?;
+            if version <= since || r.version != version || h(&s.body.0) != hash {
+                return Err(Error::Tampered);
+            }
+            listed |= r.members.iter().any(|m| m.username == username);
+            (version, hash) = (version - 1, r.prev);
+        }
+        if version == since { Ok(listed) } else { Err(Error::Tampered) }
+    }
+
     /// Verify a server response and merge it. Nothing changes, the keyring
     /// included, unless all of it checks out. Members' keys must match any pinned
     /// for them, but aren't pinned here. May record the newest roster in `keyring`; returns true if it did (sync the

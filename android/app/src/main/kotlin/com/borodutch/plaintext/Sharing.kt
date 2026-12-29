@@ -104,6 +104,7 @@ fun Avatars(names: List<String>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VaultsScreen() {
     val model = LocalContext.current.model
@@ -140,8 +141,9 @@ fun VaultsScreen() {
                     }
                 }
                 item {
-                    TextButton(onClick = { creating = a.id; name = "" }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("New vault"))
+                    FlowRow(Modifier.padding(horizontal = 8.dp)) {
+                        TextButton(onClick = { creating = a.id; name = "" }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("New vault")) }
+                        TextButton(onClick = { model.push(Route.People(a.id)) }) { Icon(Icons.Rounded.Group, null); Spacer(Modifier.size(6.dp)); Text(t("People")) }
                     }
                 }
             }
@@ -210,7 +212,7 @@ fun VaultBar(v: VaultInfo) {
 }
 
 /** What someone may do in a vault from now on, in a toast. */
-private fun nowCan(name: String, role: Role, vault: String) = when (role) {
+fun nowCan(name: String, role: Role, vault: String) = when (role) {
     Role.READER -> t("{name} can view {vault} now.", "name" to name, "vault" to vaultName(vault))
     Role.WRITER -> t("{name} can edit {vault} now.", "name" to name, "vault" to vaultName(vault))
     Role.OWNER -> t("{name} can manage {vault} now.", "name" to name, "vault" to vaultName(vault))
@@ -264,7 +266,7 @@ fun VaultScreen(account: String, id: String) {
                             if (!mem.verified && !mem.isMe) Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
                             // Under the name, wrapping, so a long word in any language fits a phone.
                             if (!mem.isMe && (access || owner || !mem.verified)) FlowRow(Modifier.offset(x = (-12).dp), verticalArrangement = Arrangement.Center) {
-                                if (access) RoleMenu(mem, !busy) { role ->
+                                if (access) RoleMenu(t("Access for {name}", "name" to mem.username), mem.role, ROLES, !busy) { role ->
                                     lowering = role < mem.role
                                     busy = true
                                     model.act {
@@ -304,43 +306,80 @@ fun VaultScreen(account: String, id: String) {
         dismissButton = { TextButton(onClick = { renaming = false }) { Text(t("Cancel")) } },
     )
     removing?.let { mem ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(t("Remove {name}?", "name" to mem.username)) },
-            text = { Text(t("The vault gets a new key, so they can't open anything added from now on. Anything they already saw may still be on their devices.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    removing = null
-                    lowering = true
-                    busy = true
-                    model.act {
-                        try {
-                            model.call { it.revoke(account, id, mem.username) }
-                            model.reload()
-                            load()
-                            model.flash(t("Removed {name}", "name" to mem.username))
-                        } finally { busy = false }
-                    }
-                }) { Text(t("Remove from vault"), color = P.danger) }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(t("Cancel")) } },
-        )
+        RemoveFromVaultDialog(mem.username, t("Remove from vault"), { removing = null }) {
+            lowering = true
+            busy = true
+            model.act {
+                try {
+                    model.call { it.revoke(account, id, mem.username) }
+                    model.reload()
+                    load()
+                    model.flash(t("Removed {name}", "name" to mem.username))
+                } finally { busy = false }
+            }
+        }
     }
 }
 
-/** What a member may do, as a menu that changes it. */
 @Composable
-private fun RoleMenu(m: MemberInfo, enabled: Boolean, onChange: (Role) -> Unit) {
+fun RemoveFromVaultDialog(username: String, remove: String, onDismiss: () -> Unit, onRemove: () -> Unit) =
+    Confirm(t("Remove {name}?", "name" to username), t("The vault gets a new key, so they can't open anything added from now on. Anything they already saw may still be on their devices."), remove, onDismiss, go = onRemove)
+
+val ROLES = listOf(Role.READER, Role.WRITER, Role.OWNER)
+
+/** What someone may do in a vault, as a menu that changes it; no [role]: they aren't in it. */
+@Composable
+fun <T : Role?> RoleMenu(label: String, role: T, roles: List<T>, enabled: Boolean, onChange: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val label = t("Access for {name}", "name" to m.username)
+    fun name(r: Role?) = if (r == null) t("No access") else roleName(r)
     Box {
-        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.semantics { contentDescription = "$label, ${roleName(m.role)}" }) {
-            Text(roleName(m.role)); Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
+        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.semantics { contentDescription = "$label, ${name(role)}" }) {
+            Text(name(role)); Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
         }
         DropdownMenu(open, { open = false }) {
-            listOf(Role.READER, Role.WRITER, Role.OWNER).forEach { r ->
-                DropdownMenuItem({ Text(roleName(r)) }, { open = false; if (r != m.role) onChange(r) }, trailingIcon = { if (r == m.role) Icon(Icons.Rounded.Check, null, tint = P.accent) }, modifier = Modifier.semantics { selected = r == m.role })
+            roles.forEach { r ->
+                DropdownMenuItem({ Text(name(r)) }, { open = false; if (r != role) onChange(r) }, trailingIcon = { if (r == role) Icon(Icons.Rounded.Check, null, tint = P.accent) }, modifier = Modifier.semantics { selected = r == role })
             }
+        }
+    }
+}
+
+/** Someone's exact username, as typed, and who *Find* found by it (and whether they're verified): only they're acted
+ *  on, as a typo can be someone else. */
+class Finder(private val model: Model, private val account: String) {
+    var typed by mutableStateOf("")
+    var found by mutableStateOf<Pair<String, Boolean>?>(null)
+    var error by mutableStateOf<String?>(null)
+    val finding get() = "find/$account" in model.running
+    fun find() {
+        val u = typed.trim()
+        if (u.isEmpty()) return
+        error = null
+        model.track("find/$account") {
+            try {
+                model.call { it.fingerprint(account, u) } // pins their key on first sight
+                val verified = model.call { it.isVerified(account, u) }
+                // The field changed meanwhile: this answer is about someone else.
+                if (typed.trim() == u) found = u to verified
+            } catch (e: Exception) { if (typed.trim() == u) { error = errorText(e); found = null } }
+        }
+    }
+}
+
+/** The field for a [Finder], then who it found; [offer] goes between them. */
+@Composable
+fun FindPerson(f: Finder, enabled: Boolean = true, offer: @Composable () -> Unit = {}) {
+    Field(t("Their username"), f.typed, { f.typed = it.lowercase(); f.error = null; if (f.found?.first != f.typed.trim()) f.found = null }, kind = Input.Username, onDone = { if (!f.finding && f.found == null) f.find() },
+        trailing = {
+            if (f.finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
+            else TextButton(onClick = { f.find() }, enabled = f.typed.isNotBlank() && enabled) { Text(t("Find")) }
+        })
+    offer()
+    f.found?.let { (u, verified) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(u, color = P.fg, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
+            if (verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
+            else Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -352,52 +391,29 @@ private fun RoleMenu(m: MemberInfo, enabled: Boolean, onChange: (Role) -> Unit) 
 private fun AddSomeone(v: VaultInfo, members: List<MemberInfo>, busy: Boolean, setBusy: (Boolean) -> Unit, done: suspend () -> Unit) {
     val model = LocalContext.current.model
     val (account, vault) = v.accountId to v.id
-    var username by remember { mutableStateOf("") }
-    var found by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val who = remember { Finder(model, account) }
     var role by remember { mutableStateOf(Role.WRITER) }
     var expiry by remember { mutableStateOf(0L) }
-    var error by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf(false) }
     var people by remember { mutableStateOf<List<uniffi.plaintext_ffi.UserData>>(emptyList()) }
     // Without them (offline, a server that lists nobody), an exact username still works.
     LaunchedEffect(account, vault, members.map { it.username }) { people = runCatching { model.call { it.peopleToAdd(account, vault) } }.getOrDefault(emptyList()) }
-    val finding = "find/$account" in model.running
-    fun find(u: String) {
-        if (u.isEmpty()) return
-        error = null
-        model.track("find/$account") {
-            try {
-                model.call { it.fingerprint(account, u) }
-                val verified = model.call { it.isVerified(account, u) }
-                // The field changed meanwhile: this answer is about someone else.
-                if (username.trim() == u) found = u to verified
-            } catch (e: Exception) { if (username.trim() == u) { error = errorText(e); found = null } }
-        }
-    }
     Text(t("Add someone"), color = P.muted, style = MaterialTheme.typography.labelLarge)
-    Field(t("Their username"), username, { username = it.lowercase(); found = null; error = null }, kind = Input.Username, onDone = { if (!finding) find(username.trim()) },
-        trailing = {
-            if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
-            else TextButton(onClick = { find(username.trim()) }, enabled = username.isNotBlank()) { Text(t("Find")) }
-        })
-    val some = if (found == null) people.filter { it.username.contains(username.trim()) }.take(5) else emptyList()
-    if (some.isNotEmpty()) Group {
-        some.forEach { u ->
-            Row(Modifier.fillMaxWidth().clickable(enabled = !finding && !busy) { username = u.username; find(u.username) }.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Person, null, tint = P.muted)
-                Text(u.username, color = P.fg, modifier = Modifier.weight(1f), style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-                if (u.verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
+    FindPerson(who) {
+        val some = if (who.found == null) people.filter { it.username.contains(who.typed.trim()) }.take(5) else emptyList()
+        if (some.isNotEmpty()) Group {
+            some.forEach { u ->
+                Row(Modifier.fillMaxWidth().clickable(enabled = !who.finding && !busy) { who.typed = u.username; who.find() }.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Rounded.Person, null, tint = P.muted)
+                    Text(u.username, color = P.fg, modifier = Modifier.weight(1f), style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
+                    if (u.verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
-    found?.let { (u, verified) ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(u, color = P.fg, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-            if (verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
-            else Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
-        }
+    who.found?.let { (u, _) ->
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(Role.READER, Role.WRITER, Role.OWNER).forEachIndexed { i, r ->
+            ROLES.forEachIndexed { i, r ->
                 SegmentedButton(role == r, { role = r; if (r == Role.OWNER) expiry = 0L }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(roleName(r)) }
             }
         }
@@ -414,16 +430,16 @@ private fun AddSomeone(v: VaultInfo, members: List<MemberInfo>, busy: Boolean, s
                     try {
                         model.call { it.shareVault(account, vault, u, role, expiresAt(expiry)) }
                         model.reload()
-                        username = ""
-                        found = null
+                        who.typed = ""
+                        who.found = null
                         done()
                         model.flash(nowCan(u, role, v.name))
-                    } catch (e: Exception) { error = errorText(e) } finally { sharing = false; setBusy(false) }
+                    } catch (e: Exception) { who.error = errorText(e) } finally { sharing = false; setBusy(false) }
                 }
             }
         }, busy = sharing, enabled = !busy, icon = Icons.Rounded.PersonAdd)
     }
-    ErrorNote(error)
+    ErrorNote(who.error)
 }
 
 @Composable
@@ -505,7 +521,7 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val model = context.model
     var mode by remember { mutableStateOf(0) }
-    var to by remember { mutableStateOf("") }
+    val who = remember { Finder(model, ref.account) }
     var expiry by remember { mutableStateOf(0L) }
     var linkExpiry by remember { mutableStateOf(86_400L) }
     var oneView by remember { mutableStateOf(false) }
@@ -516,22 +532,7 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
     var link by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // Who Find found (and whether they're verified): Send goes only to them, as a typo can be someone else.
-    var found by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val finding = "find/${ref.account}" in model.running
-    fun find(u: String) {
-        if (u.isEmpty()) return
-        error = null
-        model.track("find/${ref.account}") {
-            try {
-                model.call { it.fingerprint(ref.account, u) } // pins their key on first sight
-                val verified = model.call { it.isVerified(ref.account, u) }
-                // The field changed meanwhile: this answer is about someone else.
-                if (to.trim() == u) found = u to verified
-            } catch (e: Exception) { if (to.trim() == u) { error = errorText(e); found = null } }
-        }
-    }
-    ModalBottomSheet(onDismissRequest = { if (!busy && !finding) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy || finding }) {
+    ModalBottomSheet(onDismissRequest = { if (!busy && !who.finding) onDismiss() }, containerColor = P.bg, sheetState = heldSheetState { busy || who.finding }) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(t("Share {title}", "title" to title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = P.fg)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -540,22 +541,11 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
             }
             if (mode == 0) {
                 Text(t("It lands in their Inbox, encrypted to their key. Attachments stay in your vault."), color = P.muted)
-                Field(t("Their username"), to, { to = it.lowercase(); if (found?.first != to.trim()) found = null }, kind = Input.Username, onDone = { if (!finding && found == null) find(to.trim()) },
-                    trailing = {
-                        if (finding) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp)
-                        else TextButton(onClick = { find(to.trim()) }, enabled = to.isNotBlank() && !busy) { Text(t("Find")) }
-                    })
-                found?.let { (u, verified) ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(u, color = P.fg, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-                        if (verified) Icon(Icons.Rounded.Verified, t("Verified"), tint = P.accent, modifier = Modifier.size(16.dp))
-                        else Text(t("Not verified yet"), color = P.warn, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                FindPerson(who, enabled = !busy)
                 Text(t("Expires"), color = P.muted, style = MaterialTheme.typography.labelLarge)
                 ExpiryPicker(expiry) { expiry = it }
                 PrimaryButton(t("Send"), {
-                    val u = found?.first ?: return@PrimaryButton
+                    val u = who.found?.first ?: return@PrimaryButton
                     busy = true
                     error = null
                     model.act {
@@ -566,7 +556,7 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
                             onDismiss()
                         } catch (e: Exception) { error = errorText(e) } finally { busy = false }
                     }
-                }, enabled = found != null && !finding, busy = busy)
+                }, enabled = who.found != null && !who.finding, busy = busy)
             } else if (link == null) {
                 Text(t("Anyone with this link can see this item until it expires. The key is in the link itself, so the server can't read it."), color = P.muted)
                 Text(t("Expires"), color = P.muted, style = MaterialTheme.typography.labelLarge)
@@ -604,7 +594,7 @@ fun ShareItemSheet(ref: ItemRef, title: String, onDismiss: () -> Unit) {
                     }, Modifier.weight(1f))
                 }
             }
-            ErrorNote(error)
+            ErrorNote(error ?: who.error.takeIf { mode == 0 })
         }
     }
 }

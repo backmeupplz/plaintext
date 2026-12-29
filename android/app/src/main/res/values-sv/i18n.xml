@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Åtkomst</string>
     <string name="t_42533893eaba">Åtkomsten har upphört</string>
     <string name="t_25aeb1f2db14">Åtkomst för {name}</string>
+    <string name="t_0c4aa2d5254b">Åtkomst till {vault}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Kontonummer</string>
     <string name="t_36bae31694f8">Konton</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Lägg till en inloggning</string>
     <string name="t_0545db8a5834">Lägg till en siffra</string>
     <string name="t_0a1b2214bcce">Lägg till en engångskod</string>
+    <string name="t_b9b03fb716eb">Lägg till en plats och bjud in</string>
     <string name="t_347e530ed156">Lägg till en säkerhetsnyckel</string>
     <string name="t_98b0ed858ae4">Lägg till konto</string>
     <string name="t_fa3b05b89fd9">Lägg till ett konto på valfri server: familjens, jobbets eller Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Lägg till bilaga</string>
     <string name="t_039c63152c67">Lägg till fält</string>
     <string name="t_ef0b752c71bf">Lägg till nya objekt</string>
+    <string name="t_b9c735ea3637">Lägg till personer</string>
     <string name="t_9a817cb097b6">Lägg till relaterat objekt</string>
     <string name="t_f2cd7c777e16">Lägg till avsnitt</string>
     <string name="t_36d1115300fb">Lägg till någon</string>
@@ -78,7 +81,7 @@
     <string name="t_bc1db2cc400b">Ta även bort personen från {vaults} (varje valv får en ny nyckel)</string>
     <string name="t_6b447040136c">Bara en adress visas inte i I närheten. Använd din nuvarande plats, eller klistra in koordinater eller en länk från en kartapp.</string>
     <string name="t_735a770a53f3">En agent är ett konto för ett skript eller en AI-assistent.\n\nDen når bara de valv du ger den, och frågar dig här när den behöver mer.</string>
-    <string name="t_35d6cfa3159e">En inbjudan fungerar en gång. Den innehåller ditt nyckelfingeravtryck, så att du och personen du bjuder in blir verifierade för varandra.</string>
+    <string name="t_7022f5c01199">En agent använder sin ägares abonnemang och kan därför inte vara med i ett team.</string>
     <string name="t_01a4c15c7633">En annan app ritar över Plaintext, så trycket ignorerades. Stäng den eller stäng av dess överlägg och försök sedan igen.</string>
     <string name="t_2ace78d04891">En annan enhet ändrade ett valv nyss, så inget raderades: försök igen.</string>
     <string name="t_3977be67f0d4">En annan enhet fortsatte att ändra valvet. Det skickas till servern vid en senare synkronisering.</string>
@@ -112,6 +115,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Läckta</string>
     <string name="t_32f11636b4c3">Webbplatser med dataläckor</string>
+    <string name="t_0db6d5ebc773">Med användarnamn</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, andra)</string>
     <string name="t_adab5090ac6a">Kalender</string>
     <string name="t_4da9c9af9631">Kamera</string>
@@ -259,6 +263,7 @@
     <string name="t_8cf787b11baa">Inaktivera {name}</string>
     <string name="t_c553eeed3ee4">Inaktivera {name}?</string>
     <string name="t_f4f4473df8cb">Inaktiverad</string>
+    <string name="t_940a9e62d700">{name} har inaktiverats.</string>
     <string name="t_fa8fc0432141">Släng ändringar</string>
     <string name="t_4cd0172b9fca">Vill du slänga dina ändringar?</string>
     <string name="t_70afe9eff3f2">Avfärda</string>
@@ -301,7 +306,6 @@
     <string name="t_87dfa7a708a1">Alla i det här valvet kan använda den.</string>
     <string name="t_4ab362c19c4f">Alla i {vault} förlorar den. Objekt som skapats från den förblir som de är.</string>
     <string name="t_1e185af7ec88">Alla i {vault} kommer också att kunna använda den här lösennyckeln: {names}.</string>
-    <string name="t_57010e2e5885">Alla på den här servern</string>
     <string name="t_59dba69289bd">Allt, som någon som kan visa</string>
     <string name="t_6d1704748e0c">Expanderat</string>
     <string name="t_3a0e54982d6e">Har gått ut eller går snart ut</string>
@@ -338,6 +342,7 @@
     <string name="t_7e568a90221d">Förnamn</string>
     <string name="t_86939e6cb3f3">För en lösenordshanterare</string>
     <string name="t_5a75eaa92f5b">För en AI-assistent lägger du till MCP-servern: kommandot plaintext, argumentet mcp, med de två första variablerna.</string>
+    <string name="t_63b461567311">För någon som är ny på Plaintext: personen registrerar sig med länken, och ni blir verifierade för varandra. Den fungerar en gång, i 7 dagar.</string>
     <string name="t_807c4d1e2190">För din familj eller ditt team. Du betalar för allas abonnemang, och ingen kan se någon annans objekt.</string>
     <string name="t_041a5dec481d">Format</string>
     <string name="t_3f66052a107e">Från</string>
@@ -356,6 +361,7 @@
     <string name="t_c846258109b1">Ge åtkomst</string>
     <string name="t_3c5ed9b97837">Ge åtkomst till ett valv…</string>
     <string name="t_bd3c1fb7b933">Ge åtkomst till fler valv</string>
+    <string name="t_f3e05c0c5909">Ge personen en plats i {team}</string>
     <string name="t_e80d8526bec1">Ge {name} åtkomst till</string>
     <string name="t_61dedcf053ff">Bra</string>
     <string name="t_56502bbc7304">Google Play kan inte sälja abonnemanget på den här enheten just nu. Kontrollera att du är inloggad i Play Butik och att den är uppdaterad, och öppna sedan den här skärmen igen.</string>
@@ -367,6 +373,7 @@
     <string name="t_171a0606f7c7">Grupp</string>
     <string name="t_d4783e0f2521">Överlåt</string>
     <string name="t_843b701e41fa">Överlåt teamet</string>
+    <string name="t_9531d46b0734">Överlåta teamet till {name}?</string>
     <string name="t_2a37335eebda">Hjärta</string>
     <string name="t_d4c2792a7245">Dold</string>
     <string name="t_34d8b60fe253">Dölj</string>
@@ -379,6 +386,7 @@
     <string name="t_765da6aa6646">Håll säkerhetsnyckeln mot telefonens baksida, eller anslut den och rör vid den när den blinkar.</string>
     <string name="t_70f8bb9a8a53">Hus</string>
     <string name="t_c983a1551dcb">Värdnamn</string>
+    <string name="t_da0a8d127e86">Sätt att lägga till</string>
     <string name="t_6c1d83e2a5a4">Bindestreck</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Ikon</string>
@@ -404,14 +412,12 @@
     <string name="t_06c9925cbc1b">Om en dag</string>
     <string name="t_1dc93741a97a">Om en vecka</string>
     <string name="t_7e237696233b">Om en timme</string>
+    <string name="t_f9636a1f3015">I ditt team</string>
     <string name="t_091bcc1746c0">I {vault}</string>
     <string name="t_44caf74675ce">Inkorg</string>
     <string name="t_d937d21f8115">Till</string>
     <string name="t_b136609f0684">Bjud in</string>
     <string name="t_e91cf27d1adf">Inbjudningskod</string>
-    <string name="t_9768ea31dce2">Bjud in någon</string>
-    <string name="t_d674facf16b3">Bjud in till ditt team</string>
-    <string name="t_9c3731f160b3">Bjud in, inaktivera och radera personer</string>
     <string name="t_53469df1c48f">Inbjuden</string>
     <string name="t_f09b5d564f83">{name} har bjudits in.</string>
     <string name="t_478832afa8bb">Utfärdat</string>
@@ -436,7 +442,6 @@
     <string name="t_0f6c67e69f4f">Objektet stannar i {vault}, så de här personerna och agenterna kommer att se allt i det: {names}</string>
     <string name="t_83b83cbe891b">Den stoppar efter objektet den håller på med. Det som har importerats till dess stannar i dina valv, så om du importerar filen igen läggs de objekten till två gånger.</string>
     <string name="t_c4ddf42058bc">Ingen som har länken kan någonsin öppna den igen.</string>
-    <string name="t_ba954c3b8032">Den fungerar en gång, i 7 dagar, för någon som är ny på Plaintext: den som registrerar sig med den bjuds in till ditt team, och ni blir verifierade för varandra.</string>
     <string name="t_754caa6b8157">Den raderas för gott från valven du äger.\n\nVarje valvs egen aktivitet visar att du rensade den.</string>
     <string name="t_9c685cd04efe">Det tas bort från alla enheter, tillsammans med bilagor och historik. Det går inte att ångra.</string>
     <string name="t_820e642b5197">Den finns på ditt nödkit och börjar med A1. Bindestreck och versaler spelar ingen roll.</string>
@@ -522,7 +527,7 @@
     <string name="t_2cacb9081128">Skapad av en äldre version av Plaintext, så det är okänt vad den visar.</string>
     <string name="t_92379cbb8ecf">Post</string>
     <string name="t_5835f188d452">Skapa ett team</string>
-    <string name="t_c9d9d1a647e2">Skapa en inbjudningslänk i stället</string>
+    <string name="t_e00ce0783962">Skapa en inbjudningslänk</string>
     <string name="t_10c0592387a7">Skapa först ett annat valv att dela.\n\nDitt kontovalv kan inte delas: det innehåller inloggningen för ditt Plaintext-konto.</string>
     <string name="t_321c8b300bc5">Skapa nya koder</string>
     <string name="t_6851e28fc55b">Skapa team</string>
@@ -585,16 +590,15 @@
     <string name="t_4a91d6da8265">Nytt objekt</string>
     <string name="t_79c15ebad75d">Ny inloggning</string>
     <string name="t_00df5eeb7566">Fyll bara i nya inloggningar på deras underdomän</string>
-    <string name="t_d43bded873fb">Ny ägare</string>
     <string name="t_d850ee188c7c">Nytt lösenord</string>
     <string name="t_90b8afc8b2b7">Nya återställningskoder</string>
     <string name="t_f1473aca0d09">Nya återställningskoder?</string>
-    <string name="t_ea053b953491">Nytt teamvalv</string>
     <string name="t_865095cff927">Ny mall</string>
     <string name="t_f8658c6b97aa">Nytt valv</string>
     <string name="t_33b6b7f7b3e5">Nytt objekt: {kind}</string>
     <string name="t_c864fd9d1b4b">Nästa: {code}</string>
     <string name="t_078312c70926">Ingen 2FA</string>
+    <string name="t_63bde5f75456">Ingen åtkomst</string>
     <string name="t_6deb6ed1502f">Ingen app på den här enheten öppnar kartor.</string>
     <string name="t_a81299a42afd">Ingen app på telefonen kan öppna godkännandesidan. Installera en webbläsare och försök sedan igen.</string>
     <string name="t_35dc5f2223ff">Ingen app på telefonen kan öppna betalningssidan. Installera en webbläsare och försök sedan igen.</string>
@@ -609,10 +613,14 @@
     <string name="t_ca7d9e54b112">Ingen lösennyckel</string>
     <string name="t_097d20b0fbac">Ingen plats hittades för den adressen.</string>
     <string name="t_50224ddd712e">Ingen plats</string>
+    <string name="t_19810a0647fe">Ingen plats är ledig i {team}. Ta bort någon eller återkalla en inbjudan först.</string>
+    <string name="t_e8b27c3df66a">Ingen plats är ledig i {team}. Ta bort någon, återkalla en inbjudan eller lägg till platser först.</string>
+    <string name="t_4c6cfdfb7136">Ingen plats är ledig, och ditt team har ändrats under tiden: stäng det här och försök igen.</string>
     <string name="t_0ebedf366f8e">Inga delningslänkar är öppna just nu. Öppna ett objekt och välj Dela för att skapa en.</string>
     <string name="t_7199f93c9cd9">Inga valv</string>
     <string name="t_5983df8639fd">Ingen annan finns i det här valvet, så det raderas för gott med allt innehåll.</string>
     <string name="t_26b6d7858054">Ingen har ett konto på den här servern än, så ditt blir dess administratör.</string>
+    <string name="t_e2124c968e0c">Ingen här än. Lägg till personer för att dela dina valv med dem.</string>
     <string name="t_7f5db066a3e9">Inget av kontona som redan finns på telefonen var upplåst när du lade till det här, så det öppnas med sitt lösenord tills något av dem låses upp samtidigt. Efter det öppnas det som de andra.</string>
     <string name="t_e45714907316">Inte nu</string>
     <string name="t_4e2ee04cd59f">Går inte att nå</string>
@@ -648,6 +656,7 @@
     <string name="t_08d86e9e612e">På. Logga in med lösennycklar från Plaintext och spara nya i det</string>
     <string name="t_eb3dd81a4eb9">När den har lagts till kräver inloggning på en ny enhet även den här nyckeln, utöver ditt lösenord och din hemliga nyckel. Du får återställningskoder för när du inte har den.</string>
     <string name="t_512a64d8300d">När det är betalt kan du bjuda in personerna det betalar för.</string>
+    <string name="t_776238844d88">En plats till kostar 0,99 $ i månaden eller 3,49 $ om året på Plaintext Cloud. Beloppet dras från ditt kort direkt.</string>
     <string name="t_dee4b6b29e23">En gång till: flytta bort säkerhetsnyckeln från telefonen (eller koppla ur den) och håll den sedan mot telefonen igen, eller anslut den igen och rör vid den (2 av 2).</string>
     <string name="t_6da15b58ef10">Engångskod</string>
     <string name="t_38f3403e5077">Bara en ägare av valvet kan göra det.</string>
@@ -658,6 +667,7 @@
     <string name="t_f09bdfd40d53">Bara objekt taggade (valfritt)</string>
     <string name="t_5ac940e3ed9f">Kan bara visas en gång</string>
     <string name="t_77ded87dd54a">Bara människor skapar, ändrar och raderar mallar.</string>
+    <string name="t_969b160ebe30">Bara den som kan hantera ett valv kan dela det.</string>
     <string name="t_5e9c82da86d0">Bara dina egna agenter kan be om åtkomst, så den här begäran kan inte beviljas här.</string>
     <string name="t_cf9b77061f7b">Öppna</string>
     <string name="t_f7efa82ae57c">Öppna Plaintext och logga in igen.</string>
@@ -670,6 +680,7 @@
     <string name="t_26db1e94e3de">Eller en återställningskod</string>
     <string name="t_9f45bca90edf">Eller visa den här enhetens kod. Välj Skanna ditt nödkit eller en annan enhet på den nya.</string>
     <string name="t_8834f28507a4">Andra inloggningar</string>
+    <string name="t_39d49577b1ea">Andra personer</string>
     <string name="t_f9150d7868a4">Andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först.</string>
     <string name="t_51e174d34b4b">Ägare kan inte ha ett utgångsdatum; ge dem i stället redigeringsåtkomst med ett utgångsdatum.</string>
     <string name="t_3adadd31e712">PIN-kod</string>
@@ -693,7 +704,6 @@
     <string name="t_a390184f4f10">Klistra in inbjudningskoden</string>
     <string name="t_239f0e3e0595">Klistra in den privata nyckeln eller välj dess fil.</string>
     <string name="t_96facb0637ff">Betala på {host}</string>
-    <string name="t_14c86294b8c1">Betala för din familj eller ditt team</string>
     <string name="t_190337834e59">Betala för din familj eller ditt team: en person betalar för allas abonnemang, och ingen kan se någon annans objekt.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="one">Betala för {n} plats</item>
@@ -781,7 +791,9 @@
     <string name="t_7ba5ac8c7dd5">Ta bort agent</string>
     <string name="t_f4e036059f93">Ta bort fält</string>
     <string name="t_a0831985eb91">Ta bort från favoriter</string>
+    <string name="t_7e742119ab89">Ta bort från teamet</string>
     <string name="t_5b3c8d80461c">Ta bort från valvet</string>
+    <string name="t_d3ff5bbc9f1d">Ta bort från {vault}</string>
     <string name="t_e7eaff78b315">Ta bort avsnitt</string>
     <string name="t_917b0e6f64fb">Ta först bort någon för att kunna gå under antalet personer i teamet.</string>
     <string name="t_bc7b89e404fd">Ta bort tagg</string>
@@ -878,6 +890,7 @@
     <string name="t_d51f0a5ccd5f">Skicka ett objekt…</string>
     <string name="t_c431a2625852">Skicka feedback</string>
     <string name="t_761dc27ae292">Skicka feedback…</string>
+    <string name="t_1c69452e80ca">Skicka den till personen själv. Personen skannar koden med Plaintext när kontot skapas, eller klistrar in länken där.</string>
     <string name="t_29a667607dbc">Skicka till en person</string>
     <string name="t_f2bf07900c5d">Skicka till {name}</string>
     <string name="t_881a7c1efea9">Skickat till {name}</string>
@@ -896,10 +909,13 @@
     <string name="t_c7f73bb54d92">Inställningar</string>
     <string name="t_b45818b1270a">Konfigurationskod</string>
     <string name="t_09ca55ca52d2">Dela</string>
+    <string name="t_c41556695eb9">Dela ett valv</string>
     <string name="t_dbcc1e50dcbe">Dela inbjudan</string>
     <string name="t_efb6d4014a72">Delningslänkar</string>
+    <string name="t_4fbfbb727854">Dela med {name}</string>
     <string name="t_c5d39978d81e">Dela {title}</string>
     <string name="t_3a8ea503e4bf">Delat med {names}</string>
+    <string name="t_89a478798ca2">Delat med {name}.</string>
     <string name="t_24897bc1ceb8">Dela…</string>
     <string name="t_d97d1ee339e4">Visa</string>
     <string name="t_2df2dd29d7b9">Visa QR-kod</string>
@@ -1000,7 +1016,6 @@
     <string name="t_3e3754ad1823">Dra tillbaka {vault} från {name}?</string>
     <string name="t_736b77d527d7">Om du tar ifrån den all rätt att ändra får valvet en ny nyckel, precis som när någon tas bort.</string>
     <string name="t_218887269ad5">Team</string>
-    <string name="t_a63546803f56">Teamvalv</string>
     <string name="t_c3328c39b0e2">Text</string>
     <string name="t_e0f881d77847">PIN-koden är fel. Kontrollera den och försök sedan igen.</string>
     <string name="t_0749866c9029">Den hemliga nyckeln tillhör {name}, och det kontot finns redan på den här telefonen. Lås upp Plaintext först och lägg sedan till det igen från Inställningar.</string>
@@ -1028,6 +1043,7 @@
     <string name="t_e361ea7f1b64">Den versionen går inte att läsa.</string>
     <string name="t_be9664a276ef">Det är inte kontots lösenord. Kontrollera det och försök sedan igen.</string>
     <string name="t_ca9c28f67e70">Det är koden som en ny enhet visar. Skanna den från en enhet som redan är inloggad, under Inställningar → ditt konto → Lägg till en enhet.</string>
+    <string name="t_a196306889c5">Det är du.</string>
     <string name="t_228432f42546">Plaintext-servern som du eller din familj driver. Dina valv når även den redan krypterade, så ingen som bryter sig in kan läsa dem.</string>
     <string name="t_90bfc0a2300c">Kontots inloggning har inte nått ditt kontovalv på servern än.</string>
     <string name="t_515ebc061646">Agenten kan inte längre logga in. Du kan aktivera den igen här eller radera den.</string>
@@ -1070,12 +1086,14 @@
     <string name="t_882c02d5f99a">Det finns inget annat valv du kan flytta det till.</string>
     <string name="t_fa58cd73cc33">De här inställningarna ändras först när även ett konto som redan fanns på telefonen är upplåst.</string>
     <string name="t_84aef2c6b61d">Personen kan inte längre logga in eller synkronisera, på någon enhet. Du kan aktivera personen igen här eller radera kontot.</string>
-    <string name="t_c10730e6be09">Personen går med via Team i sin egen Plaintext.</string>
+    <string name="t_25ba6c329e8c">Personen får valven nästa gång du öppnar Plaintext efter att personen har registrerat sig. Fram till dess kan vem som helst som har länken använda den, så skicka den bara till personen.</string>
+    <string name="t_c72cca1b4117">Personen går med via Personer i sin egen Plaintext.</string>
     <string name="t_e92547f65343">Teamet fortsätter att betala för personen lika länge som personen var med, upp till 30 dagar, sedan gäller personens eget abonnemang. Personens objekt förblir personens egna.</string>
     <string name="t_34fd82543ae3">Personen hanterar det därefter.</string>
     <string name="t_cea5466cc6c7">De får aldrig mer än {name} får, och slutar fungera när åtkomsten för {name} upphör.</string>
     <string name="t_7a3f9553dafa">Alla fanns redan i {name}.</string>
     <string name="t_8a1f94af4a29">De finns i dina valv.</string>
+    <string name="t_abacd735051c">Personen finns inte längre på din sida Personer.</string>
     <string name="t_ea8ff1a98943">Det här Google-kontot har redan en Plaintext-prenumeration. Hantera den bland prenumerationerna i Google Play, eller köp med ett annat Google-konto.</string>
     <string name="t_60a680bf4e99">Det här Google-kontot har redan en Plaintext-prenumeration. Öppna Inställningar → ditt konto igen när det har synkroniserats, eller hantera den i Google Play.</string>
     <string name="t_d03545c86e1f">Det här Google-kontot betalar redan för ett annat Plaintext-konto. Säg först upp den prenumerationen under Hantera prenumeration i det kontot, eller köp med ett annat Google-konto.</string>
@@ -1170,6 +1188,7 @@
     <string name="t_768e0c1c6957">Titel</string>
     <string name="t_c39a969ac23a">Titel tillagd</string>
     <string name="t_a7295b1d19fe">Titlar, användarnamn, webbplatser, taggar och fältnamn</string>
+    <string name="t_9feebd924834">För många personer är inbjudna till teamet: återkalla några inbjudningar först.</string>
     <string name="t_11c3766ce901">För många felaktiga PIN-koder i rad. Flytta bort säkerhetsnyckeln från telefonen eller koppla ur den och försök sedan igen.</string>
     <string name="t_153bc11b75f6">För svagt för ditt kontolösenord. Gör det längre eller lägg till siffror eller symboler.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1233,10 +1252,13 @@
     <string name="t_3f5615577edd">Valv {id}.</string>
     <string name="t_dcbd796de262">Valv</string>
     <string name="t_4d756d86cd96">Valv och delning</string>
+    <string name="t_1ab066b33a63">Valv som personen kan öppna</string>
+    <string name="t_3f5e89a675d1">Valv att dela</string>
     <string name="t_ed4784fd9b2d">Valv med samma namn</string>
     <string name="t_6d5f5f12427f">CVC-kod</string>
     <string name="t_aed3b8c6a7c0">Verifierad</string>
     <string name="t_dda6ac27b9d3">Verifiera</string>
+    <string name="t_fbc6575f7dff">Verifiera personen först om du kan, så att din server inte kan byta ut personens nyckel mot sin egen.</string>
     <string name="t_7efd55919dba">Verifiera {name}</string>
     <string name="t_2da600bf9404">Version</string>
     <string name="t_b126169f50f9">Version från {date}</string>
@@ -1269,6 +1291,7 @@
     <string name="t_45f44a4ed9a6">QR-kod för Wi-Fi</string>
     <string name="t_5c83612a439e">Wi-Fi-lösenord</string>
     <string name="t_90c2a9ec2462">Via Google Play</string>
+    <string name="t_6ae392a4100a">Med en länk</string>
     <string name="t_289611081051">Med egen kod kan en agent som får ändra ett valv också få objekt att försvinna från det, precis som alla som får ändra det kan.</string>
     <string name="t_69b689754087">Med Bara namn ser den nyckelfingeravtryck i stället för värden. Den kan se vilka objekt som har samma lösenord, aldrig vilket lösenordet är.</string>
     <string name="t_89f79d7869ed">Utan valv</string>
@@ -1287,6 +1310,8 @@
     <string name="t_8bc8a7f88b26">Du kan skriva till valvet igen, så de här ändringarna skickas vid nästa synkronisering.</string>
     <string name="t_984843f4f19d">Du räknas som en.</string>
     <string name="t_bf5c5caac787">Du räknas som en. På Plaintext Cloud kostar var och en 0,99 $ i månaden eller 3,49 $ om året.</string>
+    <string name="t_0a2c12d9caa4">Du äger inget team.</string>
+    <string name="t_2408b09f1b01">Du delar inget valv med personen.</string>
     <string name="t_361d712463a5">Du kommer inte att kunna logga in på den webbplatsen med den på någon av dina enheter. Det går inte att ångra.</string>
     <string name="t_68eb769c1b62">Du är dess enda ägare: de andra behåller det, men ingen kan längre lägga till personer eller byta dess nyckel.</string>
     <string name="t_0338b953c66d">Du är inte medlem i det här valvet.</string>
@@ -1310,6 +1335,7 @@
     <string name="t_3b4958302623">Din session har upphört.</string>
     <string name="t_6b3318a9e02f">Dina delningslänkar</string>
     <string name="t_ec097608b5df">Din prenumeration för det är uppsagd, så det löper ut om inte ägaren prenumererar.</string>
+    <string name="t_47bb20b2983a">Ditt team och dess betalning, dina inbjudningar och vilka som är med i dina valv</string>
     <string name="t_adcfed38b9b5">Dina mallar</string>
     <string name="t_ab44f81632a7">Din verifieringskod</string>
     <string name="t_7afa037bb198">Du är nu med i teamet {team} som tillhör {owner}.</string>
@@ -1324,8 +1350,10 @@
     <string name="t_97c178f0c94a">en mall behöver ett namn</string>
     <string name="t_1e8a71ec9a58">ett valv behöver ett namn</string>
     <string name="t_d4572e4b743d">lägger till objekt</string>
+    <string name="t_d033e22ae348">administratör</string>
     <string name="t_67d57850a64e">agent för {name}</string>
     <string name="t_60c6d277a8bd">alex</string>
+    <string name="t_f2387ead8168">en agent använder sin ägares abonnemang och kan därför inte vara med i ett team</string>
     <string name="t_aa888ba06b7c">en annan enhet ändrade ett valv nyss, så inget raderades: försök igen</string>
     <string name="t_659ed8f354e0">en annan enhet ändrade det medan det flyttades, så det finns i båda valven nu: det här har den senaste ändringen</string>
     <string name="t_53149c230d6c">API-inloggningsuppgifter</string>
@@ -1336,6 +1364,7 @@
     <string name="t_420e0a6ca20c">jämför värden</string>
     <string name="t_80fc0fa133f4">kryptoplånbok</string>
     <string name="t_6d613a1ee01e">databas</string>
+    <string name="t_07596f183f5e">inaktiverad</string>
     <string name="t_4f8278c89ad1">dokument</string>
     <string name="t_ed23c71e54e5">körkort</string>
     <string name="t_5381659b2ac4">redigerar</string>
@@ -1353,11 +1382,13 @@
     <string name="t_99ef7e9bc502">medlemskap</string>
     <string name="t_98f8dae3be76">aldrig inloggad</string>
     <string name="t_8fae4f2a021e">inga ändringar</string>
+    <string name="t_ca86c1fcc7c5">ingen plats är ledig, och ditt team har ändrats under tiden: stäng det här och försök igen</string>
     <string name="t_c51048b7325d">säker anteckning</string>
     <string name="t_5eef0df48609">på {server}</string>
     <string name="t_bc9b5f0a6324">bara ett valvs ägare kan ge det till en agent</string>
     <string name="t_08fd9d1f530b">bara en agent skapar underagenter (personer skapar agenter)</string>
     <string name="t_a5dac9672f7a">bara människor skapar, ändrar och raderar mallar</string>
+    <string name="t_059d280a20dc">bara den som kan hantera ett valv kan dela det</string>
     <string name="t_c6e22b49eb21">andra använder ett valv som bara den här personen äger, eller som ingen av de andra har plats för, så inget raderades: aktivera kontot och be personen lämna över valvet först</string>
     <string name="t_a3404013c754">pass</string>
     <string name="t_5baa61e4c9b9">lösenord</string>
@@ -1380,6 +1411,7 @@
     <string name="t_c31327a72526">objektet har fel format</string>
     <string name="t_b4b823a14ee1">mallen har fel format</string>
     <string name="t_7a740882e884">den versionen går inte att läsa</string>
+    <string name="t_28389f66011c">det är du</string>
     <string name="t_5bf0143c4dcb">kontots inloggning har inte nått ditt kontovalv på servern än</string>
     <string name="t_63befe3f3a67">säkerhetsnyckelns hemlighet har fel längd</string>
     <string name="t_4e78df4728c5">servern ändrade vad koden begär, så den användes inte</string>
@@ -1397,12 +1429,13 @@
     <string name="t_314083f30828">det sparade läget för den här inloggningsprocessen är skadat; logga in igen</string>
     <string name="t_e5475ec9fbd8">det här valvet har redan en mall med det namnet</string>
     <string name="t_2005a5cf4540">det här valvet har inte plats för fler mallar</string>
+    <string name="t_47d8679da7db">för många personer är inbjudna till teamet: återkalla några inbjudningar först</string>
     <string name="t_b798a191169a">till {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wifi</string>
     <string name="t_9c4fdc130613">du kan bara visa det här valvet, så dess objekt kan inte ändras</string>
     <string name="t_6d42441efbe6">du kan bara visa det här valvet, så den här inloggningen kan inte ändras</string>
-    <string name="t_ef114622f5b2">du, ägaren</string>
+    <string name="t_4bd96442f2b4">du äger inget team</string>
     <string name="t_8b1c816e9c41">din agent</string>
     <string name="t_ede5f74b249f">ditt valv</string>
     <string name="t_44fde3f0ec5e">{counts} i {file}</string>

@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Dostęp</string>
     <string name="t_42533893eaba">Dostęp zakończony</string>
     <string name="t_25aeb1f2db14">Dostęp: {name}</string>
+    <string name="t_0c4aa2d5254b">Dostęp do sejfu {vault}</string>
     <string name="t_85dfa32c97d8">Konto</string>
     <string name="t_25d74dd58e6d">Numer konta</string>
     <string name="t_36bae31694f8">Konta</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Dodaj dane logowania</string>
     <string name="t_0545db8a5834">Dodaj liczbę</string>
     <string name="t_0a1b2214bcce">Dodaj kod jednorazowy</string>
+    <string name="t_b9b03fb716eb">Dodaj miejsce i zaproś</string>
     <string name="t_347e530ed156">Dodaj klucz bezpieczeństwa</string>
     <string name="t_98b0ed858ae4">Dodaj konto</string>
     <string name="t_fa3b05b89fd9">Dodaj konto na dowolnym serwerze: rodzinnym, firmowym lub w Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Dodaj załącznik</string>
     <string name="t_039c63152c67">Dodaj pole</string>
     <string name="t_ef0b752c71bf">Dodawaj nowe elementy</string>
+    <string name="t_b9c735ea3637">Dodaj osoby</string>
     <string name="t_9a817cb097b6">Dodaj powiązany element</string>
     <string name="t_f2cd7c777e16">Dodaj sekcję</string>
     <string name="t_36d1115300fb">Dodaj kogoś</string>
@@ -80,7 +83,7 @@
     <string name="t_bc1db2cc400b">Usuń tę osobę także z: {vaults} (każdy sejf dostanie nowy klucz)</string>
     <string name="t_6b447040136c">Sam adres nie pojawia się na liście „W pobliżu”. Użyj bieżącej lokalizacji albo wklej współrzędne lub link z aplikacji z mapami.</string>
     <string name="t_735a770a53f3">Agent to konto dla skryptu lub asystenta AI.\n\nMa dostęp tylko do sejfów, które mu przyznasz, a gdy potrzebuje więcej, prosi Cię o to tutaj.</string>
-    <string name="t_35d6cfa3159e">Zaproszenie działa raz. Zawiera Twój odcisk klucza, więc Ty i zaproszona osoba jesteście dla siebie nawzajem zweryfikowani.</string>
+    <string name="t_7022f5c01199">Agent korzysta z planu swojego właściciela, więc nie może być w zespole.</string>
     <string name="t_01a4c15c7633">Inna aplikacja wyświetla się nad Plaintext, więc to stuknięcie zostało zignorowane. Zamknij ją lub wyłącz jej nakładkę, a potem spróbuj ponownie.</string>
     <string name="t_2ace78d04891">Inne urządzenie właśnie zmieniło sejf, więc niczego nie usunięto: spróbuj ponownie.</string>
     <string name="t_3977be67f0d4">Inne urządzenie wciąż zmieniało ten sejf. Trafi na serwer przy późniejszej synchronizacji.</string>
@@ -114,6 +117,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Z wycieku</string>
     <string name="t_32f11636b4c3">Strony z wyciekiem danych</string>
+    <string name="t_0db6d5ebc773">Po nazwie użytkownika</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari i inne)</string>
     <string name="t_adab5090ac6a">Kalendarz</string>
     <string name="t_4da9c9af9631">Kamera</string>
@@ -267,6 +271,7 @@
     <string name="t_8cf787b11baa">Wyłącz {name}</string>
     <string name="t_c553eeed3ee4">Wyłączyć {name}?</string>
     <string name="t_f4f4473df8cb">Wyłączony</string>
+    <string name="t_940a9e62d700">Wyłączono {name}.</string>
     <string name="t_fa8fc0432141">Odrzuć zmiany</string>
     <string name="t_4cd0172b9fca">Odrzucić zmiany?</string>
     <string name="t_70afe9eff3f2">Odrzuć</string>
@@ -311,7 +316,6 @@
     <string name="t_87dfa7a708a1">Mogą go używać wszystkie osoby w tym sejfie.</string>
     <string name="t_4ab362c19c4f">Stracą go wszystkie osoby w sejfie {vault}. Utworzone z niego elementy pozostaną bez zmian.</string>
     <string name="t_1e185af7ec88">Każdy, kto ma dostęp do sejfu {vault}, też będzie mógł używać tego klucza dostępu: {names}.</string>
-    <string name="t_57010e2e5885">Wszyscy na tym serwerze</string>
     <string name="t_59dba69289bd">Wszystko, jak ktoś z prawem przeglądania</string>
     <string name="t_6d1704748e0c">Rozwinięte</string>
     <string name="t_3a0e54982d6e">Wygasłe lub wkrótce wygasające</string>
@@ -348,6 +352,7 @@
     <string name="t_7e568a90221d">Imię</string>
     <string name="t_86939e6cb3f3">Dla menedżera haseł</string>
     <string name="t_5a75eaa92f5b">Dla asystenta AI dodaj serwer MCP: polecenie plaintext, argument mcp, z dwiema pierwszymi zmiennymi.</string>
+    <string name="t_63b461567311">Dla kogoś nowego w Plaintext: ta osoba rejestruje się przez link i jesteście dla siebie nawzajem zweryfikowani. Link działa raz, przez 7 dni.</string>
     <string name="t_807c4d1e2190">Dla rodziny lub zespołu. Opłacasz plan wszystkich, a nikt nie widzi elementów innych osób.</string>
     <string name="t_041a5dec481d">Format</string>
     <string name="t_3f66052a107e">Źródło</string>
@@ -366,6 +371,7 @@
     <string name="t_c846258109b1">Daj dostęp</string>
     <string name="t_3c5ed9b97837">Daj dostęp do sejfu…</string>
     <string name="t_bd3c1fb7b933">Daj dostęp do kolejnych sejfów</string>
+    <string name="t_f3e05c0c5909">Przydziel miejsce w zespole {team}</string>
     <string name="t_e80d8526bec1">Daj agentowi {name} dostęp do</string>
     <string name="t_61dedcf053ff">Dobre</string>
     <string name="t_56502bbc7304">Google Play nie może teraz sprzedać planu na tym urządzeniu. Sprawdź, czy Sklep Play jest zalogowany i zaktualizowany, a potem ponownie otwórz ten ekran.</string>
@@ -377,6 +383,7 @@
     <string name="t_171a0606f7c7">Grupa</string>
     <string name="t_d4783e0f2521">Przekaż</string>
     <string name="t_843b701e41fa">Przekaż zespół</string>
+    <string name="t_9531d46b0734">Przekazać zespół użytkownikowi {name}?</string>
     <string name="t_2a37335eebda">Serce</string>
     <string name="t_d4c2792a7245">Ukryte</string>
     <string name="t_34d8b60fe253">Ukryj</string>
@@ -389,6 +396,7 @@
     <string name="t_765da6aa6646">Przyłóż klucz bezpieczeństwa do tyłu telefonu albo podłącz go i dotknij, gdy zamiga.</string>
     <string name="t_70f8bb9a8a53">Dom</string>
     <string name="t_c983a1551dcb">Nazwa hosta</string>
+    <string name="t_da0a8d127e86">Jak dodać tę osobę</string>
     <string name="t_6c1d83e2a5a4">Łączniki</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Ikona</string>
@@ -416,14 +424,12 @@
     <string name="t_06c9925cbc1b">Za dzień</string>
     <string name="t_1dc93741a97a">Za tydzień</string>
     <string name="t_7e237696233b">Za godzinę</string>
+    <string name="t_f9636a1f3015">W Twoim zespole</string>
     <string name="t_091bcc1746c0">Sejf: {vault}</string>
     <string name="t_44caf74675ce">Skrzynka odbiorcza</string>
     <string name="t_d937d21f8115">Sejf docelowy</string>
     <string name="t_b136609f0684">Zaproś</string>
     <string name="t_e91cf27d1adf">Kod zaproszenia</string>
-    <string name="t_9768ea31dce2">Zaproś kogoś</string>
-    <string name="t_d674facf16b3">Zaproś do zespołu</string>
-    <string name="t_9c3731f160b3">Zapraszaj, wyłączaj i usuwaj osoby</string>
     <string name="t_53469df1c48f">Zaproszono</string>
     <string name="t_f09b5d564f83">Zaproszono {name}.</string>
     <string name="t_478832afa8bb">Data wydania</string>
@@ -448,7 +454,6 @@
     <string name="t_0f6c67e69f4f">Element pozostaje w sejfie {vault}, więc te osoby i agenci zobaczą wszystko, co zawiera: {names}</string>
     <string name="t_83b83cbe891b">Import zatrzyma się po bieżącym elemencie. To, co zaimportowano do tego czasu, zostanie w sejfach, więc ponowny import tego pliku dodałby te elementy dwa razy.</string>
     <string name="t_c4ddf42058bc">Nikt, kto go ma, już go nie otworzy. Tego nie da się cofnąć.</string>
-    <string name="t_ba954c3b8032">Działa raz, przez 7 dni, dla kogoś nowego w Plaintext: rejestracja przez ten link zaprasza tę osobę do Twojego zespołu i weryfikuje was nawzajem.</string>
     <string name="t_754caa6b8157">Zostanie usunięta na zawsze z sejfów, których jesteś właścicielem.\n\nW aktywności każdego z tych sejfów pojawi się informacja, że została przez Ciebie wyczyszczona.</string>
     <string name="t_9c685cd04efe">Zniknie ze wszystkich urządzeń razem z załącznikami i historią. Tego nie można cofnąć.</string>
     <string name="t_820e642b5197">Jest w zestawie awaryjnym i zaczyna się od A1. Myślniki i wielkość liter nie mają znaczenia.</string>
@@ -538,7 +543,7 @@
     <string name="t_2cacb9081128">Utworzony przez starszą wersję Plaintext, więc nie wiadomo, co pokazuje.</string>
     <string name="t_92379cbb8ecf">Poczta</string>
     <string name="t_5835f188d452">Utwórz zespół</string>
-    <string name="t_c9d9d1a647e2">Zamiast tego utwórz link z zaproszeniem</string>
+    <string name="t_e00ce0783962">Utwórz link z zaproszeniem</string>
     <string name="t_10c0592387a7">Najpierw utwórz inny sejf do udostępnienia.\n\nSejfu konta nie można udostępnić: zawiera dane logowania Twojego konta Plaintext.</string>
     <string name="t_321c8b300bc5">Utwórz nowe kody</string>
     <string name="t_6851e28fc55b">Utwórz zespół</string>
@@ -611,16 +616,15 @@
     <string name="t_4a91d6da8265">Nowy element</string>
     <string name="t_79c15ebad75d">Nowe dane logowania</string>
     <string name="t_00df5eeb7566">Wypełniaj nowe dane logowania tylko w ich subdomenie</string>
-    <string name="t_d43bded873fb">Nowy właściciel</string>
     <string name="t_d850ee188c7c">Nowe hasło</string>
     <string name="t_90b8afc8b2b7">Nowe kody odzyskiwania</string>
     <string name="t_f1473aca0d09">Nowe kody odzyskiwania?</string>
-    <string name="t_ea053b953491">Nowy sejf zespołu</string>
     <string name="t_865095cff927">Nowy szablon</string>
     <string name="t_f8658c6b97aa">Nowy sejf</string>
     <string name="t_33b6b7f7b3e5">Nowy element: {kind}</string>
     <string name="t_c864fd9d1b4b">Następny: {code}</string>
     <string name="t_078312c70926">Bez 2FA</string>
+    <string name="t_63bde5f75456">Brak dostępu</string>
     <string name="t_6deb6ed1502f">Żadna aplikacja na tym urządzeniu nie otwiera map.</string>
     <string name="t_a81299a42afd">Żadna aplikacja na tym telefonie nie może otworzyć strony zatwierdzania. Zainstaluj przeglądarkę, a potem spróbuj ponownie.</string>
     <string name="t_35dc5f2223ff">Żadna aplikacja na tym telefonie nie może otworzyć strony płatności. Zainstaluj przeglądarkę, a potem spróbuj ponownie.</string>
@@ -635,10 +639,14 @@
     <string name="t_ca7d9e54b112">Bez klucza dostępu</string>
     <string name="t_097d20b0fbac">Nie znaleziono miejsca dla tego adresu.</string>
     <string name="t_50224ddd712e">Brak miejsca</string>
+    <string name="t_19810a0647fe">W zespole {team} nie ma wolnego miejsca. Najpierw kogoś usuń albo anuluj zaproszenie.</string>
+    <string name="t_e8b27c3df66a">W zespole {team} nie ma wolnego miejsca. Najpierw kogoś usuń, anuluj zaproszenie albo dodaj miejsca.</string>
+    <string name="t_4c6cfdfb7136">Nie ma wolnego miejsca, a zespół w międzyczasie się zmienił: zamknij to okno i spróbuj ponownie.</string>
     <string name="t_0ebedf366f8e">Żaden link do udostępniania nie jest teraz otwarty. Aby utworzyć link, otwórz element i wybierz „Udostępnij”.</string>
     <string name="t_7199f93c9cd9">Brak sejfów</string>
     <string name="t_5983df8639fd">W tym sejfie nie ma nikogo innego, więc zostanie usunięty na zawsze razem z całą zawartością.</string>
     <string name="t_26b6d7858054">Nikt nie ma jeszcze konta na tym serwerze, więc Twoje zostanie kontem administratora.</string>
+    <string name="t_e2124c968e0c">Nikogo tu jeszcze nie ma. Dodaj osoby, aby udostępnić im swoje sejfy.</string>
     <string name="t_7f5db066a3e9">Gdy dodano to konto, żadne z kont, które były już na tym telefonie, nie było odblokowane, więc otwiera się ono własnym hasłem, dopóki jedno z nich nie zostanie odblokowane razem z nim. Potem będzie się otwierać jak pozostałe.</string>
     <string name="t_e45714907316">Nie teraz</string>
     <string name="t_4e2ee04cd59f">Niedostępny</string>
@@ -674,6 +682,7 @@
     <string name="t_08d86e9e612e">Włączone. Loguj się kluczami dostępu z Plaintext i zapisuj w nim nowe</string>
     <string name="t_eb3dd81a4eb9">Po jego dodaniu logowanie na nowym urządzeniu będzie wymagać także tego klucza, oprócz hasła i tajnego klucza. Dostaniesz kody odzyskiwania na wypadek, gdy nie będzie go pod ręką.</string>
     <string name="t_512a64d8300d">Po opłaceniu zaproś osoby, za które płaci zespół.</string>
+    <string name="t_776238844d88">W Plaintext Cloud kolejne miejsce kosztuje 0,99 USD miesięcznie lub 3,49 USD rocznie. Opłata za nie jest od razu pobierana z Twojej karty.</string>
     <string name="t_dee4b6b29e23">Jeszcze raz: odsuń klucz bezpieczeństwa (lub go odłącz), a potem znów przyłóż go do telefonu albo podłącz ponownie i dotknij go (2 z 2).</string>
     <string name="t_6da15b58ef10">Kod jednorazowy</string>
     <string name="t_38f3403e5077">Tylko właściciel sejfu może to zrobić.</string>
@@ -684,6 +693,7 @@
     <string name="t_f09bdfd40d53">Tylko elementy z tagami (opcjonalnie)</string>
     <string name="t_5ac940e3ed9f">Tylko jedno wyświetlenie</string>
     <string name="t_77ded87dd54a">Tylko ludzie tworzą, zmieniają i usuwają szablony.</string>
+    <string name="t_969b160ebe30">Sejf może udostępnić tylko osoba, która może nim zarządzać.</string>
     <string name="t_5e9c82da86d0">O dostęp mogą prosić tylko Twoi własni agenci, więc tej prośby nie można tu spełnić.</string>
     <string name="t_cf9b77061f7b">Otwórz</string>
     <string name="t_f7efa82ae57c">Otwórz Plaintext i zaloguj się ponownie.</string>
@@ -696,6 +706,7 @@
     <string name="t_26db1e94e3de">Albo kod odzyskiwania</string>
     <string name="t_9f45bca90edf">Albo pokaż kod tego urządzenia. Na nowym wybierz Zeskanuj zestaw awaryjny lub inne urządzenie.</string>
     <string name="t_8834f28507a4">Inne dane logowania</string>
+    <string name="t_39d49577b1ea">Inne osoby</string>
     <string name="t_f9150d7868a4">Inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała.</string>
     <string name="t_51e174d34b4b">Właściciele nie mogą mieć daty wygaśnięcia; zamiast tego daj im prawo edycji z datą wygaśnięcia.</string>
     <string name="t_3adadd31e712">PIN</string>
@@ -719,7 +730,6 @@
     <string name="t_a390184f4f10">Wklej kod zaproszenia</string>
     <string name="t_239f0e3e0595">Wklej klucz prywatny albo wybierz jego plik.</string>
     <string name="t_96facb0637ff">Płatność na {host}</string>
-    <string name="t_14c86294b8c1">Zapłać za rodzinę lub zespół</string>
     <string name="t_190337834e59">Płać za rodzinę lub zespół: jedna osoba opłaca plan wszystkich, a nikt nie widzi elementów innych osób.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="few">Zapłać za {n} miejsca</item>
@@ -813,7 +823,9 @@
     <string name="t_7ba5ac8c7dd5">Usuń agenta</string>
     <string name="t_f4e036059f93">Usuń pole</string>
     <string name="t_a0831985eb91">Usuń z ulubionych</string>
+    <string name="t_7e742119ab89">Usuń z zespołu</string>
     <string name="t_5b3c8d80461c">Usuń z sejfu</string>
+    <string name="t_d3ff5bbc9f1d">Usuń z sejfu {vault}</string>
     <string name="t_e7eaff78b315">Usuń sekcję</string>
     <string name="t_917b0e6f64fb">Aby zejść poniżej liczby osób w zespole, najpierw kogoś usuń.</string>
     <string name="t_bc7b89e404fd">Usuń tag</string>
@@ -914,6 +926,7 @@
     <string name="t_d51f0a5ccd5f">Wyślij element…</string>
     <string name="t_c431a2625852">Wyślij opinię</string>
     <string name="t_761dc27ae292">Wyślij opinię…</string>
+    <string name="t_1c69452e80ca">Wyślij link tej osobie samodzielnie. Ta osoba skanuje kod w Plaintext podczas tworzenia konta albo go tam wkleja.</string>
     <string name="t_29a667607dbc">Wyślij do osoby</string>
     <string name="t_f2bf07900c5d">Wyślij do: {name}</string>
     <string name="t_881a7c1efea9">Wysłano do: {name}</string>
@@ -932,10 +945,13 @@
     <string name="t_c7f73bb54d92">Ustawienia</string>
     <string name="t_b45818b1270a">Kod konfiguracji</string>
     <string name="t_09ca55ca52d2">Udostępnij</string>
+    <string name="t_c41556695eb9">Udostępnij sejf</string>
     <string name="t_dbcc1e50dcbe">Udostępnij zaproszenie</string>
     <string name="t_efb6d4014a72">Linki do udostępniania</string>
+    <string name="t_4fbfbb727854">Udostępnij: {name}</string>
     <string name="t_c5d39978d81e">Udostępnij „{title}”</string>
     <string name="t_3a8ea503e4bf">Udostępniono: {names}</string>
+    <string name="t_89a478798ca2">Udostępniono: {name}.</string>
     <string name="t_24897bc1ceb8">Udostępnij…</string>
     <string name="t_d97d1ee339e4">Pokaż</string>
     <string name="t_2df2dd29d7b9">Pokaż kod QR</string>
@@ -1048,7 +1064,6 @@
     <string name="t_3e3754ad1823">Odebrać agentowi {name} dostęp do sejfu {vault}?</string>
     <string name="t_736b77d527d7">Odebranie wszystkich uprawnień do zmian daje sejfowi nowy klucz, tak jak przy usunięciu kogoś.</string>
     <string name="t_218887269ad5">Zespół</string>
-    <string name="t_a63546803f56">Sejf zespołu</string>
     <string name="t_c3328c39b0e2">Tekst</string>
     <string name="t_e0f881d77847">Ten PIN jest błędny. Sprawdź go, a potem spróbuj ponownie.</string>
     <string name="t_0749866c9029">Ten tajny klucz należy do konta {name}, które jest już na tym telefonie. Najpierw odblokuj Plaintext, a potem dodaj je ponownie w Ustawieniach.</string>
@@ -1076,6 +1091,7 @@
     <string name="t_e361ea7f1b64">Tej wersji nie da się odczytać.</string>
     <string name="t_be9664a276ef">To nie jest hasło do tego konta. Sprawdź je i spróbuj ponownie.</string>
     <string name="t_ca9c28f67e70">To kod, który pokazuje nowe urządzenie. Zeskanuj go na urządzeniu, które jest już zalogowane, w Ustawienia → Twoje konto → Dodaj urządzenie.</string>
+    <string name="t_a196306889c5">To Ty.</string>
     <string name="t_228432f42546">Serwer Plaintext, który utrzymujesz Ty lub Twoja rodzina. Tu również sejfy trafiają już zaszyfrowane, więc nikt, kto się włamie, nie może ich odczytać.</string>
     <string name="t_90bfc0a2300c">Dane logowania konta nie dotarły jeszcze do Twojego sejfu konta na serwerze.</string>
     <string name="t_515ebc061646">Agent nie będzie już mógł się logować. Możesz go tu ponownie włączyć albo usunąć.</string>
@@ -1118,12 +1134,14 @@
     <string name="t_882c02d5f99a">Nie ma innego sejfu, do którego można go przenieść.</string>
     <string name="t_fa58cd73cc33">Te ustawienia zmienią się dopiero wtedy, gdy zostanie odblokowane także konto, które było już na tym telefonie.</string>
     <string name="t_84aef2c6b61d">Ta osoba nie będzie już mogła się logować ani synchronizować na żadnym urządzeniu. Możesz ją tu ponownie włączyć albo usunąć konto.</string>
-    <string name="t_c10730e6be09">Ta osoba dołącza w sekcji Zespół w swoim Plaintext.</string>
+    <string name="t_25ba6c329e8c">Ta osoba dostanie sejfy, gdy po jej rejestracji ponownie otworzysz Plaintext. Do tego czasu linku może użyć każdy, kto go ma, więc wyślij go tylko tej osobie.</string>
+    <string name="t_c72cca1b4117">Ta osoba dołącza w sekcji Osoby w swoim Plaintext.</string>
     <string name="t_e92547f65343">Zespół opłaca plan tej osoby jeszcze przez tyle czasu, ile w nim była, maksymalnie 30 dni, a potem obowiązuje jej własny plan. Jej elementy pozostają jej.</string>
     <string name="t_34fd82543ae3">Od tej chwili ta osoba nim zarządza.</string>
     <string name="t_cea5466cc6c7">Nigdy nie dostają więcej, niż wolno agentowi {name}, i przestają działać, gdy kończy się dostęp samego agenta {name}.</string>
     <string name="t_7a3f9553dafa">Wszystkie były już w sejfie {name}.</string>
     <string name="t_8a1f94af4a29">Są w Twoich sejfach.</string>
+    <string name="t_abacd735051c">Tej osoby nie ma już na Twojej stronie Osoby.</string>
     <string name="t_ea8ff1a98943">To konto Google ma już subskrypcję Plaintext. Zarządzaj nią w subskrypcjach Google Play albo kup przy użyciu innego konta Google.</string>
     <string name="t_60a680bf4e99">To konto Google ma już subskrypcję Plaintext. Otwórz ponownie Ustawienia → Twoje konto po synchronizacji albo zarządzaj subskrypcją w Google Play.</string>
     <string name="t_d03545c86e1f">To konto Google już płaci za inne konto Plaintext. Najpierw anuluj tamtą subskrypcję w Zarządzaj subskrypcją na tamtym koncie albo kup przy użyciu innego konta Google.</string>
@@ -1224,6 +1242,7 @@
     <string name="t_768e0c1c6957">Tytuł</string>
     <string name="t_c39a969ac23a">Dodano tytuł</string>
     <string name="t_a7295b1d19fe">Tytuły, nazwy użytkowników, strony, tagi i nazwy pól</string>
+    <string name="t_9feebd924834">Zbyt wiele osób jest zaproszonych do zespołu: najpierw anuluj kilka zaproszeń.</string>
     <string name="t_11c3766ce901">Zbyt wiele błędnych PIN-ów z rzędu. Odsuń klucz bezpieczeństwa lub go odłącz, a potem spróbuj ponownie.</string>
     <string name="t_153bc11b75f6">Za słabe na hasło do konta. Wydłuż je albo dodaj cyfry lub symbole.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1291,10 +1310,13 @@
     <string name="t_3f5615577edd">Sejf {id}.</string>
     <string name="t_dcbd796de262">Sejfy</string>
     <string name="t_4d756d86cd96">Sejfy i udostępnianie</string>
+    <string name="t_1ab066b33a63">Sejfy, które ta osoba może otworzyć</string>
+    <string name="t_3f5e89a675d1">Sejfy do udostępnienia</string>
     <string name="t_ed4784fd9b2d">Sejfy o tych samych nazwach</string>
     <string name="t_6d5f5f12427f">Kod weryfikacyjny</string>
     <string name="t_aed3b8c6a7c0">Zweryfikowano</string>
     <string name="t_dda6ac27b9d3">Zweryfikuj</string>
+    <string name="t_fbc6575f7dff">Jeśli możesz, najpierw zweryfikuj tę osobę, aby Twój serwer nie mógł podmienić jej klucza na własny.</string>
     <string name="t_7efd55919dba">Zweryfikuj: {name}</string>
     <string name="t_2da600bf9404">Wersja</string>
     <string name="t_b126169f50f9">Wersja z {date}</string>
@@ -1327,6 +1349,7 @@
     <string name="t_45f44a4ed9a6">Kod QR sieci Wi-Fi</string>
     <string name="t_5c83612a439e">Hasło sieci bezprzewodowej</string>
     <string name="t_90c2a9ec2462">Przez Google Play</string>
+    <string name="t_6ae392a4100a">Przez link</string>
     <string name="t_289611081051">Agent, który może zmieniać sejf, mógłby własnym kodem także sprawić, że elementy z niego znikną, tak jak każdy, kto może go zmieniać.</string>
     <string name="t_69b689754087">Przy dostępie tylko do nazw widzi odciski wartości zamiast samych wartości. Rozpozna, które elementy mają to samo hasło, ale nigdy nie pozna samego hasła.</string>
     <string name="t_89f79d7869ed">Bez sejfu</string>
@@ -1345,6 +1368,8 @@
     <string name="t_8bc8a7f88b26">Znów możesz zapisywać w tym sejfie, więc te zmiany zostaną wysłane przy następnej synchronizacji.</string>
     <string name="t_984843f4f19d">Liczysz się jako jedna osoba.</string>
     <string name="t_bf5c5caac787">Ty też się liczysz. W Plaintext Cloud każde miejsce kosztuje 0,99 USD miesięcznie lub 3,49 USD rocznie.</string>
+    <string name="t_0a2c12d9caa4">Nie jesteś właścicielem żadnego zespołu.</string>
+    <string name="t_2408b09f1b01">Nie udostępniasz tej osobie żadnego sejfu.</string>
     <string name="t_361d712463a5">Nie zalogujesz się nim na tę stronę na żadnym ze swoich urządzeń. Tego nie można cofnąć.</string>
     <string name="t_68eb769c1b62">Jesteś jego jedynym właścicielem: pozostali go zachowają, ale nikt nie będzie już mógł dodawać do niego osób ani wymieniać jego klucza.</string>
     <string name="t_0338b953c66d">Nie jesteś członkiem tego sejfu.</string>
@@ -1368,6 +1393,7 @@
     <string name="t_3b4958302623">Sesja się zakończyła.</string>
     <string name="t_6b3318a9e02f">Twoje linki do udostępniania</string>
     <string name="t_ec097608b5df">Twoja subskrypcja zespołu zostanie anulowana, więc wygaśnie, chyba że jego właściciel go zasubskrybuje.</string>
+    <string name="t_47bb20b2983a">Twój zespół i jego płatność, Twoje zaproszenia i osoby w Twoich sejfach</string>
     <string name="t_adcfed38b9b5">Twoje szablony</string>
     <string name="t_ab44f81632a7">Twój kod weryfikacyjny</string>
     <string name="t_7afa037bb198">Należysz teraz do zespołu {team} użytkownika {owner}.</string>
@@ -1382,8 +1408,10 @@
     <string name="t_97c178f0c94a">szablon potrzebuje nazwy</string>
     <string name="t_1e8a71ec9a58">sejf potrzebuje nazwy</string>
     <string name="t_d4572e4b743d">dodaje elementy</string>
+    <string name="t_d033e22ae348">administrator</string>
     <string name="t_67d57850a64e">agent użytkownika {name}</string>
     <string name="t_60c6d277a8bd">ania</string>
+    <string name="t_f2387ead8168">agent korzysta z planu swojego właściciela, więc nie może być w zespole</string>
     <string name="t_aa888ba06b7c">inne urządzenie właśnie zmieniło sejf, więc nic nie zostało usunięte: spróbuj ponownie</string>
     <string name="t_659ed8f354e0">inne urządzenie zmieniło go podczas przenoszenia, więc jest teraz w obu sejfach: ten tutaj ma najnowszą zmianę</string>
     <string name="t_53149c230d6c">dane dostępowe API</string>
@@ -1394,6 +1422,7 @@
     <string name="t_420e0a6ca20c">porównuje wartości</string>
     <string name="t_80fc0fa133f4">portfel kryptowalut</string>
     <string name="t_6d613a1ee01e">baza danych</string>
+    <string name="t_07596f183f5e">wyłączony</string>
     <string name="t_4f8278c89ad1">dokument</string>
     <string name="t_ed23c71e54e5">prawo jazdy</string>
     <string name="t_5381659b2ac4">edytuje</string>
@@ -1411,11 +1440,13 @@
     <string name="t_99ef7e9bc502">członkostwo</string>
     <string name="t_98f8dae3be76">nigdy się nie logowano</string>
     <string name="t_8fae4f2a021e">bez zmian</string>
+    <string name="t_ca86c1fcc7c5">nie ma wolnego miejsca, a zespół w międzyczasie się zmienił: zamknij to okno i spróbuj ponownie</string>
     <string name="t_c51048b7325d">bezpieczna notatka</string>
     <string name="t_5eef0df48609">na {server}</string>
     <string name="t_bc9b5f0a6324">tylko właściciele sejfu mogą przyznać do niego dostęp agentowi</string>
     <string name="t_08fd9d1f530b">tylko agent tworzy agentów podrzędnych (ludzie tworzą agentów)</string>
     <string name="t_a5dac9672f7a">tylko ludzie tworzą, zmieniają i usuwają szablony</string>
+    <string name="t_059d280a20dc">sejf może udostępnić tylko osoba, która może nim zarządzać</string>
     <string name="t_c6e22b49eb21">inni korzystają z sejfu, którego jedynym właścicielem jest ta osoba albo na który nikt z pozostałych nie ma miejsca, więc nic nie usunięto: włącz konto i poproś tę osobę, aby najpierw go przekazała</string>
     <string name="t_a3404013c754">paszport</string>
     <string name="t_5baa61e4c9b9">hasło</string>
@@ -1438,6 +1469,7 @@
     <string name="t_c31327a72526">ten element jest nieprawidłowy</string>
     <string name="t_b4b823a14ee1">ten szablon jest nieprawidłowy</string>
     <string name="t_7a740882e884">tej wersji nie da się odczytać</string>
+    <string name="t_28389f66011c">to Ty</string>
     <string name="t_5bf0143c4dcb">dane logowania konta nie dotarły jeszcze do Twojego sejfu konta na serwerze</string>
     <string name="t_63befe3f3a67">sekret klucza bezpieczeństwa ma nieprawidłową długość</string>
     <string name="t_4e78df4728c5">serwer zmienił to, o co prosi ten kod, więc nie został użyty</string>
@@ -1455,12 +1487,13 @@
     <string name="t_314083f30828">zapisany stan tego logowania jest uszkodzony; zaloguj się ponownie</string>
     <string name="t_e5475ec9fbd8">w tym sejfie jest już szablon o tej nazwie</string>
     <string name="t_2005a5cf4540">w tym sejfie nie ma miejsca na więcej szablonów</string>
+    <string name="t_47d8679da7db">zbyt wiele osób jest zaproszonych do zespołu: najpierw anuluj kilka zaproszeń</string>
     <string name="t_b798a191169a">do {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>
     <string name="t_9c4fdc130613">możesz tylko przeglądać ten sejf, więc jego elementów nie można zmienić</string>
     <string name="t_6d42441efbe6">możesz tylko przeglądać ten sejf, więc tych danych logowania nie można zmienić</string>
-    <string name="t_ef114622f5b2">Ty, właściciel</string>
+    <string name="t_4bd96442f2b4">nie jesteś właścicielem żadnego zespołu</string>
     <string name="t_8b1c816e9c41">Twój agent</string>
     <string name="t_ede5f74b249f">Twój sejf</string>
     <string name="t_44fde3f0ec5e">{counts} w pliku {file}</string>

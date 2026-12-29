@@ -1,18 +1,18 @@
-//! Vaults and sharing: each account's vaults and Invite someone. A vault opens its people: Add someone, each member's
+//! Vaults and sharing: each account's vaults and its People. A vault opens its people: Add someone, each member's
 //! role (changed where it stands by whoever manages the vault), expiry, verified or a Verify button, and Remove, and its
-//! activity. The bar over a vault's list opens it too. Verify opens on top. Also
+//! activity. The bar over a vault's list opens it too. Verify and People (people.rs) open on top. Also
 //! the pieces the Inbox and Agents use, and sharing one item (to a person's Inbox, or as a link).
 
 use crate::home::Pane;
 use crate::l10n::{lookup, t, tf};
 use crate::model::{ItemRef, Model, NEW_VAULT, account_label, date_text, day_text, error_text, vault_key};
+use crate::people;
 use crate::ui::{self, boxed_list, hbox, label, set_note, vbox};
 use adw::prelude::*;
 use gtk::glib;
 use plaintext_ffi::{AuditData, MemberInfo, Role, SharedLink, UserData, VaultInfo};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// A vault role as the apps word it; None is a role that expired.
 pub fn role_name(r: Option<Role>) -> &'static str {
@@ -88,9 +88,8 @@ struct State {
     nav: adw::NavigationView,
     list: gtk::Box,
     shown: RefCell<String>,
-    /// Accounts whose server lets anyone sign up: everyone there gets Invite someone, not only the admin.
-    open_servers: RefCell<HashSet<String>>,
     vault: RefCell<Option<Rc<VaultView>>>,
+    people: RefCell<Weak<people::View>>,
 }
 
 /// One vault's page.
@@ -124,8 +123,8 @@ pub fn pane(model: &Rc<Model>, start: gtk::Widget) -> Pane {
         nav: nav.clone(),
         list,
         shown: RefCell::default(),
-        open_servers: RefCell::default(),
         vault: RefCell::default(),
+        people: RefCell::default(),
     });
     let w = Rc::downgrade(&st);
     nav.connect_popped(move |_, p| {
@@ -135,19 +134,6 @@ pub fn pane(model: &Rc<Model>, start: gtk::Widget) -> Pane {
             st.vault.borrow_mut().take();
         }
     });
-    for a in model.accounts.borrow().iter().filter(|a| !a.admin) {
-        let (w, id, server) = (Rc::downgrade(&st), a.id.clone(), a.server.clone());
-        let m = model.clone();
-        glib::spawn_future_local(async move {
-            // Unreachable now: no Invite someone, as on Android.
-            if m.call(move |_| plaintext_ffi::server_info(server)).await.is_ok_and(|i| i.open)
-                && let Some(st) = w.upgrade()
-            {
-                st.open_servers.borrow_mut().insert(id);
-                st.refresh();
-            }
-        });
-    }
     st.refresh();
     // Opened from the bar over a vault's list: on its people.
     if let Some((a, v)) = model.people_of.take() {
@@ -162,12 +148,11 @@ impl State {
     fn refresh(self: &Rc<Self>) {
         let m = &self.model;
         let sig = format!(
-            "{}|{:?}|{:?}",
+            "{}|{:?}",
             m.vaults.borrow().iter().map(|v| format!("{}/{}/{}/{:?}/{}/{}", v.account_id, v.id, v.name, v.role, v.item_count, v.members.join(","))).collect::<Vec<_>>().join(";"),
-            self.open_servers.borrow(),
-            // Invite someone is greyed out while its invite is made, New vault while one is.
-            m.accounts.borrow().iter().filter(|a| m.is_running(&format!("invite/{}", a.id))).map(|a| a.id.clone()).collect::<Vec<_>>(),
-        ) + if m.is_running(NEW_VAULT) { "|new" } else { "" };
+            // New vault is greyed out while one is made.
+            m.is_running(NEW_VAULT),
+        );
         if *self.shown.borrow() != sig {
             *self.shown.borrow_mut() = sig;
             self.fill_list();
@@ -183,6 +168,15 @@ impl State {
                     self.load(&v);
                 }
                 self.fill_vault(&v);
+            }
+        }
+        let p = self.people.borrow().upgrade();
+        if let Some(p) = p {
+            // Its account signed out in Settings.
+            if m.account(&p.account).is_none() {
+                self.nav.pop_to_tag("vaults");
+            } else {
+                p.refresh();
             }
         }
         // A Verify page whose account is gone (signed out) goes too.
@@ -236,14 +230,15 @@ impl State {
             });
             buttons.append(&new);
             b.append(&buttons);
-            if a.admin || self.open_servers.borrow().contains(&a.id) {
-                let inv = ui::button(t("Invite someone"), &[]);
-                let key = format!("invite/{}", a.id);
-                ui::busy_for(&inv, m, &key, "invite", t("Making an invite"));
-                let (m, id) = (m.clone(), a.id.clone());
-                inv.connect_clicked(move |btn| invite(btn, &m, &id));
-                buttons.append(&inv);
-            }
+            let people = ui::button(t("People"), &[]);
+            let (w, id) = (Rc::downgrade(self), a.id.clone());
+            people.connect_clicked(move |_| {
+                let Some(st) = w.upgrade() else { return };
+                let (page, view) = people::page(&st.model, &id);
+                *st.people.borrow_mut() = Rc::downgrade(&view);
+                st.nav.push(&page);
+            });
+            buttons.append(&people);
         }
         ui::refocus(b, had);
     }
@@ -252,7 +247,7 @@ impl State {
         let Some(v) = self.model.vault(account, id) else { return };
         let page = vbox(12);
         let (head, body) = (vbox(12), vbox(12));
-        let add = add_someone(&self.model, account, id, || {});
+        let add = add_someone(&self.model, account, id);
         page.append(&head);
         page.append(&add.root);
         page.append(&body);
@@ -519,23 +514,31 @@ impl State {
     /// Verify opens on top of the vault, and goes back to it once they're verified.
     fn verify(self: &Rc<Self>, account: &str, username: &str) {
         let w = Rc::downgrade(self);
-        let done: Rc<dyn Fn(&str)> = Rc::new(move |who: &str| {
+        let page = verify_page(&self.model, account, username, move |m| {
+            m.reload();
             let Some(st) = w.upgrade() else { return };
-            st.model.toast(&tf("{name} is verified", &[("name", &who)]));
-            st.model.reload();
             st.nav.pop_to_tag("vault");
             if let Some(v) = st.vault.borrow().clone() {
                 st.load(&v);
             }
         });
-        let body = verify_body(&self.model, account, username, false, done);
-        let tv = adw::ToolbarView::new();
-        tv.add_top_bar(&adw::HeaderBar::new());
-        tv.set_content(Some(&ui::page_body(&body, 680)));
-        let page = adw::NavigationPage::new(&tv, &tf("Verify {name}", &[("name", &username)]));
         page.set_tag(Some("verify"));
         self.nav.push(&page);
     }
+}
+
+/// `verify_body` as a page of its own; `done` runs once they're verified, which a toast says.
+pub fn verify_page(m: &Rc<Model>, account: &str, username: &str, done: impl Fn(&Rc<Model>) + 'static) -> adw::NavigationPage {
+    let mw = Rc::downgrade(m);
+    let done: Rc<dyn Fn(&str)> = Rc::new(move |who: &str| {
+        let Some(m) = mw.upgrade() else { return };
+        m.toast(&tf("{name} is verified", &[("name", &who)]));
+        done(&m);
+    });
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.set_content(Some(&ui::page_body(&verify_body(m, account, username, false, done), 680)));
+    adw::NavigationPage::new(&tv, &tf("Verify {name}", &[("name", &username)]))
 }
 
 /// Both fingerprints in large monospace and this account's code to scan. Their code, pasted or from an image of it, is
@@ -705,31 +708,8 @@ fn roster_sig(m: &Model, account: &str, id: &str) -> String {
     m.vault(account, id).map(|v| format!("{:?}/{}/{}", v.role, v.roster_version, v.members.join(","))).unwrap_or_default()
 }
 
-/// An invite code (it works once), as a link, a QR code and text to copy.
-pub fn invite(parent: &gtk::Button, m: &Rc<Model>, account: &str) {
-    let a = account.to_string();
-    // On the window: the button may be redrawn, or the page left, before the invite comes back.
-    let p = parent.root().map(|r| r.downgrade());
-    m.act_key(&format!("invite/{account}"), "invite", move |c| c.invite(a), move |m, link| {
-        let Some(p) = p.and_then(|p| p.upgrade()) else { return };
-        let body = vbox(14);
-        body.append(&label(t("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other. They scan the code with Plaintext as they create their account, or paste it there."), &["muted"]));
-        body.append(&ui::qr(&link, 220, t("Invite code")));
-        let text = label(&link, &["code", "monospace"]);
-        text.set_selectable(true);
-        body.append(&text);
-        let copy = ui::pill(t("Copy invite"), true);
-        let (m, l) = (m.clone(), link.clone());
-        copy.connect_clicked(move |_| m.copy(&l, t("Invite"), true));
-        body.append(&copy);
-        // Focus on Copy, not the selectable text (which would come up all selected).
-        ui::focus_when_shown(&body, &copy);
-        ui::dialog(t("Invite someone"), 460, &body).present(Some(&p));
-    });
-}
-
 /// The roles, least first, as every choice of one lists them.
-const ROLES: [Role; 3] = [Role::Reader, Role::Writer, Role::Owner];
+pub const ROLES: [Role; 3] = [Role::Reader, Role::Writer, Role::Owner];
 
 /// Whether you can add people to a vault and change their access. Never the Account vault: it holds the account's login.
 pub fn shareable(v: &VaultInfo) -> bool {
@@ -737,29 +717,13 @@ pub fn shareable(v: &VaultInfo) -> bool {
 }
 
 /// What someone may do in a vault from now on, in a toast.
-fn now_can(name: &str, role: Role, vault: &str) -> String {
+pub fn now_can(name: &str, role: Role, vault: &str) -> String {
     let said: &[(&str, &dyn std::fmt::Display)] = &[("name", &name), ("vault", &vault_name(vault))];
     match role {
         Role::Reader => tf("{name} can view {vault} now.", said),
         Role::Writer => tf("{name} can edit {vault} now.", said),
         Role::Owner => tf("{name} can manage {vault} now.", said),
     }
-}
-
-/// `add_someone` in a dialog of its own: for a vault just made from Team.
-pub fn share_vault(parent: &impl IsA<gtk::Widget>, m: &Rc<Model>, account: &str, vault: &str) {
-    let dw: Rc<RefCell<glib::WeakRef<adw::Dialog>>> = Rc::default();
-    let close = dw.clone();
-    let add = add_someone(m, account, vault, move || {
-        if let Some(d) = close.borrow().upgrade() {
-            d.close();
-        }
-    });
-    let d = ui::dialog(t("Share vault"), 460, &add.root);
-    // Room for the people and the role picked after Find: a dialog doesn't grow once it's up.
-    d.set_content_height(600);
-    dw.borrow().set(Some(&d));
-    d.present(Some(parent));
 }
 
 /// What `add_someone` made: the group, and what reads again whom it offers.
@@ -769,8 +733,8 @@ struct AddSomeone {
 }
 
 /// Adding someone to a vault: names to pick (your team, the people of your other vaults) or an exact username, then
-/// their role and an expiry. `shared` runs once they're in.
-fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 'static) -> AddSomeone {
+/// their role and an expiry.
+fn add_someone(m: &Rc<Model>, account: &str, vault: &str) -> AddSomeone {
     let m = m.clone();
     let root = vbox(12);
     root.append(&heading(t("Add someone")));
@@ -874,7 +838,7 @@ fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 's
     };
     offer();
     {
-        let (mw, a, v, found, role, expiry, error, field, shared) = (Rc::downgrade(&m), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), username.downgrade(), Rc::new(shared));
+        let (mw, a, v, found, role, expiry, error, field) = (Rc::downgrade(&m), account.to_string(), vault.to_string(), found.clone(), role.downgrade(), expiry.downgrade(), error.downgrade(), username.downgrade());
         share.connect_clicked(move |b| {
             let (Some(m), Some(role), Some(expiry), Some(error), Some(field)) = (mw.upgrade(), role.upgrade(), expiry.upgrade(), error.upgrade(), field.upgrade()) else { return };
             let Some(person) = found.borrow().clone() else { return };
@@ -884,7 +848,7 @@ fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 's
             ui::busy(b, t("Sharing"));
             // The name stays who it's shared with until that's done.
             field.set_sensitive(false);
-            let (a, v, b, error, field, shared) = (a.clone(), v.clone(), b.downgrade(), error.downgrade(), field.downgrade(), shared.clone());
+            let (a, v, b, error, field) = (a.clone(), v.clone(), b.downgrade(), error.downgrade(), field.downgrade());
             let e = m.epoch();
             glib::spawn_future_local(async move {
                 let (a2, v2, p2) = (a.clone(), v.clone(), person.clone());
@@ -907,7 +871,6 @@ fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 's
                         m.reload();
                         let vault = m.vault(&a, &v).map(|v| v.name).unwrap_or_default();
                         m.toast(&now_can(&person, r, &vault));
-                        shared();
                     }
                     Err(x) => {
                         if let Some(error) = error.upgrade() {
@@ -934,7 +897,7 @@ fn add_someone(m: &Rc<Model>, account: &str, vault: &str, shared: impl Fn() + 's
 /// A username field's Find: it pins their key on first sight, then shows in `who` who that is and whether they're
 /// verified. `found` holds the name only while the field still says it; `shown` runs as someone is found (true) or the
 /// field moves off them (false). Enter finds; the returned function finds a name put in the field.
-fn finder(m: &Rc<Model>, account: &str, field: &adw::EntryRow, who: &gtk::Box, error: &gtk::Label, found: &Rc<RefCell<Option<String>>>, shown: Rc<dyn Fn(bool)>) -> Rc<dyn Fn(String)> {
+pub fn finder(m: &Rc<Model>, account: &str, field: &adw::EntryRow, who: &gtk::Box, error: &gtk::Label, found: &Rc<RefCell<Option<String>>>, shown: Rc<dyn Fn(bool)>) -> Rc<dyn Fn(String)> {
     let find = ui::button(t("Find"), &["flat"]);
     find.set_valign(gtk::Align::Center);
     field.add_suffix(&find);

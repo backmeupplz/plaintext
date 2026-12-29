@@ -67,6 +67,27 @@ export class Account {
         return ret;
     }
     /**
+     * See `add_people`.
+     * @param {string} server
+     * @param {string} what
+     * @returns {Promise<string | undefined>}
+     */
+    addPeople(server, what) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(what, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.account_addPeople(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret;
+    }
+    /**
      * Sign in for the first time on this browser. Resolves to the account;
      * `sealedSecretKey()` then gives what to keep in `storage.local`.
      * @param {Function} fetch
@@ -690,17 +711,6 @@ export class Account {
         return ret;
     }
     /**
-     * See `invite`.
-     * @param {string} server
-     * @returns {Promise<string>}
-     */
-    invite(server) {
-        const ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.account_invite(this.__wbg_ptr, ptr0, len0);
-        return ret;
-    }
-    /**
      * @param {string} vault
      * @param {string} id
      * @returns {string}
@@ -1313,6 +1323,14 @@ export class Account {
         }
     }
     /**
+     * See `people_page`, as JSON.
+     * @returns {Promise<string>}
+     */
+    peoplePage() {
+        const ret = wasm.account_peoplePage(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * See `people_to_add`, as JSON.
      * @param {string} vault
      * @returns {Promise<string>}
@@ -1321,14 +1339,6 @@ export class Account {
         const ptr0 = passStringToWasm0(vault, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.account_peopleToAdd(this.__wbg_ptr, ptr0, len0);
-        return ret;
-    }
-    /**
-     * See `people`, as JSON.
-     * @returns {Promise<string>}
-     */
-    people() {
-        const ret = wasm.account_people(this.__wbg_ptr);
         return ret;
     }
     /**
@@ -2228,35 +2238,23 @@ export class Account {
     }
     /**
      * See `team_do`: what it gives, as JSON.
-     * @param {string} server
      * @param {string} action
      * @param {string} arg
      * @returns {Promise<string>}
      */
-    teamDo(server, action, arg) {
-        let ptr0, len0, ptr1, len1, ptr2, len2;
+    teamDo(action, arg) {
+        let ptr0, len0, ptr1, len1;
         try {
-            ptr0 = passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr0 = passStringToWasm0(action, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(action, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr1 = passStringToWasm0(arg, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len1 = WASM_VECTOR_LEN;
-            ptr2 = passStringToWasm0(arg, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len2 = WASM_VECTOR_LEN;
         } catch (e) {
-            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
             if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        const ret = wasm.account_teamDo(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
-        return ret;
-    }
-    /**
-     * See `team`, as JSON.
-     * @returns {Promise<string>}
-     */
-    team() {
-        const ret = wasm.account_team(this.__wbg_ptr);
+        const ret = wasm.account_teamDo(this.__wbg_ptr, ptr0, len0, ptr1, len1);
         return ret;
     }
     /**

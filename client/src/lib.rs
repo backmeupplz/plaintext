@@ -9,7 +9,7 @@ use std::path::Path;
 
 use plaintext_core::api::*;
 use plaintext_core::crypto::{Derived, SecretKey, derive};
-use plaintext_core::identity::{Keyring, Me};
+use plaintext_core::identity::{InviteVaults, Keyring, Me};
 use plaintext_core::item::{FileRef, Item};
 use plaintext_core::template::{self, Template};
 use plaintext_core::{Account, Content, LinkNote, Vault, VaultMeta};
@@ -551,6 +551,120 @@ pub struct Person {
     pub disabled: bool,
     pub verified: bool,
 }
+
+/// An account's People page (`Session::people_page_async`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PeoplePage {
+    /// Everyone but the account itself, by `PersonRow::group`, then by name.
+    pub people: Vec<PersonRow>,
+    /// The account is its server's admin: it may disable, enable and delete everyone here.
+    pub admin: bool,
+    /// The server has teams.
+    pub teams: bool,
+    /// The account's team and the teams inviting it.
+    pub view: TeamView,
+    /// Whether it may make invite links (admins; anyone on open servers).
+    pub link: bool,
+    pub seat: Seat,
+    /// The team's seats with one more: what `add_person_async` takes to buy it.
+    pub next_seats: u32,
+}
+
+/// Whether the team an account owns has room for one more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seat {
+    /// It owns no team.
+    NoTeam,
+    /// The team never paid, so it can't invite anyone yet.
+    Unpaid,
+    Free,
+    /// None free, and one more can be bought at once (its card pays for the team).
+    Buy,
+    /// None free, and seats can't be bought at once: its payment ran out, or an earlier owner's card pays.
+    Full,
+}
+
+/// Where someone stands on the People page, in the order it lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PersonGroup {
+    Team,
+    Invited,
+    Other,
+    Disabled,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PersonRow {
+    pub username: String,
+    pub verified: bool,
+    pub is_agent: bool,
+    /// An agent's human.
+    pub owner: Option<String>,
+    pub admin: bool,
+    pub disabled: bool,
+    /// Invited to the account's team and not in it yet.
+    pub invited: bool,
+    /// In the account's team, which it owns.
+    pub member: Option<TeamMember>,
+    /// The vaults they're in, then none left out that the account could give them.
+    pub vaults: Vec<PersonVault>,
+}
+
+impl PersonRow {
+    pub fn group(&self) -> PersonGroup {
+        match self {
+            p if p.disabled => PersonGroup::Disabled,
+            p if p.member.is_some() => PersonGroup::Team,
+            p if p.invited => PersonGroup::Invited,
+            _ => PersonGroup::Other,
+        }
+    }
+}
+
+/// A vault on someone's page: what they may do in it (None: they aren't in it, and the account could add them).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PersonVault {
+    pub vault: Hex,
+    pub role: Option<Role>,
+    pub expires: Option<u64>,
+    /// The account may change it.
+    pub manage: bool,
+}
+
+/// The seats of a team somebody is in or invited to. There may be more than it has: joining with an invite link takes no
+/// seat until they join, and its seats may be lowered to its members while invites are pending.
+fn seats_taken(t: &Team) -> usize {
+    t.members.len() + t.invited.len()
+}
+
+/// Whether a team has a seat nobody is in or invited to.
+fn free_seat(t: &Team) -> bool {
+    seats_taken(t) < t.seats as usize
+}
+
+/// Whether one more seat can be bought when none is free: on our own running subscription, and only if it would be a free
+/// one, so there's a point in paying for it.
+fn seat_for_sale(t: &Team) -> bool {
+    t.paid && t.bought && seats_taken(t) <= t.seats as usize
+}
+
+/// The seats to raise `t`, as just read, to so that there's one for one more person: none when one is free (one a failed
+/// try bought, too), or the one more that `seats` agrees to, if it's enough. Never more than that one: the team may have
+/// changed since the person saw what they'd pay.
+fn seat_to_buy(t: &Team, seats: Option<u32>) -> Result<Option<u32>> {
+    match seats {
+        // A team that never paid has none, and the server says so.
+        _ if free_seat(t) || t.until.is_none() => Ok(None),
+        Some(n) if n == t.seats.saturating_add(1) && seat_for_sale(t) => Ok(seats),
+        _ => Err(Error::Refused("no seat is free, and your team changed meanwhile: close this and try again".into())),
+    }
+}
+
+/// How long the vaults picked for an invite are kept (`InviteVaults`): its week, and 30 days for a device to sync.
+const INVITE_VAULTS_KEPT: u64 = 37 * 86400;
+
+/// Pending invites a team may have at once (the server's `MAX_INVITES`).
+const TEAM_INVITES_MAX: usize = 100;
 
 /// An inbox message as the apps show it (`Session::inbox_entries_async`).
 #[derive(Debug)]
@@ -1528,8 +1642,18 @@ impl<T: AsyncTransport> Session<T> {
                 });
             }
         }
-        // Users who joined with our invites get verified through their proof.
-        if !self.keyring.invites.is_empty() {
+        // Users who joined with our invites get verified through their proof, and the vaults picked for them.
+        let before = self.keyring.invite_vaults.len();
+        self.keyring.invite_vaults.retain(|_, v| v.until > now());
+        self.keyring_dirty |= self.keyring.invite_vaults.len() != before;
+        for v in self.keyring.invite_vaults.values_mut() {
+            // Deleted, left, or no longer ours to share.
+            let ours = |id: &Hex| acct.vaults.contains(id) && self.vaults.get(id).is_none_or(|v| v.roster.is_none() || v.role(&me, now()) == Some(Role::Owner));
+            let before = v.vaults.len();
+            v.vaults.retain(|id, _| ours(id));
+            self.keyring_dirty |= v.vaults.len() != before;
+        }
+        if !self.keyring.invites.is_empty() || self.keyring.invite_vaults.values().any(|v| !v.vaults.is_empty()) {
             let users = self.users_async().await?;
             let (done, conflicts) = self.keyring.verify_invitees(&users);
             self.keyring_dirty |= !done.is_empty();
@@ -1537,6 +1661,32 @@ impl<T: AsyncTransport> Session<T> {
                 self.problems.push(format!(
                     "someone signed up with your invite as {n}, but you already had different keys for {n}; compare fingerprints in person (plaintext user verify {n} --fingerprint …)"
                 ).into());
+            }
+            for (invite, name, vault, role, since) in self.keyring.invitees_vaults(&users) {
+                if stop() {
+                    break;
+                }
+                // Not opened here yet.
+                if self.vaults.get(&vault).is_none_or(|v| v.roster.is_none()) {
+                    continue;
+                }
+                match self.share_invited_async(&vault, &name, role, since).await {
+                    // In it already (another device of ours was first): done too.
+                    r if r.is_ok() || self.vaults.get(&vault).is_some_and(|v| v.role(&name, now()).is_some()) => {
+                        if let Some(v) = self.keyring.invite_vaults.get_mut(&invite) {
+                            v.vaults.remove(&vault);
+                            self.keyring_dirty = true;
+                        }
+                    }
+                    Err(e @ (Error::Server(401, _) | Error::Network(_))) => return Err(e),
+                    // Another device of ours is sharing it right now: the next sync sees what came of it.
+                    Err(Error::Server(409, m)) if m.contains("roster changed") => {}
+                    Err(e) => {
+                        let title = self.vaults.get(&vault).map(|v| v.meta.name.clone()).unwrap_or_default();
+                        self.problems.push(Problem { text: format!("{name} joined with your invite, but vault {title} isn't shared with them yet: {e}"), leave: None, vault: Some(vault), unsent: None });
+                    }
+                    Ok(()) => {}
+                }
             }
         }
         // Best effort: until it's done the login stays where it was, and sharing that vault tries again. Not when Personal
@@ -1664,6 +1814,23 @@ impl<T: AsyncTransport> Session<T> {
         }
         // Not a held-back change: nothing was pulled, so nothing may be collected on its strength.
         Err(Error::Refused(BUSY.into()))
+    }
+
+    /// `Vault::listed_since`, with the server's rosters.
+    async fn listed_since_async(&self, id: &Hex, since: u64, username: &str) -> Result<bool> {
+        let v = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?;
+        let last = v.roster.as_ref().map_or(0, |r| r.version);
+        let mut rosters: Vec<plaintext_core::api::Signed> = vec![];
+        while since + (rosters.len() as u64) < last {
+            let page: VaultResponse = self.call_async("GET", &format!("/v1/vaults/{id}?since={}&roster={}", v.counter, since + rosters.len() as u64), NONE).await?;
+            if page.rosters.is_empty() {
+                break;
+            }
+            rosters.extend(page.rosters);
+        }
+        // One made meanwhile isn't in the copy here yet.
+        rosters.truncate(last.saturating_sub(since) as usize);
+        Ok(v.listed_since(since, &rosters, username)?)
     }
 
     async fn sync_and_tidy(&mut self, id: &Hex) -> Result<()> {
@@ -3809,20 +3976,27 @@ impl<T: AsyncTransport> Session<T> {
     /// See `share_vault`.
     pub async fn share_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>) -> Result<()> {
         self.check_share_async(id, username).await?;
-        self.grant_vault_async(id, username, role, expires, None, true, false).await
+        self.grant_vault_async(id, username, role, expires, None, true, false, None).await
     }
 
     /// See `add_member`.
     pub async fn add_member_async(&mut self, id: &Hex, username: &str, role: Role) -> Result<()> {
         self.check_share_async(id, username).await?;
-        self.grant_vault_async(id, username, role, None, None, true, true).await
+        self.grant_vault_async(id, username, role, None, None, true, true, None).await
+    }
+
+    /// Share a vault picked for an invite with `username`, who signed up with it, unless a roster after version `since`
+    /// lists them: they had it already, and somebody may have removed them since.
+    async fn share_invited_async(&mut self, id: &Hex, username: &str, role: Role, since: u64) -> Result<()> {
+        self.check_share_async(id, username).await?;
+        self.grant_vault_async(id, username, role, None, None, true, true, Some(since)).await
     }
 
     /// See `grant_vault`. With `add_only`, refused when the synced roster gives
-    /// `username` access already.
+    /// `username` access already. With `since`, nothing is shared when a roster after that version lists them.
     /// An agent's `policy` there stays as it was when none is given, with its changes as `role` allows.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) async fn grant_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, policy: Option<Policy>, check: bool, add_only: bool) -> Result<()> {
+    pub(crate) async fn grant_vault_async(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, policy: Option<Policy>, check: bool, add_only: bool, since: Option<u64>) -> Result<()> {
         // As in `send_async`: an unverified pin must still be the directory's before the vault key is sealed to it.
         if !self.is_verified(username) {
             self.pin_user_async(username).await?;
@@ -3845,6 +4019,13 @@ impl<T: AsyncTransport> Session<T> {
         // Again on the roster as synced: a member this device still listed may have left meanwhile.
         if check {
             self.check_share(id, username)?;
+        }
+        // On the very roster the grant below builds on: a server could show one they were added and removed in only after
+        // an earlier check.
+        if let Some(since) = since
+            && self.listed_since_async(id, since, username).await?
+        {
+            return Ok(());
         }
         // Checked on the synced roster, not this device's snapshot: another device may have added them meanwhile.
         if add_only && v.role(username, now()).is_some() {
@@ -3996,17 +4177,190 @@ impl<T: AsyncTransport> Session<T> {
 
     /// See `invite`.
     pub async fn invite_async(&mut self) -> Result<String> {
-        self.invite_code_async(false).await
+        self.invite_code_async(false, &[]).await
     }
 
     /// An invite code; with `team`, whoever signs up with it is also invited to the
-    /// team this account owns (DESIGN "Teams").
-    pub async fn invite_code_async(&mut self, team: bool) -> Result<String> {
+    /// team this account owns (DESIGN "Teams"). They get `vaults` too, the next time one
+    /// of this account's devices syncs after they signed up.
+    pub async fn invite_code_async(&mut self, team: bool, vaults: &[(Hex, Role)]) -> Result<String> {
+        self.may_share(vaults)?;
         let (id, code) = self.keyring.new_invite();
+        if !vaults.is_empty() {
+            let secret = self.keyring.invites[&id].clone();
+            let version = |id: &Hex| self.vaults.get(id).and_then(|v| v.roster.as_ref()).map_or(0, |r| r.version);
+            self.keyring.invite_vaults.insert(id, InviteVaults { secret, until: now() + INVITE_VAULTS_KEPT, vaults: vaults.iter().map(|(id, role)| (*id, (*role, version(id)))).collect() });
+        }
         self.keyring_dirty = true;
         self.save_keyring_async().await?;
-        self.call_async::<()>("POST", "/v1/invites", Some(&NewInvite { id, team })).await?;
+        match self.call_async::<()>("POST", "/v1/invites", Some(&NewInvite { id, team })).await {
+            Ok(()) => Ok(code),
+            Err(e) => {
+                // Refused, so nobody can use it: it goes with the next save.
+                if matches!(e, Error::Server(400..=499, _)) {
+                    self.keyring.invites.remove(&id);
+                    self.keyring.invite_vaults.remove(&id);
+                    self.keyring_dirty = true;
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Refused unless this account manages every one of these vaults and none is its Account vault.
+    fn may_share(&self, vaults: &[(Hex, Role)]) -> Result<()> {
+        for (id, _) in vaults {
+            let v = self.vaults.get(id).ok_or(Error::NotFound("that vault".into()))?;
+            if self.is_my_account_vault(v) {
+                return Err(Error::Refused(ACCOUNT_UNSHARED.into()));
+            }
+            if v.role(self.username(), now()) != Some(Role::Owner) {
+                return Err(Error::Refused("only someone who can manage a vault can share it".into()));
+            }
+        }
+        Ok(())
+    }
+
+    // ---------- The People page (UI.md "People") ----------
+
+    /// Everyone this account has to do with, for its People page: its team, whom it invited, whoever is in its vaults,
+    /// and whom it may browse (`people_async`), each with the vaults they're in and those it could give them.
+    pub async fn people_page_async(&self) -> Result<PeoplePage> {
+        let known = self.people_async().await?;
+        let (teams, view) = match self.team_async().await {
+            Err(Error::Server(404, _)) => (false, TeamView::default()),
+            v => (true, v?),
+        };
+        let link = self.admin || self.call_async::<ServerInfo>("GET", "/v1/info", NONE).await?.open;
+        let me = self.username();
+        let ours = view.team.as_ref().filter(|t| t.owner == me);
+        let blank = |name: &str| PersonRow {
+            username: name.into(),
+            verified: self.is_verified(name),
+            is_agent: false,
+            owner: None,
+            admin: false,
+            disabled: false,
+            invited: false,
+            member: None,
+            vaults: vec![],
+        };
+        let mut rows: BTreeMap<String, PersonRow> = Default::default();
+        // An admin sees every account, so a member of a vault without one was deleted: they go at the next sync.
+        let listed: BTreeSet<String> = known.iter().map(|p| p.username.clone()).collect();
+        let gone = |name: &str| self.admin && !listed.contains(name);
+        let agents: BTreeSet<String> = known.iter().filter(|p| p.is_agent).map(|p| p.username.clone()).collect();
+        // Agents have a page of their own; only the server's admin sees them here, to turn off someone else's or delete one.
+        let mine = |p: &Person| p.verified && !p.disabled && p.owner.as_deref() == Some(me);
+        for p in known.into_iter().filter(|p| !p.is_agent || (self.admin && !mine(p))) {
+            rows.insert(p.username.clone(), PersonRow { is_agent: p.is_agent, owner: p.owner, admin: p.admin, disabled: p.disabled, ..blank(&p.username) });
+        }
+        if let Some(t) = ours {
+            for m in &t.members {
+                rows.entry(m.username.clone()).or_insert_with(|| blank(&m.username)).member = Some(m.clone());
+            }
+            for name in &t.invited {
+                rows.entry(name.clone()).or_insert_with(|| blank(name)).invited = true;
+            }
+        }
+        let mut vaults: Vec<&Vault> = self.vaults.values().filter(|v| v.roster.is_some()).collect();
+        vaults.sort_by_cached_key(|v| (v.meta.name.to_lowercase(), v.id));
+        for v in &vaults {
+            for m in v.roster.iter().flat_map(|r| &r.members).filter(|m| m.policy.is_none() && !agents.contains(&m.username) && !gone(&m.username)) {
+                rows.entry(m.username.clone()).or_insert_with(|| blank(&m.username));
+            }
+        }
+        rows.remove(me);
+        for (name, row) in rows.iter_mut().filter(|(_, r)| !r.is_agent) {
+            for v in &vaults {
+                let member = v.roster.iter().flat_map(|r| &r.members).find(|m| m.username == *name);
+                let manage = v.role(me, now()) == Some(Role::Owner);
+                if member.is_some() || (manage && !self.is_my_account_vault(v)) {
+                    row.vaults.push(PersonVault { vault: v.id, role: member.map(|m| m.role), expires: member.and_then(|m| m.expires), manage });
+                }
+                // As the vault's own page judges it: a roster may list a verified name under other keys.
+                row.verified &= member.is_none_or(|m| self.member_verified(m));
+            }
+        }
+        let seat = match ours {
+            None => Seat::NoTeam,
+            Some(t) if t.until.is_none() => Seat::Unpaid,
+            Some(t) if free_seat(t) => Seat::Free,
+            Some(t) => if seat_for_sale(t) { Seat::Buy } else { Seat::Full },
+        };
+        let mut people: Vec<PersonRow> = rows.into_values().collect();
+        people.sort_by_key(|p| (p.group(), p.is_agent));
+        let next_seats = ours.map_or(0, |t| t.seats.saturating_add(1));
+        Ok(PeoplePage { people, admin: self.admin, teams, link, seat, next_seats, view })
+    }
+
+    /// *Add people*, by username: with `team`, invited to the team this account owns, and `vaults` shared with them at
+    /// once. Safe to run again after an error: whatever is done already is left as it is. A vault they're in with
+    /// another role is an error, once the rest is shared. When no seat is free, `seats` (`PeoplePage::next_seats`) buys
+    /// one, which charges the card the team's subscription bills.
+    pub async fn add_person_async(&mut self, username: &str, team: bool, seats: Option<u32>, vaults: &[(Hex, Role)]) -> Result<()> {
+        let username = username.trim().to_lowercase();
+        in_path(&username)?;
+        if username == self.username() {
+            return Err(Error::Refused("that's you".into()));
+        }
+        self.may_share(vaults)?;
+        // Nobody by that name, or other keys than the ones known: refused before anything is bought or shared.
+        let agent = self.pin_user_async(&username).await?.kind == plaintext_core::api::Kind::Agent;
+        if team {
+            let t = self.own_team_async().await?;
+            if !t.invited.contains(&username) && !t.members.iter().any(|m| m.username == username) {
+                // What the server would refuse, before a seat is bought for it.
+                if agent {
+                    return Err(Error::Refused("an agent uses its owner's plan, so it can't be in a team".into()));
+                }
+                if self.lookup_async(&username).await?.disabled {
+                    return Err(Error::NotFound(format!("user {username}")));
+                }
+                if t.invited.len() >= TEAM_INVITES_MAX {
+                    return Err(Error::Refused("too many people are invited to the team: take some invites back first".into()));
+                }
+                if let Some(n) = seat_to_buy(&t, seats)? {
+                    self.set_team_seats_async(n).await?;
+                }
+                self.team_invite_async(&username).await?;
+            }
+        }
+        let mut other = Ok(());
+        for (id, role) in vaults {
+            if let Err(e) = self.add_member_async(id, &username, *role).await {
+                match self.vaults.get(id).and_then(|v| v.role(&username, now())) {
+                    None => return Err(e),
+                    Some(has) if has == *role => {}
+                    Some(_) => other = Err(e),
+                }
+            }
+        }
+        other
+    }
+
+    /// *Add people*, by link: `invite_code_async`, after buying a seat as `add_person_async` does.
+    pub async fn add_by_link_async(&mut self, team: bool, seats: Option<u32>, vaults: &[(Hex, Role)]) -> Result<String> {
+        self.may_share(vaults)?;
+        let buy = if team { seat_to_buy(&self.own_team_async().await?, seats)? } else { None };
+        // The server may refuse one more invite, so the seat comes after it. Without the seat nobody sees the code, and
+        // the record of it goes.
+        let code = self.invite_code_async(team, vaults).await?;
+        if let Some(n) = buy
+            && let Err(e) = self.set_team_seats_async(n).await
+        {
+            if let Some(id) = code.split('.').next().and_then(|id| id.parse::<Hex>().ok()) {
+                self.keyring.invites.remove(&id);
+                self.keyring.invite_vaults.remove(&id);
+                self.keyring_dirty = true;
+            }
+            return Err(e);
+        }
         Ok(code)
+    }
+
+    async fn own_team_async(&self) -> Result<Team> {
+        self.team_async().await?.team.filter(|t| t.owner == self.username()).ok_or_else(|| Error::Refused("you don't own a team".into()))
     }
 
     // ---------- Teams (DESIGN "Teams") ----------
@@ -4050,8 +4404,9 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("POST", "/v1/team/invites", Some(&TeamPerson { username: username.into() })).await
     }
 
-    /// Take back an invite to the team this account owns.
-    pub async fn team_uninvite_async(&self, username: &str) -> Result<()> {
+    /// Take back an invite to the team this account owns, with what an invite link still has to share with them.
+    pub async fn team_uninvite_async(&mut self, username: &str) -> Result<()> {
+        self.forget_invite_vaults_async(username).await?;
         self.call_async("DELETE", &format!("/v1/team/invites/{}", in_path(username)?), NONE).await
     }
 
@@ -4065,15 +4420,35 @@ impl<T: AsyncTransport> Session<T> {
         self.call_async("POST", "/v1/team/decline", Some(&TeamChoice { team: *team })).await
     }
 
+    /// Share nothing more with `username` because of the invite they signed up with (`Keyring::invite_vaults`).
+    async fn forget_invite_vaults_async(&mut self, username: &str) -> Result<()> {
+        // Another device may have made the invite since the last sync here.
+        let acct: AccountResponse = self.call_async("GET", "/v1/account", NONE).await?;
+        self.merge_server_keyring(&acct)?;
+        if self.keyring.invite_vaults.values().any(|v| !v.vaults.is_empty()) {
+            for u in self.users_async().await?.iter().filter(|u| u.identity.signer == username) {
+                if let Some(v) = u.invite.as_ref().and_then(|i| self.keyring.invite_vaults.get_mut(&i.id)) {
+                    self.keyring_dirty |= !std::mem::take(&mut v.vaults).is_empty();
+                }
+            }
+        }
+        self.save_keyring_async().await
+    }
+
     /// Remove a member from the team this account owns. It doesn't take them out of
-    /// any vault: `team_vaults` names the ones to offer, and `revoke` does that.
-    pub async fn remove_team_member_async(&self, username: &str) -> Result<()> {
+    /// any vault: `team_vaults` names the ones to offer, and `revoke` does that. The ones their invite still has to
+    /// share with them aren't shared any more, though.
+    pub async fn remove_team_member_async(&mut self, username: &str) -> Result<()> {
+        if username != self.username() {
+            self.forget_invite_vaults_async(username).await?;
+        }
         self.call_async("DELETE", &format!("/v1/team/members/{}", in_path(username)?), NONE).await
     }
 
     /// Leave this account's team (an owner hands it on or deletes it instead).
-    pub async fn leave_team_async(&self) -> Result<()> {
-        self.remove_team_member_async(self.username()).await
+    pub async fn leave_team_async(&mut self) -> Result<()> {
+        let me = self.username().to_string();
+        self.remove_team_member_async(&me).await
     }
 
     /// Change the seats of the team this account owns: once it pays, Stripe charges
@@ -4164,7 +4539,7 @@ impl<T: AsyncTransport> Session<T> {
         let key = self.create_agent_async(&name, organize).await?.0.encode();
         let mut failed = vec![];
         for (vault, policy) in vaults {
-            if let Err(e) = self.grant_vault_async(vault, &name, policy.role(), expires, Some(policy.clone()), true, false).await {
+            if let Err(e) = self.grant_vault_async(vault, &name, policy.role(), expires, Some(policy.clone()), true, false, None).await {
                 failed.push((*vault, words(e)));
             }
         }
@@ -4194,7 +4569,7 @@ impl<T: AsyncTransport> Session<T> {
             return Err(Error::Refused(format!("{name} isn't one of your agents")));
         }
         self.check_share_async(vault, name).await?;
-        self.grant_vault_async(vault, name, policy.role(), expires, Some(policy), true, false).await
+        self.grant_vault_async(vault, name, policy.role(), expires, Some(policy), true, false, None).await
     }
 
     /// See `audit`.
@@ -5132,8 +5507,23 @@ impl<T: Transport> Session<T> {
     }
 
     /// See `invite_code_async`.
-    pub fn invite_code(&mut self, team: bool) -> Result<String> {
-        block_on(self.invite_code_async(team))
+    pub fn invite_code(&mut self, team: bool, vaults: &[(Hex, Role)]) -> Result<String> {
+        block_on(self.invite_code_async(team, vaults))
+    }
+
+    /// See `people_page_async`.
+    pub fn people_page(&self) -> Result<PeoplePage> {
+        block_on(self.people_page_async())
+    }
+
+    /// See `add_person_async`.
+    pub fn add_person(&mut self, username: &str, team: bool, seats: Option<u32>, vaults: &[(Hex, Role)]) -> Result<()> {
+        block_on(self.add_person_async(username, team, seats, vaults))
+    }
+
+    /// See `add_by_link_async`.
+    pub fn add_by_link(&mut self, team: bool, seats: Option<u32>, vaults: &[(Hex, Role)]) -> Result<String> {
+        block_on(self.add_by_link_async(team, seats, vaults))
     }
 
     /// See `team_async`.
@@ -5153,7 +5543,7 @@ impl<T: Transport> Session<T> {
         block_on(self.team_invite_async(username))
     }
 
-    pub fn team_uninvite(&self, username: &str) -> Result<()> {
+    pub fn team_uninvite(&mut self, username: &str) -> Result<()> {
         block_on(self.team_uninvite_async(username))
     }
 
@@ -5165,11 +5555,11 @@ impl<T: Transport> Session<T> {
         block_on(self.decline_team_async(team))
     }
 
-    pub fn remove_team_member(&self, username: &str) -> Result<()> {
+    pub fn remove_team_member(&mut self, username: &str) -> Result<()> {
         block_on(self.remove_team_member_async(username))
     }
 
-    pub fn leave_team(&self) -> Result<()> {
+    pub fn leave_team(&mut self) -> Result<()> {
         block_on(self.leave_team_async())
     }
 
@@ -5386,7 +5776,7 @@ impl<T: Transport> Session<T> {
     /// a signup vault shared before the check existed.
     #[cfg(test)]
     pub(crate) fn grant_vault(&mut self, id: &Hex, username: &str, role: Role, expires: Option<u64>, check: bool) -> Result<()> {
-        block_on(self.grant_vault_async(id, username, role, expires, None, check, false))
+        block_on(self.grant_vault_async(id, username, role, expires, None, check, false, None))
     }
 
     /// Remove someone and replace the vault key.

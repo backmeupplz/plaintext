@@ -166,6 +166,35 @@ impl From<std::io::Error> for PlaintextError {
 
 type Res<T> = Result<T, PlaintextError>;
 
+fn team_member(s: &S, m: core::api::TeamMember) -> TeamMemberInfo {
+    let is_me = m.username == s.username();
+    TeamMemberInfo { verified: is_me || s.is_verified(&m.username), is_me, last_active: (m.last_active > 0).then_some(m.last_active / 1000), joined: m.joined, covered: m.covered, username: m.username }
+}
+
+fn team_state(s: &S, v: core::api::TeamView) -> TeamState {
+    let team = v.team.map(|t| TeamInfo {
+        id: t.id.to_string(),
+        is_owner: t.owner == s.username(),
+        members: t.members.into_iter().map(|m| team_member(s, m)).collect(),
+        name: t.name,
+        owner: t.owner,
+        seats: t.seats,
+        asked: t.asked,
+        until: t.until,
+        paid: t.paid,
+        bought: t.bought,
+        invited: t.invited,
+        checkout: t.checkout,
+        manage: t.manage,
+    });
+    let invites = v.invites.into_iter().map(|i| TeamInviteInfo { team: i.team.to_string(), name: i.name, owner: i.owner }).collect();
+    TeamState { team, invites }
+}
+
+fn picks(list: Vec<VaultPick>) -> Res<Vec<(Hex, core::api::Role)>> {
+    list.into_iter().map(|g| Ok((hex_id(&g.vault)?, g.role.into()))).collect()
+}
+
 fn user_data(p: plaintext_client::Person) -> UserData {
     UserData { username: p.username, is_agent: p.is_agent, owner: p.owner, admin: p.admin, disabled: p.disabled, verified: p.verified }
 }
@@ -491,7 +520,7 @@ pub struct MemberInfo {
     pub is_me: bool,
 }
 
-/// A server's teams for one account (DESIGN "Teams"), as `team` gives them.
+/// A server's teams for one account (DESIGN "Teams"), in `PeoplePage`.
 #[derive(uniffi::Record, Debug, PartialEq)]
 pub struct TeamState {
     /// The account's team, if it's in one.
@@ -532,7 +561,7 @@ pub struct TeamInfo {
     pub manage: Option<String>,
 }
 
-#[derive(uniffi::Record, Debug, PartialEq)]
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
 pub struct TeamMemberInfo {
     pub username: String,
     /// When they joined, in seconds since 1970.
@@ -544,6 +573,77 @@ pub struct TeamMemberInfo {
     /// Verified on this device (yourself always).
     pub verified: bool,
     pub is_me: bool,
+}
+
+/// An account's People page (UI.md "People"), as `people_page` gives it.
+#[derive(uniffi::Record, Debug, PartialEq)]
+pub struct PeoplePage {
+    /// Everyone but the account itself, by group in the page's order, then by name. Agents only for the server's admin.
+    pub people: Vec<PersonRow>,
+    /// The account is its server's admin: it may disable, enable and delete everyone here.
+    pub admin: bool,
+    /// The account's team and the teams inviting it; `None` when its server has no teams, which hides that part.
+    pub teams: Option<TeamState>,
+    /// Whether it may make invite links (admins; anyone on open servers).
+    pub link: bool,
+    pub seat: Seat,
+    /// The team's seats with one more: what `add_person` and `add_by_link` take to buy it.
+    pub next_seats: u32,
+}
+
+/// Whether the team the account owns has room for one more.
+#[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq)]
+pub enum Seat {
+    /// It owns no team.
+    NoTeam,
+    /// The team never paid, so it can't invite anyone yet.
+    Unpaid,
+    Free,
+    /// None free, and one more can be bought at once, where `TeamInfo::checkout` may be offered; elsewhere it's `Full`.
+    Buy,
+    /// None free, and none can be bought at once.
+    Full,
+}
+
+#[derive(uniffi::Enum, Debug, Clone, Copy, PartialEq)]
+pub enum PersonGroup {
+    Team,
+    Invited,
+    Other,
+    Disabled,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+pub struct PersonRow {
+    pub username: String,
+    pub group: PersonGroup,
+    pub verified: bool,
+    pub is_agent: bool,
+    /// An agent's human.
+    pub owner: Option<String>,
+    pub admin: bool,
+    pub disabled: bool,
+    /// In the account's team, which it owns.
+    pub member: Option<TeamMemberInfo>,
+    /// The vaults they're in (`role` set) and those the account could share with them (`role` empty), by name.
+    pub vaults: Vec<PersonVault>,
+}
+
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+pub struct PersonVault {
+    pub id: String,
+    pub name: String,
+    pub role: Option<Role>,
+    pub expires: Option<u64>,
+    /// The account may change it.
+    pub manage: bool,
+}
+
+/// A vault picked for someone, and what they may do in it.
+#[derive(uniffi::Record, Debug, Clone, PartialEq)]
+pub struct VaultPick {
+    pub vault: String,
+    pub role: Role,
 }
 
 /// A team inviting the account: its name (plain text from the server) and owner.
@@ -3458,10 +3558,68 @@ impl PlaintextApp {
         })
     }
 
-    /// The people this account may browse: everyone for admins and on
-    /// invite-only servers; on open servers, your invitees and agents.
-    pub fn users(&self, account: String) -> Res<Vec<UserData>> {
-        self.peek(&account, |s| Ok(s.people()?.into_iter().map(user_data).collect()))
+    /// Everyone the account has to do with, for its People page (UI.md "People").
+    pub fn people_page(&self, account: String) -> Res<PeoplePage> {
+        self.peek(&account, |s| {
+            let p = s.people_page()?;
+            let row = |r: plaintext_client::PersonRow| PersonRow {
+                group: match r.group() {
+                    plaintext_client::PersonGroup::Team => PersonGroup::Team,
+                    plaintext_client::PersonGroup::Invited => PersonGroup::Invited,
+                    plaintext_client::PersonGroup::Other => PersonGroup::Other,
+                    plaintext_client::PersonGroup::Disabled => PersonGroup::Disabled,
+                },
+                vaults: r
+                    .vaults
+                    .into_iter()
+                    .map(|v| PersonVault {
+                        id: v.vault.to_string(),
+                        name: s.vaults.get(&v.vault).map(|x| x.meta.name.clone()).unwrap_or_default(),
+                        role: v.role.map(Into::into),
+                        expires: v.expires,
+                        manage: v.manage,
+                    })
+                    .collect(),
+                member: r.member.map(|m| team_member(s, m)),
+                username: r.username,
+                verified: r.verified,
+                is_agent: r.is_agent,
+                owner: r.owner,
+                admin: r.admin,
+                disabled: r.disabled,
+            };
+            Ok(PeoplePage {
+                people: p.people.into_iter().map(row).collect(),
+                admin: p.admin,
+                teams: p.teams.then(|| team_state(s, p.view)),
+                link: p.link,
+                seat: match p.seat {
+                    plaintext_client::Seat::NoTeam => Seat::NoTeam,
+                    plaintext_client::Seat::Unpaid => Seat::Unpaid,
+                    plaintext_client::Seat::Free => Seat::Free,
+                    plaintext_client::Seat::Buy => Seat::Buy,
+                    plaintext_client::Seat::Full => Seat::Full,
+                },
+                next_seats: p.next_seats,
+            })
+        })
+    }
+
+    /// *Add people* by exact username: shares `vaults` with them, and with `team` also invites them to the account's
+    /// team. `seats` (`PeoplePage::next_seats`) first raises the team to that many, which charges its card: pass it only
+    /// when the person pressed a button that said so. Trying again after an error redoes nothing that worked.
+    pub fn add_person(&self, account: String, username: String, team: bool, seats: Option<u32>, vaults: Vec<VaultPick>) -> Res<()> {
+        let vaults = picks(vaults)?;
+        self.with(&account, |s| Ok(s.add_person(&username, team, seats, &vaults)?))
+    }
+
+    /// *Add people* by link (admins; anyone on open servers): it carries the server and verifies both sides. Whoever
+    /// signs up with it gets `vaults` once a device of the account syncs, and with `team` an invite to its team; `seats`
+    /// as in `add_person`.
+    pub fn add_by_link(&self, account: String, team: bool, seats: Option<u32>, vaults: Vec<VaultPick>) -> Res<String> {
+        let server = self.acct(&account)?.server.clone();
+        let vaults = picks(vaults)?;
+        self.with(&account, |s| Ok(invite_link(server, s.add_by_link(team, seats, &vaults)?)))
     }
 
     /// Who to offer by name for a vault: the people this account may browse, in its
@@ -3501,13 +3659,6 @@ impl PlaintextApp {
         self.with(&account, |s| Ok(s.verify_scanned(&code)?))
     }
 
-    /// An invite link (admins; anyone on open servers) that carries the server
-    /// and verifies both sides.
-    pub fn invite(&self, account: String) -> Res<String> {
-        let server = self.acct(&account)?.server.clone();
-        self.with(&account, |s| Ok(invite_link(server, s.invite()?)))
-    }
-
     /// Admins disable anyone; owners disable their agents.
     pub fn disable_user(&self, account: String, username: String) -> Res<()> {
         self.with(&account, |s| Ok(s.disable_user(&username)?))
@@ -3528,47 +3679,7 @@ impl PlaintextApp {
         })
     }
 
-    // ----- Teams (DESIGN "Teams", UI.md "Team") -----
-
-    /// The account's team and the teams inviting it; `None` when its server has
-    /// no teams, which hides the Team screen.
-    pub fn team(&self, account: String) -> Res<Option<TeamState>> {
-        self.peek(&account, |s| {
-            let v = match s.team() {
-                Err(ClientError::Server(404, _)) => return Ok(None),
-                v => v?,
-            };
-            let me = s.username();
-            let team = v.team.map(|t| TeamInfo {
-                id: t.id.to_string(),
-                is_owner: t.owner == me,
-                members: t
-                    .members
-                    .into_iter()
-                    .map(|m| TeamMemberInfo {
-                        verified: m.username == me || s.is_verified(&m.username),
-                        is_me: m.username == me,
-                        last_active: (m.last_active > 0).then_some(m.last_active / 1000),
-                        joined: m.joined,
-                        covered: m.covered,
-                        username: m.username,
-                    })
-                    .collect(),
-                name: t.name,
-                owner: t.owner,
-                seats: t.seats,
-                asked: t.asked,
-                until: t.until,
-                paid: t.paid,
-                bought: t.bought,
-                invited: t.invited,
-                checkout: t.checkout,
-                manage: t.manage,
-            });
-            let invites = v.invites.into_iter().map(|i| TeamInviteInfo { team: i.team.to_string(), name: i.name, owner: i.owner }).collect();
-            Ok(Some(TeamState { team, invites }))
-        })
-    }
+    // ----- Teams (DESIGN "Teams", UI.md "People") -----
 
     /// Make a team the account owns, for `seats` people, its own seat included.
     pub fn create_team(&self, account: String, name: String, seats: u32) -> Res<()> {
@@ -3580,21 +3691,9 @@ impl PlaintextApp {
         self.peek(&account, |s| Ok(s.delete_team()?))
     }
 
-    /// Invite someone to the account's team by exact username (once the team has paid).
-    pub fn team_invite(&self, account: String, username: String) -> Res<()> {
-        let username = username.trim().to_lowercase();
-        self.peek(&account, |s| Ok(s.team_invite(&username)?))
-    }
-
-    /// An invite link, as `invite` makes, that also invites whoever signs up with it to the account's team.
-    pub fn team_invite_link(&self, account: String) -> Res<String> {
-        let server = self.acct(&account)?.server.clone();
-        self.with(&account, |s| Ok(invite_link(server, s.invite_code(true)?)))
-    }
-
     pub fn team_uninvite(&self, account: String, username: String) -> Res<()> {
         let username = username.trim().to_lowercase();
-        self.peek(&account, |s| Ok(s.team_uninvite(&username)?))
+        self.with(&account, |s| Ok(s.team_uninvite(&username)?))
     }
 
     /// Join a team that invited the account (`TeamInviteInfo::team`); its plan comes from the team then.
@@ -3617,7 +3716,7 @@ impl PlaintextApp {
     /// `team_vaults` names the ones to offer, and `revoke` takes them out.
     pub fn remove_team_member(&self, account: String, username: String) -> Res<()> {
         let username = username.trim().to_lowercase();
-        self.peek(&account, |s| Ok(s.remove_team_member(&username)?))
+        self.with(&account, |s| Ok(s.remove_team_member(&username)?))
     }
 
     /// The vaults the account owns that list `username`, as this device last verified them.
@@ -3627,7 +3726,7 @@ impl PlaintextApp {
 
     /// Leave the account's team (its owner hands it on or deletes it instead).
     pub fn leave_team(&self, account: String) -> Res<()> {
-        self.peek(&account, |s| Ok(s.leave_team()?))
+        self.with(&account, |s| Ok(s.leave_team()?))
     }
 
     /// Change the team's seats. Once it pays, Stripe charges or credits the

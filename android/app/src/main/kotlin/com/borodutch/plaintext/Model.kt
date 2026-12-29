@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -44,6 +45,7 @@ import uniffi.plaintext_ffi.MergePreview
 import uniffi.plaintext_ffi.MoveListener
 import uniffi.plaintext_ffi.MoveStep
 import uniffi.plaintext_ffi.NoticeInfo
+import uniffi.plaintext_ffi.PeoplePage
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.Role
@@ -155,8 +157,15 @@ sealed interface Route {
     data class Account(val account: String) : Route
     data object Security : Route
     data object AddAccount : Route
-    data class People(val account: String) : Route
-    data class Team(val account: String) : Route
+    /** The People page, as last read: shown while it's read again, and what [Person] shows someone from. [scroll]: back
+     *  from someone's page is where you were. */
+    data class People(val account: String) : Route {
+        var page by mutableStateOf<PeoplePage?>(null)
+        var error by mutableStateOf<String?>(null)
+        var reads = 0
+        val scroll = ScrollState(0)
+    }
+    data class Person(val people: People, val name: String) : Route
     data class Links(val account: String) : Route
     /** A one-time code's [link] was opened: which login it goes in. */
     data class Code(val link: String) : Route

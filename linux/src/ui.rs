@@ -322,6 +322,13 @@ pub fn button(text: &str, classes: &[&str]) -> gtk::Button {
     b
 }
 
+/// What a screen reader calls `b` in place of its own text, which GTK would take first: "Remove from Family", not
+/// "Remove".
+pub fn says(b: &gtk::Button, name: &str) {
+    b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    b.update_property(&[gtk::accessible::Property::Label(name)]);
+}
+
 pub fn pill(text: &str, suggested: bool) -> gtk::Button {
     button(text, if suggested { &["pill", "suggested-action"] } else { &["pill"] })
 }

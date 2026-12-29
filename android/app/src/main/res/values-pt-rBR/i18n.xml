@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Acesso</string>
     <string name="t_42533893eaba">Acesso encerrado</string>
     <string name="t_25aeb1f2db14">Acesso de {name}</string>
+    <string name="t_0c4aa2d5254b">Acesso a {vault}</string>
     <string name="t_85dfa32c97d8">Conta</string>
     <string name="t_25d74dd58e6d">Número da conta</string>
     <string name="t_36bae31694f8">Contas</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Adicionar um login</string>
     <string name="t_0545db8a5834">Adicionar um número</string>
     <string name="t_0a1b2214bcce">Adicionar um código de uso único</string>
+    <string name="t_b9b03fb716eb">Adicionar uma vaga e convidar</string>
     <string name="t_347e530ed156">Adicionar uma chave de segurança</string>
     <string name="t_98b0ed858ae4">Adicionar conta</string>
     <string name="t_fa3b05b89fd9">Adicione uma conta em qualquer servidor: o da sua família, o do seu trabalho ou o Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Adicionar anexo</string>
     <string name="t_039c63152c67">Adicionar campo</string>
     <string name="t_ef0b752c71bf">Adicionar itens novos</string>
+    <string name="t_b9c735ea3637">Adicionar pessoas</string>
     <string name="t_9a817cb097b6">Adicionar item relacionado</string>
     <string name="t_f2cd7c777e16">Adicionar seção</string>
     <string name="t_36d1115300fb">Adicionar alguém</string>
@@ -78,7 +81,7 @@
     <string name="t_bc1db2cc400b">Remover também de {vaults} (cada um recebe uma chave nova)</string>
     <string name="t_6b447040136c">Só um endereço não aparece em Por perto. Use sua localização atual, ou cole coordenadas ou um link de um app de mapas.</string>
     <string name="t_735a770a53f3">Um agente é uma conta para um script ou um assistente de IA.\n\nEle só acessa os cofres que você dá a ele e pede aqui quando precisa de mais.</string>
-    <string name="t_35d6cfa3159e">Um convite funciona uma vez. Ele leva a impressão digital da sua chave, então você e a pessoa convidada ficam verificados um para o outro.</string>
+    <string name="t_7022f5c01199">Um agente usa o plano do dono, então não pode fazer parte de uma equipe.</string>
     <string name="t_01a4c15c7633">Outro app está se sobrepondo ao Plaintext, então esse toque foi ignorado. Feche-o ou desative a sobreposição dele e tente de novo.</string>
     <string name="t_2ace78d04891">Outro dispositivo acabou de alterar um cofre, então nada foi apagado: tente de novo.</string>
     <string name="t_3977be67f0d4">Outro dispositivo continuou alterando este cofre. Ele vai para o servidor em uma sincronização posterior.</string>
@@ -112,6 +115,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Vazadas</string>
     <string name="t_32f11636b4c3">Sites com vazamento</string>
+    <string name="t_0db6d5ebc773">Por nome de usuário</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari e outros)</string>
     <string name="t_adab5090ac6a">Calendário</string>
     <string name="t_4da9c9af9631">Câmera</string>
@@ -259,6 +263,7 @@
     <string name="t_8cf787b11baa">Desativar {name}</string>
     <string name="t_c553eeed3ee4">Desativar {name}?</string>
     <string name="t_f4f4473df8cb">Desativado</string>
+    <string name="t_940a9e62d700">{name} foi desativado.</string>
     <string name="t_fa8fc0432141">Descartar alterações</string>
     <string name="t_4cd0172b9fca">Descartar suas alterações?</string>
     <string name="t_70afe9eff3f2">Dispensar</string>
@@ -301,7 +306,6 @@
     <string name="t_87dfa7a708a1">Todas as pessoas neste cofre podem usá-lo.</string>
     <string name="t_4ab362c19c4f">Todas as pessoas em {vault} perdem o modelo. Os itens criados com ele ficam como estão.</string>
     <string name="t_1e185af7ec88">Qualquer pessoa com acesso a {vault} também poderá usar esta chave de acesso: {names}.</string>
-    <string name="t_57010e2e5885">Todos neste servidor</string>
     <string name="t_59dba69289bd">Tudo, como alguém que pode ver</string>
     <string name="t_6d1704748e0c">Expandido</string>
     <string name="t_3a0e54982d6e">Expirados ou prestes a expirar</string>
@@ -338,6 +342,7 @@
     <string name="t_7e568a90221d">Nome</string>
     <string name="t_86939e6cb3f3">Para um gerenciador de senhas</string>
     <string name="t_5a75eaa92f5b">Para um assistente de IA, adicione o servidor MCP: comando plaintext, argumento mcp, com as duas primeiras variáveis.</string>
+    <string name="t_63b461567311">Para alguém novo no Plaintext: a pessoa cria a conta com o link, e vocês dois ficam verificados um para o outro. Ele funciona uma vez, por 7 dias.</string>
     <string name="t_807c4d1e2190">Para sua família ou equipe. Você paga o plano de todos, e ninguém pode ver os itens dos outros.</string>
     <string name="t_041a5dec481d">Formato</string>
     <string name="t_3f66052a107e">De</string>
@@ -356,6 +361,7 @@
     <string name="t_c846258109b1">Dar acesso</string>
     <string name="t_3c5ed9b97837">Dar acesso a um cofre…</string>
     <string name="t_bd3c1fb7b933">Dar acesso a mais cofres</string>
+    <string name="t_f3e05c0c5909">Dar à pessoa uma vaga em {team}</string>
     <string name="t_e80d8526bec1">Dar a {name} acesso a</string>
     <string name="t_61dedcf053ff">Boa</string>
     <string name="t_56502bbc7304">O Google Play não consegue vender o plano neste dispositivo agora. Verifique se a Play Store está conectada e atualizada e depois abra esta tela de novo.</string>
@@ -367,6 +373,7 @@
     <string name="t_171a0606f7c7">Grupo</string>
     <string name="t_d4783e0f2521">Transferir</string>
     <string name="t_843b701e41fa">Transferir a equipe</string>
+    <string name="t_9531d46b0734">Transferir a equipe para {name}?</string>
     <string name="t_2a37335eebda">Coração</string>
     <string name="t_d4c2792a7245">Oculto</string>
     <string name="t_34d8b60fe253">Ocultar</string>
@@ -379,6 +386,7 @@
     <string name="t_765da6aa6646">Aproxime sua chave de segurança da parte de trás do celular, ou conecte-a e toque nela quando piscar.</string>
     <string name="t_70f8bb9a8a53">Casa</string>
     <string name="t_c983a1551dcb">Nome do host</string>
+    <string name="t_da0a8d127e86">Como adicionar</string>
     <string name="t_6c1d83e2a5a4">Hífens</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Ícone</string>
@@ -404,14 +412,12 @@
     <string name="t_06c9925cbc1b">Em um dia</string>
     <string name="t_1dc93741a97a">Em uma semana</string>
     <string name="t_7e237696233b">Em uma hora</string>
+    <string name="t_f9636a1f3015">Na sua equipe</string>
     <string name="t_091bcc1746c0">Em {vault}</string>
     <string name="t_44caf74675ce">Caixa de entrada</string>
     <string name="t_d937d21f8115">Para</string>
     <string name="t_b136609f0684">Convidar</string>
     <string name="t_e91cf27d1adf">Código de convite</string>
-    <string name="t_9768ea31dce2">Convidar alguém</string>
-    <string name="t_d674facf16b3">Convidar para sua equipe</string>
-    <string name="t_9c3731f160b3">Convidar, desativar e apagar pessoas</string>
     <string name="t_53469df1c48f">Convidado</string>
     <string name="t_f09b5d564f83">{name} foi convidado.</string>
     <string name="t_478832afa8bb">Data de emissão</string>
@@ -436,7 +442,6 @@
     <string name="t_0f6c67e69f4f">O item continua em {vault}, então estas pessoas e agentes verão tudo o que há nele: {names}</string>
     <string name="t_83b83cbe891b">Ela para depois do item em que está. O que já tiver sido importado até lá fica nos seus cofres, então importar este arquivo de novo adicionaria esses itens duas vezes.</string>
     <string name="t_c4ddf42058bc">Ele deixa de abrir para todos que o têm, de vez.</string>
-    <string name="t_ba954c3b8032">Ele funciona uma vez, por 7 dias, para alguém novo no Plaintext: criar a conta com ele convida a pessoa para sua equipe e verifica vocês dois um para o outro.</string>
     <string name="t_754caa6b8157">Ela é apagada de vez dos cofres que são seus.\n\nA atividade de cada cofre registra que você a limpou.</string>
     <string name="t_9c685cd04efe">Ele some de todos os dispositivos, com os anexos e o histórico. Não é possível desfazer.</string>
     <string name="t_820e642b5197">Ela está no seu kit de emergência e começa com A1. Hífens e maiúsculas não importam.</string>
@@ -522,7 +527,7 @@
     <string name="t_2cacb9081128">Criado por uma versão mais antiga do Plaintext, então não se sabe o que ele mostra.</string>
     <string name="t_92379cbb8ecf">Correio</string>
     <string name="t_5835f188d452">Criar uma equipe</string>
-    <string name="t_c9d9d1a647e2">Criar um link de convite</string>
+    <string name="t_e00ce0783962">Criar um link de convite</string>
     <string name="t_10c0592387a7">Primeiro crie outro cofre para compartilhar.\n\nO cofre da conta não pode ser compartilhado: ele guarda o login da sua conta Plaintext.</string>
     <string name="t_321c8b300bc5">Criar novos códigos</string>
     <string name="t_6851e28fc55b">Criar equipe</string>
@@ -585,16 +590,15 @@
     <string name="t_4a91d6da8265">Novo item</string>
     <string name="t_79c15ebad75d">Novo login</string>
     <string name="t_00df5eeb7566">Preencher logins novos só no subdomínio deles</string>
-    <string name="t_d43bded873fb">Novo proprietário</string>
     <string name="t_d850ee188c7c">Nova senha</string>
     <string name="t_90b8afc8b2b7">Novos códigos de recuperação</string>
     <string name="t_f1473aca0d09">Novos códigos de recuperação?</string>
-    <string name="t_ea053b953491">Novo cofre da equipe</string>
     <string name="t_865095cff927">Novo modelo</string>
     <string name="t_f8658c6b97aa">Novo cofre</string>
     <string name="t_33b6b7f7b3e5">Novo item: {kind}</string>
     <string name="t_c864fd9d1b4b">Próximo: {code}</string>
     <string name="t_078312c70926">Sem 2FA</string>
+    <string name="t_63bde5f75456">Sem acesso</string>
     <string name="t_6deb6ed1502f">Nenhum app neste dispositivo abre mapas.</string>
     <string name="t_a81299a42afd">Nenhum app neste celular consegue abrir a página de aprovação. Instale um navegador e tente de novo.</string>
     <string name="t_35dc5f2223ff">Nenhum app neste celular consegue abrir a página de pagamento. Instale um navegador e tente de novo.</string>
@@ -609,10 +613,14 @@
     <string name="t_ca7d9e54b112">Sem chave de acesso</string>
     <string name="t_097d20b0fbac">Nenhum lugar encontrado para esse endereço.</string>
     <string name="t_50224ddd712e">Sem vaga</string>
+    <string name="t_19810a0647fe">Não há vaga livre em {team}. Remova alguém ou cancele um convite primeiro.</string>
+    <string name="t_e8b27c3df66a">Não há vaga livre em {team}. Remova alguém, cancele um convite ou adicione vagas primeiro.</string>
+    <string name="t_4c6cfdfb7136">Não há vaga livre, e sua equipe mudou nesse meio-tempo: feche esta janela e tente de novo.</string>
     <string name="t_0ebedf366f8e">Não há links de compartilhamento abertos no momento. Para criar um, abra um item e escolha Compartilhar.</string>
     <string name="t_7199f93c9cd9">Sem cofres</string>
     <string name="t_5983df8639fd">Não há mais ninguém neste cofre, então ele será apagado de vez, com tudo o que tiver dentro.</string>
     <string name="t_26b6d7858054">Ninguém tem conta neste servidor ainda, então a sua será a de administrador.</string>
+    <string name="t_e2124c968e0c">Ninguém aqui ainda. Adicione pessoas para compartilhar seus cofres com elas.</string>
     <string name="t_7f5db066a3e9">Nenhuma das contas que já estavam neste celular estava desbloqueada quando você adicionou esta, então ela abre com a própria senha até que uma delas seja desbloqueada junto com ela. Depois disso, ela abre como as outras.</string>
     <string name="t_e45714907316">Agora não</string>
     <string name="t_4e2ee04cd59f">Inacessível</string>
@@ -648,6 +656,7 @@
     <string name="t_08d86e9e612e">Ativado. Entre com chaves de acesso do Plaintext e salve as novas nele</string>
     <string name="t_eb3dd81a4eb9">Depois de adicionada, entrar em um dispositivo novo também vai exigir esta chave, além da sua senha e da sua chave secreta. Você vai receber códigos de recuperação para quando não estiver com ela.</string>
     <string name="t_512a64d8300d">Depois de pagar, convide as pessoas cobertas.</string>
+    <string name="t_776238844d88">Mais uma vaga custa US$ 0,99 por mês ou US$ 3,49 por ano no Plaintext Cloud. Ela é cobrada no seu cartão na hora.</string>
     <string name="t_dee4b6b29e23">Mais uma vez: afaste a chave de segurança (ou desconecte-a) e aproxime-a do celular de novo, ou conecte-a de novo e toque nela (2 de 2).</string>
     <string name="t_6da15b58ef10">Código de uso único</string>
     <string name="t_38f3403e5077">Só um proprietário do cofre pode fazer isso.</string>
@@ -658,6 +667,7 @@
     <string name="t_f09bdfd40d53">Só itens marcados com (opcional)</string>
     <string name="t_5ac940e3ed9f">Só uma visualização</string>
     <string name="t_77ded87dd54a">Só pessoas criam, alteram e apagam modelos.</string>
+    <string name="t_969b160ebe30">Só quem pode gerenciar um cofre pode compartilhá-lo.</string>
     <string name="t_5e9c82da86d0">Só os seus próprios agentes podem pedir acesso, então esta solicitação não pode ser concedida aqui.</string>
     <string name="t_cf9b77061f7b">Abrir</string>
     <string name="t_f7efa82ae57c">Abra o Plaintext e entre de novo.</string>
@@ -670,6 +680,7 @@
     <string name="t_26db1e94e3de">Ou um código de recuperação</string>
     <string name="t_9f45bca90edf">Ou mostre o código deste dispositivo. No novo, escolha Escanear seu kit de emergência ou outro dispositivo.</string>
     <string name="t_8834f28507a4">Outros logins</string>
+    <string name="t_39d49577b1ea">Outras pessoas</string>
     <string name="t_f9150d7868a4">Outras pessoas usam um cofre que só essa pessoa possui, ou para o qual nenhuma das outras tem espaço, então nada foi apagado: ative a conta e peça que ela passe o cofre adiante primeiro.</string>
     <string name="t_51e174d34b4b">Proprietários não podem ter data de expiração; em vez disso, dê a eles acesso de edição com data de expiração.</string>
     <string name="t_3adadd31e712">PIN</string>
@@ -693,7 +704,6 @@
     <string name="t_a390184f4f10">Cole o código de convite</string>
     <string name="t_239f0e3e0595">Cole a chave privada ou escolha o arquivo dela.</string>
     <string name="t_96facb0637ff">Pagar em {host}</string>
-    <string name="t_14c86294b8c1">Pague pela sua família ou equipe</string>
     <string name="t_190337834e59">Pague pela sua família ou equipe: uma pessoa paga o plano de todos, e ninguém pode ver os itens dos outros.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="one">Pagar {n} vaga</item>
@@ -781,7 +791,9 @@
     <string name="t_7ba5ac8c7dd5">Remover agente</string>
     <string name="t_f4e036059f93">Remover campo</string>
     <string name="t_a0831985eb91">Remover dos Favoritos</string>
+    <string name="t_7e742119ab89">Remover da equipe</string>
     <string name="t_5b3c8d80461c">Remover do cofre</string>
+    <string name="t_d3ff5bbc9f1d">Remover de {vault}</string>
     <string name="t_e7eaff78b315">Remover seção</string>
     <string name="t_917b0e6f64fb">Para ficar abaixo do número de pessoas na equipe, remova alguém primeiro.</string>
     <string name="t_bc7b89e404fd">Remover tag</string>
@@ -878,6 +890,7 @@
     <string name="t_d51f0a5ccd5f">Enviar um item…</string>
     <string name="t_c431a2625852">Enviar feedback</string>
     <string name="t_761dc27ae292">Enviar feedback…</string>
+    <string name="t_1c69452e80ca">Envie você mesmo o link para a pessoa. Ela escaneia o código com o Plaintext ao criar a conta ou cola o link ali.</string>
     <string name="t_29a667607dbc">Enviar para uma pessoa</string>
     <string name="t_f2bf07900c5d">Enviar para {name}</string>
     <string name="t_881a7c1efea9">Enviado para {name}</string>
@@ -896,10 +909,13 @@
     <string name="t_c7f73bb54d92">Configurações</string>
     <string name="t_b45818b1270a">Código de configuração</string>
     <string name="t_09ca55ca52d2">Compartilhar</string>
+    <string name="t_c41556695eb9">Compartilhar um cofre</string>
     <string name="t_dbcc1e50dcbe">Compartilhar convite</string>
     <string name="t_efb6d4014a72">Links de compartilhamento</string>
+    <string name="t_4fbfbb727854">Compartilhar com {name}</string>
     <string name="t_c5d39978d81e">Compartilhar {title}</string>
     <string name="t_3a8ea503e4bf">Compartilhado com {names}</string>
+    <string name="t_89a478798ca2">Compartilhado com {name}.</string>
     <string name="t_24897bc1ceb8">Compartilhar…</string>
     <string name="t_d97d1ee339e4">Mostrar</string>
     <string name="t_2df2dd29d7b9">Mostrar código QR</string>
@@ -1000,7 +1016,6 @@
     <string name="t_3e3754ad1823">Retirar {vault} de {name}?</string>
     <string name="t_736b77d527d7">Tirar dele toda permissão de alteração dá ao cofre uma chave nova, como quando alguém é removido.</string>
     <string name="t_218887269ad5">Equipe</string>
-    <string name="t_a63546803f56">Cofre da equipe</string>
     <string name="t_c3328c39b0e2">Texto</string>
     <string name="t_e0f881d77847">Esse PIN está errado. Verifique e tente de novo.</string>
     <string name="t_0749866c9029">Essa chave secreta pertence a {name}, que já está neste celular. Desbloqueie o Plaintext primeiro e depois adicione-a de novo em Configurações.</string>
@@ -1028,6 +1043,7 @@
     <string name="t_e361ea7f1b64">Essa versão está ilegível.</string>
     <string name="t_be9664a276ef">Essa não é a senha desta conta. Verifique e tente de novo.</string>
     <string name="t_ca9c28f67e70">Esse é o código que um dispositivo novo mostra. Escaneie-o em um dispositivo que já entrou na conta, em Configurações → sua conta → Adicionar um dispositivo.</string>
+    <string name="t_a196306889c5">Esse é você.</string>
     <string name="t_228432f42546">O servidor Plaintext que você ou sua família mantêm. Seus cofres também chegam a ele já criptografados, então ninguém que o invada consegue lê-los.</string>
     <string name="t_90bfc0a2300c">O login da conta ainda não chegou ao seu cofre da conta no servidor.</string>
     <string name="t_515ebc061646">O agente não vai mais poder entrar. Você pode ativá-lo de novo aqui ou apagá-lo.</string>
@@ -1070,12 +1086,14 @@
     <string name="t_882c02d5f99a">Não há outro cofre para onde você possa movê-lo.</string>
     <string name="t_fa58cd73cc33">Estas configurações só mudam quando uma conta que já estava neste celular também for desbloqueada.</string>
     <string name="t_84aef2c6b61d">Essa pessoa não vai mais poder entrar nem sincronizar, em nenhum dispositivo. Você pode ativá-la de novo aqui ou apagar a conta.</string>
-    <string name="t_c10730e6be09">A pessoa entra pela seção Equipe no próprio Plaintext.</string>
+    <string name="t_25ba6c329e8c">A pessoa recebe os cofres na próxima vez que você abrir o Plaintext depois que ela criar a conta. Até lá, quem tiver o link pode usá-lo, então envie só para ela.</string>
+    <string name="t_c72cca1b4117">A pessoa entra pela seção Pessoas no próprio Plaintext.</string>
     <string name="t_e92547f65343">A pessoa mantém a cobertura da equipe pelo mesmo tempo em que esteve nela, até 30 dias, e depois vale o plano dela. Os itens dela continuam sendo dela.</string>
     <string name="t_34fd82543ae3">A partir daí, essa pessoa a gerencia.</string>
     <string name="t_cea5466cc6c7">Eles nunca recebem mais do que {name} pode, e param quando o acesso do próprio {name} termina.</string>
     <string name="t_7a3f9553dafa">Todos já estavam em {name}.</string>
     <string name="t_8a1f94af4a29">Eles estão nos seus cofres.</string>
+    <string name="t_abacd735051c">Essa pessoa não está mais na sua página Pessoas.</string>
     <string name="t_ea8ff1a98943">Esta Conta do Google já tem uma assinatura do Plaintext. Gerencie-a nas assinaturas do Google Play ou compre com outra Conta do Google.</string>
     <string name="t_60a680bf4e99">Esta Conta do Google já tem uma assinatura do Plaintext. Abra Configurações → sua conta de novo depois que ela sincronizar, ou gerencie-a no Google Play.</string>
     <string name="t_d03545c86e1f">Esta Conta do Google já paga por outra conta Plaintext. Primeiro cancele essa assinatura em Gerenciar assinatura naquela conta ou compre com outra Conta do Google.</string>
@@ -1170,6 +1188,7 @@
     <string name="t_768e0c1c6957">Título</string>
     <string name="t_c39a969ac23a">Título adicionado</string>
     <string name="t_a7295b1d19fe">Títulos, nomes de usuário, sites, tags e nomes de campos</string>
+    <string name="t_9feebd924834">Há pessoas demais convidadas para a equipe: cancele alguns convites primeiro.</string>
     <string name="t_11c3766ce901">PINs incorretos demais seguidos. Afaste a chave de segurança ou desconecte-a e tente de novo.</string>
     <string name="t_153bc11b75f6">Fraca demais para a senha da sua conta. Deixe-a mais longa ou adicione números ou símbolos.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1233,10 +1252,13 @@
     <string name="t_3f5615577edd">Cofre {id}.</string>
     <string name="t_dcbd796de262">Cofres</string>
     <string name="t_4d756d86cd96">Cofres e compartilhamento</string>
+    <string name="t_1ab066b33a63">Cofres que a pessoa pode abrir</string>
+    <string name="t_3f5e89a675d1">Cofres para compartilhar</string>
     <string name="t_ed4784fd9b2d">Cofres com os mesmos nomes</string>
     <string name="t_6d5f5f12427f">Código de segurança</string>
     <string name="t_aed3b8c6a7c0">Verificado</string>
     <string name="t_dda6ac27b9d3">Verificar</string>
+    <string name="t_fbc6575f7dff">Se puder, verifique a pessoa antes, para que seu servidor não consiga trocar a chave dela por uma própria.</string>
     <string name="t_7efd55919dba">Verificar {name}</string>
     <string name="t_2da600bf9404">Versão</string>
     <string name="t_b126169f50f9">Versão de {date}</string>
@@ -1269,6 +1291,7 @@
     <string name="t_45f44a4ed9a6">Código QR do Wi-Fi</string>
     <string name="t_5c83612a439e">Senha da rede sem fio</string>
     <string name="t_90c2a9ec2462">Pelo Google Play</string>
+    <string name="t_6ae392a4100a">Com um link</string>
     <string name="t_289611081051">Com um código próprio, um agente que pode alterar um cofre também poderia fazer itens sumirem dele, como qualquer pessoa que pode alterá-lo.</string>
     <string name="t_69b689754087">Com “Só nomes”, ele vê impressões digitais dos valores em vez dos valores. Ele consegue saber quais itens têm a mesma senha, nunca qual é ela.</string>
     <string name="t_89f79d7869ed">Sem cofre</string>
@@ -1287,6 +1310,8 @@
     <string name="t_8bc8a7f88b26">Você pode escrever neste cofre de novo, então estas alterações vão na próxima sincronização.</string>
     <string name="t_984843f4f19d">Você conta como uma.</string>
     <string name="t_bf5c5caac787">Você conta como uma. No Plaintext Cloud, cada uma custa US$ 0,99 por mês ou US$ 3,49 por ano.</string>
+    <string name="t_0a2c12d9caa4">Você não é proprietário de nenhuma equipe.</string>
+    <string name="t_2408b09f1b01">Você não compartilha nenhum cofre com essa pessoa.</string>
     <string name="t_361d712463a5">Você não vai mais conseguir entrar nesse site com ela em nenhum dos seus dispositivos. Não é possível desfazer.</string>
     <string name="t_68eb769c1b62">Você é o único proprietário dele: os outros continuam com ele, mas ninguém mais poderá adicionar pessoas nem substituir a chave dele.</string>
     <string name="t_0338b953c66d">Você não é membro deste cofre.</string>
@@ -1310,6 +1335,7 @@
     <string name="t_3b4958302623">Sua sessão terminou.</string>
     <string name="t_6b3318a9e02f">Seus links de compartilhamento</string>
     <string name="t_ec097608b5df">Sua assinatura dela foi cancelada, então ela vai vencer, a menos que o proprietário assine.</string>
+    <string name="t_47bb20b2983a">Sua equipe e o pagamento dela, seus convites e quem está nos seus cofres</string>
     <string name="t_adcfed38b9b5">Seus modelos</string>
     <string name="t_ab44f81632a7">Seu código de verificação</string>
     <string name="t_7afa037bb198">Agora você está na equipe {team} de {owner}.</string>
@@ -1324,8 +1350,10 @@
     <string name="t_97c178f0c94a">um modelo precisa de um nome</string>
     <string name="t_1e8a71ec9a58">um cofre precisa de um nome</string>
     <string name="t_d4572e4b743d">adiciona itens</string>
+    <string name="t_d033e22ae348">administrador</string>
     <string name="t_67d57850a64e">agente de {name}</string>
     <string name="t_60c6d277a8bd">joana</string>
+    <string name="t_f2387ead8168">um agente usa o plano do dono, então não pode fazer parte de uma equipe</string>
     <string name="t_aa888ba06b7c">outro dispositivo acabou de alterar um cofre, então nada foi apagado: tente de novo</string>
     <string name="t_659ed8f354e0">outro dispositivo o alterou enquanto ele era movido, então agora ele está nos dois cofres: o daqui tem a alteração mais recente</string>
     <string name="t_53149c230d6c">credencial de API</string>
@@ -1336,6 +1364,7 @@
     <string name="t_420e0a6ca20c">compara valores</string>
     <string name="t_80fc0fa133f4">carteira de criptomoedas</string>
     <string name="t_6d613a1ee01e">banco de dados</string>
+    <string name="t_07596f183f5e">desativado</string>
     <string name="t_4f8278c89ad1">documento</string>
     <string name="t_ed23c71e54e5">carteira de motorista</string>
     <string name="t_5381659b2ac4">edita</string>
@@ -1353,11 +1382,13 @@
     <string name="t_99ef7e9bc502">associação</string>
     <string name="t_98f8dae3be76">nunca entrou</string>
     <string name="t_8fae4f2a021e">sem alterações</string>
+    <string name="t_ca86c1fcc7c5">não há vaga livre, e sua equipe mudou nesse meio-tempo: feche esta janela e tente de novo</string>
     <string name="t_c51048b7325d">nota segura</string>
     <string name="t_5eef0df48609">em {server}</string>
     <string name="t_bc9b5f0a6324">só os proprietários de um cofre podem dá-lo a um agente</string>
     <string name="t_08fd9d1f530b">só um agente cria agentes filhos (pessoas criam agentes)</string>
     <string name="t_a5dac9672f7a">só pessoas criam, alteram e apagam modelos</string>
+    <string name="t_059d280a20dc">só quem pode gerenciar um cofre pode compartilhá-lo</string>
     <string name="t_c6e22b49eb21">outras pessoas usam um cofre que só essa pessoa possui, ou para o qual nenhuma das outras tem espaço, então nada foi apagado: ative a conta e peça que ela passe o cofre adiante primeiro</string>
     <string name="t_a3404013c754">passaporte</string>
     <string name="t_5baa61e4c9b9">senha</string>
@@ -1380,6 +1411,7 @@
     <string name="t_c31327a72526">esse item está malformado</string>
     <string name="t_b4b823a14ee1">esse modelo está malformado</string>
     <string name="t_7a740882e884">essa versão está ilegível</string>
+    <string name="t_28389f66011c">esse é você</string>
     <string name="t_5bf0143c4dcb">o login da conta ainda não chegou ao seu cofre da conta no servidor</string>
     <string name="t_63befe3f3a67">o segredo da chave de segurança tem o tamanho errado</string>
     <string name="t_4e78df4728c5">o servidor mudou o que esse código pede, então ele não foi usado</string>
@@ -1397,12 +1429,13 @@
     <string name="t_314083f30828">o estado salvo desta entrada está corrompido; entre de novo</string>
     <string name="t_e5475ec9fbd8">este cofre já tem um modelo com esse nome</string>
     <string name="t_2005a5cf4540">este cofre não tem espaço para mais modelos</string>
+    <string name="t_47d8679da7db">há pessoas demais convidadas para a equipe: cancele alguns convites primeiro</string>
     <string name="t_b798a191169a">até {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">wi-fi</string>
     <string name="t_9c4fdc130613">você só pode ver este cofre, então os itens dele não podem ser alterados</string>
     <string name="t_6d42441efbe6">você só pode ver este cofre, então este login não pode ser alterado</string>
-    <string name="t_ef114622f5b2">você, o proprietário</string>
+    <string name="t_4bd96442f2b4">você não é proprietário de nenhuma equipe</string>
     <string name="t_8b1c816e9c41">seu agente</string>
     <string name="t_ede5f74b249f">seu cofre</string>
     <string name="t_44fde3f0ec5e">{counts} em {file}</string>

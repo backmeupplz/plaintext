@@ -304,8 +304,6 @@ struct AccountSettings: View {
     @Environment(\.dismiss) private var dismiss
     let known: KnownAccount
     @State private var sessions: [SessionData] = []
-    @State private var users: [UserData] = []
-    @State private var invite: String?
     @State private var deviceCode: String?
     @State private var kit: Data?
     @State private var savingKit = false
@@ -314,24 +312,18 @@ struct AccountSettings: View {
     @State private var changing = false
     @State private var confirmSignOut = false
     @State private var deleting = false
-    /// Someone in People being disabled (asked first) or deleted.
-    @State private var disabling: UserData?
-    @State private var deletingUser: UserData?
     @State private var password = ""
     @State private var busy = false
     /// An unlock waiting for the account's security key, since this lock generation.
     @State private var keyGen: Int?
     /// That unlock's approval page: the key step shows only while that sign-in waits.
     @State private var keyOwn: String?
-    /// The devices and people loading as the screen opens (apart from `busy`, which guards the buttons).
+    /// The devices loading as the screen opens (apart from `busy`, which guards the buttons).
     @State private var loading = false
 
     private var info: AccountInfo? { model.account(known.id) }
-    @State private var open = false
     /// A link to pay outside the app (`mayLinkOut`).
     @State private var linkOut = false
-    /// The server has teams, or couldn't say (the Team screen shows why, with Try again).
-    @State private var teams = false
 
     var body: some View {
         Form {
@@ -364,12 +356,12 @@ struct AccountSettings: View {
                 }
                 .task { linkOut = await mayLinkOut() }
             }
-            if info != nil && teams {
+            if info != nil {
                 Section {
-                    NavigationLink { TeamView(known: known) } label: {
+                    NavigationLink { PeopleView(account: known.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Team").foregroundStyle(Palette.fg)
-                            Text("Pay for your family or team").font(.caption).foregroundStyle(Palette.muted)
+                            Text("People").foregroundStyle(Palette.fg)
+                            Text("Your team and its payment, your invites, and who’s in your vaults").font(.caption).foregroundStyle(Palette.muted)
                         }
                     }
                 }
@@ -436,42 +428,6 @@ struct AccountSettings: View {
                         }
                     }
                 }
-                if info?.admin == true || open {
-                    Section {
-                        Button { makeInvite() } label: { Label("Invite someone", systemImage: "person.badge.plus") }.disabled(busy)
-                        if let invite {
-                            QRImage(text: invite).frame(maxWidth: 200).frame(maxWidth: .infinity)
-                            Text(invite).font(.caption.monospaced())
-                            ShareLink(item: invite) { Label("Share invite", systemImage: "square.and.arrow.up") }
-                            Button { model.copy(invite, what: t("Invite")) } label: { Label("Copy invite", systemImage: "doc.on.doc") }
-                        }
-                        if info?.admin == true {
-                            ForEach(users.filter { $0.username != known.username }, id: \.username) { u in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(u.username).foregroundStyle(u.disabled ? Palette.muted : Palette.fg)
-                                        if u.isAgent { Text(t("agent of {name}", ["name": u.owner ?? ""])).font(.caption).foregroundStyle(Palette.muted) }
-                                        if u.disabled { Text("Disabled").font(.caption).foregroundStyle(Palette.muted) }
-                                    }
-                                    Spacer()
-                                    if u.disabled {
-                                        Button("Enable") { enable(u.username) }.buttonStyle(.borderless).fixedSize().disabled(busy)
-                                            .accessibilityLabel(t("Enable {name}", ["name": u.username]))
-                                        Button("Delete", role: .destructive) { if secretKey() != nil { deletingUser = u } }.buttonStyle(.borderless).fixedSize().disabled(busy)
-                                            .accessibilityLabel(t("Delete {name}", ["name": u.username]))
-                                    } else {
-                                        Button("Disable", role: .destructive) { disabling = u }.buttonStyle(.borderless).fixedSize().disabled(busy)
-                                            .accessibilityLabel(t("Disable {name}", ["name": u.username]))
-                                    }
-                                }
-                            }
-                        }
-                    } header: {
-                        Text("People")
-                    } footer: {
-                        Text("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other.")
-                    }
-                }
             }
             Section {
                 Button("Sign out of this account", role: .destructive) { confirmSignOut = true }
@@ -483,11 +439,11 @@ struct AccountSettings: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
-        // Loading, ending a session, inviting or disabling someone (the password unlock has its own).
+        // Loading, or ending a session (the password unlock has its own).
         .overlay { if (busy || loading) && info != nil { Pending() } }
         .navigationTitle(known.name)
         .inlineTitle()
-        // The devices and people come from the server.
+        // The devices come from the server.
         .task {
             loading = true
             await load()
@@ -497,17 +453,7 @@ struct AccountSettings: View {
         .sheet(isPresented: $changing) { ChangePassword(known: known) }
         // Deleted: this screen has nothing left to show.
         .sheet(isPresented: $deleting, onDismiss: { if model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
-        .sheet(isPresented: Binding(get: { deletingUser != nil }, set: { if !$0 { deletingUser = nil } }), onDismiss: { Task { await load() } }) {
-            if let u = deletingUser { DeleteUser(known: known, user: u) }
-        }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
-        .confirmationDialog(t("Disable {name}?", ["name": disabling?.username ?? ""]), isPresented: Binding(get: { disabling != nil }, set: { if !$0 { disabling = nil } }), titleVisibility: .visible, presenting: disabling) { u in
-            Button("Disable", role: .destructive) { disable(u.username) }
-        } message: { u in
-            Text(u.isAgent ? t("The agent can’t sign in any more. You can enable it again here, or delete it.")
-                : t("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account.") + "\n\n"
-                    + t("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back."))
-        }
         .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog(t("Sign out of {name}?", ["name": known.name]), isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
@@ -548,15 +494,8 @@ struct AccountSettings: View {
 
     private func load() async {
         guard info != nil else { return }
-        let server = known.server
-        // Only whether to offer invites: unreachable, the lists below say so.
-        open = (try? await Task.detached { try serverInfo(server: server) }.value)?.open ?? false
         // Not an empty list: that would read as no other devices.
-        do {
-            sessions = try await model.call { [known] in try $0.sessions(account: known.id) }
-            if info?.admin == true { users = try await model.call { [known] in try $0.users(account: known.id) } }
-        } catch { model.show(error) }
-        do { teams = try await model.call { [known] in try $0.team(account: known.id) } != nil } catch { teams = true }
+        do { sessions = try await model.call { [known] in try $0.sessions(account: known.id) } } catch { model.show(error) }
     }
 
     private func unlock() {
@@ -580,25 +519,6 @@ struct AccountSettings: View {
     private func end(_ s: SessionData) {
         run { [known] in
             try await model.call { try $0.endSession(account: known.id, id: s.id) }
-            await load()
-        }
-    }
-
-    private func makeInvite() {
-        run { [known] in invite = try await model.call { try $0.invite(account: known.id) } }
-    }
-
-    private func disable(_ u: String) {
-        run { [known] in
-            try await model.call { try $0.disableUser(account: known.id, username: u) }
-            await load()
-        }
-    }
-
-    private func enable(_ u: String) {
-        run { [known] in
-            try await model.call { try $0.enableUser(account: known.id, username: u) }
-            model.flash(t("{name} can sign in again.", ["name": u]))
             await load()
         }
     }
@@ -872,7 +792,8 @@ struct DeleteUser: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let known: KnownAccount
-    let user: UserData
+    let username: String
+    let isAgent: Bool
     @State private var password = ""
     @State private var busy = false
     @State private var error: String?
@@ -881,8 +802,8 @@ struct DeleteUser: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(user.isAgent ? t("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", ["name": user.username])
-                        : t("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", ["name": user.username]))
+                    Text(isAgent ? t("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", ["name": username])
+                        : t("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", ["name": username]))
                 }
                 Section {
                     SecureField("Password", text: $password).textContentType(.password).onSubmit(delete)
@@ -892,7 +813,7 @@ struct DeleteUser: View {
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
             }
             .formStyle(.grouped)
-            .navigationTitle(t("Delete {name}?", ["name": user.username]))
+            .navigationTitle(t("Delete {name}?", ["name": username]))
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
@@ -918,8 +839,8 @@ struct DeleteUser: View {
         Task {
             defer { busy = false }
             do {
-                try await model.call { [known, user] in try $0.deleteUser(account: known.id, username: user.username, secretKey: sk, password: pw) }
-                model.flash(t("Deleted {name}", ["name": user.username]))
+                try await model.call { [known, username] in try $0.deleteUser(account: known.id, username: username, secretKey: sk, password: pw) }
+                model.flash(t("Deleted {name}", ["name": username]))
                 dismiss()
             } catch { self.error = errorText(error) }
         }

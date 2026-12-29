@@ -1374,17 +1374,11 @@ const handlers = {
     return serial(() => change(key, (a) => a.audit(vault, lang ?? 'en'))).then(JSON.parse)
   },
 
-  // ---------- Teams (UI.md "Team") ----------
-
-  /** The account's team and the teams inviting it (the core's `team`), or null when its server has no teams. */
-  team({ key }) {
-    return serial(() => change(key, (a) => a.team())).then(JSON.parse)
-  },
+  // ---------- Teams (UI.md "People") ----------
 
   /** One change to teams (the core's `teamDo`): what it gives. */
   teamDo({ key, action, arg = '' }) {
-    const server = accountsCache.find((x) => x.key === key)?.server
-    return serial(() => change(key, (a) => a.teamDo(server, action, String(arg)))).then(JSON.parse)
+    return serial(() => change(key, (a) => a.teamDo(action, String(arg)))).then(JSON.parse)
   },
 
   /** A code a new device shows, scanned under Settings → Add a device (DESIGN "Signing in by showing a code"):
@@ -1600,17 +1594,18 @@ const handlers = {
   me({ key }) {
     return serial(() => JSON.parse(acct(key).me()))
   },
-  /** `[{username, agent, owner, admin, disabled, verified}]`. */
-  people({ key }) {
-    return serial(() => change(key, (a) => a.people())).then(JSON.parse)
+  /** The account's People page (the core's `people_page`). */
+  peoplePage({ key }) {
+    return serial(() => change(key, (a) => a.peoplePage())).then(JSON.parse)
   },
   /** Who to offer by name for a vault, as `people` lists them: whoever isn't in it yet, verified people first. */
   peopleToAdd({ key, vault }) {
     return serial(() => change(key, (a) => a.peopleToAdd(vault))).then(JSON.parse)
   },
-  invite({ key }) {
+  /** *Add people* (the core's `add_people`): the invite link, or null for someone added by username. */
+  addPeople({ key, what }) {
     const server = accountsCache.find((x) => x.key === key)?.server
-    return serial(() => change(key, (a) => a.invite(server)))
+    return serial(() => change(key, (a) => a.addPeople(server, JSON.stringify(what))))
   },
   disableUser({ key, username }) {
     return serial(() => change(key, (a) => a.disableUser(username)))

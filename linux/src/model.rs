@@ -8,7 +8,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemKey, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemKey, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PeoplePage, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -120,6 +120,7 @@ pub struct Cache {
     pub signin_keys: HashMap<String, SigninKeysData>,
     /// By `account/vault`: its members and, for its owners, its activity.
     pub members: HashMap<String, (Vec<MemberInfo>, Vec<AuditData>)>,
+    pub people: HashMap<String, Rc<PeoplePage>>,
 }
 
 /// How the window hears about changes.
@@ -1283,6 +1284,7 @@ impl Model {
             c.agents.remove(id);
             c.sessions.remove(id);
             c.signin_keys.remove(id);
+            c.people.remove(id);
             c.members.retain(|k, _| !k.starts_with(&format!("{id}/")));
         }
         crate::files::wipe(Some(id));

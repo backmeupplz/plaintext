@@ -271,7 +271,7 @@ fn account_login_after_signup() {
     alice.put_item(a.clone(), personal.clone(), Some(ids[1].clone()), other).unwrap();
     assert_eq!(password(&ids[1]), None);
     // Another open account's login kept in this one's vaults (moved, or saved by hand): skipped too, with what shares it.
-    alice.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    alice.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let bobs: Vec<String> = [("Bob", "bob", "bob pw"), ("Shares Bob's", "", "bob pw"), ("Kept", "", "kept pw")]
         .map(|(title, user, pw)| {
             let mut it = item_template("login".into());
@@ -408,7 +408,7 @@ fn app_end_to_end() {
     assert!(alice.rows.read().unwrap().iter().any(|r| r.item.passkeys.iter().any(|p| p.rp_id == "example.com")));
 
     // Invite bob with a link: both sides end up verified.
-    let link = alice.invite(a.clone()).unwrap();
+    let link = alice.add_by_link(a.clone(), false, None, vec![]).unwrap();
     let (bob, _) = app();
     let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(link)).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
@@ -425,7 +425,7 @@ fn app_end_to_end() {
     assert!(members[0].is_me && members.iter().any(|m| m.username == "bob" && m.verified && m.role == Role::Writer));
 
     // A third user verifies alice by scanning her QR.
-    let carol_invite = alice.invite(a.clone()).unwrap();
+    let carol_invite = alice.add_by_link(a.clone(), false, None, vec![]).unwrap();
     let code = parse_invite_link(carol_invite).unwrap().code;
     let (carol, _) = app();
     let c = carol.signup(url.clone(), "carol".into(), "carol pw".into(), Some(code.split('.').take(2).collect::<Vec<_>>().join("."))).unwrap().account.id;
@@ -884,7 +884,7 @@ fn several_accounts() {
     }
 
     // On the hosted server nobody browses the customers, but your agents show up.
-    assert!(app.users(c.clone()).unwrap().is_empty());
+    assert!(app.people_page(c.clone()).unwrap().people.is_empty());
     let ci = app.create_vault(c.clone(), "CI".into()).unwrap();
     app.create_agent(c.clone(), "ci".into(), ci, Role::Reader, None).unwrap();
     assert_eq!(app.agents(c.clone()).unwrap()[0].name, "ci");
@@ -911,7 +911,7 @@ fn unsendable_changes() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let b = r.account.id.clone();
     alice.sync(a.clone()).unwrap();
     let mut it = item_template("login".into());
@@ -981,7 +981,7 @@ fn retag_every_vault() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let b = r.account.id.clone();
     alice.sync(a.clone()).unwrap();
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
@@ -1020,7 +1020,7 @@ fn retag_every_vault() {
     assert_eq!(bob.tags(), ["home", "work"]);
 
     // A second account in bob's app that may edit Family: it changes there once, through that account.
-    let c = bob.signup(url.clone(), "carol".into(), "carol pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let c = bob.signup(url.clone(), "carol".into(), "carol pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.share_vault(a.clone(), fam.clone(), "carol".into(), Role::Writer, None).unwrap();
     bob.sync(c.clone()).unwrap();
     assert_eq!(bob.retag("work".into(), Some("job".into())).unwrap(), Retagged { items: 1, skipped: vec![], failed: vec![] });
@@ -1040,7 +1040,7 @@ fn unlisted_changes() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let b = r.account.id.clone();
     alice.sync(a.clone()).unwrap();
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
@@ -1082,7 +1082,7 @@ fn leaving_a_vault() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, _) = app();
-    let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let (b, unlock) = (br.account.id, br.unlock.unwrap());
     alice.sync(a.clone()).unwrap();
 
@@ -1737,7 +1737,7 @@ fn extension_demoted_mid_save() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
     let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
     alice.share_vault(a.clone(), work.clone(), "bob".into(), Role::Writer, None).unwrap();
@@ -1769,9 +1769,9 @@ fn extension_undo_keeps_a_roster_the_409_pull_brought() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     let (carol, _cdir) = app();
-    carol.signup(url.clone(), "carol".into(), "carol pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    carol.signup(url.clone(), "carol".into(), "carol pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     alice.sync(a.clone()).unwrap();
     let work = alice.create_vault(a.clone(), "Work".into()).unwrap();
     alice.share_vault(a.clone(), work.clone(), "bob".into(), Role::Writer, None).unwrap();
@@ -1831,7 +1831,7 @@ fn passkey_edges() {
     let (alice, adir) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, _) = app();
-    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
     let view = alice.create_vault(a.clone(), "View".into()).unwrap();
     let mut p = core::passkey::new("counted.example", b"uh", "bob", now_ms());
@@ -2083,7 +2083,7 @@ fn passkey_register_past_a_revoked_vault() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let r = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     alice.sync(a.clone()).unwrap();
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
     alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
@@ -2108,7 +2108,7 @@ fn passkey_register_skips_shared_vaults() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, _) = app();
-    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
     alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
@@ -2131,7 +2131,7 @@ fn passkey_places_and_the_one_picked() {
     let r = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
     let a = r.account.id.clone();
     let (bob, _) = app();
-    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
     let personal = alice.vaults().into_iter().find(|v| v.is_default).unwrap().id;
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
@@ -2236,7 +2236,7 @@ fn passkey_new_login_when_theirs_just_synced() {
     // The default vault shared since, then named, then with somebody more.
     let (_bob, _dan) = ["bob", "dan"].map(|name| {
         let (app, _) = app();
-        app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+        app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
         app
     }).into();
     phone.sync(a.clone()).unwrap();
@@ -2261,7 +2261,7 @@ fn passkey_place_changed_since_the_prompt() {
     let a = r.account.id.clone();
     let join = |name: &str| {
         let (app, _) = app();
-        let id = app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+        let id = app.signup(url.clone(), name.into(), "their pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
         alice.sync(a.clone()).unwrap();
         (app, id)
     };
@@ -2444,7 +2444,7 @@ fn deleting_an_account() {
     let ar = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
     let a = ar.account.id;
     let (bob, bob_dir) = app();
-    let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap();
+    let br = bob.signup(url.clone(), "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap();
     let b = br.account.id;
     assert!(bob.storage_limited(b.clone()).unwrap());
 
@@ -2771,26 +2771,26 @@ fn teams() {
     let off = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
     let (app, dir) = app();
     let x = app.signup(off, "alice".into(), "pw".into(), None).unwrap();
-    assert_eq!(app.team(x.account.id).unwrap(), None, "no teams: no Team screen");
+    assert_eq!(app.people_page(x.account.id).unwrap().teams, None, "no teams");
 
     let (url, db) = server_at(plaintext_server::Config { open_signup: true, teams: true, trial: Some(14 * 86400), ..Default::default() });
     let new = |name: &str| app.signup(url.clone(), name.into(), "pw".into(), None).unwrap().account.id;
     let (_admin, bob, carol, dave) = (new("root"), new("bob"), new("carol"), new("dave"));
-    assert_eq!(app.team(bob.clone()).unwrap(), Some(TeamState { team: None, invites: vec![] }));
+    assert_eq!(app.people_page(bob.clone()).unwrap().teams, Some(TeamState { team: None, invites: vec![] }));
     app.create_team(bob.clone(), " Fam ".into(), 3).unwrap();
-    let t = app.team(bob.clone()).unwrap().unwrap().team.unwrap();
+    let t = app.people_page(bob.clone()).unwrap().teams.unwrap().team.unwrap();
     assert_eq!((t.name.as_str(), t.is_owner, t.seats, t.asked, t.paid, t.until), ("Fam", true, 0, 3, false, None));
-    assert!(matches!(app.team_invite(bob.clone(), "carol".into()), Err(PlaintextError::Server { code: 402, .. })), "nobody is invited before it pays");
+    assert!(matches!(app.add_person(bob.clone(), "carol".into(), true, None, vec![]), Err(PlaintextError::Server { code: 402, .. })), "nobody is invited before it pays");
 
     // Paid for 3 seats (written straight into the server's database, where Stripe's webhook would).
     let until = now() + 30 * 86400;
     let sql = plaintext_server::open_db(db.to_str().unwrap()).unwrap();
     sql.execute(&format!("UPDATE teams SET until = {until}, seats = 3"), []).unwrap();
     sql.execute(&format!("UPDATE team_members SET covered_since = {}", now()), []).unwrap();
-    app.team_invite(bob.clone(), " Carol ".into()).unwrap();
-    assert!(app.team_invite_link(bob.clone()).unwrap().starts_with("plaintext:invite:"));
-    app.team_invite(bob.clone(), "dave".into()).unwrap();
-    let inv = app.team(carol.clone()).unwrap().unwrap();
+    app.add_person(bob.clone(), " Carol ".into(), true, None, vec![]).unwrap();
+    assert!(app.add_by_link(bob.clone(), true, None, vec![]).unwrap().starts_with("plaintext:invite:"));
+    app.add_person(bob.clone(), "dave".into(), true, None, vec![]).unwrap();
+    let inv = app.people_page(carol.clone()).unwrap().teams.unwrap();
     assert_eq!(inv.team, None);
     assert_eq!(inv.invites.iter().map(|i| (i.name.as_str(), i.owner.as_str(), i.team.as_str())).collect::<Vec<_>>(), [("Fam", "bob", t.id.as_str())]);
     app.join_team(carol.clone(), t.id.clone()).unwrap();
@@ -2798,12 +2798,12 @@ fn teams() {
     app.decline_team(dave.clone(), t.id.clone()).unwrap();
 
     // A member sees the name, owner and how long it pays; nothing more.
-    let seen = app.team(carol.clone()).unwrap().unwrap().team.unwrap();
+    let seen = app.people_page(carol.clone()).unwrap().teams.unwrap().team.unwrap();
     assert!(!seen.is_owner && seen.paid && seen.members.is_empty() && seen.invited.is_empty() && seen.checkout.is_none());
     assert_eq!((seen.name.as_str(), seen.owner.as_str()), ("Fam", "bob"));
 
     // The owner sees everyone, who's verified on this device, and seconds throughout.
-    let t = app.team(bob.clone()).unwrap().unwrap().team.unwrap();
+    let t = app.people_page(bob.clone()).unwrap().teams.unwrap().team.unwrap();
     assert_eq!(t.members.iter().map(|m| (m.username.as_str(), m.is_me, m.verified, m.covered)).collect::<Vec<_>>(), [("bob", true, true, true), ("carol", false, false, true)]);
     assert!(t.members.iter().all(|m| m.joined <= now() && m.last_active.is_some_and(|l| l <= now() && l + 600 > now())));
     assert!(t.invited.is_empty(), "dave declined");
@@ -2819,7 +2819,7 @@ fn teams() {
 
     assert!(matches!(app.leave_team(bob.clone()), Err(PlaintextError::Server { code: 409, .. })), "the owner hands it on or deletes it");
     app.delete_team(bob.clone()).unwrap();
-    assert_eq!(app.team(bob).unwrap(), Some(TeamState { team: None, invites: vec![] }));
+    assert_eq!(app.people_page(bob).unwrap().teams, Some(TeamState { team: None, invites: vec![] }));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -3167,7 +3167,7 @@ fn save_here_after_demotion() {
     let (alice, _) = app();
     let a = alice.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap().account.id;
     let (bob, dir) = app();
-    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.invite(a.clone()).unwrap())).unwrap().account.id;
+    let b = bob.signup(url, "bob".into(), "bob pw".into(), Some(alice.add_by_link(a.clone(), false, None, vec![]).unwrap())).unwrap().account.id;
     alice.sync(a.clone()).unwrap();
     let fam = alice.create_vault(a.clone(), "Family".into()).unwrap();
     alice.share_vault(a.clone(), fam.clone(), "bob".into(), Role::Writer, None).unwrap();
@@ -3621,7 +3621,7 @@ fn watchtower_goes_by_the_account_that_may_edit() {
     let (app, _d) = app();
     let alice = app.signup(url.clone(), "alice".into(), "alice pw".into(), Some("setup-code".into())).unwrap();
     let a = alice.account.id;
-    let link = app.invite(a.clone()).unwrap();
+    let link = app.add_by_link(a.clone(), false, None, vec![]).unwrap();
     let b = app.signup(url.clone(), "bob".into(), "bob pw".into(), Some(link)).unwrap().account.id;
     app.sync(a.clone()).unwrap();
     let mut it = item_template("login".into());

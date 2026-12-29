@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Akses</string>
     <string name="t_42533893eaba">Akses berakhir</string>
     <string name="t_25aeb1f2db14">Akses untuk {name}</string>
+    <string name="t_0c4aa2d5254b">Akses ke {vault}</string>
     <string name="t_85dfa32c97d8">Akun</string>
     <string name="t_25d74dd58e6d">Nomor rekening</string>
     <string name="t_36bae31694f8">Akun</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Tambahkan info masuk</string>
     <string name="t_0545db8a5834">Tambahkan angka</string>
     <string name="t_0a1b2214bcce">Tambahkan kode sekali pakai</string>
+    <string name="t_b9b03fb716eb">Tambahkan kursi dan undang</string>
     <string name="t_347e530ed156">Tambahkan kunci keamanan</string>
     <string name="t_98b0ed858ae4">Tambahkan akun</string>
     <string name="t_fa3b05b89fd9">Tambahkan akun di server mana pun: milik keluarga Anda, milik kantor Anda, atau Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Tambahkan lampiran</string>
     <string name="t_039c63152c67">Tambahkan kolom</string>
     <string name="t_ef0b752c71bf">Tambah item baru</string>
+    <string name="t_b9c735ea3637">Tambahkan orang</string>
     <string name="t_9a817cb097b6">Tambahkan item terkait</string>
     <string name="t_f2cd7c777e16">Tambahkan bagian</string>
     <string name="t_36d1115300fb">Tambahkan seseorang</string>
@@ -77,7 +80,7 @@
     <string name="t_bc1db2cc400b">Keluarkan juga dari {vaults} (masing-masing mendapat kunci baru)</string>
     <string name="t_6b447040136c">Alamat saja tidak muncul di Di sekitar. Gunakan lokasi Anda saat ini, atau tempel koordinat atau tautan dari aplikasi peta.</string>
     <string name="t_735a770a53f3">Agen adalah akun untuk skrip atau asisten AI.\n\nAgen hanya dapat mengakses brankas yang Anda berikan, dan meminta kepada Anda di sini saat memerlukan lebih banyak.</string>
-    <string name="t_35d6cfa3159e">Undangan hanya berlaku sekali. Undangan memuat sidik jari kunci Anda, jadi Anda dan orang yang Anda undang saling terverifikasi.</string>
+    <string name="t_7022f5c01199">Agen memakai paket pemiliknya, jadi tidak bisa berada dalam tim.</string>
     <string name="t_01a4c15c7633">Aplikasi lain sedang tampil di atas Plaintext, jadi ketukan itu diabaikan. Tutup aplikasi itu atau nonaktifkan overlay-nya, lalu coba lagi.</string>
     <string name="t_2ace78d04891">Perangkat lain baru saja mengubah brankas, jadi tidak ada yang dihapus: coba lagi.</string>
     <string name="t_3977be67f0d4">Perangkat lain terus mengubah brankas ini. Brankas akan dikirim ke server pada sinkronisasi berikutnya.</string>
@@ -111,6 +114,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bocor</string>
     <string name="t_32f11636b4c3">Situs yang bocor</string>
+    <string name="t_0db6d5ebc773">Dengan nama pengguna</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, dan lainnya)</string>
     <string name="t_adab5090ac6a">Kalender</string>
     <string name="t_4da9c9af9631">Kamera</string>
@@ -255,6 +259,7 @@
     <string name="t_8cf787b11baa">Nonaktifkan {name}</string>
     <string name="t_c553eeed3ee4">Nonaktifkan {name}?</string>
     <string name="t_f4f4473df8cb">Dinonaktifkan</string>
+    <string name="t_940a9e62d700">{name} dinonaktifkan.</string>
     <string name="t_fa8fc0432141">Buang perubahan</string>
     <string name="t_4cd0172b9fca">Buang perubahan Anda?</string>
     <string name="t_70afe9eff3f2">Tutup</string>
@@ -296,7 +301,6 @@
     <string name="t_87dfa7a708a1">Semua orang di brankas ini dapat menggunakannya.</string>
     <string name="t_4ab362c19c4f">Semua orang di {vault} akan kehilangan templat ini. Item yang dibuat darinya tetap seperti semula.</string>
     <string name="t_1e185af7ec88">Semua orang di {vault} juga akan dapat menggunakan kunci sandi ini: {names}.</string>
-    <string name="t_57010e2e5885">Semua orang di server ini</string>
     <string name="t_59dba69289bd">Semuanya, seperti orang yang bisa melihat</string>
     <string name="t_6d1704748e0c">Dibentangkan</string>
     <string name="t_3a0e54982d6e">Kedaluwarsa atau segera kedaluwarsa</string>
@@ -333,6 +337,7 @@
     <string name="t_7e568a90221d">Nama depan</string>
     <string name="t_86939e6cb3f3">Untuk pengelola kata sandi</string>
     <string name="t_5a75eaa92f5b">Untuk asisten AI, tambahkan server MCP: perintah plaintext, argumen mcp, dengan dua variabel pertama.</string>
+    <string name="t_63b461567311">Untuk orang yang baru memakai Plaintext: mereka mendaftar dengan tautan ini, dan Anda berdua saling terverifikasi. Tautan ini berlaku sekali, selama 7 hari.</string>
     <string name="t_807c4d1e2190">Untuk keluarga atau tim Anda. Anda membayar paket semua orang, dan tidak ada yang dapat melihat item orang lain.</string>
     <string name="t_041a5dec481d">Format</string>
     <string name="t_3f66052a107e">Dari</string>
@@ -351,6 +356,7 @@
     <string name="t_c846258109b1">Beri akses</string>
     <string name="t_3c5ed9b97837">Beri akses ke brankas…</string>
     <string name="t_bd3c1fb7b933">Beri akses ke brankas lain</string>
+    <string name="t_f3e05c0c5909">Beri mereka kursi di tim {team}</string>
     <string name="t_e80d8526bec1">Beri {name} akses ke</string>
     <string name="t_61dedcf053ff">Baik</string>
     <string name="t_56502bbc7304">Google Play tidak dapat menjual paket ini di perangkat ini sekarang. Pastikan Anda sudah masuk ke Play Store dan Play Store sudah diperbarui, lalu buka layar ini lagi.</string>
@@ -362,6 +368,7 @@
     <string name="t_171a0606f7c7">Grup</string>
     <string name="t_d4783e0f2521">Serahkan</string>
     <string name="t_843b701e41fa">Serahkan tim</string>
+    <string name="t_9531d46b0734">Serahkan tim kepada {name}?</string>
     <string name="t_2a37335eebda">Hati</string>
     <string name="t_d4c2792a7245">Tersembunyi</string>
     <string name="t_34d8b60fe253">Sembunyikan</string>
@@ -374,6 +381,7 @@
     <string name="t_765da6aa6646">Dekatkan kunci keamanan Anda ke bagian belakang ponsel, atau colokkan lalu sentuh saat berkedip.</string>
     <string name="t_70f8bb9a8a53">Rumah</string>
     <string name="t_c983a1551dcb">Nama host</string>
+    <string name="t_da0a8d127e86">Cara menambahkan mereka</string>
     <string name="t_6c1d83e2a5a4">Tanda hubung</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Ikon</string>
@@ -398,14 +406,12 @@
     <string name="t_06c9925cbc1b">Dalam sehari</string>
     <string name="t_1dc93741a97a">Dalam seminggu</string>
     <string name="t_7e237696233b">Dalam satu jam</string>
+    <string name="t_f9636a1f3015">Di tim Anda</string>
     <string name="t_091bcc1746c0">Di {vault}</string>
     <string name="t_44caf74675ce">Kotak Masuk</string>
     <string name="t_d937d21f8115">Ke</string>
     <string name="t_b136609f0684">Undang</string>
     <string name="t_e91cf27d1adf">Kode undangan</string>
-    <string name="t_9768ea31dce2">Undang seseorang</string>
-    <string name="t_d674facf16b3">Undang ke tim Anda</string>
-    <string name="t_9c3731f160b3">Undang, nonaktifkan, dan hapus orang</string>
     <string name="t_53469df1c48f">Diundang</string>
     <string name="t_f09b5d564f83">{name} diundang.</string>
     <string name="t_478832afa8bb">Tanggal terbit</string>
@@ -430,7 +436,6 @@
     <string name="t_0f6c67e69f4f">Item ini tetap di {vault}, jadi orang dan agen berikut akan melihat semua isinya: {names}</string>
     <string name="t_83b83cbe891b">Impor berhenti setelah item yang sedang diproses. Yang sudah diimpor sampai saat itu tetap ada di brankas Anda, jadi mengimpor file ini lagi akan menambahkan item tersebut dua kali.</string>
     <string name="t_c4ddf42058bc">Tautan ini tidak bisa dibuka lagi oleh siapa pun yang memilikinya, secara permanen.</string>
-    <string name="t_ba954c3b8032">Tautan ini berlaku sekali, selama 7 hari, untuk orang yang baru memakai Plaintext: mendaftar dengannya akan mengundang mereka ke tim Anda, dan membuat kalian berdua saling terverifikasi.</string>
     <string name="t_754caa6b8157">Aktivitas ini dihapus secara permanen dari brankas milik Anda.\n\nAktivitas setiap brankas mencatat bahwa Anda menghapusnya.</string>
     <string name="t_9c685cd04efe">Item ini hilang dari setiap perangkat, beserta lampiran dan riwayatnya. Tindakan ini tidak dapat diurungkan.</string>
     <string name="t_820e642b5197">Kunci ini ada di Kit Darurat Anda dan diawali A1. Tanda hubung dan huruf kapital tidak berpengaruh.</string>
@@ -514,7 +519,7 @@
     <string name="t_2cacb9081128">Dibuat oleh versi Plaintext yang lebih lama, jadi isi yang ditampilkannya tidak diketahui.</string>
     <string name="t_92379cbb8ecf">Surat</string>
     <string name="t_5835f188d452">Buat tim</string>
-    <string name="t_c9d9d1a647e2">Buat tautan undangan saja</string>
+    <string name="t_e00ce0783962">Buat tautan undangan</string>
     <string name="t_10c0592387a7">Buat brankas lain untuk dibagikan terlebih dahulu.\n\nBrankas akun Anda tidak dapat dibagikan: brankas ini menyimpan info masuk akun Plaintext Anda.</string>
     <string name="t_321c8b300bc5">Buat kode baru</string>
     <string name="t_6851e28fc55b">Buat tim</string>
@@ -572,16 +577,15 @@
     <string name="t_4a91d6da8265">Item baru</string>
     <string name="t_79c15ebad75d">Info masuk baru</string>
     <string name="t_00df5eeb7566">Isi info masuk baru hanya di subdomainnya</string>
-    <string name="t_d43bded873fb">Pemilik baru</string>
     <string name="t_d850ee188c7c">Kata sandi baru</string>
     <string name="t_90b8afc8b2b7">Kode pemulihan baru</string>
     <string name="t_f1473aca0d09">Kode pemulihan baru?</string>
-    <string name="t_ea053b953491">Brankas tim baru</string>
     <string name="t_865095cff927">Templat baru</string>
     <string name="t_f8658c6b97aa">Brankas baru</string>
     <string name="t_33b6b7f7b3e5">{kind} baru</string>
     <string name="t_c864fd9d1b4b">Berikutnya: {code}</string>
     <string name="t_078312c70926">Tanpa 2FA</string>
+    <string name="t_63bde5f75456">Tanpa akses</string>
     <string name="t_6deb6ed1502f">Tidak ada aplikasi di perangkat ini yang membuka peta.</string>
     <string name="t_a81299a42afd">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman persetujuan. Pasang browser web, lalu coba lagi.</string>
     <string name="t_35dc5f2223ff">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman pembayaran. Pasang browser web, lalu coba lagi.</string>
@@ -596,10 +600,14 @@
     <string name="t_ca7d9e54b112">Tanpa kunci sandi</string>
     <string name="t_097d20b0fbac">Tidak ada tempat yang ditemukan untuk alamat itu.</string>
     <string name="t_50224ddd712e">Tanpa kursi</string>
+    <string name="t_19810a0647fe">Tidak ada kursi kosong di tim {team}. Keluarkan seseorang atau batalkan undangan terlebih dahulu.</string>
+    <string name="t_e8b27c3df66a">Tidak ada kursi kosong di tim {team}. Keluarkan seseorang, batalkan undangan, atau tambahkan kursi terlebih dahulu.</string>
+    <string name="t_4c6cfdfb7136">Tidak ada kursi kosong, dan tim Anda sudah berubah sementara itu: tutup jendela ini dan coba lagi.</string>
     <string name="t_0ebedf366f8e">Saat ini tidak ada tautan berbagi yang terbuka. Untuk membuatnya, buka sebuah item lalu pilih Bagikan.</string>
     <string name="t_7199f93c9cd9">Tanpa brankas</string>
     <string name="t_5983df8639fd">Tidak ada orang lain di brankas ini, jadi brankas ini akan dihapus permanen beserta seluruh isinya.</string>
     <string name="t_26b6d7858054">Belum ada yang punya akun di server ini, jadi akun Anda akan menjadi admin-nya.</string>
+    <string name="t_e2124c968e0c">Belum ada siapa pun di sini. Tambahkan orang untuk berbagi brankas Anda dengan mereka.</string>
     <string name="t_7f5db066a3e9">Saat Anda menambahkan akun ini, tidak ada akun lain di ponsel ini yang kuncinya sedang terbuka, jadi akun ini dibuka dengan kata sandinya sampai salah satu akun itu dibuka kuncinya bersamaan dengannya. Setelah itu, akun ini terbuka seperti yang lain.</string>
     <string name="t_e45714907316">Nanti saja</string>
     <string name="t_4e2ee04cd59f">Tidak dapat dijangkau</string>
@@ -635,6 +643,7 @@
     <string name="t_08d86e9e612e">Aktif. Masuk dengan kunci sandi dari Plaintext, dan simpan kunci sandi baru di dalamnya</string>
     <string name="t_eb3dd81a4eb9">Setelah ditambahkan, masuk di perangkat baru juga memerlukan kunci ini, selain kata sandi dan kunci rahasia Anda. Anda akan mendapat kode pemulihan untuk saat kunci ini tidak ada pada Anda.</string>
     <string name="t_512a64d8300d">Setelah dibayar, undang orang-orang yang ditanggungnya.</string>
+    <string name="t_776238844d88">Di Plaintext Cloud, satu kursi tambahan seharga $0,99 per bulan atau $3,49 per tahun. Biayanya langsung ditagihkan ke kartu Anda.</string>
     <string name="t_dee4b6b29e23">Sekali lagi: jauhkan kunci keamanan (atau cabut), lalu dekatkan lagi ke ponsel, atau colokkan kembali dan sentuh kuncinya (2 dari 2).</string>
     <string name="t_6da15b58ef10">Kode sekali pakai</string>
     <string name="t_38f3403e5077">Hanya pemilik brankas yang dapat melakukannya.</string>
@@ -645,6 +654,7 @@
     <string name="t_f09bdfd40d53">Hanya item bertag (opsional)</string>
     <string name="t_5ac940e3ed9f">Hanya sekali lihat</string>
     <string name="t_77ded87dd54a">Hanya orang yang membuat, mengubah, dan menghapus templat.</string>
+    <string name="t_969b160ebe30">Hanya orang yang bisa mengelola brankas yang dapat membagikannya.</string>
     <string name="t_5e9c82da86d0">Hanya agen Anda sendiri yang dapat meminta akses, jadi permintaan ini tidak dapat dikabulkan di sini.</string>
     <string name="t_cf9b77061f7b">Buka</string>
     <string name="t_f7efa82ae57c">Buka Plaintext dan masuk lagi.</string>
@@ -657,6 +667,7 @@
     <string name="t_26db1e94e3de">Atau kode pemulihan</string>
     <string name="t_9f45bca90edf">Atau tampilkan kode perangkat ini. Di perangkat baru, pilih Pindai Kit Darurat Anda atau perangkat lain.</string>
     <string name="t_8834f28507a4">Info masuk lain</string>
+    <string name="t_39d49577b1ea">Orang lain</string>
     <string name="t_f9150d7868a4">Orang lain memakai brankas yang hanya dimiliki orang ini, atau yang tidak muat di penyimpanan siapa pun di antara mereka, jadi tidak ada yang dihapus: aktifkan akunnya dan minta pemiliknya menyerahkan brankas itu dulu.</string>
     <string name="t_51e174d34b4b">Pemilik tidak bisa diberi masa berlaku; sebagai gantinya, beri mereka akses edit dengan masa berlaku.</string>
     <string name="t_3adadd31e712">PIN</string>
@@ -680,7 +691,6 @@
     <string name="t_a390184f4f10">Tempel kode undangan</string>
     <string name="t_239f0e3e0595">Tempel kunci privat, atau pilih filenya.</string>
     <string name="t_96facb0637ff">Bayar di {host}</string>
-    <string name="t_14c86294b8c1">Bayar untuk keluarga atau tim Anda</string>
     <string name="t_190337834e59">Bayar untuk keluarga atau tim Anda: satu orang membayar paket semua orang, dan tidak ada yang dapat melihat item orang lain.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">Bayar {n} kursi</item>
@@ -765,7 +775,9 @@
     <string name="t_7ba5ac8c7dd5">Hapus agen</string>
     <string name="t_f4e036059f93">Hapus kolom</string>
     <string name="t_a0831985eb91">Hapus dari Favorit</string>
+    <string name="t_7e742119ab89">Keluarkan dari tim</string>
     <string name="t_5b3c8d80461c">Keluarkan dari brankas</string>
+    <string name="t_d3ff5bbc9f1d">Keluarkan dari {vault}</string>
     <string name="t_e7eaff78b315">Hapus bagian</string>
     <string name="t_917b0e6f64fb">Keluarkan seseorang terlebih dahulu untuk mengurangi jumlah di bawah jumlah anggota tim.</string>
     <string name="t_bc7b89e404fd">Hapus tag</string>
@@ -860,6 +872,7 @@
     <string name="t_d51f0a5ccd5f">Kirim item…</string>
     <string name="t_c431a2625852">Kirim masukan</string>
     <string name="t_761dc27ae292">Kirim masukan…</string>
+    <string name="t_1c69452e80ca">Kirim sendiri tautannya kepada mereka. Mereka memindai kode dengan Plaintext saat membuat akun, atau menempelkannya di sana.</string>
     <string name="t_29a667607dbc">Kirim ke seseorang</string>
     <string name="t_f2bf07900c5d">Kirim ke {name}</string>
     <string name="t_881a7c1efea9">Terkirim ke {name}</string>
@@ -878,10 +891,13 @@
     <string name="t_c7f73bb54d92">Pengaturan</string>
     <string name="t_b45818b1270a">Kode penyiapan</string>
     <string name="t_09ca55ca52d2">Bagikan</string>
+    <string name="t_c41556695eb9">Bagikan brankas</string>
     <string name="t_dbcc1e50dcbe">Bagikan undangan</string>
     <string name="t_efb6d4014a72">Tautan berbagi</string>
+    <string name="t_4fbfbb727854">Bagikan dengan {name}</string>
     <string name="t_c5d39978d81e">Bagikan {title}</string>
     <string name="t_3a8ea503e4bf">Dibagikan dengan {names}</string>
+    <string name="t_89a478798ca2">Dibagikan dengan {name}.</string>
     <string name="t_24897bc1ceb8">Bagikan…</string>
     <string name="t_d97d1ee339e4">Tampilkan</string>
     <string name="t_2df2dd29d7b9">Tampilkan kode QR</string>
@@ -976,7 +992,6 @@
     <string name="t_3e3754ad1823">Cabut {vault} dari {name}?</string>
     <string name="t_736b77d527d7">Mencabut semua izin mengubahnya memberi brankas kunci baru, seperti saat seseorang dikeluarkan.</string>
     <string name="t_218887269ad5">Tim</string>
-    <string name="t_a63546803f56">Brankas tim</string>
     <string name="t_c3328c39b0e2">Teks</string>
     <string name="t_e0f881d77847">PIN itu salah. Periksa, lalu coba lagi.</string>
     <string name="t_0749866c9029">Kunci rahasia itu milik {name}, yang sudah ada di ponsel ini. Buka kunci Plaintext terlebih dahulu, lalu tambahkan lagi dari Pengaturan.</string>
@@ -1004,6 +1019,7 @@
     <string name="t_e361ea7f1b64">Versi itu tidak dapat dibaca.</string>
     <string name="t_be9664a276ef">Itu bukan kata sandi akun ini. Periksa, lalu coba lagi.</string>
     <string name="t_ca9c28f67e70">Itu kode yang ditampilkan perangkat baru. Pindai dari perangkat yang sudah masuk, di Pengaturan → akun Anda → Tambahkan perangkat.</string>
+    <string name="t_a196306889c5">Itu Anda.</string>
     <string name="t_228432f42546">Server Plaintext yang dijalankan oleh Anda atau keluarga Anda. Brankas Anda juga sampai di sana dalam keadaan sudah terenkripsi, jadi siapa pun yang membobolnya tidak dapat membacanya.</string>
     <string name="t_90bfc0a2300c">Info masuk akun ini belum sampai ke brankas akun Anda di server.</string>
     <string name="t_515ebc061646">Agen ini tidak dapat lagi masuk. Anda dapat mengaktifkannya lagi di sini, atau menghapusnya.</string>
@@ -1046,12 +1062,14 @@
     <string name="t_882c02d5f99a">Tidak ada brankas lain tempat Anda dapat memindahkannya.</string>
     <string name="t_fa58cd73cc33">Pengaturan ini baru berubah setelah akun yang sudah ada di ponsel ini juga dibuka kuncinya.</string>
     <string name="t_84aef2c6b61d">Mereka tidak dapat lagi masuk atau menyinkronkan, di perangkat mana pun. Anda dapat mengaktifkannya lagi di sini, atau menghapus akunnya.</string>
-    <string name="t_c10730e6be09">Mereka bergabung dari Tim di Plaintext mereka sendiri.</string>
+    <string name="t_25ba6c329e8c">Mereka mendapat brankasnya saat Anda membuka Plaintext berikutnya setelah mereka mendaftar. Sampai saat itu, siapa pun yang memiliki tautannya dapat memakainya, jadi kirimkan hanya kepada mereka.</string>
+    <string name="t_c72cca1b4117">Mereka bergabung dari Orang di Plaintext mereka sendiri.</string>
     <string name="t_e92547f65343">Mereka tetap ditanggung tim selama mereka dulu berada di dalamnya, hingga 30 hari, lalu paket mereka sendiri berlaku. Item mereka tetap milik mereka.</string>
     <string name="t_34fd82543ae3">Mereka yang mengelolanya sejak saat itu.</string>
     <string name="t_cea5466cc6c7">Agen turunan ini tidak pernah mendapat lebih dari yang boleh dilakukan {name}, dan berhenti saat akses {name} sendiri berakhir.</string>
     <string name="t_7a3f9553dafa">Semuanya sudah ada di {name}.</string>
     <string name="t_8a1f94af4a29">Semuanya ada di brankas Anda.</string>
+    <string name="t_abacd735051c">Mereka tidak ada lagi di halaman Orang Anda.</string>
     <string name="t_ea8ff1a98943">Akun Google ini sudah memiliki langganan Plaintext. Kelola di langganan Google Play, atau beli dengan Akun Google lain.</string>
     <string name="t_60a680bf4e99">Akun Google ini sudah memiliki langganan Plaintext. Buka lagi Pengaturan → akun Anda setelah tersinkron, atau kelola di Google Play.</string>
     <string name="t_d03545c86e1f">Akun Google ini sudah membayar akun Plaintext lain. Batalkan dulu langganan itu di Kelola langganan pada akun tersebut, atau beli dengan Akun Google lain.</string>
@@ -1143,6 +1161,7 @@
     <string name="t_768e0c1c6957">Judul</string>
     <string name="t_c39a969ac23a">Judul ditambahkan</string>
     <string name="t_a7295b1d19fe">Judul, nama pengguna, situs web, tag, dan nama kolom</string>
+    <string name="t_9feebd924834">Terlalu banyak orang diundang ke tim: batalkan beberapa undangan terlebih dahulu.</string>
     <string name="t_11c3766ce901">Terlalu banyak PIN salah berturut-turut. Jauhkan kunci keamanan atau cabut, lalu coba lagi.</string>
     <string name="t_153bc11b75f6">Terlalu lemah untuk kata sandi akun Anda. Buat lebih panjang atau tambahkan angka atau simbol.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1204,10 +1223,13 @@
     <string name="t_3f5615577edd">Brankas {id}.</string>
     <string name="t_dcbd796de262">Brankas</string>
     <string name="t_4d756d86cd96">Brankas dan berbagi</string>
+    <string name="t_1ab066b33a63">Brankas yang dapat mereka buka</string>
+    <string name="t_3f5e89a675d1">Brankas yang akan dibagikan</string>
     <string name="t_ed4784fd9b2d">Brankas dengan nama yang sama</string>
     <string name="t_6d5f5f12427f">Nomor verifikasi</string>
     <string name="t_aed3b8c6a7c0">Terverifikasi</string>
     <string name="t_dda6ac27b9d3">Verifikasi</string>
+    <string name="t_fbc6575f7dff">Verifikasi mereka terlebih dahulu jika bisa, agar server Anda tidak dapat menukar kunci mereka dengan kuncinya sendiri.</string>
     <string name="t_7efd55919dba">Verifikasi {name}</string>
     <string name="t_2da600bf9404">Versi</string>
     <string name="t_b126169f50f9">Versi dari {date}</string>
@@ -1240,6 +1262,7 @@
     <string name="t_45f44a4ed9a6">Kode QR Wi-Fi</string>
     <string name="t_5c83612a439e">Kata sandi nirkabel</string>
     <string name="t_90c2a9ec2462">Melalui Google Play</string>
+    <string name="t_6ae392a4100a">Dengan tautan</string>
     <string name="t_289611081051">Dengan kode buatannya sendiri, agen yang boleh mengubah brankas juga dapat membuat item hilang dari brankas itu, sama seperti siapa pun yang boleh mengubahnya.</string>
     <string name="t_69b689754087">Dengan hanya nama, agen melihat sidik jari kunci, bukan nilainya. Agen dapat mengetahui item mana yang memakai kata sandi yang sama, tetapi tidak pernah tahu kata sandinya.</string>
     <string name="t_89f79d7869ed">Tanpa brankas</string>
@@ -1258,6 +1281,8 @@
     <string name="t_8bc8a7f88b26">Anda dapat menulis ke brankas ini lagi, jadi perubahan ini akan dikirim pada sinkronisasi berikutnya.</string>
     <string name="t_984843f4f19d">Anda dihitung sebagai satu orang.</string>
     <string name="t_bf5c5caac787">Anda dihitung sebagai satu. Di Plaintext Cloud, masing-masing seharga $0,99 per bulan atau $3,49 per tahun.</string>
+    <string name="t_0a2c12d9caa4">Anda tidak memiliki tim.</string>
+    <string name="t_2408b09f1b01">Anda tidak berbagi brankas apa pun dengan mereka.</string>
     <string name="t_361d712463a5">Anda tidak akan dapat masuk ke situs itu dengan kunci sandi ini di perangkat mana pun. Ini tidak dapat diurungkan.</string>
     <string name="t_68eb769c1b62">Anda satu-satunya pemiliknya: anggota lain tetap memilikinya, tetapi tidak ada lagi yang dapat menambahkan orang ke dalamnya atau mengganti kuncinya.</string>
     <string name="t_0338b953c66d">Anda bukan anggota brankas ini.</string>
@@ -1281,6 +1306,7 @@
     <string name="t_3b4958302623">Sesi Anda telah berakhir.</string>
     <string name="t_6b3318a9e02f">Tautan berbagi Anda</string>
     <string name="t_ec097608b5df">Langganan Anda untuk tim ini dibatalkan, jadi tim ini akan berakhir kecuali pemiliknya berlangganan.</string>
+    <string name="t_47bb20b2983a">Tim Anda dan pembayarannya, undangan Anda, dan siapa saja yang ada di brankas Anda</string>
     <string name="t_adcfed38b9b5">Templat Anda</string>
     <string name="t_ab44f81632a7">Kode verifikasi Anda</string>
     <string name="t_7afa037bb198">Anda kini berada di tim {team} milik {owner}.</string>
@@ -1295,8 +1321,10 @@
     <string name="t_97c178f0c94a">templat memerlukan nama</string>
     <string name="t_1e8a71ec9a58">brankas memerlukan nama</string>
     <string name="t_d4572e4b743d">menambah item</string>
+    <string name="t_d033e22ae348">admin</string>
     <string name="t_67d57850a64e">agen milik {name}</string>
     <string name="t_60c6d277a8bd">budi</string>
+    <string name="t_f2387ead8168">agen memakai paket pemiliknya, jadi tidak bisa berada dalam tim</string>
     <string name="t_aa888ba06b7c">perangkat lain baru saja mengubah sebuah brankas, jadi tidak ada yang dihapus: coba lagi</string>
     <string name="t_659ed8f354e0">perangkat lain mengubahnya saat sedang dipindahkan, jadi sekarang item ini ada di kedua brankas: yang di sini memiliki perubahan terbaru</string>
     <string name="t_53149c230d6c">kredensial API</string>
@@ -1307,6 +1335,7 @@
     <string name="t_420e0a6ca20c">membandingkan nilai</string>
     <string name="t_80fc0fa133f4">dompet kripto</string>
     <string name="t_6d613a1ee01e">basis data</string>
+    <string name="t_07596f183f5e">nonaktif</string>
     <string name="t_4f8278c89ad1">dokumen</string>
     <string name="t_ed23c71e54e5">SIM</string>
     <string name="t_5381659b2ac4">mengedit</string>
@@ -1324,11 +1353,13 @@
     <string name="t_99ef7e9bc502">keanggotaan</string>
     <string name="t_98f8dae3be76">belum pernah masuk</string>
     <string name="t_8fae4f2a021e">tanpa perubahan</string>
+    <string name="t_ca86c1fcc7c5">tidak ada kursi kosong, dan tim Anda sudah berubah sementara itu: tutup jendela ini dan coba lagi</string>
     <string name="t_c51048b7325d">catatan</string>
     <string name="t_5eef0df48609">di {server}</string>
     <string name="t_bc9b5f0a6324">hanya pemilik brankas yang dapat memberikannya kepada agen</string>
     <string name="t_08fd9d1f530b">hanya agen yang membuat agen turunan (orang membuat agen)</string>
     <string name="t_a5dac9672f7a">hanya orang yang membuat, mengubah, dan menghapus templat</string>
+    <string name="t_059d280a20dc">hanya orang yang bisa mengelola brankas yang dapat membagikannya</string>
     <string name="t_c6e22b49eb21">orang lain memakai brankas yang hanya dimiliki orang ini, atau yang tidak muat di penyimpanan siapa pun di antara mereka, jadi tidak ada yang dihapus: aktifkan akunnya dan minta pemiliknya menyerahkan brankas itu dulu</string>
     <string name="t_a3404013c754">paspor</string>
     <string name="t_5baa61e4c9b9">kata sandi</string>
@@ -1351,6 +1382,7 @@
     <string name="t_c31327a72526">item itu tidak valid</string>
     <string name="t_b4b823a14ee1">templat itu tidak valid</string>
     <string name="t_7a740882e884">versi itu tidak dapat dibaca</string>
+    <string name="t_28389f66011c">itu Anda</string>
     <string name="t_5bf0143c4dcb">info masuk akun belum sampai ke brankas akun Anda di server</string>
     <string name="t_63befe3f3a67">rahasia kunci keamanan memiliki panjang yang salah</string>
     <string name="t_4e78df4728c5">server mengubah apa yang diminta kode itu, jadi kode tidak digunakan</string>
@@ -1368,12 +1400,13 @@
     <string name="t_314083f30828">status tersimpan proses masuk ini rusak; masuk lagi</string>
     <string name="t_e5475ec9fbd8">brankas ini sudah memiliki templat dengan nama itu</string>
     <string name="t_2005a5cf4540">brankas ini tidak punya ruang untuk templat lagi</string>
+    <string name="t_47d8679da7db">terlalu banyak orang diundang ke tim: batalkan beberapa undangan terlebih dahulu</string>
     <string name="t_b798a191169a">hingga {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>
     <string name="t_9c4fdc130613">Anda hanya dapat melihat brankas ini, jadi item di dalamnya tidak dapat diubah</string>
     <string name="t_6d42441efbe6">Anda hanya dapat melihat brankas ini, jadi info masuk ini tidak dapat diubah</string>
-    <string name="t_ef114622f5b2">Anda, pemilik</string>
+    <string name="t_4bd96442f2b4">Anda tidak memiliki tim</string>
     <string name="t_8b1c816e9c41">agen Anda</string>
     <string name="t_ede5f74b249f">brankas Anda</string>
     <string name="t_44fde3f0ec5e">{counts} di {file}</string>

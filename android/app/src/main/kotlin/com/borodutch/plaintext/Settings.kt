@@ -42,14 +42,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -77,7 +74,6 @@ import uniffi.plaintext_ffi.PlaintextException
 import uniffi.plaintext_ffi.PairingAsk
 import uniffi.plaintext_ffi.PlanInfo
 import uniffi.plaintext_ffi.SessionData
-import uniffi.plaintext_ffi.UserData
 import uniffi.plaintext_ffi.defaultLinkPage
 import uniffi.plaintext_ffi.isPairingCode
 import uniffi.plaintext_ffi.passwordStrength
@@ -310,8 +306,6 @@ fun AccountScreen(account: String) {
     val info = model.account(account)
     val canPay = remember { linksOut(context) }
     var sessions by remember { mutableStateOf<List<SessionData>>(emptyList()) }
-    var open by remember { mutableStateOf(false) }
-    var invite by remember { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -329,14 +323,10 @@ fun AccountScreen(account: String) {
     var loaded by remember { mutableStateOf(false) }
     suspend fun load() {
         if (model.account(account) == null) return
-        open = runCatching { model.call { serverInfo(known.server) }.open }.getOrDefault(false)
         sessions = runCatching { model.call { it.sessions(account) } }.getOrElse { model.show(it); emptyList() }
         loaded = true
     }
     LaunchedEffect(account, info != null) { load() }
-    // Hidden only where the server has no teams; an error shows on the Team screen, with Try again.
-    var teams by remember { mutableStateOf(false) }
-    LaunchedEffect(account, info != null) { if (info != null) teams = runCatching { model.call { it.team(account) } != null }.getOrDefault(true) }
     Screen(known.name, onBack = { model.pop() }) { m ->
         Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Group {
@@ -403,8 +393,7 @@ fun AccountScreen(account: String) {
                     }
                     NavRow(t("Change password")) { changing = true }
                     NavRow(t("Share links"), t("See the ones you made, and delete them")) { model.push(Route.Links(account)) }
-                    if (info.admin || open) NavRow(t("People"), if (info.admin) t("Invite, disable and delete people") else t("Invite someone")) { model.push(Route.People(account)) }
-                    if (teams) NavRow(t("Team"), t("Pay for your family or team")) { model.push(Route.Team(account)) }
+                    NavRow(t("People"), t("Your team and its payment, your invites, and who’s in your vaults")) { model.push(Route.People(account)) }
                 }
                 Text(t("Devices"), color = P.muted, style = MaterialTheme.typography.labelLarge)
                 Group {
@@ -660,135 +649,6 @@ fun AddDeviceScreen(account: String) {
                 Text(t("It hides itself in a minute."), color = P.muted, style = MaterialTheme.typography.bodySmall)
             } else {
                 SecondaryButton(t("Show the code"), ::show)
-            }
-        }
-    }
-}
-
-/** The admin deletes someone's disabled account for good (UI.md "People"), with the admin's own password. */
-@Composable
-private fun DeleteUserDialog(account: String, admin: String, user: UserData, onDone: (Boolean) -> Unit) {
-    val model = LocalContext.current.model
-    var password by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    fun delete() {
-        if (busy || password.isEmpty()) return
-        val sk = model.vault.secretKey(account) ?: run { error = t("This device lost its copy of the Secret Key. Sign in again with your Emergency Kit."); return }
-        busy = true
-        error = null
-        val pw = password
-        model.act {
-            try {
-                model.call { it.deleteUser(account, user.username, sk, pw) }
-                model.flash(t("Deleted {name}", "name" to user.username))
-                onDone(true)
-            } catch (e: Exception) { error = errorText(e) } finally { busy = false }
-        }
-    }
-    HoldLinks(busy)
-    AlertDialog(
-        // Not while it runs: its error would have nowhere to show.
-        onDismissRequest = { if (!busy) onDone(false) },
-        title = { Text(t("Delete {name}?", "name" to user.username)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (user.isAgent) t("This deletes the agent {name} for good, so its key never works again. Nobody can undo this.", "name" to user.username)
-                    else t("This deletes {name}’s account for good, with its agents, inbox and share links, and every vault nobody else uses. Vaults they share stay with the other members. Nobody can undo this or recover the data.", "name" to user.username),
-                    color = P.fg,
-                )
-                Field(t("Password"), password, { password = it }, kind = Input.Password, onDone = { delete() })
-                Text(t("Enter your own password, the one for {name}, to confirm.", "name" to admin), color = P.muted, style = MaterialTheme.typography.bodySmall)
-                ErrorNote(error)
-            }
-        },
-        confirmButton = {
-            TextButton(modifier = Modifier.unobscured(), enabled = !busy && password.isNotEmpty(), onClick = { delete() }) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(t("Delete"), color = P.danger)
-            }
-        },
-        dismissButton = { TextButton(onClick = { onDone(false) }, enabled = !busy) { Text(t("Cancel")) } },
-    )
-}
-
-@Composable
-fun PeopleScreen(account: String) {
-    val context = LocalContext.current
-    val model = context.model
-    val info = model.account(account)
-    var users by remember { mutableStateOf<List<UserData>>(emptyList()) }
-    var invite by remember { mutableStateOf<String?>(null) }
-    var loaded by remember { mutableStateOf(false) }
-    var disabling by remember { mutableStateOf<UserData?>(null) }
-    var deleting by remember { mutableStateOf<UserData?>(null) }
-    suspend fun load() {
-        if (info?.admin == true) users = runCatching { model.call { it.users(account) } }.getOrElse { model.show(it); emptyList() }
-        loaded = true
-    }
-    LaunchedEffect(account) { load() }
-    disabling?.let { u ->
-        AlertDialog(
-            onDismissRequest = { disabling = null },
-            title = { Text(t("Disable {name}?", "name" to u.username)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (u.isAgent) Text(t("The agent can’t sign in any more. You can enable it again here, or delete it."), color = P.fg)
-                    else {
-                        Text(t("They can’t sign in or sync any more, on any device. You can enable them again here, or delete the account."), color = P.fg)
-                        Text(t("This also ends a team they own and their Stripe subscription, and turns off their agents. Enabling them again doesn’t bring those back."), color = P.fg)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(modifier = Modifier.unobscured(), onClick = {
-                    disabling = null
-                    model.act("disable/$account/${u.username}") { model.call { it.disableUser(account, u.username) }; load() }
-                }) { Text(t("Disable"), color = P.danger) }
-            },
-            dismissButton = { TextButton(onClick = { disabling = null }) { Text(t("Cancel")) } },
-        )
-    }
-    deleting?.let { u -> DeleteUserDialog(account, info?.username ?: "", u) { gone -> deleting = null; if (gone) model.act { load() } } }
-    Screen(t("People"), onBack = { model.pop() }) { m ->
-        Column(m.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(t("Invite someone"), { model.act("invite/$account") { invite = model.call { it.invite(account) } } }, busy = "invite/$account" in model.running)
-            Text(t("An invite works once. It carries your fingerprint, so the person you invite and you are verified to each other."), color = P.muted, style = MaterialTheme.typography.bodySmall)
-            invite?.let { inv ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QrImage(inv, 220.dp, t("Invite code"))
-                    CodeBlock(inv, style = MaterialTheme.typography.bodySmall)
-                    SecondaryButton(t("Share invite"), {
-                        model.external = true
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inv), null))
-                    })
-                }
-            }
-            if (info?.admin == true) {
-                Text(t("Everyone on this server"), color = P.muted, style = MaterialTheme.typography.labelLarge)
-                Group {
-                    if (!loaded) Loading()
-                    users.filter { it.username != info.username }.forEach { u ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(u.username, color = if (u.disabled) P.muted else P.fg, style = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr))
-                                if (u.isAgent) Text(t("agent of {name}", "name" to (u.owner ?: "")), color = P.muted, style = MaterialTheme.typography.bodySmall)
-                                if (u.disabled) Text(t("Disabled"), color = P.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            val named = { label: String -> Modifier.semantics { contentDescription = label } }
-                            if (u.disabled) {
-                                TextButton(modifier = named(t("Enable {name}", "name" to u.username)), enabled = "disable/$account/${u.username}" !in model.running, onClick = {
-                                    model.act("disable/$account/${u.username}") {
-                                        model.call { it.enableUser(account, u.username) }
-                                        model.flash(t("{name} can sign in again.", "name" to u.username))
-                                        load()
-                                    }
-                                }) { Text(t("Enable")) }
-                                TextButton(modifier = named(t("Delete {name}", "name" to u.username)), onClick = { deleting = u }) { Text(t("Delete"), color = P.danger) }
-                            } else TextButton(modifier = named(t("Disable {name}", "name" to u.username)), enabled = "disable/$account/${u.username}" !in model.running, onClick = { disabling = u }) { Text(t("Disable"), color = P.danger) }
-                        }
-                    }
-                }
             }
         }
     }

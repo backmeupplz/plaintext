@@ -197,6 +197,8 @@ struct Evil {
     old_keyring: std::cell::RefCell<Option<B64>>,
     hide: std::cell::Cell<Option<Hex>>,
     replay: std::cell::RefCell<Option<(String, Vec<u8>)>>,
+    /// `replay`, for the first request only.
+    once: std::cell::RefCell<Option<(String, Vec<u8>)>>,
     files_now: std::cell::Cell<Option<u64>>,
     /// File listings asked for (pages).
     listings: std::cell::Cell<u32>,
@@ -218,6 +220,9 @@ impl Transport for Evil {
             && path == p
         {
             return Ok((*status, br#"{"error":"not now"}"#.to_vec()));
+        }
+        if method == "GET" && self.once.borrow().as_ref().is_some_and(|(prefix, _)| path.starts_with(prefix.as_str())) {
+            return Ok((200, self.once.take().unwrap().1));
         }
         if let Some((prefix, bytes)) = &*self.replay.borrow()
             && method == "GET"
@@ -623,7 +628,7 @@ fn add_member_never_lowers() {
 }
 
 fn evil(url: &str) -> Evil {
-    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), files_now: Default::default(), listings: Default::default(), as_child: Default::default(), listed: Default::default(), fail: Default::default() }
+    Evil { inner: Http::new(url), old_keyring: Default::default(), hide: Default::default(), replay: Default::default(), once: Default::default(), files_now: Default::default(), listings: Default::default(), as_child: Default::default(), listed: Default::default(), fail: Default::default() }
 }
 
 /// A server can't shake off a vault's rollback guard by listing the vault as a child agent's and then as a real
@@ -829,6 +834,143 @@ fn lying_server_and_hostile_users() {
     assert!(a3.problems.iter().any(|p| p.vault == Some(mine) && p.contains("counts against your storage")), "{:?}", a3.problems);
     assert!(!a3.problems.iter().any(|p| p.contains("vault leave") || p.leave == Some(mine)), "{:?}", a3.problems);
     let _ = std::fs::remove_file(&path);
+}
+
+/// Vaults picked for an invite reach whoever signs up with it at the inviter's next sync, once: a device with an older
+/// keyring doesn't bring back someone removed since, and nobody else gets them, whatever the server says.
+#[test]
+fn an_invite_carries_vaults() {
+    let (url, db) = server_with(plaintext_server::Config { open_signup: true, ..Default::default() });
+    let (sk, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut dave) = join(Http::new(&url), "dave", "dave pw", None, "t");
+    let (work, home) = (alice.create_vault("Work").unwrap(), alice.create_vault("Home").unwrap());
+    let account = alice.account_vault_async(true);
+    let account = block_on(account).unwrap();
+    assert!(alice.invite_code(false, &[(account, Role::Reader)]).is_err(), "never the Account vault");
+    let code = alice.invite_code(false, &[(work, Role::Writer), (home, Role::Reader)]).unwrap();
+    let mut old = login(&url, "alice pw", &sk);
+    old.sync().unwrap();
+    // One a lying server serves later: what it has now, to show again.
+    let mut late = Session::login(evil(&url), &derive("alice pw", &sk), "late").unwrap();
+    late.sync().unwrap();
+    let keyring = late.call::<AccountResponse>("GET", "/v1/account", None::<&()>).unwrap().keyring;
+    let query = format!("/v1/vaults/{work}?{}", late.vaults[&work].pull_query(None).unwrap());
+    let nothing_new = late.t.send("GET", &query, Some(&late.token), None).unwrap().1;
+    // The server says someone alice already verified used it.
+    let fp = dave.me().fingerprint();
+    alice.verify_fingerprint("dave", &fp).unwrap();
+    let c = plaintext_server::open_db(db.to_str().unwrap()).unwrap();
+    c.execute("UPDATE accounts SET invite_id = ?, invite_proof = x'00' WHERE username = 'dave'", [&alice.keyring.invite_vaults.keys().next().unwrap().0[..]]).unwrap();
+    alice.sync().unwrap();
+    dave.sync().unwrap();
+    assert!(!dave.vaults.contains_key(&work));
+    c.execute("UPDATE accounts SET invite_id = NULL, invite_proof = NULL WHERE username = 'dave'", []).unwrap();
+
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", Some(&code), "t");
+    bob.sync().unwrap();
+    assert!(!bob.vaults.contains_key(&work), "only alice's devices hold the keys");
+    alice.sync().unwrap();
+    bob.sync().unwrap();
+    assert_eq!((bob.vaults[&work].role("bob", now()), bob.vaults[&home].role("bob", now())), (Some(Role::Writer), Some(Role::Reader)));
+    alice.revoke(&work, "bob").unwrap();
+    old.sync().unwrap();
+    assert!(old.vaults[&work].role("bob", now()).is_none(), "removed since: not shared again");
+    // Nor by a device whose keyring still says to, which is what a server that rolls it back gets.
+    for v in old.keyring.invite_vaults.values_mut() {
+        v.vaults.insert(work, (Role::Writer, 0));
+    }
+    old.sync().unwrap();
+    assert!(old.vaults[&work].role("bob", now()).is_none() && old.keyring.invite_vaults.values().all(|v| v.vaults.is_empty()), "the vault's own rosters say he had it");
+    // Nor when it shows that he had it only once the check would be over: nothing new at the sync, then the rest.
+    let had = alice.vaults[&work].roster.as_ref().unwrap().version;
+    *late.t.old_keyring.borrow_mut() = Some(keyring);
+    *late.t.once.borrow_mut() = Some((format!("/v1/vaults/{work}?"), nothing_new));
+    late.sync().unwrap();
+    assert!(late.t.once.borrow().is_none() && late.is_verified("bob"));
+    alice.sync().unwrap();
+    assert_eq!((alice.vaults[&work].role("bob", now()), alice.vaults[&work].roster.as_ref().unwrap().version), (None, had), "removed since: not shared again");
+    // Two devices sharing one at the same time: the one that comes second says nothing, and is done at its next sync.
+    let code = alice.invite_code(false, &[(work, Role::Reader)]).unwrap();
+    *late.t.old_keyring.borrow_mut() = None;
+    late.sync().unwrap();
+    let query = format!("/v1/vaults/{work}?{}", late.vaults[&work].pull_query(None).unwrap());
+    let nothing_new = late.t.send("GET", &query, Some(&late.token), None).unwrap().1;
+    join(Http::new(&url), "carol", "carol pw", Some(&code), "t");
+    alice.sync().unwrap();
+    assert_eq!(alice.vaults[&work].role("carol", now()), Some(Role::Reader));
+    let merged = late.keyring.clone();
+    *late.t.replay.borrow_mut() = Some((format!("/v1/vaults/{work}?"), nothing_new));
+    // As it was before alice's other device said it's done.
+    *late.t.old_keyring.borrow_mut() = Some(B64(merged.seal(&late.account)));
+    late.sync().unwrap();
+    assert!(late.keyring.invite_vaults.values().any(|v| !v.vaults.is_empty()) && !late.problems.iter().any(|p| p.contains("carol")), "{:?}", late.problems);
+    *late.t.replay.borrow_mut() = None;
+    late.sync().unwrap();
+    assert!(late.keyring.invite_vaults.values().all(|v| v.vaults.is_empty()));
+    alice.sync().unwrap();
+    let page = alice.people_page().unwrap();
+    let row = page.people.iter().find(|p| p.username == "bob").unwrap();
+    assert!(row.verified && row.group() == PersonGroup::Other && page.link && !page.teams && page.seat == Seat::NoTeam);
+    let of = |id: &Hex| row.vaults.iter().find(|v| v.vault == *id).map(|v| (v.role, v.manage));
+    assert_eq!((of(&work), of(&home), of(&account)), (Some((None, true)), Some((Some(Role::Reader), true)), None));
+}
+
+/// Add people to a team: invited and given vaults in one go, safe to run again, and never past what was agreed to pay.
+#[test]
+fn adding_people_to_a_team() {
+    let (url, db) = server_with(plaintext_server::Config { open_signup: true, teams: true, ..Default::default() });
+    let (_, mut alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
+    let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
+    let (_, _carol) = join(Http::new(&url), "carol", "carol pw", None, "t");
+    let work = alice.create_vault("Work").unwrap();
+    alice.create_team("Family", 2).unwrap();
+    assert_eq!(alice.people_page().unwrap().seat, Seat::Unpaid);
+    plaintext_server::open_db(db.to_str().unwrap()).unwrap().execute("UPDATE teams SET seats = 2, until = ?", [now() + 86400 * 30]).unwrap();
+    assert_eq!(alice.people_page().unwrap().seat, Seat::Free);
+    assert!(alice.add_person("nobody", true, None, &[]).is_err());
+    alice.add_person("Bob ", true, None, &[(work, Role::Writer)]).unwrap();
+    alice.add_person("bob", true, None, &[(work, Role::Writer)]).unwrap();
+    assert!(alice.add_person("bob", false, None, &[(work, Role::Reader)]).is_err(), "he's in it with another role");
+    let page = alice.people_page().unwrap();
+    assert_eq!(page.seat, Seat::Full, "nobody's card to charge here");
+    assert_eq!(page.next_seats, 3);
+    assert!(alice.add_person("carol", true, None, &[]).is_err() && alice.add_by_link(true, None, &[]).is_err(), "nobody gets in without a seat");
+    let bobs = |p: &PeoplePage| p.people.iter().find(|p| p.username == "bob").unwrap().clone();
+    assert_eq!((bobs(&page).group(), bobs(&page).vaults.iter().find(|v| v.vault == work).unwrap().role), (PersonGroup::Invited, Some(Role::Writer)), "what they had stays");
+    let team = bob.team().unwrap().invites[0].team;
+    bob.join_team(&team).unwrap();
+    bob.sync().unwrap();
+    assert!(bob.vaults.contains_key(&work));
+    let page = alice.people_page().unwrap();
+    assert!(bobs(&page).member.is_some() && bobs(&page).group() == PersonGroup::Team);
+    // Someone who joined by link and was removed before the vaults picked for them were shared doesn't get them later.
+    plaintext_server::open_db(db.to_str().unwrap()).unwrap().execute("UPDATE teams SET seats = 5", []).unwrap();
+    let code = alice.add_by_link(true, None, &[(work, Role::Writer)]).unwrap();
+    let (_, erin) = join(Http::new(&url), "erin", "erin pw", Some(&code), "t");
+    erin.join_team(&erin.team().unwrap().invites[0].team).unwrap();
+    alice.remove_team_member("erin").unwrap();
+    let code = alice.add_by_link(true, None, &[(work, Role::Writer)]).unwrap();
+    join(Http::new(&url), "fay", "fay pw", Some(&code), "t");
+    alice.team_uninvite("fay").unwrap();
+    alice.sync().unwrap();
+    assert!(["erin", "fay"].iter().all(|n| alice.vaults[&work].role(n, now()).is_none()));
+    // The rosters that say who was in a vault count only as the whole chain, in order.
+    alice.add_member(&work, "carol", Role::Reader).unwrap();
+    alice.revoke(&work, "carol").unwrap();
+    let since = 0;
+    let mut chain = alice.call::<VaultResponse>("GET", &format!("/v1/vaults/{work}?since=0&roster={since}"), None::<&()>).unwrap().rosters;
+    let v = &alice.vaults[&work];
+    assert!(v.listed_since(since, &chain, "bob").unwrap() && !v.listed_since(since, &chain, "erin").unwrap());
+    assert!(v.listed_since(since, &chain, "carol").unwrap(), "removed again, but she had it");
+    let last = chain.pop().unwrap();
+    assert!(v.listed_since(since, &chain, "erin").is_err(), "the newest left out");
+    chain.insert(0, last);
+    assert!(chain.len() > 2 && v.listed_since(since, &chain, "erin").is_err(), "out of order");
+    assert!(v.listed_since(since, &[], "erin").is_err(), "none");
+    // Bob sees who shares with him, and nothing he could change.
+    let his = bob.people_page().unwrap();
+    let row = his.people.iter().find(|p| p.username == "alice").unwrap();
+    assert!(row.vaults.iter().any(|v| v.vault == work && v.role == Some(Role::Owner) && !v.manage) && his.seat == Seat::NoTeam);
 }
 
 /// A hosted server: anyone signs up, nobody can list the customers, people are
@@ -6045,7 +6187,7 @@ fn teams() {
 
     // It invites nobody until it's paid for, and pays for nobody meanwhile.
     assert_eq!(status(bob.team_invite("carol")), 402);
-    assert_eq!(status(bob.invite_code(true)), 402);
+    assert_eq!(status(bob.invite_code(true, &[])), 402);
     assert_eq!(plan(&mut bob).name, "trial");
 
     // Its first invoice may come before its checkout: it pays for the team, and nobody's own plan.
@@ -6289,6 +6431,55 @@ fn teams() {
     assert_eq!((carol.team().unwrap().team.unwrap().seats, until()), (5, month));
     carol.set_team_seats(4).unwrap();
     assert_eq!(until(), month, "fewer seats change nothing");
+    // Adding someone buys the one seat agreed to, and trying again doesn't buy another.
+    let (_, mut hank) = join(Http::new(&url), "hank", "hank pw", None, "t");
+    hank.create_agent("hank-bot").unwrap().1.unwrap();
+    let (_, _jill) = join(Http::new(&url), "jill", "jill pw", None, "t");
+    carol.set_team_seats(3).unwrap();
+    let page = carol.people_page().unwrap();
+    assert_eq!((page.seat, page.next_seats), (Seat::Buy, 4));
+    assert!(matches!(carol.add_person("nobody", true, Some(4), &[]), Err(Error::NotFound(_))));
+    let off = |on: u8| db().execute("UPDATE accounts SET disabled = ? WHERE username = 'hank'", [on]).unwrap();
+    off(1);
+    assert!(matches!(carol.add_person("hank", true, Some(4), &[]), Err(Error::NotFound(_))));
+    off(0);
+    // Nor for a link the server refuses to make: 100 are open already.
+    for i in 0..100 {
+        db().execute(&format!("INSERT INTO invites(id, created_by, expires) VALUES(x'{i:032x}', 'carol', ?)"), [now() + 999]).unwrap();
+    }
+    assert_eq!(status(carol.add_by_link(true, Some(4), &[])), 409);
+    db().execute("DELETE FROM invites WHERE created_by = 'carol'", []).unwrap();
+    assert!(carol.add_person("hank-bot", true, Some(4), &[]).is_err(), "agents are in no team");
+    assert!(carol.add_person("hank", true, Some(9), &[]).is_err() && carol.add_by_link(true, Some(9), &[]).is_err(), "never more than one seat");
+    // Nor when one more seat wouldn't be a free one: Hank joined by link while the team was full, say.
+    let extra = |on: bool| {
+        let sql = if on { "INSERT INTO team_invites(team_id, account_id, created) SELECT t.id, a.id, 1 FROM teams t, accounts a WHERE a.username = 'hank'" } else { "DELETE FROM team_invites WHERE account_id = (SELECT id FROM accounts WHERE username = 'hank')" };
+        assert_eq!(db().execute(sql, []).unwrap(), 1);
+    };
+    extra(true);
+    assert_eq!(carol.people_page().unwrap().seat, Seat::Full, "one more seat isn't enough");
+    assert!(carol.add_person("jill", true, Some(4), &[]).is_err() && carol.add_by_link(true, Some(4), &[]).is_err());
+    extra(false);
+    // Nor on a subscription that ran out while the page was open: that would only ask for one.
+    let paid: u64 = db().query_row("SELECT until FROM teams", [], |r| r.get(0)).unwrap();
+    db().execute("UPDATE teams SET until = 1", []).unwrap();
+    assert!(carol.add_person("jill", true, Some(4), &[]).is_err() && carol.add_by_link(true, Some(4), &[]).is_err());
+    db().execute("UPDATE teams SET until = ?", [paid]).unwrap();
+    assert_eq!(carol.team().unwrap().team.unwrap().seats, 3, "none of them bought anything");
+    for _ in 0..2 {
+        carol.add_person("hank", true, Some(4), &[]).unwrap();
+        let t = carol.team().unwrap().team.unwrap();
+        assert_eq!((t.seats, t.invited), (4, vec!["hank".to_string()]));
+    }
+    // By link too, and the seat a failed try left is the one it uses.
+    carol.add_by_link(true, Some(5), &[]).unwrap();
+    carol.add_by_link(true, Some(5), &[]).unwrap();
+    assert_eq!(carol.team().unwrap().team.unwrap().seats, 5);
+    carol.set_team_seats(4).unwrap();
+    // Nor for someone else, whose seat wasn't agreed to: the page that asked is out of date.
+    let (_, _ivan) = join(Http::new(&url), "ivan", "ivan pw", None, "t");
+    assert!(carol.add_person("ivan", true, Some(4), &[]).is_err());
+    carol.team_uninvite("hank").unwrap();
     // A renewal for more seats (changed elsewhere) cuts it too, then pays its own period.
     db().execute("UPDATE teams SET until = ?, subscription = 'sub_cycle'", [now() + 365 * 86400]).unwrap();
     let next = month + 30 * 86400;
@@ -6298,14 +6489,14 @@ fn teams() {
     db().execute("UPDATE teams SET subscription = 'sub_carol', customer = 'cus_sub_carol', sub_made = 5000", []).unwrap();
 
     // An invite code can bring someone new in, who then chooses whether to join.
-    let code = carol.invite_code(true).unwrap();
-    assert_eq!(status(bob.invite_code(true)), 403, "only the owner");
+    let code = carol.invite_code(true, &[]).unwrap();
+    assert_eq!(status(bob.invite_code(true, &[])), 403, "only the owner");
     let erin = new(&url, "erin", Some(&code));
     assert_eq!(erin.team().unwrap().invites.iter().map(|i| i.owner.as_str()).collect::<Vec<_>>(), ["carol"]);
     erin.decline_team(&t.id).unwrap();
     assert!(erin.team().unwrap().invites.is_empty());
     // A code made before the team was handed on brings nobody into it.
-    let code = carol.invite_code(true).unwrap();
+    let code = carol.invite_code(true, &[]).unwrap();
     carol.set_team_owner("bob").unwrap();
     let frank = new(&url, "frank", Some(&code));
     assert!(frank.team().unwrap().invites.is_empty());

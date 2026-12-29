@@ -197,8 +197,8 @@ private fun Page(top: Route) {
         is Route.Account -> AccountScreen(top.account)
         Route.Security -> SecurityScreen()
         Route.AddAccount -> Onboarding(adding = true, onClose = { model.pop() })
-        is Route.People -> PeopleScreen(top.account)
-        is Route.Team -> TeamScreen(top.account)
+        is Route.People -> PeopleScreen(top)
+        is Route.Person -> PersonScreen(top)
         is Route.Links -> LinksScreen(top.account)
         is Route.Code -> CodeScreen(top.link)
     }

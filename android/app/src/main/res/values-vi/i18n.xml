@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">Quyền truy cập</string>
     <string name="t_42533893eaba">Đã hết quyền truy cập</string>
     <string name="t_25aeb1f2db14">Quyền truy cập của {name}</string>
+    <string name="t_0c4aa2d5254b">Quyền truy cập vào {vault}</string>
     <string name="t_85dfa32c97d8">Tài khoản</string>
     <string name="t_25d74dd58e6d">Số tài khoản</string>
     <string name="t_36bae31694f8">Tài khoản</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">Thêm thông tin đăng nhập</string>
     <string name="t_0545db8a5834">Thêm một chữ số</string>
     <string name="t_0a1b2214bcce">Thêm mã dùng một lần</string>
+    <string name="t_b9b03fb716eb">Thêm một chỗ và mời</string>
     <string name="t_347e530ed156">Thêm khóa bảo mật</string>
     <string name="t_98b0ed858ae4">Thêm tài khoản</string>
     <string name="t_fa3b05b89fd9">Thêm tài khoản trên bất kỳ máy chủ nào: của gia đình bạn, của nơi làm việc hoặc Plaintext Cloud.</string>
     <string name="t_8577cafbeb48">Thêm tệp đính kèm</string>
     <string name="t_039c63152c67">Thêm trường</string>
     <string name="t_ef0b752c71bf">Thêm mục mới</string>
+    <string name="t_b9c735ea3637">Thêm người</string>
     <string name="t_9a817cb097b6">Thêm mục liên quan</string>
     <string name="t_f2cd7c777e16">Thêm phần</string>
     <string name="t_36d1115300fb">Thêm một người</string>
@@ -77,7 +80,7 @@
     <string name="t_bc1db2cc400b">Đồng thời gỡ họ khỏi {vaults} (mỗi kho sẽ nhận khóa mới)</string>
     <string name="t_6b447040136c">Chỉ có địa chỉ thì mục không hiện trong “Ở gần bạn”. Hãy dùng vị trí hiện tại của bạn, hoặc dán tọa độ hay liên kết từ một ứng dụng bản đồ.</string>
     <string name="t_735a770a53f3">Tác nhân là một tài khoản cho script hoặc trợ lý AI.\n\nTác nhân chỉ truy cập được các kho bạn cấp, và sẽ hỏi bạn ở đây khi cần thêm.</string>
-    <string name="t_35d6cfa3159e">Mỗi lời mời chỉ dùng được một lần. Lời mời mang dấu vân tay khóa của bạn, nên bạn và người được mời sẽ được xác minh với nhau.</string>
+    <string name="t_7022f5c01199">Tác nhân dùng gói của chủ sở hữu nên không thể ở trong nhóm.</string>
     <string name="t_01a4c15c7633">Một ứng dụng khác đang hiển thị đè lên Plaintext, nên lần nhấn đó đã bị bỏ qua. Hãy đóng ứng dụng đó hoặc tắt lớp phủ của nó, rồi thử lại.</string>
     <string name="t_2ace78d04891">Một thiết bị khác vừa thay đổi một kho, nên chưa có gì bị xóa: hãy thử lại.</string>
     <string name="t_3977be67f0d4">Một thiết bị khác liên tục thay đổi kho này. Dữ liệu sẽ được gửi lên máy chủ ở lần đồng bộ sau.</string>
@@ -111,6 +114,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">Bị lộ</string>
     <string name="t_32f11636b4c3">Trang web bị rò rỉ</string>
+    <string name="t_0db6d5ebc773">Bằng tên người dùng</string>
     <string name="t_c562731191ed">CSV (Chrome, Firefox, Safari, khác)</string>
     <string name="t_adab5090ac6a">Lịch</string>
     <string name="t_4da9c9af9631">Máy ảnh</string>
@@ -255,6 +259,7 @@
     <string name="t_8cf787b11baa">Vô hiệu hóa {name}</string>
     <string name="t_c553eeed3ee4">Vô hiệu hóa {name}?</string>
     <string name="t_f4f4473df8cb">Đã vô hiệu hóa</string>
+    <string name="t_940a9e62d700">Đã vô hiệu hóa {name}.</string>
     <string name="t_fa8fc0432141">Bỏ thay đổi</string>
     <string name="t_4cd0172b9fca">Bỏ các thay đổi của bạn?</string>
     <string name="t_70afe9eff3f2">Bỏ qua</string>
@@ -296,7 +301,6 @@
     <string name="t_87dfa7a708a1">Mọi người trong kho này đều dùng được.</string>
     <string name="t_4ab362c19c4f">Mọi người trong {vault} sẽ mất mẫu này. Các mục tạo từ mẫu vẫn giữ nguyên.</string>
     <string name="t_1e185af7ec88">Mọi người trong {vault} cũng sẽ dùng được khóa truy cập này: {names}.</string>
-    <string name="t_57010e2e5885">Mọi người trên máy chủ này</string>
     <string name="t_59dba69289bd">Mọi thứ, như người có quyền xem</string>
     <string name="t_6d1704748e0c">Đã mở rộng</string>
     <string name="t_3a0e54982d6e">Đã hết hạn hoặc sắp hết hạn</string>
@@ -333,6 +337,7 @@
     <string name="t_7e568a90221d">Tên</string>
     <string name="t_86939e6cb3f3">Dành cho trình quản lý mật khẩu</string>
     <string name="t_5a75eaa92f5b">Với trợ lý AI, hãy thêm máy chủ MCP: lệnh plaintext, đối số mcp, cùng hai biến đầu tiên.</string>
+    <string name="t_63b461567311">Dành cho người mới dùng Plaintext: họ đăng ký bằng liên kết này, và hai người được xác minh với nhau. Liên kết dùng được một lần, trong 7 ngày.</string>
     <string name="t_807c4d1e2190">Dành cho gia đình hoặc nhóm của bạn. Bạn trả cho gói của mọi người, và không ai thấy được mục của người khác.</string>
     <string name="t_041a5dec481d">Định dạng</string>
     <string name="t_3f66052a107e">Từ</string>
@@ -351,6 +356,7 @@
     <string name="t_c846258109b1">Cấp quyền truy cập</string>
     <string name="t_3c5ed9b97837">Cấp quyền truy cập kho…</string>
     <string name="t_bd3c1fb7b933">Cấp quyền truy cập thêm kho</string>
+    <string name="t_f3e05c0c5909">Cấp cho họ một chỗ trong nhóm {team}</string>
     <string name="t_e80d8526bec1">Cấp cho {name} quyền truy cập vào</string>
     <string name="t_61dedcf053ff">Tốt</string>
     <string name="t_56502bbc7304">Hiện Google Play không thể bán gói này trên thiết bị này. Hãy kiểm tra xem Cửa hàng Play đã được đăng nhập và cập nhật chưa, rồi mở lại màn hình này.</string>
@@ -362,6 +368,7 @@
     <string name="t_171a0606f7c7">Tổ chức</string>
     <string name="t_d4783e0f2521">Chuyển giao</string>
     <string name="t_843b701e41fa">Chuyển giao nhóm</string>
+    <string name="t_9531d46b0734">Chuyển giao nhóm cho {name}?</string>
     <string name="t_2a37335eebda">Trái tim</string>
     <string name="t_d4c2792a7245">Đã ẩn</string>
     <string name="t_34d8b60fe253">Ẩn</string>
@@ -374,6 +381,7 @@
     <string name="t_765da6aa6646">Giữ khóa bảo mật sát mặt sau điện thoại, hoặc cắm khóa vào và chạm vào khóa khi khóa nhấp nháy.</string>
     <string name="t_70f8bb9a8a53">Nhà</string>
     <string name="t_c983a1551dcb">Tên máy chủ</string>
+    <string name="t_da0a8d127e86">Cách thêm họ</string>
     <string name="t_6c1d83e2a5a4">Dấu gạch nối</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">Biểu tượng</string>
@@ -398,14 +406,12 @@
     <string name="t_06c9925cbc1b">Sau một ngày</string>
     <string name="t_1dc93741a97a">Sau một tuần</string>
     <string name="t_7e237696233b">Sau một giờ</string>
+    <string name="t_f9636a1f3015">Trong nhóm của bạn</string>
     <string name="t_091bcc1746c0">Trong {vault}</string>
     <string name="t_44caf74675ce">Hộp thư đến</string>
     <string name="t_d937d21f8115">Vào</string>
     <string name="t_b136609f0684">Mời</string>
     <string name="t_e91cf27d1adf">Mã mời</string>
-    <string name="t_9768ea31dce2">Mời một người</string>
-    <string name="t_d674facf16b3">Mời vào nhóm của bạn</string>
-    <string name="t_9c3731f160b3">Mời, vô hiệu hóa và xóa người dùng</string>
     <string name="t_53469df1c48f">Đã mời</string>
     <string name="t_f09b5d564f83">Đã mời {name}.</string>
     <string name="t_478832afa8bb">Ngày cấp</string>
@@ -430,7 +436,6 @@
     <string name="t_0f6c67e69f4f">Mục này vẫn ở trong {vault}, nên những người và tác nhân sau sẽ xem được mọi thứ trong đó: {names}</string>
     <string name="t_83b83cbe891b">Việc nhập sẽ dừng sau mục đang xử lý. Những gì đã nhập đến lúc đó vẫn ở trong kho của bạn, nên nhập lại tệp này sẽ thêm các mục đó hai lần.</string>
     <string name="t_c4ddf42058bc">Không ai có liên kết này mở được nó nữa, vĩnh viễn.</string>
-    <string name="t_ba954c3b8032">Liên kết dùng được một lần, trong 7 ngày, cho người mới dùng Plaintext: đăng ký bằng liên kết này sẽ mời họ vào nhóm của bạn, và xác minh hai người với nhau.</string>
     <string name="t_754caa6b8157">Hoạt động sẽ bị xóa vĩnh viễn khỏi các kho bạn sở hữu.\n\nHoạt động của mỗi kho sẽ ghi lại việc bạn đã xóa.</string>
     <string name="t_9c685cd04efe">Mục sẽ biến mất khỏi mọi thiết bị, cùng tệp đính kèm và lịch sử. Không thể hoàn tác thao tác này.</string>
     <string name="t_820e642b5197">Khóa nằm trên bộ khẩn cấp và bắt đầu bằng A1. Dấu gạch ngang và chữ hoa không quan trọng.</string>
@@ -514,7 +519,7 @@
     <string name="t_2cacb9081128">Được tạo bằng phiên bản Plaintext cũ hơn nên không rõ liên kết hiển thị những gì.</string>
     <string name="t_92379cbb8ecf">Thư</string>
     <string name="t_5835f188d452">Tạo nhóm</string>
-    <string name="t_c9d9d1a647e2">Tạo liên kết mời</string>
+    <string name="t_e00ce0783962">Tạo liên kết mời</string>
     <string name="t_10c0592387a7">Hãy tạo một kho khác để chia sẻ trước.\n\nKho tài khoản không thể chia sẻ: kho này chứa thông tin đăng nhập cho tài khoản Plaintext của bạn.</string>
     <string name="t_321c8b300bc5">Tạo mã mới</string>
     <string name="t_6851e28fc55b">Tạo nhóm</string>
@@ -572,16 +577,15 @@
     <string name="t_4a91d6da8265">Mục mới</string>
     <string name="t_79c15ebad75d">Thông tin đăng nhập mới</string>
     <string name="t_00df5eeb7566">Chỉ điền thông tin đăng nhập mới trên tên miền phụ của chúng</string>
-    <string name="t_d43bded873fb">Chủ sở hữu mới</string>
     <string name="t_d850ee188c7c">Mật khẩu mới</string>
     <string name="t_90b8afc8b2b7">Mã khôi phục mới</string>
     <string name="t_f1473aca0d09">Tạo mã khôi phục mới?</string>
-    <string name="t_ea053b953491">Kho nhóm mới</string>
     <string name="t_865095cff927">Mẫu mới</string>
     <string name="t_f8658c6b97aa">Kho mới</string>
     <string name="t_33b6b7f7b3e5">{kind} mới</string>
     <string name="t_c864fd9d1b4b">Tiếp theo: {code}</string>
     <string name="t_078312c70926">Chưa có 2FA</string>
+    <string name="t_63bde5f75456">Không có quyền truy cập</string>
     <string name="t_6deb6ed1502f">Không có ứng dụng nào trên thiết bị này mở được bản đồ.</string>
     <string name="t_a81299a42afd">Không có ứng dụng nào trên điện thoại này mở được trang phê duyệt. Hãy cài đặt một trình duyệt web, rồi thử lại.</string>
     <string name="t_35dc5f2223ff">Không có ứng dụng nào trên điện thoại này mở được trang thanh toán. Hãy cài đặt một trình duyệt web, rồi thử lại.</string>
@@ -596,10 +600,14 @@
     <string name="t_ca7d9e54b112">Chưa có khóa truy cập</string>
     <string name="t_097d20b0fbac">Không tìm thấy nơi nào cho địa chỉ đó.</string>
     <string name="t_50224ddd712e">Không có chỗ</string>
+    <string name="t_19810a0647fe">Nhóm {team} không còn chỗ trống. Trước tiên, hãy gỡ bớt người hoặc hủy một lời mời.</string>
+    <string name="t_e8b27c3df66a">Nhóm {team} không còn chỗ trống. Trước tiên, hãy gỡ bớt người, hủy một lời mời hoặc thêm chỗ.</string>
+    <string name="t_4c6cfdfb7136">Không còn chỗ trống và nhóm của bạn đã thay đổi trong lúc đó: hãy đóng cửa sổ này rồi thử lại.</string>
     <string name="t_0ebedf366f8e">Hiện không có liên kết chia sẻ nào đang mở. Để tạo liên kết, hãy mở một mục rồi chọn Chia sẻ.</string>
     <string name="t_7199f93c9cd9">Không có kho</string>
     <string name="t_5983df8639fd">Không còn ai khác trong kho này, nên kho sẽ bị xóa vĩnh viễn cùng mọi thứ bên trong.</string>
     <string name="t_26b6d7858054">Chưa ai có tài khoản trên máy chủ này, nên tài khoản của bạn sẽ là quản trị viên.</string>
+    <string name="t_e2124c968e0c">Chưa có ai ở đây. Hãy thêm người để chia sẻ kho của bạn với họ.</string>
     <string name="t_7f5db066a3e9">Khi bạn thêm tài khoản này, không tài khoản nào có sẵn trên điện thoại đang được mở khóa, nên tài khoản này sẽ mở bằng mật khẩu riêng cho đến khi một trong số chúng được mở khóa cùng lúc với nó. Sau đó, tài khoản này sẽ mở giống như các tài khoản khác.</string>
     <string name="t_e45714907316">Để sau</string>
     <string name="t_4e2ee04cd59f">Không kết nối được</string>
@@ -635,6 +643,7 @@
     <string name="t_08d86e9e612e">Đang bật. Đăng nhập bằng khóa truy cập từ Plaintext, và lưu khóa truy cập mới vào đó</string>
     <string name="t_eb3dd81a4eb9">Sau khi thêm, đăng nhập trên thiết bị mới sẽ cần cả khóa bảo mật này, ngoài mật khẩu và khóa bí mật. Bạn sẽ nhận được mã khôi phục để dùng khi không có khóa.</string>
     <string name="t_512a64d8300d">Khi đã thanh toán, hãy mời những người được nhóm chi trả.</string>
+    <string name="t_776238844d88">Trên Plaintext Cloud, thêm một chỗ giá $0.99 một tháng hoặc $3.49 một năm. Thẻ của bạn bị tính phí cho chỗ đó ngay.</string>
     <string name="t_dee4b6b29e23">Thêm một lần nữa: đưa khóa bảo mật ra xa (hoặc rút ra), rồi giữ khóa sát điện thoại lần nữa, hoặc cắm lại và chạm vào khóa (2/2).</string>
     <string name="t_6da15b58ef10">Mã dùng một lần</string>
     <string name="t_38f3403e5077">Chỉ chủ sở hữu kho mới có thể làm việc đó.</string>
@@ -645,6 +654,7 @@
     <string name="t_f09bdfd40d53">Chỉ các mục có thẻ (không bắt buộc)</string>
     <string name="t_5ac940e3ed9f">Chỉ xem được một lần</string>
     <string name="t_77ded87dd54a">Chỉ con người mới tạo, thay đổi và xóa mẫu.</string>
+    <string name="t_969b160ebe30">Chỉ người có thể quản lý kho mới chia sẻ được kho đó.</string>
     <string name="t_5e9c82da86d0">Chỉ tác nhân của chính bạn mới có thể yêu cầu quyền truy cập, nên không thể chấp thuận yêu cầu này ở đây.</string>
     <string name="t_cf9b77061f7b">Mở</string>
     <string name="t_f7efa82ae57c">Hãy mở Plaintext và đăng nhập lại.</string>
@@ -657,6 +667,7 @@
     <string name="t_26db1e94e3de">Hoặc mã khôi phục</string>
     <string name="t_9f45bca90edf">Hoặc hiện mã của thiết bị này. Trên thiết bị mới, chọn Quét bộ khẩn cấp hoặc thiết bị khác.</string>
     <string name="t_8834f28507a4">Thông tin đăng nhập khác</string>
+    <string name="t_39d49577b1ea">Người dùng khác</string>
     <string name="t_f9150d7868a4">Những người khác đang dùng một kho mà chỉ người này sở hữu, hoặc không ai trong số họ còn đủ chỗ chứa, nên chưa xóa gì cả: hãy kích hoạt tài khoản và nhờ họ bàn giao kho trước.</string>
     <string name="t_51e174d34b4b">Chủ sở hữu không thể có thời hạn; thay vào đó, hãy cấp cho họ quyền sửa có thời hạn.</string>
     <string name="t_3adadd31e712">Mã PIN</string>
@@ -680,7 +691,6 @@
     <string name="t_a390184f4f10">Dán mã mời</string>
     <string name="t_239f0e3e0595">Dán khóa riêng tư hoặc chọn tệp của khóa.</string>
     <string name="t_96facb0637ff">Thanh toán tại {host}</string>
-    <string name="t_14c86294b8c1">Trả tiền cho gia đình hoặc nhóm của bạn</string>
     <string name="t_190337834e59">Trả tiền cho gia đình hoặc nhóm của bạn: một người trả cho gói của mọi người, và không ai thấy được mục của người khác.</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">Thanh toán {n} chỗ</item>
@@ -765,7 +775,9 @@
     <string name="t_7ba5ac8c7dd5">Gỡ tác nhân</string>
     <string name="t_f4e036059f93">Gỡ trường</string>
     <string name="t_a0831985eb91">Bỏ khỏi mục ưa thích</string>
+    <string name="t_7e742119ab89">Gỡ khỏi nhóm</string>
     <string name="t_5b3c8d80461c">Gỡ khỏi kho</string>
+    <string name="t_d3ff5bbc9f1d">Gỡ khỏi {vault}</string>
     <string name="t_e7eaff78b315">Gỡ phần</string>
     <string name="t_917b0e6f64fb">Để giảm xuống dưới số người trong nhóm, hãy gỡ bớt người trước.</string>
     <string name="t_bc7b89e404fd">Gỡ thẻ</string>
@@ -860,6 +872,7 @@
     <string name="t_d51f0a5ccd5f">Gửi một mục…</string>
     <string name="t_c431a2625852">Gửi phản hồi</string>
     <string name="t_761dc27ae292">Gửi phản hồi…</string>
+    <string name="t_1c69452e80ca">Hãy tự gửi liên kết cho họ. Họ quét mã bằng Plaintext khi tạo tài khoản, hoặc dán mã vào đó.</string>
     <string name="t_29a667607dbc">Gửi cho một người</string>
     <string name="t_f2bf07900c5d">Gửi cho {name}</string>
     <string name="t_881a7c1efea9">Đã gửi cho {name}</string>
@@ -878,10 +891,13 @@
     <string name="t_c7f73bb54d92">Cài đặt</string>
     <string name="t_b45818b1270a">Mã thiết lập</string>
     <string name="t_09ca55ca52d2">Chia sẻ</string>
+    <string name="t_c41556695eb9">Chia sẻ kho</string>
     <string name="t_dbcc1e50dcbe">Chia sẻ lời mời</string>
     <string name="t_efb6d4014a72">Liên kết chia sẻ</string>
+    <string name="t_4fbfbb727854">Chia sẻ với {name}</string>
     <string name="t_c5d39978d81e">Chia sẻ {title}</string>
     <string name="t_3a8ea503e4bf">Đã chia sẻ với {names}</string>
+    <string name="t_89a478798ca2">Đã chia sẻ với {name}.</string>
     <string name="t_24897bc1ceb8">Chia sẻ…</string>
     <string name="t_d97d1ee339e4">Hiển thị</string>
     <string name="t_2df2dd29d7b9">Hiện mã QR</string>
@@ -976,7 +992,6 @@
     <string name="t_3e3754ad1823">Thu hồi {vault} khỏi {name}?</string>
     <string name="t_736b77d527d7">Thu hồi toàn bộ quyền thay đổi sẽ khiến kho nhận khóa mới, như khi gỡ một người.</string>
     <string name="t_218887269ad5">Nhóm</string>
-    <string name="t_a63546803f56">Kho nhóm</string>
     <string name="t_c3328c39b0e2">Văn bản</string>
     <string name="t_e0f881d77847">Mã PIN đó sai. Hãy kiểm tra lại, rồi thử lại.</string>
     <string name="t_0749866c9029">Khóa bí mật đó thuộc về {name}, tài khoản đã có trên điện thoại này. Hãy mở khóa Plaintext trước, rồi thêm lại từ Cài đặt.</string>
@@ -1004,6 +1019,7 @@
     <string name="t_e361ea7f1b64">Không đọc được phiên bản đó.</string>
     <string name="t_be9664a276ef">Đó không phải mật khẩu của tài khoản này. Hãy kiểm tra, rồi thử lại.</string>
     <string name="t_ca9c28f67e70">Đó là mã mà thiết bị mới hiển thị. Hãy quét mã này từ một thiết bị đã đăng nhập, tại Cài đặt → tài khoản của bạn → Thêm thiết bị.</string>
+    <string name="t_a196306889c5">Đó là bạn.</string>
     <string name="t_228432f42546">Máy chủ Plaintext do bạn hoặc gia đình bạn vận hành. Kho của bạn cũng đến máy chủ khi đã được mã hóa, nên không kẻ xâm nhập nào đọc được chúng.</string>
     <string name="t_90bfc0a2300c">Thông tin đăng nhập của tài khoản chưa đến kho tài khoản trên máy chủ.</string>
     <string name="t_515ebc061646">Tác nhân sẽ không đăng nhập được nữa. Bạn có thể kích hoạt lại hoặc xóa tác nhân ở đây.</string>
@@ -1046,12 +1062,14 @@
     <string name="t_882c02d5f99a">Không có kho nào khác để bạn chuyển mục đến.</string>
     <string name="t_fa58cd73cc33">Các cài đặt này chỉ thay đổi khi một tài khoản vốn đã có trên điện thoại này cũng được mở khóa.</string>
     <string name="t_84aef2c6b61d">Họ sẽ không đăng nhập hay đồng bộ được nữa, trên bất kỳ thiết bị nào. Bạn có thể kích hoạt lại họ ở đây hoặc xóa tài khoản.</string>
-    <string name="t_c10730e6be09">Họ tham gia từ mục Nhóm trong Plaintext của họ.</string>
+    <string name="t_25ba6c329e8c">Họ nhận được các kho vào lần tiếp theo bạn mở Plaintext sau khi họ đăng ký. Cho đến lúc đó, bất kỳ ai có liên kết đều dùng được, nên hãy chỉ gửi liên kết cho họ.</string>
+    <string name="t_c72cca1b4117">Họ tham gia từ mục Người dùng trong Plaintext của họ.</string>
     <string name="t_e92547f65343">Họ vẫn được nhóm chi trả trong khoảng thời gian bằng thời gian họ ở trong nhóm, tối đa 30 ngày, sau đó gói riêng của họ được áp dụng. Các mục của họ vẫn thuộc về họ.</string>
     <string name="t_34fd82543ae3">Từ đó trở đi họ sẽ quản lý nhóm.</string>
     <string name="t_cea5466cc6c7">Chúng không bao giờ được nhiều quyền hơn {name}, và sẽ dừng khi quyền truy cập của chính {name} kết thúc.</string>
     <string name="t_7a3f9553dafa">Tất cả các mục đã ở trong {name} rồi.</string>
     <string name="t_8a1f94af4a29">Các mục đó đã ở trong kho của bạn.</string>
+    <string name="t_abacd735051c">Họ không còn trên trang Người dùng của bạn nữa.</string>
     <string name="t_ea8ff1a98943">Tài khoản Google này đã có gói đăng ký Plaintext. Hãy quản lý gói trong mục gói đăng ký của Google Play, hoặc mua bằng tài khoản Google khác.</string>
     <string name="t_60a680bf4e99">Tài khoản Google này đã có gói đăng ký Plaintext. Hãy mở lại Cài đặt → tài khoản của bạn sau khi đồng bộ xong, hoặc quản lý gói trong Google Play.</string>
     <string name="t_d03545c86e1f">Tài khoản Google này đã thanh toán cho một tài khoản Plaintext khác. Hãy hủy gói đăng ký đó tại Quản lý gói đăng ký trong tài khoản kia trước, hoặc mua bằng tài khoản Google khác.</string>
@@ -1143,6 +1161,7 @@
     <string name="t_768e0c1c6957">Tiêu đề</string>
     <string name="t_c39a969ac23a">Đã thêm tiêu đề</string>
     <string name="t_a7295b1d19fe">Tiêu đề, tên người dùng, trang web, thẻ và tên trường</string>
+    <string name="t_9feebd924834">Có quá nhiều người được mời vào nhóm: trước tiên, hãy hủy bớt lời mời.</string>
     <string name="t_11c3766ce901">Nhập sai mã PIN quá nhiều lần liên tiếp. Hãy đưa khóa bảo mật ra xa hoặc rút khóa ra, rồi thử lại.</string>
     <string name="t_153bc11b75f6">Quá yếu để làm mật khẩu tài khoản. Hãy làm mật khẩu dài hơn hoặc thêm chữ số hay ký hiệu.</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1204,10 +1223,13 @@
     <string name="t_3f5615577edd">Kho {id}.</string>
     <string name="t_dcbd796de262">Kho</string>
     <string name="t_4d756d86cd96">Kho và chia sẻ</string>
+    <string name="t_1ab066b33a63">Các kho họ mở được</string>
+    <string name="t_3f5e89a675d1">Kho cần chia sẻ</string>
     <string name="t_ed4784fd9b2d">Kho có cùng tên</string>
     <string name="t_6d5f5f12427f">Mã bảo mật</string>
     <string name="t_aed3b8c6a7c0">Đã xác minh</string>
     <string name="t_dda6ac27b9d3">Xác minh</string>
+    <string name="t_fbc6575f7dff">Hãy xác minh họ trước nếu có thể, để máy chủ không thể đánh tráo khóa của họ bằng khóa của chính máy chủ.</string>
     <string name="t_7efd55919dba">Xác minh {name}</string>
     <string name="t_2da600bf9404">Phiên bản</string>
     <string name="t_b126169f50f9">Phiên bản từ {date}</string>
@@ -1240,6 +1262,7 @@
     <string name="t_45f44a4ed9a6">Mã QR Wi-Fi</string>
     <string name="t_5c83612a439e">Mật khẩu Wi-Fi</string>
     <string name="t_90c2a9ec2462">Qua Google Play</string>
+    <string name="t_6ae392a4100a">Bằng liên kết</string>
     <string name="t_289611081051">Với mã riêng, tác nhân được thay đổi kho cũng có thể làm các mục biến mất khỏi kho, như bất kỳ ai được thay đổi kho.</string>
     <string name="t_69b689754087">Khi chỉ xem tên, tác nhân thấy dấu vân tay của giá trị thay vì chính giá trị. Tác nhân biết được những mục nào dùng chung một mật khẩu, nhưng không bao giờ biết được mật khẩu đó là gì.</string>
     <string name="t_89f79d7869ed">Không thuộc kho nào</string>
@@ -1258,6 +1281,8 @@
     <string name="t_8bc8a7f88b26">Bạn lại có thể ghi vào kho này, nên các thay đổi này sẽ được gửi đi ở lần đồng bộ tới.</string>
     <string name="t_984843f4f19d">Bạn được tính là một người.</string>
     <string name="t_bf5c5caac787">Bạn được tính là một chỗ. Trên Plaintext Cloud, mỗi chỗ giá $0.99 một tháng hoặc $3.49 một năm.</string>
+    <string name="t_0a2c12d9caa4">Bạn không sở hữu nhóm nào.</string>
+    <string name="t_2408b09f1b01">Bạn không chia sẻ kho nào với họ.</string>
     <string name="t_361d712463a5">Bạn sẽ không thể đăng nhập vào trang web đó bằng khóa truy cập này trên bất kỳ thiết bị nào của bạn. Không thể hoàn tác việc này.</string>
     <string name="t_68eb769c1b62">Bạn là chủ sở hữu duy nhất: những người khác vẫn giữ kho, nhưng sẽ không ai có thể thêm người vào hay thay khóa của kho nữa.</string>
     <string name="t_0338b953c66d">Bạn không phải là thành viên của kho này.</string>
@@ -1281,6 +1306,7 @@
     <string name="t_3b4958302623">Phiên của bạn đã kết thúc.</string>
     <string name="t_6b3318a9e02f">Liên kết chia sẻ của bạn</string>
     <string name="t_ec097608b5df">Gói đăng ký của bạn cho nhóm đã bị hủy, nên nhóm sẽ hết hạn trừ khi chủ sở hữu đăng ký.</string>
+    <string name="t_47bb20b2983a">Nhóm của bạn và khoản thanh toán của nhóm, lời mời của bạn, và những ai có trong các kho của bạn</string>
     <string name="t_adcfed38b9b5">Mẫu của bạn</string>
     <string name="t_ab44f81632a7">Mã xác minh của bạn</string>
     <string name="t_7afa037bb198">Giờ bạn đã ở trong nhóm {team} của {owner}.</string>
@@ -1295,8 +1321,10 @@
     <string name="t_97c178f0c94a">mẫu cần có tên</string>
     <string name="t_1e8a71ec9a58">kho cần có tên</string>
     <string name="t_d4572e4b743d">thêm mục</string>
+    <string name="t_d033e22ae348">quản trị viên</string>
     <string name="t_67d57850a64e">tác nhân của {name}</string>
     <string name="t_60c6d277a8bd">minh</string>
+    <string name="t_f2387ead8168">tác nhân dùng gói của chủ sở hữu nên không thể ở trong nhóm</string>
     <string name="t_aa888ba06b7c">một thiết bị khác vừa thay đổi một kho, nên không có gì bị xóa: hãy thử lại</string>
     <string name="t_659ed8f354e0">một thiết bị khác đã thay đổi mục này trong lúc đang chuyển, nên giờ nó có ở cả hai kho: bản ở đây có thay đổi mới nhất</string>
     <string name="t_53149c230d6c">thông tin xác thực API</string>
@@ -1307,6 +1335,7 @@
     <string name="t_420e0a6ca20c">so sánh giá trị</string>
     <string name="t_80fc0fa133f4">ví tiền mã hóa</string>
     <string name="t_6d613a1ee01e">cơ sở dữ liệu</string>
+    <string name="t_07596f183f5e">đã vô hiệu hóa</string>
     <string name="t_4f8278c89ad1">tài liệu</string>
     <string name="t_ed23c71e54e5">giấy phép lái xe</string>
     <string name="t_5381659b2ac4">sửa</string>
@@ -1324,11 +1353,13 @@
     <string name="t_99ef7e9bc502">thẻ thành viên</string>
     <string name="t_98f8dae3be76">chưa từng đăng nhập</string>
     <string name="t_8fae4f2a021e">không thay đổi</string>
+    <string name="t_ca86c1fcc7c5">không còn chỗ trống và nhóm của bạn đã thay đổi trong lúc đó: hãy đóng cửa sổ này rồi thử lại</string>
     <string name="t_c51048b7325d">ghi chú</string>
     <string name="t_5eef0df48609">trên {server}</string>
     <string name="t_bc9b5f0a6324">chỉ chủ sở hữu kho mới có thể cấp kho đó cho tác nhân</string>
     <string name="t_08fd9d1f530b">chỉ tác nhân mới tạo tác nhân con (con người tạo tác nhân)</string>
     <string name="t_a5dac9672f7a">chỉ con người mới tạo, thay đổi và xóa mẫu</string>
+    <string name="t_059d280a20dc">chỉ người có thể quản lý kho mới chia sẻ được kho đó</string>
     <string name="t_c6e22b49eb21">những người khác đang dùng một kho mà chỉ người này sở hữu, hoặc không ai trong số họ còn đủ chỗ chứa, nên chưa xóa gì cả: hãy kích hoạt tài khoản và nhờ họ bàn giao kho trước</string>
     <string name="t_a3404013c754">hộ chiếu</string>
     <string name="t_5baa61e4c9b9">mật khẩu</string>
@@ -1351,6 +1382,7 @@
     <string name="t_c31327a72526">mục đó không đúng định dạng</string>
     <string name="t_b4b823a14ee1">mẫu đó không đúng định dạng</string>
     <string name="t_7a740882e884">không đọc được phiên bản đó</string>
+    <string name="t_28389f66011c">đó là bạn</string>
     <string name="t_5bf0143c4dcb">thông tin đăng nhập của tài khoản chưa đến kho tài khoản của bạn trên máy chủ</string>
     <string name="t_63befe3f3a67">bí mật của khóa bảo mật có độ dài không đúng</string>
     <string name="t_4e78df4728c5">máy chủ đã thay đổi những gì mã đó yêu cầu, nên mã không được dùng</string>
@@ -1368,12 +1400,13 @@
     <string name="t_314083f30828">trạng thái đã lưu của lần đăng nhập này bị hỏng; hãy đăng nhập lại</string>
     <string name="t_e5475ec9fbd8">kho này đã có mẫu với tên đó</string>
     <string name="t_2005a5cf4540">kho này không còn chỗ cho mẫu khác</string>
+    <string name="t_47d8679da7db">có quá nhiều người được mời vào nhóm: trước tiên, hãy hủy bớt lời mời</string>
     <string name="t_b798a191169a">đến {date}</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>
     <string name="t_9c4fdc130613">bạn chỉ có thể xem kho này, nên không thể thay đổi các mục trong kho</string>
     <string name="t_6d42441efbe6">bạn chỉ có thể xem kho này, nên không thể thay đổi thông tin đăng nhập này</string>
-    <string name="t_ef114622f5b2">bạn, chủ sở hữu</string>
+    <string name="t_4bd96442f2b4">bạn không sở hữu nhóm nào</string>
     <string name="t_8b1c816e9c41">tác nhân của bạn</string>
     <string name="t_ede5f74b249f">kho của bạn</string>
     <string name="t_44fde3f0ec5e">{counts} trong {file}</string>

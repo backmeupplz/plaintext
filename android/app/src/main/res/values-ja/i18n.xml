@@ -27,6 +27,7 @@
     <string name="t_2f81a22de0af">アクセス権</string>
     <string name="t_42533893eaba">アクセス終了</string>
     <string name="t_25aeb1f2db14">{name}のアクセス権</string>
+    <string name="t_0c4aa2d5254b">{vault}へのアクセス権</string>
     <string name="t_85dfa32c97d8">アカウント</string>
     <string name="t_25d74dd58e6d">口座番号</string>
     <string name="t_36bae31694f8">アカウント</string>
@@ -37,12 +38,14 @@
     <string name="t_99d47266ec24">ログインを追加</string>
     <string name="t_0545db8a5834">数字を追加</string>
     <string name="t_0a1b2214bcce">ワンタイムコードを追加</string>
+    <string name="t_b9b03fb716eb">席を追加して招待</string>
     <string name="t_347e530ed156">セキュリティキーを追加</string>
     <string name="t_98b0ed858ae4">アカウントを追加</string>
     <string name="t_fa3b05b89fd9">家族のサーバー、職場のサーバー、Plaintext Cloudなど、どのサーバーのアカウントでも追加できます。</string>
     <string name="t_8577cafbeb48">添付ファイルを追加</string>
     <string name="t_039c63152c67">フィールドを追加</string>
     <string name="t_ef0b752c71bf">新しいアイテムを追加</string>
+    <string name="t_b9c735ea3637">ユーザーを追加</string>
     <string name="t_9a817cb097b6">関連アイテムを追加</string>
     <string name="t_f2cd7c777e16">セクションを追加</string>
     <string name="t_36d1115300fb">人を追加</string>
@@ -77,7 +80,7 @@
     <string name="t_bc1db2cc400b">{vaults}からも外す（それぞれに新しい鍵が設定されます）</string>
     <string name="t_6b447040136c">住所だけでは「近くのアイテム」に表示されません。現在地を使うか、座標または地図アプリのリンクを貼り付けてください。</string>
     <string name="t_735a770a53f3">エージェントは、スクリプトやAIアシスタント用のアカウントです。\n\nアクセスできるのは許可した保管庫だけで、さらにアクセスが必要になったときはここで確認を求めます。</string>
-    <string name="t_35d6cfa3159e">招待は1回だけ使えます。招待にはあなたの鍵のフィンガープリントが含まれるため、招待した相手とあなたは互いに確認済みになります。</string>
+    <string name="t_7022f5c01199">エージェントは所有者のプランを使うため、チームには参加できません。</string>
     <string name="t_01a4c15c7633">別のアプリがPlaintextの上に表示されているため、今のタップは無視されました。そのアプリを閉じるかオーバーレイをオフにしてから、もう一度お試しください。</string>
     <string name="t_2ace78d04891">別のデバイスがたった今保管庫を変更したため、何も削除していません。もう一度お試しください。</string>
     <string name="t_3977be67f0d4">別のデバイスがこの保管庫を変更し続けていました。後の同期でサーバーに送信されます。</string>
@@ -111,6 +114,7 @@
     <string name="t_6787914f79b6">Bitwarden (.json, .zip)</string>
     <string name="t_e24f1bebec65">漏洩</string>
     <string name="t_32f11636b4c3">情報漏洩のあったサイト</string>
+    <string name="t_0db6d5ebc773">ユーザー名で追加</string>
     <string name="t_c562731191ed">CSV（Chrome、Firefox、Safariなど）</string>
     <string name="t_adab5090ac6a">カレンダー</string>
     <string name="t_4da9c9af9631">カメラ</string>
@@ -255,6 +259,7 @@
     <string name="t_8cf787b11baa">{name}を無効にする</string>
     <string name="t_c553eeed3ee4">{name}を無効にしますか？</string>
     <string name="t_f4f4473df8cb">無効</string>
+    <string name="t_940a9e62d700">{name}を無効にしました。</string>
     <string name="t_fa8fc0432141">変更を破棄</string>
     <string name="t_4cd0172b9fca">変更を破棄しますか？</string>
     <string name="t_70afe9eff3f2">閉じる</string>
@@ -296,7 +301,6 @@
     <string name="t_87dfa7a708a1">この保管庫の全員が使えます。</string>
     <string name="t_4ab362c19c4f">{vault}の全員がこのテンプレートを使えなくなります。このテンプレートから作成したアイテムはそのまま残ります。</string>
     <string name="t_1e185af7ec88">{vault}の全員もこのパスキーを使えるようになります：{names}。</string>
-    <string name="t_57010e2e5885">このサーバーのすべてのユーザー</string>
     <string name="t_59dba69289bd">閲覧権限を持つ人と同じく、すべて</string>
     <string name="t_6d1704748e0c">展開</string>
     <string name="t_3a0e54982d6e">期限切れ・まもなく期限切れ</string>
@@ -333,6 +337,7 @@
     <string name="t_7e568a90221d">名</string>
     <string name="t_86939e6cb3f3">パスワードマネージャー用</string>
     <string name="t_5a75eaa92f5b">AIアシスタントの場合は、MCPサーバーを追加してください。コマンドはplaintext、引数はmcpで、最初の2つの変数を設定します。</string>
+    <string name="t_63b461567311">Plaintextを初めて使う人向けです。相手がこのリンクで登録すると、2人は互いに確認済みになります。7日間・1回だけ使えます。</string>
     <string name="t_807c4d1e2190">家族やチーム向けです。あなたが全員のプランを支払い、誰もほかの人のアイテムは見られません。</string>
     <string name="t_041a5dec481d">形式</string>
     <string name="t_3f66052a107e">読み込み元</string>
@@ -351,6 +356,7 @@
     <string name="t_c846258109b1">アクセス権を付与</string>
     <string name="t_3c5ed9b97837">保管庫へのアクセス権を付与…</string>
     <string name="t_bd3c1fb7b933">ほかの保管庫へのアクセス権を付与</string>
+    <string name="t_f3e05c0c5909">{team}の席を割り当てる</string>
     <string name="t_e80d8526bec1">{name}にアクセス権を付与する保管庫</string>
     <string name="t_61dedcf053ff">良好</string>
     <string name="t_56502bbc7304">現在、このデバイスではGoogle Playでプランを購入できません。Playストアにサインインしていて最新の状態であることを確認してから、この画面をもう一度開いてください。</string>
@@ -362,6 +368,7 @@
     <string name="t_171a0606f7c7">団体</string>
     <string name="t_d4783e0f2521">引き継ぐ</string>
     <string name="t_843b701e41fa">チームを引き継ぐ</string>
+    <string name="t_9531d46b0734">チームを{name}に引き継ぎますか？</string>
     <string name="t_2a37335eebda">ハート</string>
     <string name="t_d4c2792a7245">非表示</string>
     <string name="t_34d8b60fe253">隠す</string>
@@ -374,6 +381,7 @@
     <string name="t_765da6aa6646">セキュリティキーをスマートフォンの背面にかざすか、差し込んで点滅したら触れてください。</string>
     <string name="t_70f8bb9a8a53">家</string>
     <string name="t_c983a1551dcb">ホスト名</string>
+    <string name="t_da0a8d127e86">追加の方法</string>
     <string name="t_6c1d83e2a5a4">ハイフン</string>
     <string name="t_e81566a5d524">IBAN</string>
     <string name="t_716f63b96e0c">アイコン</string>
@@ -398,14 +406,12 @@
     <string name="t_06c9925cbc1b">1日後</string>
     <string name="t_1dc93741a97a">1週間後</string>
     <string name="t_7e237696233b">1時間後</string>
+    <string name="t_f9636a1f3015">チームのメンバー</string>
     <string name="t_091bcc1746c0">保管庫：{vault}</string>
     <string name="t_44caf74675ce">受信トレイ</string>
     <string name="t_d937d21f8115">読み込み先</string>
     <string name="t_b136609f0684">招待</string>
     <string name="t_e91cf27d1adf">招待コード</string>
-    <string name="t_9768ea31dce2">招待する</string>
-    <string name="t_d674facf16b3">チームに招待</string>
-    <string name="t_9c3731f160b3">ユーザーを招待・無効化・削除</string>
     <string name="t_53469df1c48f">招待済み</string>
     <string name="t_f09b5d564f83">{name}を招待しました。</string>
     <string name="t_478832afa8bb">発行日</string>
@@ -430,7 +436,6 @@
     <string name="t_0f6c67e69f4f">このアイテムは{vault}に残るため、次の人とエージェントがその内容をすべて見られるようになります：{names}</string>
     <string name="t_83b83cbe891b">処理中のアイテムが終わったところで止まります。それまでに読み込んだものは保管庫に残るため、このファイルをもう一度読み込むと、それらのアイテムが二重に追加されます。</string>
     <string name="t_c4ddf42058bc">リンクを知っている人は誰も、二度と開けなくなります。</string>
-    <string name="t_ba954c3b8032">Plaintextを初めて使う人向けに、7日間・1回だけ使えます。このリンクで登録すると、その人はチームに招待され、2人は互いに確認済みになります。</string>
     <string name="t_754caa6b8157">自分がオーナーの保管庫から完全に削除されます。\n\n各保管庫のアクティビティには、消去したことが記録されます。</string>
     <string name="t_9c685cd04efe">添付ファイルや履歴とともに、すべてのデバイスから削除されます。この操作は取り消せません。</string>
     <string name="t_820e642b5197">緊急キットに記載されていて、A1で始まります。ハイフンの有無や大文字・小文字は問いません。</string>
@@ -514,7 +519,7 @@
     <string name="t_2cacb9081128">以前のバージョンのPlaintextで作成されたため、表示される内容は不明です。</string>
     <string name="t_92379cbb8ecf">メール</string>
     <string name="t_5835f188d452">チームを作成</string>
-    <string name="t_c9d9d1a647e2">代わりに招待リンクを作成</string>
+    <string name="t_e00ce0783962">招待リンクを作成</string>
     <string name="t_10c0592387a7">先に共有用の保管庫を作成してください。\n\nアカウント保管庫にはPlaintextアカウントのログインが入っているため、共有できません。</string>
     <string name="t_321c8b300bc5">新しいコードを作成</string>
     <string name="t_6851e28fc55b">チームを作成</string>
@@ -572,16 +577,15 @@
     <string name="t_4a91d6da8265">新規アイテム</string>
     <string name="t_79c15ebad75d">新しいログイン</string>
     <string name="t_00df5eeb7566">新しいログインをそのサブドメインでのみ入力</string>
-    <string name="t_d43bded873fb">新しいオーナー</string>
     <string name="t_d850ee188c7c">新しいパスワード</string>
     <string name="t_90b8afc8b2b7">新しいリカバリーコード</string>
     <string name="t_f1473aca0d09">新しいリカバリーコードを作成しますか？</string>
-    <string name="t_ea053b953491">新しいチーム保管庫</string>
     <string name="t_865095cff927">新規テンプレート</string>
     <string name="t_f8658c6b97aa">新しい保管庫</string>
     <string name="t_33b6b7f7b3e5">新しい{kind}</string>
     <string name="t_c864fd9d1b4b">次：{code}</string>
     <string name="t_078312c70926">2FAなし</string>
+    <string name="t_63bde5f75456">アクセス権なし</string>
     <string name="t_6deb6ed1502f">このデバイスには地図を開けるアプリがありません。</string>
     <string name="t_a81299a42afd">このスマートフォンには承認ページを開けるアプリがありません。ウェブブラウザをインストールしてから、もう一度お試しください。</string>
     <string name="t_35dc5f2223ff">このスマートフォンには支払いページを開けるアプリがありません。ウェブブラウザをインストールしてから、もう一度お試しください。</string>
@@ -596,10 +600,14 @@
     <string name="t_ca7d9e54b112">パスキーなし</string>
     <string name="t_097d20b0fbac">その住所の場所は見つかりませんでした。</string>
     <string name="t_50224ddd712e">席なし</string>
+    <string name="t_19810a0647fe">{team}に空席がありません。先に誰かを外すか、招待を取り消してください。</string>
+    <string name="t_e8b27c3df66a">{team}に空席がありません。先に誰かを外すか、招待を取り消すか、席を追加してください。</string>
+    <string name="t_4c6cfdfb7136">空席がなく、その間にチームの状況が変わりました。この画面を閉じて、もう一度お試しください。</string>
     <string name="t_0ebedf366f8e">現在開ける共有リンクはありません。作成するには、アイテムを開いて「共有」を選びます。</string>
     <string name="t_7199f93c9cd9">保管庫なし</string>
     <string name="t_5983df8639fd">この保管庫にはほかに誰もいないため、保管庫は中身ごと完全に削除されます。</string>
     <string name="t_26b6d7858054">このサーバーにはまだアカウントがないため、あなたのアカウントが管理者になります。</string>
+    <string name="t_e2124c968e0c">まだ誰もいません。ユーザーを追加すると、保管庫を共有できます。</string>
     <string name="t_7f5db066a3e9">このアカウントを追加したとき、このスマートフォンにあるほかのアカウントはどれもロック解除されていませんでした。そのため、いずれかが一緒にロック解除されるまで、このアカウントはパスワードで開きます。その後は、ほかのアカウントと同じように開きます。</string>
     <string name="t_e45714907316">今はしない</string>
     <string name="t_4e2ee04cd59f">接続できません</string>
@@ -635,6 +643,7 @@
     <string name="t_08d86e9e612e">オン。Plaintextのパスキーでサインインし、新しいパスキーもPlaintextに保存します</string>
     <string name="t_eb3dd81a4eb9">追加すると、新しいデバイスでサインインするには、パスワードとシークレットキーに加えてこのキーも必要になります。キーが手元にないときのために、リカバリーコードが発行されます。</string>
     <string name="t_512a64d8300d">支払いが済んだら、対象の人を招待してください。</string>
+    <string name="t_776238844d88">Plaintext Cloudでは、追加の1席は月額$0.99または年額$3.49です。料金はすぐにカードに請求されます。</string>
     <string name="t_dee4b6b29e23">あと1回です。セキュリティキーを一度離して（または抜いて）から、もう一度スマートフォンにかざすか、差し込み直して触れてください（2/2）。</string>
     <string name="t_6da15b58ef10">ワンタイムコード</string>
     <string name="t_38f3403e5077">この操作は保管庫のオーナーしかできません。</string>
@@ -645,6 +654,7 @@
     <string name="t_f09bdfd40d53">このタグの付いたアイテムのみ（任意）</string>
     <string name="t_5ac940e3ed9f">1回だけ表示可能</string>
     <string name="t_77ded87dd54a">テンプレートを作成、変更、削除できるのは人だけです。</string>
+    <string name="t_969b160ebe30">保管庫を共有できるのは、その保管庫を管理できる人だけです。</string>
     <string name="t_5e9c82da86d0">アクセスをリクエストできるのは自分のエージェントだけなので、このリクエストはここでは許可できません。</string>
     <string name="t_cf9b77061f7b">開く</string>
     <string name="t_f7efa82ae57c">Plaintextを開いて、もう一度サインインしてください。</string>
@@ -657,6 +667,7 @@
     <string name="t_26db1e94e3de">またはリカバリーコード</string>
     <string name="t_9f45bca90edf">または、このデバイスのコードを表示します。新しいデバイスで「緊急キットまたは別のデバイスをスキャン」を選んでください。</string>
     <string name="t_8834f28507a4">ほかのログイン</string>
+    <string name="t_39d49577b1ea">ほかのユーザー</string>
     <string name="t_f9150d7868a4">このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください。</string>
     <string name="t_51e174d34b4b">オーナーには有効期限を設定できません。代わりに、有効期限付きの編集権限を付与してください。</string>
     <string name="t_3adadd31e712">PIN</string>
@@ -680,7 +691,6 @@
     <string name="t_a390184f4f10">招待コードを貼り付け</string>
     <string name="t_239f0e3e0595">秘密鍵を貼り付けるか、ファイルを選択してください。</string>
     <string name="t_96facb0637ff">{host}で支払う</string>
-    <string name="t_14c86294b8c1">家族やチームの分を支払う</string>
     <string name="t_190337834e59">家族やチームの分をまとめて支払えます。1人が全員のプランを支払い、誰もほかの人のアイテムは見られません。</string>
     <plurals name="t_f19fa7c9f04b">
         <item quantity="other">{n}席分を支払う</item>
@@ -765,7 +775,9 @@
     <string name="t_7ba5ac8c7dd5">エージェントを削除</string>
     <string name="t_f4e036059f93">フィールドを削除</string>
     <string name="t_a0831985eb91">お気に入りから削除</string>
+    <string name="t_7e742119ab89">チームから外す</string>
     <string name="t_5b3c8d80461c">保管庫から外す</string>
+    <string name="t_d3ff5bbc9f1d">{vault}から外す</string>
     <string name="t_e7eaff78b315">セクションを削除</string>
     <string name="t_917b0e6f64fb">在籍人数より少なくするには、先に誰かを外してください。</string>
     <string name="t_bc7b89e404fd">タグを削除</string>
@@ -860,6 +872,7 @@
     <string name="t_d51f0a5ccd5f">アイテムを送る…</string>
     <string name="t_c431a2625852">フィードバックを送信</string>
     <string name="t_761dc27ae292">フィードバックを送信…</string>
+    <string name="t_1c69452e80ca">リンクは自分で相手に送ってください。相手はアカウントの作成時に、Plaintextでコードをスキャンするか、リンクを貼り付けます。</string>
     <string name="t_29a667607dbc">相手に送る</string>
     <string name="t_f2bf07900c5d">{name}に送信</string>
     <string name="t_881a7c1efea9">{name}に送信しました</string>
@@ -878,10 +891,13 @@
     <string name="t_c7f73bb54d92">設定</string>
     <string name="t_b45818b1270a">セットアップコード</string>
     <string name="t_09ca55ca52d2">共有</string>
+    <string name="t_c41556695eb9">保管庫を共有</string>
     <string name="t_dbcc1e50dcbe">招待を共有</string>
     <string name="t_efb6d4014a72">共有リンク</string>
+    <string name="t_4fbfbb727854">{name}と共有</string>
     <string name="t_c5d39978d81e">{title}を共有</string>
     <string name="t_3a8ea503e4bf">{names}と共有中</string>
+    <string name="t_89a478798ca2">{name}と共有しました。</string>
     <string name="t_24897bc1ceb8">共有…</string>
     <string name="t_d97d1ee339e4">表示</string>
     <string name="t_2df2dd29d7b9">QRコードを表示</string>
@@ -976,7 +992,6 @@
     <string name="t_3e3754ad1823">{name}から{vault}へのアクセス権を取り消しますか？</string>
     <string name="t_736b77d527d7">変更の権限をすべて取り消すと、誰かを外したときと同じように、保管庫に新しい鍵が設定されます。</string>
     <string name="t_218887269ad5">チーム</string>
-    <string name="t_a63546803f56">チーム保管庫</string>
     <string name="t_c3328c39b0e2">テキスト</string>
     <string name="t_e0f881d77847">PINが正しくありません。確認してから、もう一度お試しください。</string>
     <string name="t_0749866c9029">そのシークレットキーは、このスマートフォンにすでにある{name}のものです。先にPlaintextのロックを解除してから、「設定」からもう一度追加してください。</string>
@@ -1004,6 +1019,7 @@
     <string name="t_e361ea7f1b64">そのバージョンは読み取れません。</string>
     <string name="t_be9664a276ef">それはこのアカウントのパスワードではありません。確認してから、もう一度お試しください。</string>
     <string name="t_ca9c28f67e70">それは新しいデバイスに表示されるコードです。サインイン済みのデバイスの「設定」→ 自分のアカウント →「デバイスを追加」からスキャンしてください。</string>
+    <string name="t_a196306889c5">それはあなたです。</string>
     <string name="t_228432f42546">あなたやご家族が運営するPlaintextサーバーです。こちらも保管庫は暗号化された状態で届くため、侵入した人が読むことはできません。</string>
     <string name="t_90bfc0a2300c">アカウントのログインがまだサーバー上のアカウント保管庫に届いていません。</string>
     <string name="t_515ebc061646">このエージェントは今後サインインできなくなります。ここでもう一度有効にするか、削除できます。</string>
@@ -1046,12 +1062,14 @@
     <string name="t_882c02d5f99a">移動先にできる保管庫がほかにありません。</string>
     <string name="t_fa58cd73cc33">これらの設定は、このスマートフォンに以前からあるアカウントのロックも解除しないと変更できません。</string>
     <string name="t_84aef2c6b61d">今後どのデバイスでもサインインや同期ができなくなります。ここでもう一度有効にするか、アカウントを削除できます。</string>
-    <string name="t_c10730e6be09">相手は自分のPlaintextの「チーム」から参加します。</string>
+    <string name="t_25ba6c329e8c">相手が登録したあと、あなたが次にPlaintextを開いたときに、保管庫が相手に共有されます。それまではリンクを持っている人なら誰でも使えるため、必ず本人だけに送ってください。</string>
+    <string name="t_c72cca1b4117">相手は自分のPlaintextの「ユーザー」から参加します。</string>
     <string name="t_e92547f65343">在籍していた期間と同じ長さ（最大30日）はチームの支払いが続き、その後は本人のプランが適用されます。アイテムは引き続き本人のものです。</string>
     <string name="t_34fd82543ae3">以後はその人がチームを管理します。</string>
     <string name="t_cea5466cc6c7">{name}に許可された範囲を超えることはなく、{name}自身のアクセス権が終了すると使えなくなります。</string>
     <string name="t_7a3f9553dafa">すべてすでに{name}にありました。</string>
     <string name="t_8a1f94af4a29">読み込んだアイテムは保管庫にあります。</string>
+    <string name="t_abacd735051c">この人はもう「ユーザー」ページにいません。</string>
     <string name="t_ea8ff1a98943">このGoogleアカウントにはすでにPlaintextのサブスクリプションがあります。Google Playのサブスクリプションで管理するか、別のGoogleアカウントで購入してください。</string>
     <string name="t_60a680bf4e99">このGoogleアカウントにはすでにPlaintextのサブスクリプションがあります。同期が完了したら「設定」→ 自分のアカウントをもう一度開くか、Google Playで管理してください。</string>
     <string name="t_d03545c86e1f">このGoogleアカウントは、すでに別のPlaintextアカウントの料金を支払っています。先にそのアカウントの「サブスクリプションを管理」でサブスクリプションを解約するか、別のGoogleアカウントで購入してください。</string>
@@ -1143,6 +1161,7 @@
     <string name="t_768e0c1c6957">タイトル</string>
     <string name="t_c39a969ac23a">タイトルを追加</string>
     <string name="t_a7295b1d19fe">タイトル、ユーザー名、ウェブサイト、タグ、フィールド名</string>
+    <string name="t_9feebd924834">チームに招待中の人が多すぎます。先に招待をいくつか取り消してください。</string>
     <string name="t_11c3766ce901">PINを続けて何度も間違えました。セキュリティキーを一度離すか抜いてから、もう一度お試しください。</string>
     <string name="t_153bc11b75f6">アカウントのパスワードとしては弱すぎます。長くするか、数字や記号を加えてください。</string>
     <plurals name="t_bb1f84d6cea5">
@@ -1204,10 +1223,13 @@
     <string name="t_3f5615577edd">保管庫{id}。</string>
     <string name="t_dcbd796de262">保管庫</string>
     <string name="t_4d756d86cd96">保管庫と共有</string>
+    <string name="t_1ab066b33a63">この人が開ける保管庫</string>
+    <string name="t_3f5e89a675d1">共有する保管庫</string>
     <string name="t_ed4784fd9b2d">同じ名前の保管庫</string>
     <string name="t_6d5f5f12427f">セキュリティコード</string>
     <string name="t_aed3b8c6a7c0">確認済み</string>
     <string name="t_dda6ac27b9d3">確認</string>
+    <string name="t_fbc6575f7dff">できれば先に相手を確認してください。そうすれば、サーバーが相手の鍵を自分の鍵にすり替えることはできません。</string>
     <string name="t_7efd55919dba">{name}を確認</string>
     <string name="t_2da600bf9404">バージョン</string>
     <string name="t_b126169f50f9">{date}のバージョン</string>
@@ -1240,6 +1262,7 @@
     <string name="t_45f44a4ed9a6">Wi-FiのQRコード</string>
     <string name="t_5c83612a439e">Wi-Fiパスワード</string>
     <string name="t_90c2a9ec2462">Google Playで購入</string>
+    <string name="t_6ae392a4100a">リンクで追加</string>
     <string name="t_289611081051">独自のコードを使えば、保管庫を変更できるエージェントは、変更権限を持つ人と同じように、保管庫からアイテムを消すこともできます。</string>
     <string name="t_69b689754087">「名前のみ」の場合、値の代わりにフィンガープリントを見ます。どのアイテムが同じパスワードを使っているかはわかりますが、そのパスワード自体がわかることはありません。</string>
     <string name="t_89f79d7869ed">保管庫なし</string>
@@ -1258,6 +1281,8 @@
     <string name="t_8bc8a7f88b26">この保管庫に再び書き込めるようになったため、これらの変更は次回の同期で送信されます。</string>
     <string name="t_984843f4f19d">自分も1席に数えられます。</string>
     <string name="t_bf5c5caac787">あなたも1席に数えられます。Plaintext Cloudでは1席あたり月額$0.99または年額$3.49です。</string>
+    <string name="t_0a2c12d9caa4">所有しているチームがありません。</string>
+    <string name="t_2408b09f1b01">この人と共有している保管庫はありません。</string>
     <string name="t_361d712463a5">どのデバイスでも、このパスキーではそのサイトにサインインできなくなります。この操作は取り消せません。</string>
     <string name="t_68eb769c1b62">あなたが唯一の所有者です。ほかのメンバーは引き続き使えますが、今後は誰も人を追加したり鍵を置き換えたりできなくなります。</string>
     <string name="t_0338b953c66d">この保管庫のメンバーではありません。</string>
@@ -1281,6 +1306,7 @@
     <string name="t_3b4958302623">セッションが終了しました。</string>
     <string name="t_6b3318a9e02f">作成した共有リンク</string>
     <string name="t_ec097608b5df">このチームのあなたのサブスクリプションは解約されるため、オーナーが登録しない限り期限切れになります。</string>
+    <string name="t_47bb20b2983a">チームとその支払い、招待、保管庫のメンバー</string>
     <string name="t_adcfed38b9b5">自分のテンプレート</string>
     <string name="t_ab44f81632a7">あなたの確認コード</string>
     <string name="t_7afa037bb198">{owner}のチーム「{team}」に参加しました。</string>
@@ -1295,8 +1321,10 @@
     <string name="t_97c178f0c94a">テンプレートには名前が必要です</string>
     <string name="t_1e8a71ec9a58">保管庫には名前が必要です</string>
     <string name="t_d4572e4b743d">アイテムを追加</string>
+    <string name="t_d033e22ae348">管理者</string>
     <string name="t_67d57850a64e">{name}のエージェント</string>
     <string name="t_60c6d277a8bd">taro</string>
+    <string name="t_f2387ead8168">エージェントは所有者のプランを使うため、チームには参加できません</string>
     <string name="t_aa888ba06b7c">別のデバイスがたった今保管庫を変更したため、何も削除していません。もう一度お試しください</string>
     <string name="t_659ed8f354e0">移動中に別のデバイスが変更したため、両方の保管庫にあります。こちらに最新の変更があります</string>
     <string name="t_53149c230d6c">API認証情報</string>
@@ -1307,6 +1335,7 @@
     <string name="t_420e0a6ca20c">値を比較</string>
     <string name="t_80fc0fa133f4">暗号資産ウォレット</string>
     <string name="t_6d613a1ee01e">データベース</string>
+    <string name="t_07596f183f5e">無効</string>
     <string name="t_4f8278c89ad1">ドキュメント</string>
     <string name="t_ed23c71e54e5">運転免許証</string>
     <string name="t_5381659b2ac4">編集</string>
@@ -1324,11 +1353,13 @@
     <string name="t_99ef7e9bc502">会員証</string>
     <string name="t_98f8dae3be76">サインイン履歴なし</string>
     <string name="t_8fae4f2a021e">変更なし</string>
+    <string name="t_ca86c1fcc7c5">空席がなく、その間にチームの状況が変わりました。この画面を閉じて、もう一度お試しください</string>
     <string name="t_c51048b7325d">セキュアメモ</string>
     <string name="t_5eef0df48609">{server}上</string>
     <string name="t_bc9b5f0a6324">保管庫をエージェントに渡せるのは、その保管庫のオーナーだけです</string>
     <string name="t_08fd9d1f530b">子エージェントを作れるのはエージェントだけです（人が作るのはエージェントです）</string>
     <string name="t_a5dac9672f7a">テンプレートを作成、変更、削除できるのは人だけです</string>
+    <string name="t_059d280a20dc">保管庫を共有できるのは、その保管庫を管理できる人だけです</string>
     <string name="t_c6e22b49eb21">このユーザーだけが所有している保管庫、またはほかの誰にも空き容量がない保管庫をほかの人が使っているため、何も削除されませんでした：アカウントを有効にして、先にその保管庫を引き継いでもらってください</string>
     <string name="t_a3404013c754">パスポート</string>
     <string name="t_5baa61e4c9b9">パスワード</string>
@@ -1351,6 +1382,7 @@
     <string name="t_c31327a72526">そのアイテムは形式が正しくありません</string>
     <string name="t_b4b823a14ee1">そのテンプレートは形式が正しくありません</string>
     <string name="t_7a740882e884">そのバージョンは読み取れません</string>
+    <string name="t_28389f66011c">それはあなたです</string>
     <string name="t_5bf0143c4dcb">アカウントのログインがまだサーバー上のアカウント保管庫に届いていません</string>
     <string name="t_63befe3f3a67">セキュリティキーのシークレットの長さが正しくありません</string>
     <string name="t_4e78df4728c5">サーバーがそのコードの要求内容を変更したため、使用しませんでした</string>
@@ -1368,12 +1400,13 @@
     <string name="t_314083f30828">このサインインの保存された状態が破損しています。もう一度サインインしてください</string>
     <string name="t_e5475ec9fbd8">この保管庫には同じ名前のテンプレートがすでにあります</string>
     <string name="t_2005a5cf4540">この保管庫にはこれ以上テンプレートを追加できません</string>
+    <string name="t_47d8679da7db">チームに招待中の人が多すぎます。先に招待をいくつか取り消してください</string>
     <string name="t_b798a191169a">{date}まで</string>
     <string name="t_50878a305d70">vault.example.com</string>
     <string name="t_86a28d88f007">Wi-Fi</string>
     <string name="t_9c4fdc130613">この保管庫は閲覧のみ可能なため、アイテムは変更できません</string>
     <string name="t_6d42441efbe6">この保管庫は閲覧のみ可能なため、このログインは変更できません</string>
-    <string name="t_ef114622f5b2">あなた（オーナー）</string>
+    <string name="t_4bd96442f2b4">所有しているチームがありません</string>
     <string name="t_8b1c816e9c41">あなたのエージェント</string>
     <string name="t_ede5f74b249f">保管庫</string>
     <string name="t_44fde3f0ec5e">{file}：{counts}</string>

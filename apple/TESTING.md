@@ -62,13 +62,13 @@ Each search is typed a letter at a time and taken back, three times, then the li
 - **Unlock and lock:** Face ID or Touch ID, the password fallback, and auto-lock.
 - **Items:** search, favorites, reveal, copy, one-time codes, attachments, and adding and editing every kind of item with the generator. Under *New item*'s kinds: *New template*, an item from it, then *Edit* and *Delete* in the template's menu (the item stays). *Save as template* in an item's menu has its fields without their values.
 - **Sharing, Inbox, Agents, Watchtower and Import**, plus more than one account.
-- **Team** (Settings → your account → Team, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the row is hidden on a server without teams):
+- **People** (Settings → your account → People, or People beside the account's vaults under Vaults and sharing, on a local server started with `PLAINTEXT_TEAMS=1 PLAINTEXT_SIGNUP=open`; the team part is hidden on a server without teams). `PEOPLE=1 apple/autofill.sh <simulator> <dir>` drives most of it; by hand:
   - make a team;
   - fake its payment with `UPDATE teams SET until=<now+30 days>, seats=3; UPDATE team_members SET covered_since=<now>;` in the server's database;
   - invite a second account and join from it, then decline an invite and leave;
-  - as the owner, verify a member, make an invite link, make a team vault (its Share sheet opens), change the seats, hand over and delete the team;
+  - as the owner, verify a member, change the seats, hand over and delete the team;
   - remove a member who is in a vault you own: they're out of the vault too, with a new key;
-  - outside the US storefront there's no *Pay for N seats*, *Manage subscription* or price, and no *Seats* once your own card pays for the team.
+  - outside the US storefront there's no *Pay for N seats*, *Manage subscription*, *Add a seat and invite* or price, and no *Seats* once your own card pays for the team.
 - **iPhone Duo and iPad windows:** the layout follows the window's size classes. A folded Duo (the cover display) and an iPad window at compact width (Slide Over, a third of Split View) show the phone's tabs, which iOS draws as a rail beside the cover display; the Duo's inner display and full iPad windows show the sidebar and columns. Fold and unfold with an item open, with the editor holding typed text, and in Watchtower: each stays. `FOLD=1 HINGE=<duo-hinge> apple/autofill.sh <Duo simulator> <dir>` checks that with real folds and keeps the inner display's screenshots (`inner-N.png`; build `duo-hinge` from github.com/tosbaha/duo-fold-control, `tools/duo-hinge.m`). Without `HINGE`, on any iPhone simulator, the Debug app takes turning it sideways for unfolding (`-foldOnTurn`).
 - **Mac, in a real window:**
   - the three-column layout and the menus;

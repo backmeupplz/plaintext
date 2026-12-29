@@ -22,6 +22,22 @@ pub struct Contact {
     pub verified: bool,
 }
 
+/// The vaults to share with whoever signs up with an invite (DESIGN "Users, invites and verification"). Only our devices
+/// hold the vaults' keys, so the first of them to sync after the signup shares them.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct InviteVaults {
+    /// The invite's secret, kept here too: `Keyring::invites` drops it once the person is verified, which an older
+    /// client may do without sharing anything.
+    pub secret: B64,
+    /// When this is forgotten (seconds since 1970), whatever is left in it.
+    pub until: u64,
+    /// What's still to share, and the vault's roster version when it was picked. One shared goes, and an empty record
+    /// stays until `until`, so a device with an older copy doesn't look at it again. What keeps someone removed since
+    /// from getting it back is the rosters after that version (`Vault::listed_since`), which the server can't roll back
+    /// as it can the keyring.
+    pub vaults: BTreeMap<Hex, (Role, u64)>,
+}
+
 /// Sealed with the Account Key and synced, so pins follow the user to new devices.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Keyring {
@@ -36,6 +52,9 @@ pub struct Keyring {
     /// Secrets of invites this account sent and nobody has used yet.
     #[serde(default)]
     pub invites: BTreeMap<Hex, B64>,
+    /// By invite id: the vaults whoever signs up with it gets.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub invite_vaults: BTreeMap<Hex, InviteVaults>,
     /// The vault this account made for itself at signup: where new items go
     /// unless told otherwise (never a vault someone else shared).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -135,6 +154,7 @@ impl Keyring {
             kem_sk: B64(random::<64>().to_vec()),
             contacts: BTreeMap::new(),
             invites: BTreeMap::new(),
+            invite_vaults: BTreeMap::new(),
             default_vault: None,
             owner: None,
             person: None,
@@ -249,6 +269,10 @@ impl Keyring {
         for (id, s) in &other.invites {
             self.invites.entry(*id).or_insert_with(|| s.clone());
         }
+        for (id, v) in &other.invite_vaults {
+            // Whatever either copy has shared is done.
+            self.invite_vaults.entry(*id).or_insert_with(|| v.clone()).vaults.retain(|vault, _| v.vaults.contains_key(vault));
+        }
         if self.default_vault.is_none() {
             self.default_vault = other.default_vault;
         }
@@ -275,6 +299,7 @@ impl Keyring {
         self.personal_epoch = self.personal_epoch.max(other.personal_epoch);
         self.contacts != other.contacts
             || self.invites != other.invites
+            || self.invite_vaults != other.invite_vaults
             || self.default_vault != other.default_vault
             || self.owner != other.owner
             || self.person != other.person
@@ -325,6 +350,24 @@ impl Keyring {
             }
         }
         (done, conflicts)
+    }
+
+    /// What's still to share with people who signed up with our invites: `(invite, username, vault, role, roster
+    /// version)`. Only with
+    /// someone whose proof checks out and who is verified under those very keys, so the server can't name anyone else.
+    pub fn invitees_vaults(&self, users: &[UserInfo]) -> Vec<(Hex, String, Hex, Role, u64)> {
+        let mut out = Vec::new();
+        for u in users.iter().filter(|u| !u.disabled) {
+            let Some((inv, plan)) = u.invite.as_ref().and_then(|i| Some((i, self.invite_vaults.get(&i.id)?))) else { continue };
+            if plan.vaults.is_empty() || !hmac_ok(&plan.secret.0, &u.identity.body.0, &inv.proof.0) {
+                continue;
+            }
+            let Ok(id) = check_identity(&u.identity) else { continue };
+            if self.contacts.get(&id.username).is_some_and(|c| c.verified && (&c.sign_pk, &c.enc_pk, &c.kem_pk) == (&id.sign_pk, &id.enc_pk, &id.kem_pk)) {
+                out.extend(plan.vaults.iter().map(|(vault, (role, since))| (inv.id, id.username.clone(), *vault, *role, *since)));
+            }
+        }
+        out
     }
 }
 

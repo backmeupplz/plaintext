@@ -97,6 +97,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Create, rename, leave a vault | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Deleting is leaving a vault nobody else is in, the Account vault too; one others are in stays theirs. |
 | Share a vault: people, roles, expiry | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI changes a role by sharing again; the apps change it where the member is listed. |
 | Members, remove with a new vault key | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| People page: everyone, their vaults, adding people with vaults or a link | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `plaintext user ls`, `vault members`, `team`, and `user invite` and `team invite` with `--vault`. |
 | Verify a person (fingerprints, QR) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: compares fingerprints, no QR. |
 | Choose what a share link shows | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `link --only password,totp`. |
 | List your share links and delete them | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `link ls` (`--urls` prints the links too), `link rm ID`. |
