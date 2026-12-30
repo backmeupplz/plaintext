@@ -315,6 +315,14 @@ for (const [path, what] of [['/platform/login', "a username known only by its la
   check(done && (await got()).startsWith('alice@example.com'), `${what}: the picker, and a pick signs in (${f ? site.url() : 'no picker'})`)
 }
 
+// AWS's code step: a pick puts the code in the box that says "MFA code" only in its label, not the username.
+await forget()
+await prefs({ auto: false, picker: true })
+await site.goto(`${SITE}/platform/code/login`)
+f = await picker()
+if (f) await signIn(f, 'Demo shop')
+check(f && (await waitUrl(/\/steps\/done/)) && codeOk(await got()), `a code box known only by its label (AWS's): a pick fills the code (${f ? (await got()) || site.url() : 'no picker'})`)
+
 // A page whose script hasn't taken the form over yet: the browser would send it itself, the password in the address.
 for (const path of ['/hydrating', '/hydrating-stopped', '/hydrating-inside', '/hydrating-hidden', '/by-script']) {
   await forget()

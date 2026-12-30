@@ -158,7 +158,7 @@
   // split, so Google's 2-Step Verification box (`totpPin`, type tel, pattern
   // "[0-9 ]*") counts, and so do `otp_code`, `twoFactorToken` and the like; a
   // code sent by text or email (Google's `idvPin`) isn't the login's TOTP, and
-  // isn't named for one.
+  // isn't named for one. Or its label says it's an authenticator app's (AWS's `awsui-input-0`, "MFA code").
   const CODE_NAME = /^(code|one ?time ?(code|password|pin)|(otp|totp|2fa|mfa|tfa|auth|authentication|two ?factor) (code|token|pin)|((app|google|authenticator) )?(otp|totp|2fa|mfa|tfa)( (code|token|pin|value|input))?)$/
   const words = (s) => String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[_\-.[\]]+/g, ' ').trim()
   /** The six boxes in a row that take a code's digits, when `i` is one of them and they're marked or named for a code. */
@@ -177,7 +177,7 @@
     if (i.maxLength > 0 && i.maxLength < 4) return false
     if (/\bone-time-code\b/.test(i.autocomplete)) return true
     const numeric = i.inputMode === 'numeric' || ['tel', 'number'].includes(i.type) || /\\d|0-9/.test(i.pattern)
-    return [...TEXTY, 'number'].includes(i.type) && numeric && !(i.maxLength > 10) && (CODE_NAME.test(words(i.name)) || CODE_NAME.test(words(i.id)))
+    return [...TEXTY, 'number'].includes(i.type) && !(i.maxLength > 10) && ((numeric && (CODE_NAME.test(words(i.name)) || CODE_NAME.test(words(i.id)))) || FIELDS.saysAppCode(reads(i)))
   }
   /** The page's one-time-code field, if it has exactly one (or one split over boxes: the first of them). */
   function codeField() {

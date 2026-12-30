@@ -362,7 +362,7 @@ test('a button that moves a sign-in on, in twenty-one languages, and never one t
 })
 
 test('one line that signs in or up, a password being chosen, and a field that says it takes a username', () => {
-  const { signsInOrUp, newPassword, saysUsername, saysEitherName, saysNotUsername } = globalThis.plaintextFields
+  const { signsInOrUp, newPassword, saysUsername, saysEitherName, saysNotUsername, saysAppCode } = globalThis.plaintextFields
   for (const s of ['Sign in or create an account', 'Log In/Sign Up', 'Login or Sign Up', 'Create an account or sign in', '登录/注册']) assert.ok(signsInOrUp(s), s)
   for (const s of ['Create your account. Have one? Sign in', 'Create your account. Already a member: log in', 'Sign in', 'Sign up']) assert.ok(!signsInOrUp(s), s)
   for (const s of ['Reset your password', 'Choose a password', 'Create your new password', 'Passwort zurücksetzen', 'Nouveau mot de passe']) assert.ok(newPassword(s), s)
@@ -372,7 +372,11 @@ test('one line that signs in or up, a password being chosen, and a field that sa
   for (const s of ['Email', 'Username', 'Your email address', 'Search by username or email', 'Invite by username or email']) assert.ok(!saysEitherName(s), s)
   for (const s of ['Search users', 'Workspace URL', 'Email for our newsletter', 'Password', 'First name', 'Phone number']) assert.ok(!saysUsername(s), s)
   for (const s of ['Search users', '검색어를 입력하세요', 'Ürün ara', '请输入关键词', 'キーワードを入力']) assert.ok(saysNotUsername(s), s)
-  for (const s of ['Parola', 'Müşteri numarası', '아이디', 'ログインID']) assert.ok(!saysNotUsername(s), s)
+  for (const s of ['Parola', 'Müşteri numarası', '아이디', 'ログインID', 'Demo Bank ID', 'User code', 'Código de cliente', 'Codice utente']) assert.ok(!saysNotUsername(s), s)
+  // AWS's label for it in each of its languages, and others' words.
+  for (const s of ['MFA code Enter code', 'MFA-Code', 'Código de MFA', 'Code\u00a0MFA', 'Codice MFA', 'MFA コード', 'MFA 코드', 'Código MFA', 'MFA 代码', 'MFA 代碼', 'Kode MFA', 'MFA kodu', 'Two-factor authentication code', '2FA code', 'Authenticator code']) assert.ok(saysAppCode(s) && saysNotUsername(s), s)
+  for (const s of ['Verification code', 'MFA code sent to your phone', '2FA recovery code', 'Authentication', 'Security code', 'Promo code', 'Username', 'Password']) assert.ok(!saysAppCode(s), s)
+  for (const s of ['Verification code', 'Verifizierungscode', 'Código de verificación', '検証コード', '확인 코드', '验证码', 'Enter the 6-digit code']) assert.ok(saysNotUsername(s), s)
 })
 
 test('the networks have the spellings core/src/card.rs has', () => {
