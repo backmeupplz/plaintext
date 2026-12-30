@@ -54,10 +54,11 @@ struct UnlockView: View {
     }
 
     /// Biometrics by themselves. On a Mac only once Plaintext is in front (it also locks behind other apps, and the prompt
-    /// would come up over them), and once: the app is in front again as a cancelled prompt closes (#1971).
+    /// would come up over them) with no question of its own on screen (a browser's to pair), and once: the app is in front
+    /// again as a cancelled prompt closes (#1971).
     private func ask() async {
         #if os(macOS)
-        guard !asked, canBiometric, NSApp.isActive else { return }
+        guard !asked, canBiometric, NSApp.isActive, PromptWindow.open == 0 else { return }
         asked = true
         #endif
         await model.unlockWithBiometrics()

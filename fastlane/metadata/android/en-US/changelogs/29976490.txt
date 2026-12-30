@@ -1,0 +1,3 @@
+A login can say how you sign in: with Google, Apple, GitHub or any other name you type. In the editor, tap Add field, then Sign in with.
+
+Logins imported from 1Password show it too, including the ones you imported before.

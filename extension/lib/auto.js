@@ -46,7 +46,7 @@
 //                                      a login step while locked)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
 //                                      remembered for the site
-import { cardInside, cardPage, fail, FILLED_FOR_MS, hintsOf, hostOf, intoOwnFrame, isPrivate, loginPage, rememberFill, siteOf, tabPage, topHints } from './tabs.js'
+import { cardInside, cardPage, fail, FILLED_FOR_MS, hintsOf, hostOf, intoOwnFrame, isPrivate, loginFrame, loginPage, rememberFill, siteOf, tabPage, topHints } from './tabs.js'
 
 /** A step submitted again this soon after Plaintext submitted it (a wrong password, a captcha, a code that didn't
  *  take) stops the automatic sign-in: the picker shows instead. */
@@ -342,12 +342,13 @@ async function step(ops, tabId, page, msg, now) {
         return null
       }
       // Last time this site went through that provider, or Google: again (Google's own pages then follow the rules).
-      if (!going && !pressed && !other && mine && last.way && p.auto) {
+      // Not a frame's button where the page around has that one too: the page's own step presses it, or lists it.
+      if (!going && !pressed && !other && mine && last.way && p.auto && !around.includes(only.way)) {
         await signInBy(tabId, site, only, at.frame)
         return null
       }
       // (Not as the login's account, if it was another one that went on with it.)
-      if (google && last?.google && !rows.length && !pressed && !other && p.auto && (!by.length || (only?.way === 'Google' && sameGoogle(only, google)))) {
+      if (google && last?.google && !rows.length && !pressed && !other && p.auto && !around.includes('Google') && (!by.length || (only?.way === 'Google' && sameGoogle(only, google)))) {
         await (only ? signInBy(tabId, site, only, at.frame) : viaGoogle(tabId, site, google, at.frame))
         return null
       }
@@ -637,10 +638,11 @@ export async function signInFromPopup(rows, { tabId, key, vault, id }) {
   const r = logins(rows).find((x) => x.sign_in && same(x, { key, vault, id }))
   const page = r && (await tabPage(tabId))
   if (!page) throw fail('not_found', /* i18n */ 'That login isn’t saved for this page any more.')
-  // The page's own button, or else that of a frame with a login step.
-  const top = waysOf((await topHints(tabId)) ?? {}).includes(r.sign_in)
-  if (!top && !waysOf((await hintsOf(tabId)) ?? {}).includes(r.sign_in)) throw fail('refused', /* i18n */ 'This page has no {provider} button Plaintext knows.', { provider: r.sign_in })
-  await signInBy(tabId, siteOf(hostOf(page)), { ...r, way: r.sign_in }, top ? 0 : undefined)
+  // The page's own button, or else that of one frame that has it.
+  const has = (hints) => waysOf(hints ?? {}).includes(r.sign_in)
+  const frame = has(await topHints(tabId)) ? 0 : await loginFrame(tabId, page, has)
+  if (frame == null) throw fail('refused', /* i18n */ 'This page has no {provider} button Plaintext knows.', { provider: r.sign_in })
+  await signInBy(tabId, siteOf(hostOf(page)), { ...r, way: r.sign_in }, frame)
   return true
 }
 

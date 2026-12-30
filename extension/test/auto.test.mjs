@@ -317,6 +317,9 @@ test('a login that signs in with another account: offered by its button on the p
   await fromPicker(ops(apple), 40, { ...pick, way: 'Apple', nonce: (await step(ops(apple, { ...bob, here: true, kind: 'login', has_password: true }))).nonce })
   assert.deepEqual(told.splice(0), ['40 hide', '40 clickWay Apple'])
   assert.equal(session['idp:40'], undefined, 'what comes next is not remembered as the Google login')
+  // Two frames of the page's own beside one of another site's.
+  const inner = [[0, page], [3, 'https://ads.example/'], [5, page], [6, page]].map(([frameId, url]) => ({ frameId, result: { url, login: true } }))
+  chrome.scripting = { executeScript: async ({ target }) => (target.allFrames ? inner : []) }
   await assert.rejects(signInFromPopup([apple], at), { name: 'refused', vars: { provider: 'Apple' } })
   assert.deepEqual(told, [])
   assert.equal(await signInFromPopup([notion], at), true)
@@ -331,7 +334,19 @@ test('a login that signs in with another account: offered by its button on the p
   delete stored.used
   const framed = await onStep(only, 48, page, { kind: 'way', ways: ['Google'], submit: true }, { frame: 9, origin: 'https://example.com' })
   await fromPicker(only, 48, { ...pick, nonce: framed.nonce, way: 'Google' })
-  assert.deepEqual(sent, [0, 0, 7, 9])
+  // Where frames have it, one of them alone.
+  chrome.tabs.sendMessage = async (tab, m, to) => (m.action === 'hints' ? to.frameId && { ways: ['Google'] } : m.op === 'clickWay' && sent.push(to?.frameId))
+  await signInFromPopup([notion], at)
+  assert.deepEqual(sent.splice(0), [0, 0, 7, 9, 5])
+  // By itself, not a frame's button where the page around has that one too: the page's own step presses it.
+  chrome.tabs.sendMessage = async (tab, m, to) => (m.action === 'hints' ? { kind: null, ways: ['Google'] } : m.op === 'clickWay' && sent.push(to?.frameId))
+  for (const frame of [0, 8]) {
+    stored.used = { 'example.com': { ...ids(alice), way: true } }
+    const r = await onStep(only, 50, page, { kind: 'way', ways: ['Google'], submit: true }, { frame, origin: 'https://example.com' })
+    assert.equal(Boolean(r?.nonce), frame === 8)
+    forget(50)
+  }
+  assert.deepEqual(sent, [0])
   // A password form in a frame of a page whose own button it is: the login still goes the way it went last, or asks.
   chrome.tabs.sendMessage = async (tab, m) => (m.action === 'hints' ? { kind: null, ways: ['Google'] } : void 0)
   const inFrame = () => onStep(ops(both), 49, page, { kind: 'password', submit: true, ways: [] }, { frame: 5, origin: 'https://example.com' })

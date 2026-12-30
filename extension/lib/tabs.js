@@ -259,6 +259,14 @@ async function frames(tabId, takes) {
   return { taken, elsewhere: hostOf(found.find((f) => f.login && !takes(f.url))?.url) }
 }
 
+/** The first frame that takes a login for `page` and whose word about its step (`hints`) `has` accepts, or null. */
+export async function loginFrame(tabId, page, has) {
+  for (const { frameId } of (await frames(tabId, (url) => takesLogin(page, url))).taken) {
+    if (has(await chrome.tabs.sendMessage(tabId, { action: 'hints' }, { frameId }).catch(() => null))) return frameId
+  }
+  return null
+}
+
 /** A page that may take a card: https, or this computer (as browsers count a secure context). */
 const secure = (url) => {
   const u = new URL(url)

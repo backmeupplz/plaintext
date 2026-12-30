@@ -554,6 +554,8 @@ struct SystemPrompts: BridgePrompts {
 /// keystroke meant for something else can't pair.
 @MainActor
 final class PromptWindow: NSObject {
+    /// How many are on screen: the lock screen's Touch ID stays off them (`UnlockView.ask`).
+    static private(set) var open = 0
     private var answer: CheckedContinuation<Bool, Never>?
 
     func run(message: String, detail: String, ok: String, cancel: String, valid: @escaping () -> Bool) async -> Bool {
@@ -572,6 +574,8 @@ final class PromptWindow: NSObject {
         let w = alert.window
         w.level = .floating
         w.sharingType = .none
+        Self.open += 1
+        defer { Self.open -= 1 }
         await Bridge.showApp()
         w.center()
         w.makeKeyAndOrderFront(nil)
