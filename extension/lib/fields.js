@@ -643,17 +643,30 @@ globalThis.plaintextFields = (() => {
   /** "Username or email": a sign-in's, since a newsletter or a sign-up asks for one of them. */
   const saysEitherName = (says) =>
     saysUsername(says) && /user ?name|benutzername|nutzername|nom d.utilisateur|identifiant|usuario|usuário|nome utente|gebruikersnaam|użytkownik|имя пользователя|ім.я користувача|ユーザー|用户名|用戶名|아이디/iu.test(says) && /mail|correo|почт|пошт|メール|邮箱|郵箱|이메일/iu.test(says)
-  /** A box for an authenticator app's code, which AWS says only in the label ("MFA code", "Code MFA", "MFA コード"): never one
-   *  for a code sent by text or email, or a recovery code. */
-  const saysAppCode = (says) =>
+  /** A code or token of two-step sign-in, of whatever kind. */
+  const saysMfa = (says) =>
     /(?<![a-z\d])(mfa|2fa|tfa|totp|(two|2|multi)[- ]?factor|authenticat(or|ion))(?![a-z\d])/i.test(says) &&
-    /(?<!\p{L})(code|codice|código|kode?|kodu|код|token)(?!\p{L})|コード|코드|代[码碼]|[验驗][证證][码碼]/iu.test(says) &&
-    !/sms|text|phone|mobile|e-?mail|whatsapp|recover|backup/i.test(says)
+    /(?<!\p{L})(code|codice|código|kode?|kodu|код|token)(?!\p{L})|コード|코드|代[码碼]|[验驗][证證][码碼]/iu.test(says)
+  /** What isn't an authenticator app's: sent by text or email, for recovering the account, or a program's. */
+  const NOT_APP = new RegExp(
+    [
+      // by text, phone or email
+      'sms|text|phone|mobil|tel[eé]f|telem|téléphone|телефон|handy|portable|móvil|celular|cellulare|ponsel|telepon|手机|手機|電話|电话|携帯|휴대|전화|смс|сообщен|повідомл|短信|簡訊|简讯|ショートメッセージ|문자|messag|mensa|mesaj|wiadomoś|nachricht|pesan',
+      'e-?mail|e-?post|correo|courriel|surel|почт|пошт|メール|邮箱|邮件|郵件|郵箱|이메일|whatsapp|\\bsent\\b|enviad',
+      // for recovering the account
+      'recover|back[- ]?up|emergen[cz]|emergên|scratch|rescue|reserv|r[eé]cup[eé]r|secours|respaldo|riserva|herstel|notfall|ersatz|återställ|odzysk|zapasow|восстанов|резервн|запасн|відновл|kurtarma|yedek|pemulihan|cadangan|khôi phục|リカバリ|復旧|復元|救援|予備|バックアップ|恢[复復]|备用|備用|备份|備份|복구|백업|예비',
+      // a program's
+      'secret|\\bapi\\b|oauth|access token|(client|device) authentication|(?<!(factor|[2mt]fa|totp)\\)?\\s)authentication token',
+    ].join('|'),
+    'iu',
+  )
+  /** A box for an authenticator app's code, which AWS says only in the label ("MFA code", "Code MFA", "MFA コード"). */
+  const saysAppCode = (says) => saysMfa(says) && !NOT_APP.test(says)
   /** A code, however it comes. */
   const CODE =
     /(?<!\p{L})((verification|confirmation|one[- ]?time|security|authentication|sms|(\d|six)[- ]?digit) (code|passcode|pin)|one[- ]?time password|otp|(verifizierungs|bestätigungs|sicherheits)code|code de (vérification|confirmation|sécurité)|código de (verifica|confirma|segur)\p{L}+|codice di (verifica|conferma|sicurezza)|verificatiecode|kod weryfikacyjny|код (подтверждения|підтвердження)|doğrulama kodu|kode verifikasi)(?!\p{L})|(検証|認証|確認)コード|(확인|인증) ?코드|인증번호|[验驗][证證][码碼]/iu
   /** Words that say it takes something else. */
-  const saysNotUsername = (says) => NOT_USERNAME.test(says) || saysAppCode(says) || CODE.test(says)
+  const saysNotUsername = (says) => NOT_USERNAME.test(says) || saysMfa(says) || CODE.test(says)
 
   return { LOGINS, signInFrame, PAYS, around, classify, billing, changes, holder, place, along, profile, value, option, KIND, rgba, over, contrast, edited, movesOn, signingUp, signsIn, signsInOrUp, newPassword, passkeyWay, signInWay, settles, signsOut, WAYS: WAYS.map((w) => w.name), saysUsername, saysEitherName, saysNotUsername, saysAppCode }
 })()

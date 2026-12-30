@@ -1,0 +1,1 @@
+Nothing new on Android in this version. The browser extension now fills the code on sign-ins like AWS's, where the box is called "MFA code".

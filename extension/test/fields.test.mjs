@@ -374,8 +374,10 @@ test('one line that signs in or up, a password being chosen, and a field that sa
   for (const s of ['Search users', '검색어를 입력하세요', 'Ürün ara', '请输入关键词', 'キーワードを入力']) assert.ok(saysNotUsername(s), s)
   for (const s of ['Parola', 'Müşteri numarası', '아이디', 'ログインID', 'Demo Bank ID', 'User code', 'Código de cliente', 'Codice utente']) assert.ok(!saysNotUsername(s), s)
   // AWS's label for it in each of its languages, and others' words.
-  for (const s of ['MFA code Enter code', 'MFA-Code', 'Código de MFA', 'Code\u00a0MFA', 'Codice MFA', 'MFA コード', 'MFA 코드', 'Código MFA', 'MFA 代码', 'MFA 代碼', 'Kode MFA', 'MFA kodu', 'Two-factor authentication code', '2FA code', 'Authenticator code']) assert.ok(saysAppCode(s) && saysNotUsername(s), s)
+  for (const s of ['MFA code Enter code', 'MFA-Code', 'Código de MFA', 'Code\u00a0MFA', 'Codice MFA', 'MFA コード', 'MFA 코드', 'Código MFA', 'MFA 代码', 'MFA 代碼', 'Kode MFA', 'MFA kodu', 'Two-factor authentication code', '2FA code', 'Authenticator code', 'Two-factor authentication token', 'Two-factor (2FA) authentication token', 'TOTP authentication token', 'Client portal MFA code']) assert.ok(saysAppCode(s) && saysNotUsername(s), s)
   for (const s of ['Verification code', 'MFA code sent to your phone', '2FA recovery code', 'Authentication', 'Security code', 'Promo code', 'Username', 'Password']) assert.ok(!saysAppCode(s), s)
+  // Nor a recovery code, one sent some other way, or a program's token; and a username goes in none of them.
+  for (const s of ['Code de récupération 2FA', 'Código de recuperación 2FA', '2FA-Wiederherstellungscode oder Code', 'MFA リカバリーコード', 'Código 2FA enviado a tu correo', '2FA emergency code', '2FA scratch code', 'Authentication token', 'API authentication token', '2FA secret token', 'Client authentication code', 'OAuth authentication code', 'Code de secours 2FA', 'Zapasowy kod 2FA', '2FA 备用代码', '2FA 短信验证码', '2FA 백업 코드', 'Код 2FA из СМС', 'E-posta 2FA kodu', 'Código 2FA de tu teléfono', '2FA-Code aus der Nachricht']) assert.ok(!saysAppCode(s) && saysNotUsername(s), s)
   for (const s of ['Verification code', 'Verifizierungscode', 'Código de verificación', '検証コード', '확인 코드', '验证码', 'Enter the 6-digit code']) assert.ok(saysNotUsername(s), s)
 })
 
