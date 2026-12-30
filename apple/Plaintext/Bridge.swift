@@ -522,7 +522,7 @@ struct SystemPrompts: BridgePrompts {
 
     var inFront: Bool { NSApp.isActive }
 
-    /// The lock screen asks only as it appears, and it may have been on screen, unanswered, for hours.
+    /// The lock screen asks by itself only once, and it may have been on screen, unanswered, for hours.
     func unlock(_ model: AppModel) async {
         await Bridge.showApp()
         // Already asking (since the app started or locked, or the owner's check of the lock screen's sign-in): this window

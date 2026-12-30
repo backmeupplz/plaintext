@@ -15,6 +15,8 @@ struct UnlockView: View {
     /// The approval page of the sign-in `keyFor` started: the key step shows only while that one waits.
     @State private var keyOwn: String?
     @State private var keyGen = 0
+    /// This lock screen asked for Touch ID by itself already.
+    @State private var asked = false
     @FocusState private var focused: Bool
 
     private var target: KnownAccount? { model.known(accountId) ?? model.lockedAccounts.first }
@@ -34,10 +36,13 @@ struct UnlockView: View {
             accountId = model.lockedAccounts.first?.id ?? ""
             #if DEBUG && os(macOS)
             // The Mac screenshots (ShotDriver) photograph this screen before asking.
-            if ProcessInfo.processInfo.environment["PT_SHOTS"] != nil { return }
+            if ProcessInfo.processInfo.environment["PT_SHOTS"] != nil { asked = true; return }
             #endif
-            if canBiometric { await model.unlockWithBiometrics() } else { focused = true }
+            if canBiometric { await ask() } else { focused = true }
         }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await ask() } }
+        #endif
         .onChanged(of: model.addAborted) { _, _ in signingIn = false }
         .onChanged(of: accountId) { _, _ in keyLost = false; error = nil }
         .sheet(isPresented: $signingIn, onDismiss: model.endOwnerCheck) {
@@ -46,6 +51,16 @@ struct UnlockView: View {
                 .frame(width: 520, height: 640)
                 #endif
         }
+    }
+
+    /// Biometrics by themselves. On a Mac only once Plaintext is in front (it also locks behind other apps, and the prompt
+    /// would come up over them), and once: the app is in front again as a cancelled prompt closes (#1971).
+    private func ask() async {
+        #if os(macOS)
+        guard !asked, canBiometric, NSApp.isActive else { return }
+        asked = true
+        #endif
+        await model.unlockWithBiometrics()
     }
 
     #if os(macOS)
