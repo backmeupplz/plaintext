@@ -437,7 +437,8 @@ pre .p { color: var(--accent-ink); user-select: none; }
 .plan ul { flex: 1; margin: 1.5rem 0; padding: 0; list-style: none; }
 .plan li { position: relative; padding-block: 0.45rem; padding-inline: 1.6rem 0; }
 .plan li::before { content: '✓'; position: absolute; inset-inline-start: 0; color: var(--accent-ink); font-weight: 700; }
-.plan .btn { align-self: flex-start; }
+.plan .btn { align-self: flex-start; white-space: normal; }
+.plan .ctas { margin-top: 0.75rem; }
 .plans + .note { margin-top: 1.5rem; max-width: 52rem; }
 
 /* FAQ */
@@ -515,7 +516,8 @@ footer a { color: var(--body); }
   .stage.band { height: 5rem; }
   .head { margin-bottom: 1.75rem; }
   .plan { padding: 1.5rem; }
-  .plan .btn { align-self: stretch; white-space: normal; text-align: center; }
+  .plan .btn { align-self: stretch; text-align: center; }
+  .plan .get-btn { text-align: start; }
   .btn.lg:not(.get-btn) { white-space: normal; text-align: center; }
   html:not([lang='en']) h1 :is(em, .nw) { white-space: normal; } /* one long word, such as Swedish postkvantkryptografi */
   .price span { display: block; margin-top: 0.5rem; }

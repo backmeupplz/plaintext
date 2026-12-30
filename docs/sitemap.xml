@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url><loc>https://getplaintext.org/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -27,7 +27,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/ar/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -53,7 +53,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/de/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -79,7 +79,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/es/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -105,7 +105,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/fr/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -131,7 +131,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/hi/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -157,7 +157,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/id/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -183,7 +183,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/it/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -209,7 +209,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/ja/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -235,7 +235,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/ko/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -261,7 +261,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/nl/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -287,7 +287,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/pl/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -313,7 +313,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/pt-br/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -339,7 +339,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/pt-pt/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -365,7 +365,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/ru/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -391,7 +391,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/sv/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -417,7 +417,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/th/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -443,7 +443,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/tr/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -469,7 +469,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/uk/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -495,7 +495,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/vi/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -521,7 +521,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/zh-hans/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -547,7 +547,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://getplaintext.org/"/>
   </url>
   <url><loc>https://getplaintext.org/zh-hant/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/"/>
     <xhtml:link rel="alternate" hreflang="ar" href="https://getplaintext.org/ar/"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://getplaintext.org/de/"/>
@@ -5731,12 +5731,12 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/terms/"/>
   </url>
   <url><loc>https://getplaintext.org/privacy/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/privacy/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/privacy/"/>
   </url>
   <url><loc>https://getplaintext.org/fr/privacy/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://getplaintext.org/privacy/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://getplaintext.org/fr/privacy/"/>
   </url>
