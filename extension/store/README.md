@@ -8,10 +8,10 @@ the listing itself, the screenshots and the privacy answers are kept in each sto
 
 | Store | Listing | Id |
 | --- | --- | --- |
-| Chrome Web Store | [gnnkojaoiihmpgkdnoakmeoiolfecnho](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho), 0.1.31 live, 0.1.32 in review since 2026-12-29 | `gnnkojaoiihmpgkdnoakmeoiolfecnho` |
+| Chrome Web Store | [gnnkojaoiihmpgkdnoakmeoiolfecnho](https://chromewebstore.google.com/detail/gnnkojaoiihmpgkdnoakmeoiolfecnho), 0.1.32 live, 0.1.33 in review since 2026-12-30 | `gnnkojaoiihmpgkdnoakmeoiolfecnho` |
 | Firefox Add-ons | [plaintext-passwords](https://addons.mozilla.org/firefox/addon/plaintext-passwords/) (add-on 3160438), not public yet: 0.1.32 in review since 2026-12-29. Versions from 0.1.6 (2026-12-09) on were replaced in the queue by the next release before a review; 0.1.31 was taken out by hand on 2026-12-29 so that 0.1.32 could go in and stay | `plaintext@getplaintext.org` |
 | Edge Add-ons | [iifgpbmpdfbmkfomjldgpdnhejollefe](https://microsoftedge.microsoft.com/addons/detail/iifgpbmpdfbmkfomjldgpdnhejollefe) (product d972282c-e544-4a2f-84cd-35918e8b9be0, Store ID 0RDCKBFFJCNL), 0.1.27 live, 0.1.31 in review since 2026-12-29 (the release job can't publish while a submission is in progress) | `iifgpbmpdfbmkfomjldgpdnhejollefe` |
-| Opera add-ons | [plaintext](https://addons.opera.com/extensions/details/plaintext/) (package 310595), not public yet: 0.1.32 in moderation since 2026-12-29. None of the 20 versions sent since 2026-12-15 has been published | `hkhblccfbkjfhlmcdpkcdabggjnejhfd` |
+| Opera add-ons | [plaintext](https://addons.opera.com/extensions/details/plaintext/) (package 310595), not public yet: 0.1.33 in moderation since 2026-12-30. None of the 21 versions sent since 2026-12-15 has been published | `hkhblccfbkjfhlmcdpkcdabggjnejhfd` |
 
 The Chrome, Edge and Opera stores each give the extension an id of their own, and its `chrome-extension://<id>/` origin
 goes next to the pinned one in `linux/src/native.rs`, `windows/App/ClientPipe.cs` and `apple/Plaintext/Bridge.swift`
