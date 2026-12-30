@@ -835,7 +835,7 @@ await m.Save(acct, vault, null, copyB.Item, Ffi.ItemTemplate("login") with { Tit
 DuplicateGroup? Group() => m.Duplicates.FirstOrDefault(g => g.Items.Any(i => i.Id == copyA.Item));
 Check(Group() is { PasswordsDiffer: true, Items.Length: 2 }, "two logins for one account on one site are a group of copies");
 m.Dismiss(Finding.Duplicate, copyA, "Wiki", true, [copyA.Item, copyB.Item]);
-await Until(() => Group() == null && m.Dismissed.Count(x => x.Findings.Contains(Finding.Duplicate)) == 2 && m.Toast?.Undo != null, "Dismiss hides the group, with Undo");
+await Until(() => Group() == null && m.Dismissed.Count(x => x.Findings.Contains(Finding.Duplicate)) == 2 && m.Toast is { Message: "Dismissed for Wiki", Undo: not null } && !m.Running.Contains("dismiss/" + copyA.Key), "Dismiss hides the group, with Undo");
 m.Toast!.Undo!();
 await Until(() => Group() != null, "Undo brings the group back");
 Check(m.MergePreview([copyA, copyB]) is { PasswordsDiffer: true, Rows.Length: 2 }, "what a merge would do");

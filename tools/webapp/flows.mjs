@@ -2518,8 +2518,9 @@ try {
   await go.click()
   await al.getByText('Invited bob.').waitFor()
   const brow = al.locator('.people-box li', { hasText: 'bob' })
-  await brow.waitFor() // the page redraws after the toast
-  check((await al.getByRole('heading', { name: 'Invited' }).isVisible()) && (await brow.isVisible()), 'the owner invites bob by username')
+  // Both at once: the page redraws more than once after the toast.
+  const invited = al.waitForFunction(() => [...document.querySelectorAll('h2, h3')].some((h) => h.textContent.startsWith('Invited') && h.checkVisibility()) && [...document.querySelectorAll('.people-box li')].some((l) => l.textContent.includes('bob') && l.checkVisibility()))
+  check(await invited.then(() => true, () => false), 'the owner invites bob by username')
   // The team is full now: another seat is only for sale to whoever's card pays for it.
   await al.getByRole('button', { name: 'Add people' }).click()
   check((await add.getByLabel('Give them a seat in Fam').isDisabled()) && (await add.getByText('No seat is free in Fam').isVisible()), 'a full team says so')
