@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pt-pt/"}, {"@type": "ListItem", "position": 2, "name": "Documentação", "item": "https://getplaintext.org/pt-pt/docs/"}, {"@type": "ListItem", "position": 3, "name": "Partilhar palavras-passe", "item": "https://getplaintext.org/pt-pt/docs/sharing/"}], "inLanguage": "pt-PT"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Partilhe palavras-passe com a família ou equipa no Plaintext", "description": "Partilhe cofres com papéis reader, writer e owner, rode chaves na revogação, envie itens individuais, crie ligações temporárias e veja o que o servidor continua a ver, testado em 2026-12-31 com o Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/pt-pt/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pt-PT"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Saltar para o conteúdo</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>documentação</b> &middot; partilha</p>
     <h1 data-calm>Partilhe palavras-passe com a família ou a equipa sem confiar no servidor</h1>
-    <p data-calm>O Plaintext permite partilhar palavras-passe em cofres inteiros, itens individuais e ligações, de forma a que o servidor transmita dados selados sem conseguir acrescentar ninguém, trocar as chaves de alguém que verificou ou ler o que transporta.</p>
+    <p data-calm>No Plaintext, um gestor de palavras-passe pós-quântico, uma família ou equipa partilha palavras-passe criando um cofre partilhado no mesmo servidor e adicionando membros como <code>owner</code>, ou como <code>reader</code> ou <code>writer</code> com validade opcional, ou enviando um único item ou uma ligação temporária. O servidor não consegue acrescentar ninguém a um cofre, e revogar alguém roda a chave do cofre para uma nova época para que essa pessoa não consiga ler nada do que for escrito depois. O seu cofre <code>Account</code> nunca pode ser partilhado. O servidor continua a ver nomes de utilizador, quem partilha que cofre e com que papel, quem envia um item a quem, quem criou cada ligação de partilha, contagem de itens, tamanhos preenchidos do texto cifrado, horas de escrita, nomes de dispositivos, endereços IP e ações de auditoria, mas nunca nomes de cofres, títulos ou palavras-passe. Testado em 2026-12-31 com o Plaintext v0.1.34, partilhar um cofre demorou entre 37,8 e 50,3 ms, revogar um membro rodou a chave em 48,7 ms e uma pesquisa de bytes na base de dados do servidor encontrou zero segredos em texto simples.</p>
   </div>
   <nav class="toc" aria-label="Documentação">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Registo de auditoria</h2>
 <p>O <code>plaintext vault audit VAULT</code> mostra aos proprietários de um cofre as últimas mil entradas do respetivo registo de auditoria, incluindo cada leitura feita por agentes e cada escrita.</p>
+
+<h2 id="tested">Percurso de partilha testado e o que o servidor vê</h2>
+<p>Testado em 2026-12-31 com o Plaintext v0.1.34 (binários estáticos Linux x86_64 <code>plaintext-server</code> e <code>plaintext</code>, somas verificadas) num servidor local com três contas: <code>alice</code> como administradora, mais <code>bob</code> e <code>carol</code> a aderir com códigos de convite de utilização única.</p>
+<table>
+<thead><tr><th scope="col">ação</th><th scope="col">resultado (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Criar cofre</th><td>39,4 ms (época 0, lista v0)</td></tr>
+<tr><th scope="row">Partilhar cofre Account</th><td>Recusado, saída 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Partilhar como writer</th><td>50,3 ms (verificado automaticamente)</td></tr>
+<tr><th scope="row">Partilhar como reader (30d)</th><td>37,8 ms (verificado automaticamente)</td></tr>
+<tr><th scope="row">Adicionar: writer vs. reader</th><td>37,9 ms / recusado, saída 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Revogar membro</th><td>48,7 ms (época 1, chave rodada)</td></tr>
+<tr><th scope="row">Ler após revogação</th><td>Não encontrado, saída 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Envio direto e gravação</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Ligação de partilha de 1 visualização</th><td>16,8 ms (1.ª abertura 9,8 ms, 2.ª 404 em 4,2 ms)</td></tr>
+<tr><th scope="row">Auditoria: owner vs. writer</th><td>15,6 ms (6 linhas) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Os códigos de convite verificaram automaticamente <code>bob</code> e <code>carol</code> na lista <code>vault members Family</code> de <code>alice</code>, enquanto <code>bob</code> marcou <code>carol</code> como verificada com <code>plaintext user verify carol --yes</code> após comparar a impressão digital da chave. Revogar <code>carol</code> passou <code>Family</code> da época 0 para a época 1 (lista v3) e deixou chaves híbridas X25519 + ML-KEM-768 encapsuladas de 1 193 bytes apenas para <code>alice</code> e <code>bob</code>, pelo que <code>bob</code> leu um novo item em 16,0 ms enquanto <code>carol</code> recebeu um erro. Quando <code>alice</code> alterou mais tarde uma palavra-passe em <code>Family</code>, a cópia partilhada de <code>bob</code> foi atualizada, ao passo que a cópia guardada com <code>inbox --save</code> em <code>Personal</code> manteve a palavra-passe anterior, e eliminar uma ligação de 5 visualizações com <code>plaintext link rm</code> levou 20,6 ms.</p>
+<p>Inspecionar a base de dados SQLite do servidor (<code>plaintext.db</code>) e o seu registo WAL confirmou o que o servidor ainda fica a saber: nomes de utilizador (<code>alice</code>, <code>bob</code>, <code>carol</code>), membros e papéis dos cofres, datas de expiração, versões da lista 0 a 3, época 1, contagem de itens (3 itens em <code>Family</code>), tamanhos do texto cifrado (297 bytes por blob de item, 1 193 bytes por chave de cofre encapsulada, 7 193 bytes pela mensagem por ler na caixa de entrada, 297 bytes pelos dados da ligação de partilha e nota do criador), horas de escrita, nomes de dispositivos de sessão, ações de auditoria, remetentes e destinatários da caixa de entrada, e criadores e limites de visualizações das ligações de partilha. Uma análise bruta de bytes à base de dados e ao registo WAL encontrou zero ocorrências de <code>Family</code> ou de qualquer título, nome de utilizador, URL, nota ou palavra-passe.</p>
+<p>Não executado neste teste: rotação automática de chave após decorrer o prazo de 30 dias, desencriptação no navegador em <code>getplaintext.org/s/</code> e fluxos de partilha nas aplicações móveis e de computador.</p>
 
 <h2 id="related">Próximos passos</h2>
 <p>Também pode <a href="/pt-pt/docs/agents/">dar a um agente de IA o seu próprio acesso a um cofre</a>, e o guia sobre <a href="/pt-pt/docs/security/">como funciona a encriptação pós-quântica</a> explica as chaves por detrás de um cofre partilhado.</p>

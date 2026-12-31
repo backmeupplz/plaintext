@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/pl/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentacja", "item": "https://getplaintext.org/pl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Udostępnianie haseł", "item": "https://getplaintext.org/pl/docs/sharing/"}], "inLanguage": "pl"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Udostępnianie haseł rodzinie lub zespołowi w Plaintext", "description": "Udostępniaj sejfy z rolami reader, writer i owner, rotuj klucze przy odbieraniu dostępu, wysyłaj pojedyncze elementy, twórz wygasające linki i sprawdź, co nadal widzi serwer — test z 2026-12-31 na Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/pl/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "pl"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Przejdź do treści</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentacja</b> &middot; udostępnianie</p>
     <h1 data-calm>Udostępniaj hasła rodzinie lub zespołowi, nie ufając serwerowi</h1>
-    <p data-calm>Plaintext pozwala udostępniać hasła jako całe sejfy, pojedyncze elementy i linki tak, że serwer przekazuje dalej zapieczętowane dane, ale nie może nikogo dodać, podmienić kluczy osoby zweryfikowanej przez Ciebie ani odczytać tego, co przenosi.</p>
+    <p data-calm>W Plaintext, postkwantowym menedżerze haseł, rodzina lub zespół udostępnia hasła, tworząc współdzielony sejf na tym samym serwerze i dodając członków z rolą <code>owner</code>, albo jako <code>reader</code> lub <code>writer</code> z opcjonalnym terminem wygaśnięcia, albo wysyłając pojedynczy element lub wygasający link. Serwer nie może nikogo dodać do sejfu, a odebranie dostępu rotuje klucz sejfu do nowej epoki, więc usunięta osoba nie odczyta niczego zapisanego później. Sejfu <code>Account</code> nie da się nigdy udostępnić. Serwer nadal widzi nazwy użytkowników, kto udostępnia który sejf i z jaką rolą, kto komu wysyła element, kto utworzył każdy link do udostępniania, liczbę elementów, dopełnione rozmiary szyfrogramów, czasy zapisu, nazwy urządzeń, adresy IP oraz zdarzenia audytu, ale nigdy nazw sejfów, tytułów ani haseł. W teście z 2026-12-31 na Plaintext v0.1.34 udostępnienie sejfu zajęło od 37,8 do 50,3 ms, odebranie dostępu z rotacją klucza 48,7 ms, a skan bajtów bazy danych serwera nie wykrył ani jednego sekretu otwartym tekstem.</p>
   </div>
   <nav class="toc" aria-label="Dokumentacja">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Dziennik audytu</h2>
 <p><code>plaintext vault audit VAULT</code> pokazuje właścicielom sejfu ostatni tysiąc wpisów jego dziennika audytu, w tym każdy odczyt agenta i każdy zapis.</p>
+
+<h2 id="tested">Przetestowany scenariusz udostępniania i to, co widzi serwer</h2>
+<p>Przetestowano 2026-12-31 w Plaintext v0.1.34 (statyczne binaria Linux x86_64 <code>plaintext-server</code> i <code>plaintext</code> ze zweryfikowanymi sumami kontrolnymi) na lokalnym serwerze z trzema kontami: <code>alice</code> jako administratorką oraz <code>bob</code> i <code>carol</code> dołączającymi za pomocą jednorazowych kodów zaproszenia.</p>
+<table>
+<thead><tr><th scope="col">działanie</th><th scope="col">wynik (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Utworzenie sejfu</th><td>39,4 ms (epoka 0, lista v0)</td></tr>
+<tr><th scope="row">Udostępnienie sejfu Account</th><td>Odmowa, kod 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Udostępnienie jako writer</th><td>50,3 ms (zweryfikowano automatycznie)</td></tr>
+<tr><th scope="row">Udostępnienie jako reader (30d)</th><td>37,8 ms (zweryfikowano automatycznie)</td></tr>
+<tr><th scope="row">Dodanie elementu: writer vs reader</th><td>37,9 ms / odmowa, kod 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Odebranie dostępu</th><td>48,7 ms (epoka 1, klucz zrotowany)</td></tr>
+<tr><th scope="row">Odczyt po odebraniu dostępu</th><td>Nie znaleziono, kod 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Bezpośrednie wysłanie i zapis</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Link na 1 wyświetlenie</th><td>16,8 ms (1. otwarcie 9,8 ms, 2. 404 w 4,2 ms)</td></tr>
+<tr><th scope="row">Audyt: owner vs writer</th><td>15,6 ms (6 wierszy) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Kody zaproszeń automatycznie zweryfikowały konta <code>bob</code> i <code>carol</code> na liście <code>vault members Family</code> u <code>alice</code>, natomiast <code>bob</code> oznaczył <code>carol</code> jako zweryfikowaną poleceniem <code>plaintext user verify carol --yes</code> po porównaniu odcisków klucza. Odebranie dostępu <code>carol</code> przesunęło <code>Family</code> z epoki 0 do epoki 1 (lista v3) i pozostawiło 1 193-bajtowe opakowane hybrydowe klucze X25519 + ML-KEM-768 wyłącznie dla <code>alice</code> i <code>bob</code>, dzięki czemu <code>bob</code> odczytał nowy element w 16,0 ms, a <code>carol</code> otrzymała błąd. Gdy <code>alice</code> później zmieniła hasło w <code>Family</code>, współdzielona kopia <code>bob</code> się zaktualizowała, natomiast kopia zapisana przez niego poleceniem <code>inbox --save</code> w <code>Personal</code> zachowała stare hasło, a usunięcie linku na 5 wyświetleń poleceniem <code>plaintext link rm</code> zajęło 20,6 ms.</p>
+<p>Sprawdzenie bazy SQLite serwera (<code>plaintext.db</code>) oraz jej dziennika WAL potwierdziło, czego serwer nadal się dowiaduje: nazw użytkowników (<code>alice</code>, <code>bob</code>, <code>carol</code>), członkostwa i ról w sejfach, znaczników czasu wygaśnięcia, wersji listy od 0 do 3, epoki 1, liczby elementów (3 elementy w <code>Family</code>), rozmiarów szyfrogramów (297 bajtów na element, 1 193 bajty na opakowany klucz sejfu, 7 193 bajty na nieprzeczytaną wiadomość w skrzynce, 297 bajtów na dane linku i notatkę twórcy), czasów zapisu, nazw urządzeń sesji, wpisów audytu, nadawców i odbiorców w skrzynce odbiorczej oraz twórców i limitów wyświetleń linków. Surowe przeszukanie bajtów bazy i dziennika WAL dało zero trafień dla <code>Family</code> ani żadnego tytułu elementu, nazwy użytkownika, adresu URL, notatki czy hasła.</p>
+<p>Nie sprawdzono w tym teście: automatycznej rotacji klucza po upływie 30 dni wygaśnięcia, odszyfrowywania w przeglądarce na <code>getplaintext.org/s/</code> oraz udostępniania w aplikacjach mobilnych i desktopowych.</p>
 
 <h2 id="related">Co dalej</h2>
 <p>Możesz też <a href="/pl/docs/agents/">dać agentowi AI własny dostęp do sejfu</a>, a klucze stojące za udostępnionym sejfem opisuje strona o tym, <a href="/pl/docs/security/">jak działa szyfrowanie postkwantowe</a>.</p>

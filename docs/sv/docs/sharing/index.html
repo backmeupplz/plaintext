@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/sv/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentation", "item": "https://getplaintext.org/sv/docs/"}, {"@type": "ListItem", "position": 3, "name": "Dela lösenord", "item": "https://getplaintext.org/sv/docs/sharing/"}], "inLanguage": "sv"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Dela lösenord med familj eller team i Plaintext", "description": "Dela valv med rollerna reader, writer och owner, rotera nycklar vid återkallande, skicka enstaka objekt, skapa tidsbegränsade länkar och se vad servern fortfarande får veta, testat 2026-12-31 med Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/sv/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "sv"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Hoppa till innehållet</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentation</b> &middot; delning</p>
     <h1 data-calm>Dela lösenord med familjen eller teamet utan att lita på servern</h1>
-    <p data-calm>Med Plaintext delar du lösenord som hela valv, enskilda objekt och länkar, så att servern skickar förseglade data vidare utan att kunna lägga till någon, byta ut nycklarna för någon du har verifierat eller läsa det den förmedlar.</p>
+    <p data-calm>I Plaintext, en postkvant-lösenordshanterare, delar en familj eller ett team lösenord genom att skapa ett delat valv på samma server och lägga till medlemmar som <code>owner</code>, eller som <code>reader</code> eller <code>writer</code> med valfritt utgångsdatum, eller genom att skicka ett enskilt objekt eller en tidsbegränsad länk. Servern kan inte lägga till någon i ett valv, och att återkalla någon roterar nyckeln till en ny epok så att personen inte kan läsa något som skrivs efteråt. Ditt <code>Account</code>-valv kan aldrig delas. Servern ser fortfarande användarnamn, vem som delar vilket valv med vilken roll, vem som skickar ett objekt till vem, vem som skapade varje delningslänk, antal objekt, utfyllda chiffertextstorlekar, skrivtider, enhetsnamn, IP-adresser och granskningshändelser, men aldrig valvnamn, titlar eller lösenord. Testat 2026-12-31 med Plaintext v0.1.34 tog det 37,8 till 50,3 ms att dela ett valv, att återkalla en medlem roterade nyckeln på 48,7 ms, och en bytesökning i serverdatabasen hittade noll klartexthemligheter.</p>
   </div>
   <nav class="toc" aria-label="Dokumentation">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Granskningslogg</h2>
 <p><code>plaintext vault audit VAULT</code> visar ett valvs ägare de senaste tusen posterna i valvets granskningslogg, inklusive varje läsning som en agent gör och varje skrivning.</p>
+
+<h2 id="tested">Testad delningsgenomgång och vad servern ser</h2>
+<p>Testat 2026-12-31 med Plaintext v0.1.34 (statiska Linux x86_64-binärer <code>plaintext-server</code> och <code>plaintext</code>, kontrollsummor verifierade) på en lokal server med tre konton: <code>alice</code> som administratör samt <code>bob</code> och <code>carol</code> via engångsinbjudningar.</p>
+<table>
+<thead><tr><th scope="col">åtgärd</th><th scope="col">resultat (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Skapa valv</th><td>39,4 ms (epok 0, lista v0)</td></tr>
+<tr><th scope="row">Dela Account-valvet</th><td>Nekat, kod 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Dela som writer</th><td>50,3 ms (autoverifierad)</td></tr>
+<tr><th scope="row">Dela som reader (30d)</th><td>37,8 ms (autoverifierad)</td></tr>
+<tr><th scope="row">Lägga till: writer mot reader</th><td>37,9 ms / nekat, kod 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Återkalla medlem</th><td>48,7 ms (epok 1, nyckel roterad)</td></tr>
+<tr><th scope="row">Läsa efter återkallande</th><td>Hittades inte, kod 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Skicka direkt och spara</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Delningslänk för 1 visning</th><td>16,8 ms (1:a 9,8 ms, 2:a 404 på 4,2 ms)</td></tr>
+<tr><th scope="row">Granskning: owner mot writer</th><td>15,6 ms (6 rader) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Inbjudningskoderna verifierade <code>bob</code> och <code>carol</code> automatiskt i <code>alice</code>s lista <code>vault members Family</code>, medan <code>bob</code> markerade <code>carol</code> som verifierad med <code>plaintext user verify carol --yes</code> efter att ha jämfört nyckelfingeravtryck. När <code>carol</code> togs bort flyttades <code>Family</code> från epok 0 till epok 1 (lista v3) och lämnade 1 193 byte stora hybrida X25519 + ML-KEM-768-inkapslade nycklar enbart åt <code>alice</code> och <code>bob</code>, så <code>bob</code> läste ett nytt objekt på 16,0 ms medan <code>carol</code> fick ett fel. När <code>alice</code> senare ändrade ett lösenord i <code>Family</code> uppdaterades <code>bob</code>s delade kopia medan ögonblicksbilden han sparat med <code>inbox --save</code> i <code>Personal</code> behöll det gamla lösenordet, och att radera en länk med 5 visningar via <code>plaintext link rm</code> tog 20,6 ms.</p>
+<p>Granskning av serverns SQLite-databas (<code>plaintext.db</code>) och dess WAL-logg bekräftade vad servern fortfarande får veta: användarnamn (<code>alice</code>, <code>bob</code>, <code>carol</code>), valvmedlemskap och roller, utgångstider, listversioner 0 till 3, epok 1, antal objekt (3 objekt i <code>Family</code>), chiffertextstorlekar (297 byte per objektblob, 1 193 byte per inkapslad valvnyckel, 7 193 byte för det olästa inkorgsmeddelandet, 297 byte för delningslänkens data och skaparens anteckning), skrivtider, sessionsenhetsnamn, granskningshändelser, avsändare och mottagare i inkorgen samt skapare och visningsgränser för delningslänkar. En rå bytesökning i databasen och WAL-loggen gav noll träffar på <code>Family</code> eller någon titel, användarnamn, URL, anteckning eller lösenord.</p>
+<p>Inte kört i det här testet: automatisk nyckelrotation efter att en 30-dagarsgräns löpt ut, dekryptering i webbläsaren på <code>getplaintext.org/s/</code> och delningsflöden i mobil- och datorapparna.</p>
 
 <h2 id="related">Läs vidare</h2>
 <p>Du kan också <a href="/sv/docs/agents/">ge en AI-agent egen åtkomst till ett valv</a>, och under <a href="/sv/docs/security/">Så fungerar postkvantkrypteringen</a> kan du läsa om nycklarna bakom ett delat valv.</p>

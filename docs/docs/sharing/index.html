@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Share passwords", "item": "https://getplaintext.org/docs/sharing/"}], "inLanguage": "en"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Share passwords with family or a team in Plaintext", "description": "Share vaults with reader, writer and owner roles, rotate keys on revocation, send single items, create expiring share links, and see what the server still learns, tested on 2026-12-31 with Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "en"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -98,7 +101,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; sharing</p>
     <h1 data-calm>Share passwords with your family or team without trusting the server</h1>
-    <p data-calm>Plaintext lets you share passwords as whole vaults, single items and links, so that the server passes sealed data along without being able to add anyone, swap the keys of anyone you've verified or read what it carries.</p>
+    <p data-calm>In Plaintext, a post-quantum password manager, a family or team shares passwords by creating a shared vault on the same server and adding members as an <code>owner</code>, or as a <code>reader</code> or <code>writer</code> with an optional expiry, or by sending a single item or expiring link. The server can't add anyone to a vault, and revoking someone rotates its key to a new epoch so they can't read anything written afterwards. Your <code>Account</code> vault can never be shared. The server still sees usernames, who shares which vault with which role, who sends an item to whom, who made each share link, item counts, padded ciphertext sizes, write times, device names, IP addresses and audit actions, never vault names, titles or passwords. Tested on 2026-12-31 with Plaintext v0.1.34, sharing a vault took 37.8 to 50.3 ms, revoking a member rotated the key in 48.7 ms, and a byte scan of the server database found zero plaintext secrets.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -145,6 +148,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Audit log</h2>
 <p><code>plaintext vault audit VAULT</code> shows a vault's owners the last thousand entries of its audit log, including every agent read and every write.</p>
+
+<h2 id="tested">Tested sharing walkthrough and what the server sees</h2>
+<p>Tested on 2026-12-31 with Plaintext v0.1.34 (static Linux x86_64 <code>plaintext-server</code> and <code>plaintext</code> binaries, checksums verified) on a local server with three accounts: <code>alice</code> as admin, plus <code>bob</code> and <code>carol</code> joining with one-use invite codes.</p>
+<table>
+<thead><tr><th scope="col">action</th><th scope="col">result (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Create vault</th><td>39.4 ms (epoch 0, roster v0)</td></tr>
+<tr><th scope="row">Share Account vault</th><td>Refused, exit 1 (16.9 ms)</td></tr>
+<tr><th scope="row">Share as writer</th><td>50.3 ms (auto-verified)</td></tr>
+<tr><th scope="row">Share as reader (30d)</th><td>37.8 ms (auto-verified)</td></tr>
+<tr><th scope="row">Writer vs reader add</th><td>37.9 ms / refused, exit 1 (16.7 ms)</td></tr>
+<tr><th scope="row">Revoke member</th><td>48.7 ms (epoch 1, key rotated)</td></tr>
+<tr><th scope="row">Read after revoke</th><td>Not found, exit 1 (19.0 ms)</td></tr>
+<tr><th scope="row">Direct send and save</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">1-view share link</th><td>16.8 ms (open 9.8 ms, 2nd 404 in 4.2 ms)</td></tr>
+<tr><th scope="row">Owner vs writer audit</th><td>15.6 ms (6 rows) / 403 (22.9 ms)</td></tr>
+</tbody>
+</table>
+<p>Invite codes verified <code>bob</code> and <code>carol</code> automatically in <code>alice</code>'s <code>vault members Family</code> list, while <code>bob</code> marked <code>carol</code> as verified with <code>plaintext user verify carol --yes</code> after comparing key fingerprints. Revoking <code>carol</code> moved <code>Family</code> from epoch 0 to epoch 1 (roster v3) and left 1,193-byte hybrid X25519 + ML-KEM-768 wrapped keys only for <code>alice</code> and <code>bob</code>, so <code>bob</code> read a new item in 16.0 ms while <code>carol</code> got an error. When <code>alice</code> later changed a password in <code>Family</code>, <code>bob</code>'s shared copy updated while the snapshot he saved from <code>inbox --save</code> into <code>Personal</code> kept the old password, and deleting a 5-view share link with <code>plaintext link rm</code> took 20.6 ms.</p>
+<p>Inspecting the server's SQLite database (<code>plaintext.db</code>) and its write-ahead log confirmed what the server still learns: usernames (<code>alice</code>, <code>bob</code>, <code>carol</code>), vault membership and roles, expiry timestamps, roster versions 0 to 3, epoch 1, item counts (3 items in <code>Family</code>), ciphertext sizes (297 bytes per item blob, 1,193 bytes per wrapped vault key, 7,193 bytes for the unread inbox message, 297 bytes for the share-link payload and its creator note), write timestamps, session device names, audit actions, inbox senders and recipients, and share-link creators and view limits. A raw byte scan of the database and write-ahead log found zero matches for <code>Family</code> or any item title, username, URL, note or password.</p>
+<p>Not run in this test: automatic key rotation after a 30-day expiry elapses, browser decryption on <code>getplaintext.org/s/</code>, and sharing flows inside the phone and desktop apps.</p>
 
 <h2 id="related">Where to go next</h2>
 <p>You can also <a href="/docs/agents/">give an AI agent its own access to a vault</a>, and <a href="/docs/security/">how the post-quantum encryption works</a> explains the keys behind a shared one.</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ja/"}, {"@type": "ListItem", "position": 2, "name": "ドキュメント", "item": "https://getplaintext.org/ja/docs/"}, {"@type": "ListItem", "position": 3, "name": "パスワードの共有", "item": "https://getplaintext.org/ja/docs/sharing/"}], "inLanguage": "ja"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintextで家族やチームとパスワードを共有する", "description": "reader・writer・owner権限での保管庫共有、削除時の鍵更新、単一アイテム送信、期限付き共有リンク作成、サーバーに見えるメタデータを2026-12-31にPlaintext v0.1.34で検証。", "dateModified": "2026-12-31", "url": "https://getplaintext.org/ja/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ja"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">コンテンツへスキップ</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>ドキュメント</b> &middot; 共有</p>
     <h1 data-calm>サーバーを信頼せずに、家族やチームとパスワードを共有する</h1>
-    <p data-calm>Plaintextでは、保管庫全体、個別のアイテム、リンクの形でパスワードを共有できます。サーバーは封印されたデータを受け渡すだけで、誰かを追加することも、確認済みの相手の鍵を差し替えることも、運んでいる内容を読むこともできません。</p>
+    <p data-calm>ポスト量子パスワードマネージャーPlaintextでは、同じサーバー上に共有保管庫を作成し、メンバーを<code>owner</code>として、または任意の有効期限付きで<code>reader</code>や<code>writer</code>として追加するか、1件のアイテムや期限付き共有リンクを送ることで、家族やチームとパスワードを共有できます。サーバーは保管庫に誰も追加できず、メンバーを削除すると鍵が新しいエポックへ更新されるため、削除されたメンバーはそれ以降に書き込まれた内容を読めません。<code>Account</code>保管庫は決して共有できません。サーバーにはユーザー名、誰がどの保管庫をどの権限で共有しているか、誰が誰にアイテムを送ったか、誰が各共有リンクを作成したか、アイテム数、パディング済み暗号文サイズ、書き込み時刻、デバイス名、IPアドレス、監査操作が残りますが、保管庫名やタイトル、パスワードは一切見えません。2026-12-31にPlaintext v0.1.34でテストしたところ、保管庫の共有は37.8〜50.3 ms、メンバー削除に伴う鍵更新は48.7 msで完了し、サーバーのデータベースをバイトスキャンしても平文の秘密情報はゼロでした。</p>
   </div>
   <nav class="toc" aria-label="ドキュメント">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">監査ログ</h2>
 <p><code>plaintext vault audit VAULT</code>は、保管庫のオーナーに、エージェントによるすべての読み取りとすべての書き込みを含む、監査ログの直近1000件のエントリーを表示します。</p>
+
+<h2 id="tested">検証済みの共有手順とサーバーに見える情報</h2>
+<p>2026-12-31にPlaintext v0.1.34（チェックサム検証済みのLinux x86_64静的バイナリ<code>plaintext-server</code>および<code>plaintext</code>）を使い、ローカルサーバー上の3アカウント（管理者の<code>alice</code>と、1回限りの招待コードで参加した<code>bob</code>、<code>carol</code>）でテストしました。</p>
+<table>
+<thead><tr><th scope="col">操作</th><th scope="col">結果（v0.1.34）</th></tr></thead>
+<tbody>
+<tr><th scope="row">保管庫作成</th><td>39.4 ms（エポック0、名簿v0）</td></tr>
+<tr><th scope="row">Account保管庫の共有</th><td>拒否、終了コード1（16.9 ms）</td></tr>
+<tr><th scope="row">writerとして共有</th><td>50.3 ms（自動確認済み）</td></tr>
+<tr><th scope="row">readerとして共有（30d）</th><td>37.8 ms（自動確認済み）</td></tr>
+<tr><th scope="row">追加：writer対reader</th><td>37.9 ms / 拒否、終了コード1（16.7 ms）</td></tr>
+<tr><th scope="row">メンバー削除</th><td>48.7 ms（エポック1、鍵を更新）</td></tr>
+<tr><th scope="row">削除後の読み取り</th><td>見つからず、終了コード1（19.0 ms）</td></tr>
+<tr><th scope="row">直接送信と保存</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">閲覧1回の共有リンク</th><td>16.8 ms（初回9.8 ms、2回目は4.2 msで404）</td></tr>
+<tr><th scope="row">監査ログ：owner対writer</th><td>15.6 ms（6件）/ 403（22.9 ms）</td></tr>
+</tbody>
+</table>
+<p>招待コードにより、<code>alice</code>の<code>vault members Family</code>一覧では<code>bob</code>と<code>carol</code>が自動的に確認済みとなり、<code>bob</code>は鍵のフィンガープリントを比較したうえで<code>plaintext user verify carol --yes</code>により<code>carol</code>を確認済みにしました。<code>carol</code>を削除すると<code>Family</code>はエポック0からエポック1（名簿v3）へ進み、1,193バイトのハイブリッドX25519 + ML-KEM-768ラップ鍵は<code>alice</code>と<code>bob</code>の分だけが残ったため、<code>bob</code>は新しいアイテムを16.0 msで読み取れた一方、<code>carol</code>はエラーになりました。その後<code>alice</code>が<code>Family</code>のパスワードを変更すると、<code>bob</code>の共有コピーは更新されたのに対し、<code>inbox --save</code>で<code>Personal</code>へ保存したコピーは古いパスワードのままで、5回閲覧可能な共有リンクを<code>plaintext link rm</code>で削除する処理は20.6 msでした。</p>
+<p>サーバーのSQLiteデータベース（<code>plaintext.db</code>）とWALログを直接調べたところ、サーバーが引き続き把握する情報として次のものを確認しました：ユーザー名（<code>alice</code>、<code>bob</code>、<code>carol</code>）、保管庫の所属と権限、有効期限タイムスタンプ、名簿バージョン0〜3、エポック1、アイテム数（<code>Family</code>に3件）、暗号文サイズ（アイテム1件あたり297バイト、ラップ済み保管庫鍵1件あたり1,193バイト、未読の受信トレイメッセージ7,193バイト、共有リンク本体と作成者メモ各297バイト）、書き込み時刻、セッションのデバイス名、監査アクション、受信トレイの送信者と受信者、共有リンクの作成者と閲覧回数上限。データベースとWALログの生バイトを走査しても、<code>Family</code>やアイテムのタイトル、ユーザー名、URL、メモ、パスワードは1件も見つかりませんでした。</p>
+<p>今回のテスト対象外：30日の期限経過による自動鍵ローテーション、<code>getplaintext.org/s/</code>でのブラウザ復号、モバイルおよびデスクトップアプリ内の共有操作。</p>
 
 <h2 id="related">次に読むページ</h2>
 <p><a href="/ja/docs/agents/">AIエージェントに保管庫への専用のアクセス権を与える</a>こともできます。共有された保管庫を支える鍵については、<a href="/ja/docs/security/">ポスト量子暗号の仕組み</a>で説明しています。</p>

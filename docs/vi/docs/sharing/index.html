@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/vi/"}, {"@type": "ListItem", "position": 2, "name": "Tài liệu", "item": "https://getplaintext.org/vi/docs/"}, {"@type": "ListItem", "position": 3, "name": "Chia sẻ mật khẩu", "item": "https://getplaintext.org/vi/docs/sharing/"}], "inLanguage": "vi"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Chia sẻ mật khẩu với gia đình hoặc nhóm trong Plaintext", "description": "Chia sẻ kho với vai trò reader, writer và owner, xoay khóa khi thu hồi, gửi từng mục, tạo liên kết hết hạn và xem máy chủ vẫn biết những gì, kiểm thử ngày 2026-12-31 trên Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/vi/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "vi"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Chuyển đến nội dung</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>tài liệu</b> &middot; chia sẻ</p>
     <h1 data-calm>Chia sẻ mật khẩu với gia đình hoặc nhóm mà không cần tin tưởng máy chủ</h1>
-    <p data-calm>Plaintext cho phép bạn chia sẻ mật khẩu dưới dạng cả kho, từng mục riêng lẻ và liên kết, theo cách để máy chủ chuyển dữ liệu đã niêm phong đi mà không thể thêm bất kỳ ai, tráo khóa của bất kỳ người nào bạn đã xác minh hay đọc được những gì nó chuyển.</p>
+    <p data-calm>Trong Plaintext, trình quản lý mật khẩu hậu lượng tử, gia đình hoặc nhóm chia sẻ mật khẩu bằng cách tạo một kho dùng chung trên cùng máy chủ rồi thêm thành viên với vai trò <code>owner</code>, hoặc <code>reader</code> hay <code>writer</code> kèm thời hạn tùy chọn, hoặc gửi một mục đơn lẻ hay liên kết có thời hạn. Máy chủ không thể thêm ai vào kho, và việc thu hồi quyền sẽ xoay khóa kho sang kỷ nguyên mới để người đó không thể đọc bất cứ điều gì được ghi sau đó. Kho <code>Account</code> của bạn không bao giờ có thể chia sẻ. Máy chủ vẫn thấy tên người dùng, ai chia sẻ kho nào với vai trò gì, ai gửi mục cho ai, ai đã tạo từng liên kết chia sẻ, số lượng mục, kích thước bản mã đã đệm, thời điểm ghi, tên thiết bị, địa chỉ IP và hành động kiểm tra, nhưng không bao giờ thấy tên kho, tiêu đề hay mật khẩu. Kiểm thử ngày 2026-12-31 trên Plaintext v0.1.34 cho thấy chia sẻ kho mất 37,8 đến 50,3 ms, thu hồi thành viên xoay khóa trong 48,7 ms, và quét byte toàn bộ cơ sở dữ liệu máy chủ không tìm thấy bí mật dạng văn bản thuần nào.</p>
   </div>
   <nav class="toc" aria-label="Tài liệu">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Nhật ký kiểm tra</h2>
 <p><code>plaintext vault audit VAULT</code> cho các chủ sở hữu của kho xem một nghìn mục gần nhất trong nhật ký kiểm tra của kho, bao gồm mọi lần đọc của tác nhân và mọi lần ghi.</p>
+
+<h2 id="tested">Quy trình chia sẻ đã kiểm thử và những gì máy chủ thấy</h2>
+<p>Kiểm thử ngày 2026-12-31 với Plaintext v0.1.34 (tệp nhị phân tĩnh Linux x86_64 <code>plaintext-server</code> và <code>plaintext</code>, đã xác minh mã băm) trên máy chủ cục bộ gồm ba tài khoản: <code>alice</code> làm quản trị viên, cùng <code>bob</code> và <code>carol</code> tham gia bằng mã mời dùng một lần.</p>
+<table>
+<thead><tr><th scope="col">thao tác</th><th scope="col">kết quả (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Tạo kho</th><td>39,4 ms (kỷ nguyên 0, danh sách v0)</td></tr>
+<tr><th scope="row">Chia sẻ kho Account</th><td>Bị từ chối, mã thoát 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Chia sẻ vai trò writer</th><td>50,3 ms (tự động xác minh)</td></tr>
+<tr><th scope="row">Chia sẻ vai trò reader (30d)</th><td>37,8 ms (tự động xác minh)</td></tr>
+<tr><th scope="row">Thêm mục: writer so với reader</th><td>37,9 ms / bị từ chối, mã thoát 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Thu hồi thành viên</th><td>48,7 ms (kỷ nguyên 1, đã xoay khóa)</td></tr>
+<tr><th scope="row">Đọc sau khi bị thu hồi</th><td>Không tìm thấy, mã thoát 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Gửi trực tiếp và lưu</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Liên kết chia sẻ 1 lượt xem</th><td>16,8 ms (mở lần 1 mất 9,8 ms, lần 2 lỗi 404 trong 4,2 ms)</td></tr>
+<tr><th scope="row">Kiểm tra: owner so với writer</th><td>15,6 ms (6 dòng) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Mã mời tự động xác minh <code>bob</code> và <code>carol</code> trong danh sách <code>vault members Family</code> của <code>alice</code>, còn <code>bob</code> đánh dấu <code>carol</code> là đã xác minh bằng <code>plaintext user verify carol --yes</code> sau khi đối chiếu dấu vân tay khóa. Khi thu hồi <code>carol</code>, <code>Family</code> chuyển từ kỷ nguyên 0 sang kỷ nguyên 1 (danh sách v3) và chỉ giữ lại các khóa lai X25519 + ML-KEM-768 được bọc kích thước 1.193 byte cho <code>alice</code> và <code>bob</code>, nên <code>bob</code> đọc mục mới trong 16,0 ms còn <code>carol</code> nhận lỗi. Khi <code>alice</code> đổi mật khẩu trong <code>Family</code> sau đó, bản dùng chung của <code>bob</code> được cập nhật trong khi bản chụp anh lưu bằng <code>inbox --save</code> vào <code>Personal</code> vẫn giữ mật khẩu cũ, và xóa liên kết chia sẻ 5 lượt xem bằng <code>plaintext link rm</code> mất 20,6 ms.</p>
+<p>Kiểm tra cơ sở dữ liệu SQLite của máy chủ (<code>plaintext.db</code>) và nhật ký WAL xác nhận những gì máy chủ vẫn biết: tên người dùng (<code>alice</code>, <code>bob</code>, <code>carol</code>), thành viên và vai trò của kho, mốc hết hạn, các phiên bản danh sách từ 0 đến 3, kỷ nguyên 1, số lượng mục (3 mục trong <code>Family</code>), kích thước bản mã (297 byte mỗi khối mục, 1.193 byte mỗi khóa kho được bọc, 7.193 byte cho tin nhắn hộp thư đến chưa đọc, 297 byte cho dữ liệu liên kết chia sẻ và ghi chú của người tạo), thời điểm ghi, tên thiết bị phiên, hành động kiểm tra, người gửi và người nhận trong hộp thư đến, cùng người tạo và giới hạn lượt xem của liên kết chia sẻ. Quét byte thô trên cơ sở dữ liệu và nhật ký WAL không tìm thấy kết quả nào cho <code>Family</code> hay bất kỳ tiêu đề mục, tên người dùng, URL, ghi chú hoặc mật khẩu nào.</p>
+<p>Chưa chạy trong bài kiểm thử này: xoay khóa tự động sau khi hết hạn 30 ngày, giải mã trên trình duyệt tại <code>getplaintext.org/s/</code> và luồng chia sẻ trong ứng dụng điện thoại và máy tính.</p>
 
 <h2 id="related">Đọc gì tiếp theo</h2>
 <p>Bạn cũng có thể <a href="/vi/docs/agents/">cấp cho tác nhân AI quyền truy cập riêng vào một kho</a>, và <a href="/vi/docs/security/">cách hoạt động của mã hóa hậu lượng tử</a> giải thích các khóa đứng sau một kho được chia sẻ.</p>

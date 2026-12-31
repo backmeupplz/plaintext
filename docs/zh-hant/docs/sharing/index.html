@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hant/"}, {"@type": "ListItem", "position": 2, "name": "文件", "item": "https://getplaintext.org/zh-hant/docs/"}, {"@type": "ListItem", "position": 3, "name": "分享密碼", "item": "https://getplaintext.org/zh-hant/docs/sharing/"}], "inLanguage": "zh-Hant"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "在 Plaintext 與家人或團隊分享密碼", "description": "以 reader、writer 與 owner 角色分享保險庫、撤銷時輪換金鑰、傳送單筆項目、建立時效分享連結並確認伺服器仍看得到哪些資訊，2026-12-31 以 Plaintext v0.1.34 實測。", "dateModified": "2026-12-31", "url": "https://getplaintext.org/zh-hant/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hant"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">跳至主要內容</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>文件</b> &middot; 分享</p>
     <h1 data-calm>不必信任伺服器，也能和家人或團隊分享密碼</h1>
-    <p data-calm>Plaintext 讓你能以整個保險庫、單一項目和連結的形式分享密碼，伺服器只負責轉送密封的資料，既無法把任何人加進來，也無法替換任何你已驗證過的人的金鑰，也無法讀取它所轉送的內容。</p>
+    <p data-calm>在後量子密碼管理工具 Plaintext 中，家庭或團隊可在同一部伺服器上建立分享的保險庫，以 <code>owner</code> 角色加入成員，或以 <code>reader</code>、<code>writer</code> 角色加入成員並選擇性設定到期時間，或單獨傳送一筆項目或建立會過期的分享連結。伺服器無法把任何人加入保險庫，撤銷成員會將保險庫金鑰輪換至新世代，使其無法讀取之後寫入的任何內容。你的 <code>Account</code> 保險庫永遠無法分享。伺服器仍看得到使用者名稱、誰以什麼角色分享哪個保險庫、誰傳送項目給誰、誰建立了每個分享連結、項目數量、填補後的密文大小、寫入時間、裝置名稱、IP 位址與稽核動作，但絕不會看到保險庫名稱、標題或密碼。2026-12-31 使用 Plaintext v0.1.34 實測：分享保險庫耗時 37.8 至 50.3 ms，撤銷成員並輪換金鑰耗時 48.7 ms，對伺服器資料庫進行位元組掃描未找到任何明文機密。</p>
   </div>
   <nav class="toc" aria-label="文件">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">稽核記錄</h2>
 <p><code>plaintext vault audit VAULT</code> 會向保險庫的擁有者顯示其稽核記錄的最後一千筆項目，包括代理程式的每一次讀取和每一次寫入。</p>
+
+<h2 id="tested">實測分享流程與伺服器可見資訊</h2>
+<p>2026-12-31 使用 Plaintext v0.1.34（已驗證檢查碼的 Linux x86_64 靜態執行檔 <code>plaintext-server</code> 與 <code>plaintext</code>）於本機伺服器以三個帳號實測：<code>alice</code> 為管理員，<code>bob</code> 與 <code>carol</code> 透過一次性邀請碼加入。</p>
+<table>
+<thead><tr><th scope="col">操作</th><th scope="col">結果 (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">建立保險庫</th><td>39.4 ms（世代 0，名冊 v0）</td></tr>
+<tr><th scope="row">分享 Account 保險庫</th><td>拒絕，結束碼 1（16.9 ms）</td></tr>
+<tr><th scope="row">以 writer 分享</th><td>50.3 ms（自動驗證）</td></tr>
+<tr><th scope="row">以 reader 分享 (30d)</th><td>37.8 ms（自動驗證）</td></tr>
+<tr><th scope="row">新增項目：writer 對比 reader</th><td>37.9 ms / 拒絕，結束碼 1（16.7 ms）</td></tr>
+<tr><th scope="row">撤銷成員</th><td>48.7 ms（世代 1，金鑰已輪換）</td></tr>
+<tr><th scope="row">撤銷後讀取</th><td>找不到，結束碼 1（19.0 ms）</td></tr>
+<tr><th scope="row">直接傳送並儲存</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">1 次檢視分享連結</th><td>16.8 ms（首次開啟 9.8 ms，第 2 次 4.2 ms 回傳 404）</td></tr>
+<tr><th scope="row">稽核紀錄：owner 對比 writer</th><td>15.6 ms（6 筆）/ 403（22.9 ms）</td></tr>
+</tbody>
+</table>
+<p>邀請碼在 <code>alice</code> 的 <code>vault members Family</code> 清單中自動驗證了 <code>bob</code> 與 <code>carol</code>，而 <code>bob</code> 在比對金鑰指紋後，使用 <code>plaintext user verify carol --yes</code> 將 <code>carol</code> 標記為已驗證。撤銷 <code>carol</code> 後，<code>Family</code> 從世代 0 進入世代 1（名冊 v3），且只留下 <code>alice</code> 與 <code>bob</code> 各自的 1,193 位元組混合式 X25519 + ML-KEM-768 封裝金鑰，因此 <code>bob</code> 在 16.0 ms 內讀到新項目，而 <code>carol</code> 收到錯誤。當 <code>alice</code> 稍後在 <code>Family</code> 更改密碼時，<code>bob</code> 的分享副本隨之更新，但他透過 <code>inbox --save</code> 存入 <code>Personal</code> 的快照仍保留舊密碼；使用 <code>plaintext link rm</code> 刪除 5 次檢視的分享連結耗時 20.6 ms。</p>
+<p>檢查伺服器的 SQLite 資料庫（<code>plaintext.db</code>）與其預寫日誌證實了伺服器仍會得知的資訊：使用者名稱（<code>alice</code>、<code>bob</code>、<code>carol</code>）、保險庫成員與角色、到期時間戳、名冊版本 0 至 3、世代 1、項目數量（<code>Family</code> 內共 3 筆）、密文大小（每筆項目 297 位元組、每份封裝保險庫金鑰 1,193 位元組、未讀收件匣訊息 7,193 位元組、分享連結內容與建立者備註各 297 位元組）、寫入時間、工作階段裝置名稱、稽核動作、收件匣訊息的寄件者與收件者，以及分享連結的建立者與檢視次數上限。對資料庫與預寫日誌執行原始位元組掃描後，未找到任何與 <code>Family</code> 或任何項目標題、使用者名稱、網址、備註或密碼相符的資料。</p>
+<p>本次未執行：30 天到期後的自動金鑰輪換、於 <code>getplaintext.org/s/</code> 的瀏覽器解密，以及手機與桌面應用程式內的分享流程。</p>
 
 <h2 id="related">接下來看什麼</h2>
 <p>你也可以<a href="/zh-hant/docs/agents/">讓 AI 代理程式擁有自己的保險庫存取權</a>，而<a href="/zh-hant/docs/security/">後量子加密的運作方式</a>說明了分享的保險庫背後的金鑰。</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Documentación", "item": "https://getplaintext.org/es/docs/"}, {"@type": "ListItem", "position": 3, "name": "Compartir contraseñas", "item": "https://getplaintext.org/es/docs/sharing/"}], "inLanguage": "es"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Comparte contraseñas con tu familia o equipo en Plaintext", "description": "Comparte bóvedas con roles de reader, writer y owner, rota claves al revocar acceso, envía elementos individuales, crea enlaces temporales y comprueba qué sigue viendo el servidor, probado el 2026-12-31 con Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/es/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "es"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Saltar al contenido</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>documentación</b> &middot; compartir</p>
     <h1 data-calm>Comparte contraseñas con tu familia o tu equipo sin confiar en el servidor</h1>
-    <p data-calm>Plaintext te permite compartir contraseñas como bóvedas enteras, elementos sueltos y enlaces, de forma que el servidor entrega datos sellados sin poder añadir a nadie, sustituir las claves de alguien que hayas verificado ni leer lo que transporta.</p>
+    <p data-calm>En Plaintext, un gestor de contraseñas poscuántico, una familia o un equipo comparte contraseñas creando una bóveda compartida en el mismo servidor y añadiendo miembros como <code>owner</code>, o como <code>reader</code> o <code>writer</code> con vencimiento opcional, o enviando un solo elemento o un enlace temporal. El servidor no puede añadir a nadie a una bóveda, y revocar a alguien rota la clave de la bóveda a una nueva época para que no pueda leer nada de lo que se escriba después. Tu bóveda <code>Account</code> nunca se puede compartir. El servidor sigue viendo nombres de usuario, quién comparte qué bóveda y con qué rol, quién envía un elemento a quién, quién creó cada enlace para compartir, cantidad de elementos, tamaños rellenados del texto cifrado, horas de escritura, nombres de dispositivos, direcciones IP y acciones de auditoría, pero nunca nombres de bóvedas, títulos ni contraseñas. Probado el 2026-12-31 con Plaintext v0.1.34, compartir una bóveda tomó de 37,8 a 50,3 ms, revocar a un miembro rotó la clave en 48,7 ms y un escaneo de bytes en la base de datos del servidor encontró cero secretos en texto plano.</p>
   </div>
   <nav class="toc" aria-label="Documentación">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Registro de auditoría</h2>
 <p><code>plaintext vault audit VAULT</code> muestra a los propietarios de una bóveda las últimas mil entradas de su registro de auditoría, incluidas cada lectura de un agente y cada escritura.</p>
+
+<h2 id="tested">Recorrido probado para compartir y qué ve el servidor</h2>
+<p>Probado el 2026-12-31 con Plaintext v0.1.34 (binarios estáticos Linux x86_64 <code>plaintext-server</code> y <code>plaintext</code>, sumas verificadas) en un servidor local con tres cuentas: <code>alice</code> como administradora, más <code>bob</code> y <code>carol</code> unidos con códigos de invitación de un solo uso.</p>
+<table>
+<thead><tr><th scope="col">acción</th><th scope="col">resultado (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Crear bóveda</th><td>39,4 ms (época 0, lista v0)</td></tr>
+<tr><th scope="row">Compartir bóveda Account</th><td>Rechazado, código 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Compartir como writer</th><td>50,3 ms (verificado automáticamente)</td></tr>
+<tr><th scope="row">Compartir como reader (30d)</th><td>37,8 ms (verificado automáticamente)</td></tr>
+<tr><th scope="row">Añadir: writer frente a reader</th><td>37,9 ms / rechazado, código 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Revocar miembro</th><td>48,7 ms (época 1, clave rotada)</td></tr>
+<tr><th scope="row">Leer tras revocación</th><td>No encontrado, código 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Envío directo y guardado</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Enlace para compartir de 1 vista</th><td>16,8 ms (1.ª apertura 9,8 ms, 2.ª 404 en 4,2 ms)</td></tr>
+<tr><th scope="row">Auditoría: owner frente a writer</th><td>15,6 ms (6 filas) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Los códigos de invitación verificaron automáticamente a <code>bob</code> y <code>carol</code> en la lista <code>vault members Family</code> de <code>alice</code>, mientras que <code>bob</code> marcó a <code>carol</code> como verificada con <code>plaintext user verify carol --yes</code> tras comparar la huella de la clave. Al revocar a <code>carol</code>, <code>Family</code> pasó de la época 0 a la época 1 (lista v3) y dejó claves híbridas X25519 + ML-KEM-768 envueltas de 1.193 bytes solo para <code>alice</code> y <code>bob</code>, de modo que <code>bob</code> leyó un elemento nuevo en 16,0 ms mientras <code>carol</code> recibió un error. Cuando <code>alice</code> cambió después una contraseña en <code>Family</code>, la copia compartida de <code>bob</code> se actualizó, mientras la copia que él guardó con <code>inbox --save</code> en <code>Personal</code> conservó la contraseña anterior, y borrar un enlace de 5 vistas con <code>plaintext link rm</code> tardó 20,6 ms.</p>
+<p>Inspeccionar la base de datos SQLite del servidor (<code>plaintext.db</code>) y su registro WAL confirmó lo que el servidor sigue conociendo: nombres de usuario (<code>alice</code>, <code>bob</code>, <code>carol</code>), membresía y roles de bóveda, marcas de vencimiento, versiones de lista de 0 a 3, época 1, recuentos de elementos (3 elementos en <code>Family</code>), tamaños del texto cifrado (297 bytes por blob de elemento, 1.193 bytes por clave de bóveda envuelta, 7.193 bytes para el mensaje sin leer en la bandeja de entrada, 297 bytes para los datos del enlace para compartir y su nota del creador), horas de escritura, nombres de dispositivos de sesión, acciones de auditoría, remitentes y destinatarios de la bandeja de entrada, y creadores y límites de vistas de enlaces para compartir. Un escaneo de bytes sin procesar en la base de datos y su registro WAL encontró cero coincidencias para <code>Family</code> ni para ningún título, usuario, URL, nota o contraseña.</p>
+<p>No probado en esta ejecución: rotación automática de claves tras cumplirse un vencimiento de 30 días, descifrado en el navegador en <code>getplaintext.org/s/</code> y flujos para compartir en las aplicaciones móviles y de escritorio.</p>
 
 <h2 id="related">Por dónde seguir</h2>
 <p>También puedes <a href="/es/docs/agents/">dar a un agente de IA su propio acceso a una bóveda</a>, y la página sobre <a href="/es/docs/security/">cómo funciona el cifrado poscuántico</a> explica las claves que hay detrás de una bóveda compartida.</p>

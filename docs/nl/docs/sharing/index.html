@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/nl/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/nl/docs/"}, {"@type": "ListItem", "position": 3, "name": "Wachtwoorden delen", "item": "https://getplaintext.org/nl/docs/sharing/"}], "inLanguage": "nl"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Wachtwoorden delen met gezin of team in Plaintext", "description": "Deel kluizen met rollen reader, writer en owner, roteer sleutels bij intrekking, verstuur losse items, maak tijdelijke deellinks en zie wat de server nog leert, getest op 2026-12-31 met Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/nl/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "nl"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Naar de inhoud</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; delen</p>
     <h1 data-calm>Wachtwoorden delen met je gezin of team zonder de server te vertrouwen</h1>
-    <p data-calm>Met Plaintext deel je wachtwoorden als hele kluizen, losse items en links, zo dat de server verzegelde gegevens doorgeeft zonder dat hij iemand kan toevoegen, de sleutels kan verwisselen van iemand die je hebt geverifieerd of kan lezen wat hij doorgeeft.</p>
+    <p data-calm>In Plaintext, een post-kwantum wachtwoordmanager, deelt een gezin of team wachtwoorden door een gedeelde kluis op dezelfde server aan te maken en leden toe te voegen als <code>owner</code>, of als <code>reader</code> of <code>writer</code> met een optionele vervaldatum, of door een enkel item of een tijdelijke link te sturen. De server kan niemand aan een kluis toevoegen, en het intrekken van iemands toegang roteert de sleutel naar een nieuw tijdperk zodat die persoon niets kan lezen wat daarna wordt geschreven. Je <code>Account</code>-kluis kan nooit worden gedeeld. De server ziet nog steeds gebruikersnamen, wie welke kluis deelt met welke rol, wie een item naar wie stuurt, wie elke deellink heeft gemaakt, aantallen items, opgevulde groottes van de versleutelde tekst, schrijftijden, apparaatnamen, IP-adressen en auditacties, maar nooit kluisnamen, titels of wachtwoorden. Getest op 2026-12-31 met Plaintext v0.1.34: een kluis delen duurde 37,8 tot 50,3 ms, een lid verwijderen roteerde de sleutel in 48,7 ms en een bytescan van de serverdatabase vond nul onversleutelde geheimen.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Auditlog</h2>
 <p><code>plaintext vault audit VAULT</code> toont de eigenaars van een kluis de laatste duizend regels van het auditlog, inclusief elke leesactie van een agent en elke schrijfactie.</p>
+
+<h2 id="tested">Geteste stappen voor het delen en wat de server ziet</h2>
+<p>Getest op 2026-12-31 met Plaintext v0.1.34 (statische Linux x86_64-binaries <code>plaintext-server</code> en <code>plaintext</code>, controlesommen geverifieerd) op een lokale server met drie accounts: <code>alice</code> als beheerder, plus <code>bob</code> en <code>carol</code> via eenmalige uitnodigingscodes.</p>
+<table>
+<thead><tr><th scope="col">actie</th><th scope="col">resultaat (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kluis aanmaken</th><td>39,4 ms (tijdperk 0, lijst v0)</td></tr>
+<tr><th scope="row">Account-kluis delen</th><td>Geweigerd, exit 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Delen als writer</th><td>50,3 ms (automatisch geverifieerd)</td></tr>
+<tr><th scope="row">Delen als reader (30d)</th><td>37,8 ms (automatisch geverifieerd)</td></tr>
+<tr><th scope="row">Toevoegen: writer vs. reader</th><td>37,9 ms / geweigerd, exit 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Lid verwijderen</th><td>48,7 ms (tijdperk 1, sleutel geroteerd)</td></tr>
+<tr><th scope="row">Lezen na verwijdering</th><td>Niet gevonden, exit 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Direct sturen en opslaan</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Deellink voor 1 weergave</th><td>16,8 ms (1e keer 9,8 ms, 2e keer 404 in 4,2 ms)</td></tr>
+<tr><th scope="row">Audit: owner vs. writer</th><td>15,6 ms (6 rijen) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>De uitnodigingscodes verifieerden <code>bob</code> en <code>carol</code> automatisch in de lijst <code>vault members Family</code> van <code>alice</code>, terwijl <code>bob</code> na het vergelijken van de sleutelvingerafdrukken <code>carol</code> als geverifieerd markeerde met <code>plaintext user verify carol --yes</code>. Het verwijderen van <code>carol</code> bracht <code>Family</code> van tijdperk 0 naar tijdperk 1 (lijst v3) en liet hybride X25519 + ML-KEM-768 verpakte sleutels van 1.193 byte alleen voor <code>alice</code> en <code>bob</code> achter, zodat <code>bob</code> een nieuw item las in 16,0 ms terwijl <code>carol</code> een fout kreeg. Toen <code>alice</code> later een wachtwoord wijzigde in <code>Family</code>, werd de gedeelde kopie van <code>bob</code> bijgewerkt terwijl de kopie die hij met <code>inbox --save</code> in <code>Personal</code> had opgeslagen het oude wachtwoord behield; het verwijderen van een deellink voor 5 weergaven met <code>plaintext link rm</code> duurde 20,6 ms.</p>
+<p>Inspectie van de SQLite-database van de server (<code>plaintext.db</code>) en het write-ahead-log bevestigde wat de server nog wel leert: gebruikersnamen (<code>alice</code>, <code>bob</code>, <code>carol</code>), kluislidmaatschap en rollen, vervaltijdstippen, lijstversies 0 tot 3, tijdperk 1, aantallen items (3 items in <code>Family</code>), groottes van de versleutelde tekst (297 byte per itemblob, 1.193 byte per verpakte kluissleutel, 7.193 byte voor het ongelezen inboxbericht, 297 byte voor de deellink-payload en de notitie van de maker), schrijftijden, sessie-apparaatnamen, auditacties, afzenders en ontvangers in de inbox, en makers en weergavelimieten van deellinks. Een ruwe bytescan van de database en het write-ahead-log vond nul overeenkomsten voor <code>Family</code> of enige titel, gebruikersnaam, URL, notitie of wachtwoord.</p>
+<p>Niet uitgevoerd in deze test: automatische sleutelrotatie nadat een termijn van 30 dagen verstrijkt, ontsleuteling in de browser op <code>getplaintext.org/s/</code> en het delen in de telefoon- en desktopapps.</p>
 
 <h2 id="related">Hoe nu verder</h2>
 <p>Je kunt ook <a href="/nl/docs/agents/">een AI-agent eigen toegang tot een kluis geven</a>, en onder <a href="/nl/docs/security/">Zo werkt de post-kwantum versleuteling</a> lees je over de sleutels achter een gedeelde kluis.</p>

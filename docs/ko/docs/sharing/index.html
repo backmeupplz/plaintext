@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/ko/"}, {"@type": "ListItem", "position": 2, "name": "문서", "item": "https://getplaintext.org/ko/docs/"}, {"@type": "ListItem", "position": 3, "name": "비밀번호 공유", "item": "https://getplaintext.org/ko/docs/sharing/"}], "inLanguage": "ko"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext에서 가족이나 팀과 비밀번호 공유하기", "description": "reader, writer, owner 역할로 보관함을 공유하고, 제거 시 키를 교체하며, 단일 항목 전송과 만료 링크 생성, 서버가 여전히 보는 정보를 2026-12-31에 Plaintext v0.1.34로 테스트했어요.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/ko/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "ko"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>문서</b> &middot; 공유</p>
     <h1 data-calm>서버를 신뢰하지 않고도 가족이나 팀과 비밀번호 공유하기</h1>
-    <p data-calm>Plaintext에서는 비밀번호를 보관함 전체, 개별 항목, 링크로 공유할 수 있고, 서버는 봉인된 데이터를 전달만 해요. 서버는 누구도 추가할 수 없고, 내가 확인한 사람의 키를 바꿀 수 없으며, 전달하는 내용을 읽을 수도 없어요.</p>
+    <p data-calm>포스트 양자 비밀번호 관리자 Plaintext에서는 같은 서버에 공유 보관함을 만들고 멤버를 <code>owner</code>로 추가하거나 선택적 만료 기한과 함께 <code>reader</code> 또는 <code>writer</code>로 추가하거나, 항목 하나 또는 만료되는 공유 링크를 보내 가족이나 팀과 비밀번호를 공유해요. 서버는 누구도 보관함에 추가할 수 없고, 멤버를 제거하면 보관함 키가 새 에포크로 교체되어 제거된 멤버는 그 이후에 쓰인 내용을 읽을 수 없어요. <code>Account</code> 보관함은 절대 공유할 수 없어요. 서버는 여전히 사용자 이름, 누가 어떤 보관함을 어떤 역할로 공유하는지, 누가 누구에게 항목을 보내는지, 누가 각 공유 링크를 만들었는지, 항목 수, 패딩된 암호문 크기, 쓰기 시각, 기기 이름, IP 주소, 감사 작업을 보지만 보관함 이름이나 제목, 비밀번호는 결코 보지 못해요. 2026-12-31에 Plaintext v0.1.34로 테스트한 결과 보관함 공유에 37.8~50.3 ms, 멤버 제거 및 키 교체에 48.7 ms가 걸렸고, 서버 데이터베이스 바이트 스캔에서 평문 비밀은 하나도 발견되지 않았어요.</p>
   </div>
   <nav class="toc" aria-label="문서">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">감사 로그</h2>
 <p><code>plaintext vault audit VAULT</code>는 보관함 소유자에게 감사 로그의 최근 1,000개 항목을 보여 주며, 에이전트의 모든 읽기와 모든 쓰기가 포함돼요.</p>
+
+<h2 id="tested">테스트한 공유 절차와 서버가 보는 정보</h2>
+<p>2026-12-31에 Plaintext v0.1.34(체크섬 검증을 마친 정적 Linux x86_64 <code>plaintext-server</code> 및 <code>plaintext</code> 바이너리)로 로컬 서버에 계정 3개를 만들어 테스트했어요. 관리자는 <code>alice</code>이고, <code>bob</code>과 <code>carol</code>은 1회용 초대 코드로 가입했어요.</p>
+<table>
+<thead><tr><th scope="col">작업</th><th scope="col">결과 (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">보관함 생성</th><td>39.4 ms (에포크 0, 명단 v0)</td></tr>
+<tr><th scope="row">Account 보관함 공유</th><td>거부됨, 종료 코드 1 (16.9 ms)</td></tr>
+<tr><th scope="row">writer로 공유</th><td>50.3 ms (자동 확인됨)</td></tr>
+<tr><th scope="row">reader로 공유 (30d)</th><td>37.8 ms (자동 확인됨)</td></tr>
+<tr><th scope="row">항목 추가: writer 대 reader</th><td>37.9 ms / 거부됨, 종료 코드 1 (16.7 ms)</td></tr>
+<tr><th scope="row">멤버 제거</th><td>48.7 ms (에포크 1, 키 교체)</td></tr>
+<tr><th scope="row">제거 후 읽기</th><td>찾을 수 없음, 종료 코드 1 (19.0 ms)</td></tr>
+<tr><th scope="row">직접 전송 및 저장</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">1회 열람 공유 링크</th><td>16.8 ms (1회차 9.8 ms, 2회차 4.2 ms에 404)</td></tr>
+<tr><th scope="row">감사 로그: owner 대 writer</th><td>15.6 ms (6행) / 403 (22.9 ms)</td></tr>
+</tbody>
+</table>
+<p>초대 코드 덕분에 <code>alice</code>의 <code>vault members Family</code> 목록에서 <code>bob</code>과 <code>carol</code>이 자동으로 확인되었고, <code>bob</code>은 키 핑거프린트를 비교한 뒤 <code>plaintext user verify carol --yes</code>로 <code>carol</code>을 확인됨으로 표시했어요. <code>carol</code>을 제거하자 <code>Family</code>는 에포크 0에서 에포크 1(명단 v3)로 이동했고 1,193바이트 하이브리드 X25519 + ML-KEM-768 래핑 키는 <code>alice</code>와 <code>bob</code>에게만 남아 <code>bob</code>은 새 항목을 16.0 ms 만에 읽었지만 <code>carol</code>은 오류를 받았어요. 이후 <code>alice</code>가 <code>Family</code>의 비밀번호를 바꾸자 <code>bob</code>의 공유 사본은 갱신되었지만 <code>inbox --save</code>로 <code>Personal</code>에 저장한 사본은 이전 비밀번호를 유지했고, <code>plaintext link rm</code>으로 5회 열람 링크를 삭제하는 데 20.6 ms가 걸렸어요.</p>
+<p>서버의 SQLite 데이터베이스(<code>plaintext.db</code>)와 WAL 로그를 확인한 결과 서버가 여전히 알 수 있는 항목은 사용자 이름(<code>alice</code>, <code>bob</code>, <code>carol</code>), 보관함 멤버와 역할, 만료 타임스탬프, 명단 버전 0~3, 에포크 1, 항목 수(<code>Family</code>에 3개), 암호문 크기(항목 블롭당 297바이트, 래핑된 보관함 키당 1,193바이트, 읽지 않은 수신함 메시지 7,193바이트, 공유 링크 본문 및 생성자 메모 각 297바이트), 쓰기 시각, 세션 기기 이름, 감사 작업, 수신함 발신자와 수신자, 공유 링크 생성자와 열람 횟수 제한이었어요. 데이터베이스와 WAL 로그의 원시 바이트를 검색한 결과 <code>Family</code>나 항목 제목, 사용자 이름, URL, 메모, 비밀번호는 단 하나도 나오지 않았어요.</p>
+<p>이 테스트에서 제외된 항목: 30일 만료 경과 후 자동 키 교체, <code>getplaintext.org/s/</code>에서의 브라우저 복호화, 모바일 및 데스크톱 앱 내 공유 흐름.</p>
 
 <h2 id="related">다음에 읽을 문서</h2>
 <p><a href="/ko/docs/agents/">AI 에이전트에게 보관함에 대한 전용 접근 권한을 줄</a> 수도 있고, <a href="/ko/docs/security/">포스트 양자 암호화의 작동 방식</a>에서는 공유 보관함 뒤에 있는 키를 설명해요.</p>

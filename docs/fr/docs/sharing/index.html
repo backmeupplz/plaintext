@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://getplaintext.org/fr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Partager des mots de passe", "item": "https://getplaintext.org/fr/docs/sharing/"}], "inLanguage": "fr"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Partager des mots de passe en famille ou en équipe avec Plaintext", "description": "Partagez des coffres avec les rôles reader, writer et owner, renouvelez les clés à la révocation, envoyez un élément, créez des liens temporaires et voyez ce que le serveur apprend encore, testé le 2026-12-31 avec Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/fr/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "fr"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>docs</b> &middot; partage</p>
     <h1 data-calm>Partagez des mots de passe en famille ou en équipe sans faire confiance au serveur</h1>
-    <p data-calm>Plaintext vous permet de partager des mots de passe sous forme de coffres entiers, d’éléments isolés et de liens, de telle sorte que le serveur transmet des données scellées sans pouvoir ajouter qui que ce soit, remplacer les clés d’une personne que vous avez vérifiée ni lire ce qu’il transporte.</p>
+    <p data-calm>Dans Plaintext, un gestionnaire de mots de passe post-quantique, une famille ou une équipe partage des mots de passe en créant un coffre partagé sur le même serveur et en ajoutant des membres en tant qu’<code>owner</code>, ou comme <code>reader</code> ou <code>writer</code> avec une expiration facultative, ou en envoyant un élément unique ou un lien temporaire. Le serveur ne peut ajouter personne à un coffre, et la révocation d’un membre fait passer la clé du coffre à une nouvelle époque afin qu’il ne puisse rien lire de ce qui est écrit ensuite. Votre coffre <code>Account</code> ne peut jamais être partagé. Le serveur voit toujours les noms d’utilisateur, qui partage quel coffre avec quel rôle, qui envoie un élément à qui, qui a créé chaque lien de partage, le nombre d’éléments, les tailles avec remplissage des textes chiffrés, les heures d’écriture, les noms d’appareils, les adresses IP et les actions d’audit, jamais les noms de coffres, les titres ni les mots de passe. Testé le 2026-12-31 avec Plaintext v0.1.34, le partage d’un coffre a pris 37,8 à 50,3 ms, la révocation d’un membre a renouvelé la clé en 48,7 ms et une analyse octet par octet de la base du serveur n’a trouvé aucun secret en clair.</p>
   </div>
   <nav class="toc" aria-label="Docs">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Journal d’audit</h2>
 <p><code>plaintext vault audit VAULT</code> montre aux propriétaires d’un coffre les mille dernières entrées de son journal d’audit, dont chaque lecture d’un agent et chaque écriture.</p>
+
+<h2 id="tested">Parcours de partage testé et ce que le serveur voit</h2>
+<p>Testé le 2026-12-31 avec Plaintext v0.1.34 (binaires statiques Linux x86_64 <code>plaintext-server</code> et <code>plaintext</code>, sommes de contrôle vérifiées) sur un serveur local avec trois comptes : <code>alice</code> comme administratrice, ainsi que <code>bob</code> et <code>carol</code> inscrits avec des codes d’invitation à usage unique.</p>
+<table>
+<thead><tr><th scope="col">action</th><th scope="col">résultat (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Créer un coffre</th><td>39,4 ms (époque 0, liste v0)</td></tr>
+<tr><th scope="row">Partager le coffre Account</th><td>Refusé, code 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Partager en writer</th><td>50,3 ms (vérifié automatiquement)</td></tr>
+<tr><th scope="row">Partager en reader (30d)</th><td>37,8 ms (vérifié automatiquement)</td></tr>
+<tr><th scope="row">Ajout : writer vs reader</th><td>37,9 ms / refusé, code 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Révoquer un membre</th><td>48,7 ms (époque 1, clé renouvelée)</td></tr>
+<tr><th scope="row">Lecture après révocation</th><td>Introuvable, code 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Envoi direct et enregistrement</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Lien de partage à 1 vue</th><td>16,8 ms (1re ouverture 9,8 ms, 2e 404 en 4,2 ms)</td></tr>
+<tr><th scope="row">Audit : owner vs writer</th><td>15,6 ms (6 lignes) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Les codes d’invitation ont vérifié automatiquement <code>bob</code> et <code>carol</code> dans la liste <code>vault members Family</code> d’<code>alice</code>, tandis que <code>bob</code> a marqué <code>carol</code> comme vérifiée avec <code>plaintext user verify carol --yes</code> après avoir comparé les empreintes de clé. La révocation de <code>carol</code> a fait passer <code>Family</code> de l’époque 0 à l’époque 1 (liste v3) et n’a laissé les clés hybrides X25519 + ML-KEM-768 encapsulées de 1 193 octets que pour <code>alice</code> et <code>bob</code>, si bien que <code>bob</code> a lu un nouvel élément en 16,0 ms tandis que <code>carol</code> a obtenu une erreur. Quand <code>alice</code> a ensuite changé un mot de passe dans <code>Family</code>, la copie partagée de <code>bob</code> s’est mise à jour alors que l’instantané enregistré via <code>inbox --save</code> dans <code>Personal</code> a gardé l’ancien mot de passe, et la suppression d’un lien à 5 vues avec <code>plaintext link rm</code> a pris 20,6 ms.</p>
+<p>L’inspection de la base SQLite du serveur (<code>plaintext.db</code>) et de son journal WAL a confirmé ce que le serveur apprend encore : les noms d’utilisateur (<code>alice</code>, <code>bob</code>, <code>carol</code>), les appartenances et rôles des coffres, les dates d’expiration, les versions de liste 0 à 3, l’époque 1, le nombre d’éléments (3 éléments dans <code>Family</code>), les tailles des textes chiffrés (297 octets par élément, 1 193 octets par clé de coffre encapsulée, 7 193 octets pour le message non lu de boîte de réception, 297 octets pour le contenu du lien de partage et la note de son créateur), les heures d’écriture, les noms d’appareils des sessions, les actions d’audit, les expéditeurs et destinataires de la boîte de réception, ainsi que les créateurs et limites de vues des liens de partage. Une analyse brute d’octets de la base et du journal WAL n’a trouvé aucune occurrence de <code>Family</code> ni d’aucun titre, nom d’utilisateur, URL, note ou mot de passe.</p>
+<p>Non exécuté dans ce test : rotation automatique de clé après l’échéance de 30 jours, déchiffrement dans le navigateur sur <code>getplaintext.org/s/</code>, et parcours de partage dans les applications mobiles et de bureau.</p>
 
 <h2 id="related">Pour continuer</h2>
 <p>Vous pouvez aussi <a href="/fr/docs/agents/">donner à un agent IA son propre accès à un coffre</a>, et la page sur <a href="/fr/docs/security/">le fonctionnement du chiffrement post-quantique</a> présente les clés qui sous-tendent un coffre partagé.</p>

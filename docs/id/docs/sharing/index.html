@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/id/"}, {"@type": "ListItem", "position": 2, "name": "Dokumentasi", "item": "https://getplaintext.org/id/docs/"}, {"@type": "ListItem", "position": 3, "name": "Berbagi kata sandi", "item": "https://getplaintext.org/id/docs/sharing/"}], "inLanguage": "id"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Berbagi kata sandi dengan keluarga atau tim di Plaintext", "description": "Bagikan brankas dengan peran reader, writer, dan owner, putar kunci saat pencabutan, kirim satu item, buat tautan berbagi sementara, dan lihat apa yang tetap diketahui server, diuji pada 2026-12-31 dengan Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/id/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "id"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Langsung ke konten</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>dokumentasi</b> &middot; berbagi</p>
     <h1 data-calm>Berbagi kata sandi dengan keluarga atau tim tanpa memercayai server</h1>
-    <p data-calm>Plaintext memungkinkan Anda berbagi kata sandi sebagai brankas utuh, item tunggal, dan tautan, sedemikian rupa sehingga server hanya meneruskan data tersegel tanpa bisa menambahkan siapa pun, menukar kunci orang yang sudah Anda verifikasi, atau membaca apa yang dibawanya.</p>
+    <p data-calm>Di Plaintext, pengelola kata sandi pascakuantum, keluarga atau tim berbagi kata sandi dengan membuat brankas bersama di server yang sama lalu menambahkan anggota sebagai <code>owner</code>, atau sebagai <code>reader</code> maupun <code>writer</code> dengan masa berlaku opsional, atau dengan mengirim satu item maupun tautan sementara. Server tidak bisa menambahkan siapa pun ke brankas, dan pencabutan anggota memutar kuncinya ke epoch baru sehingga mereka tidak bisa membaca apa pun yang ditulis sesudahnya. Brankas <code>Account</code> Anda tidak pernah bisa dibagikan. Server tetap melihat nama pengguna, siapa berbagi brankas mana dengan peran apa, siapa mengirim item ke siapa, siapa yang membuat setiap tautan berbagi, jumlah item, ukuran teks terenkripsi yang diberi padding, waktu tulis, nama perangkat, alamat IP, dan tindakan audit, tidak pernah melihat nama brankas, judul, atau kata sandi. Diuji pada 2026-12-31 dengan Plaintext v0.1.34, berbagi brankas memerlukan 37,8 hingga 50,3 ms, pencabutan anggota memutar kunci dalam 48,7 ms, dan pemindaian byte pada basis data server menemukan nol rahasia teks biasa.</p>
   </div>
   <nav class="toc" aria-label="Dokumentasi">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Log audit</h2>
 <p><code>plaintext vault audit VAULT</code> menunjukkan kepada pemilik brankas seribu entri terakhir dari log audit brankas itu, termasuk setiap pembacaan oleh agen dan setiap penulisan.</p>
+
+<h2 id="tested">Alur berbagi yang diuji dan apa yang dilihat server</h2>
+<p>Diuji pada 2026-12-31 dengan Plaintext v0.1.34 (biner statis Linux x86_64 <code>plaintext-server</code> dan <code>plaintext</code>, checksum terverifikasi) di server lokal dengan tiga akun: <code>alice</code> sebagai admin, serta <code>bob</code> dan <code>carol</code> yang bergabung memakai kode undangan sekali pakai.</p>
+<table>
+<thead><tr><th scope="col">aksi</th><th scope="col">hasil (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Buat brankas</th><td>39,4 ms (epoch 0, daftar v0)</td></tr>
+<tr><th scope="row">Bagikan brankas Account</th><td>Ditolak, keluar 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Bagikan sebagai writer</th><td>50,3 ms (terverifikasi otomatis)</td></tr>
+<tr><th scope="row">Bagikan sebagai reader (30d)</th><td>37,8 ms (terverifikasi otomatis)</td></tr>
+<tr><th scope="row">Tambah item: writer vs reader</th><td>37,9 ms / ditolak, keluar 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Cabut anggota</th><td>48,7 ms (epoch 1, kunci diputar)</td></tr>
+<tr><th scope="row">Baca setelah dicabut</th><td>Tidak ditemukan, keluar 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Kirim langsung dan simpan</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Tautan berbagi 1 tampilan</th><td>16,8 ms (buka ke-1 9,8 ms, ke-2 404 dalam 4,2 ms)</td></tr>
+<tr><th scope="row">Audit: owner vs writer</th><td>15,6 ms (6 baris) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Kode undangan memverifikasi <code>bob</code> dan <code>carol</code> secara otomatis di daftar <code>vault members Family</code> milik <code>alice</code>, sedangkan <code>bob</code> menandai <code>carol</code> sebagai terverifikasi dengan <code>plaintext user verify carol --yes</code> setelah membandingkan sidik jari kunci. Mencabut <code>carol</code> memindahkan <code>Family</code> dari epoch 0 ke epoch 1 (daftar v3) dan hanya menyisakan kunci terbungkus hibrida X25519 + ML-KEM-768 sebesar 1.193 byte untuk <code>alice</code> dan <code>bob</code>, sehingga <code>bob</code> membaca item baru dalam 16,0 ms sementara <code>carol</code> mendapat galat. Saat <code>alice</code> kemudian mengubah kata sandi di <code>Family</code>, salinan bersama <code>bob</code> ikut diperbarui sementara salinan yang ia simpan lewat <code>inbox --save</code> ke <code>Personal</code> mempertahankan kata sandi lama, dan menghapus tautan berbagi 5 tampilan dengan <code>plaintext link rm</code> memakan waktu 20,6 ms.</p>
+<p>Memeriksa basis data SQLite server (<code>plaintext.db</code>) beserta log WAL-nya memastikan apa yang masih diketahui server: nama pengguna (<code>alice</code>, <code>bob</code>, <code>carol</code>), keanggotaan dan peran brankas, stempel waktu kedaluwarsa, versi daftar 0 hingga 3, epoch 1, jumlah item (3 item di <code>Family</code>), ukuran teks terenkripsi (297 byte per blob item, 1.193 byte per kunci brankas terbungkus, 7.193 byte untuk pesan kotak masuk yang belum dibaca, 297 byte untuk muatan tautan berbagi dan catatan pembuatnya), waktu tulis, nama perangkat sesi, tindakan audit, pengirim dan penerima kotak masuk, serta pembuat dan batas tampilan tautan berbagi. Pemindaian byte mentah atas basis data dan log WAL menemukan nol kecocokan untuk <code>Family</code> maupun judul item, nama pengguna, URL, catatan, atau kata sandi apa pun.</p>
+<p>Tidak dijalankan dalam uji ini: rotasi kunci otomatis setelah masa berlaku 30 hari berakhir, dekripsi browser di <code>getplaintext.org/s/</code>, serta alur berbagi di dalam aplikasi ponsel dan desktop.</p>
 
 <h2 id="related">Langkah selanjutnya</h2>
 <p>Anda juga bisa <a href="/id/docs/agents/">memberi agen AI aksesnya sendiri ke sebuah brankas</a>, dan <a href="/id/docs/security/">cara kerja enkripsi pascakuantum</a> menjelaskan kunci di balik brankas yang dibagikan.</p>

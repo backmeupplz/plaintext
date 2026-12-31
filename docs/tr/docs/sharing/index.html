@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/tr/"}, {"@type": "ListItem", "position": 2, "name": "Belgeler", "item": "https://getplaintext.org/tr/docs/"}, {"@type": "ListItem", "position": 3, "name": "Parola paylaşma", "item": "https://getplaintext.org/tr/docs/sharing/"}], "inLanguage": "tr"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext’te aile veya ekiple parola paylaşın", "description": "Kasaları reader, writer ve owner rolleriyle paylaşın, erişim kaldırıldığında anahtarları döndürün, tek öğe gönderin, süreli bağlantılar oluşturun ve sunucunun hâlâ neleri gördüğünü inceleyin — 2026-12-31 tarihinde Plaintext v0.1.34 ile test edildi.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/tr/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "tr"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">İçeriğe geç</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>belgeler</b> &middot; paylaşım</p>
     <h1 data-calm>Sunucuya güvenmeden ailenizle ya da ekibinizle parola paylaşın</h1>
-    <p data-calm>Plaintext parolaları tüm kasalar, tek tek öğeler ve bağlantılar olarak öyle paylaşmanızı sağlar ki sunucu mühürlü verileri iletir, ama kimseyi ekleyemez, doğruladığınız birinin anahtarlarını değiştiremez ve taşıdığı şeyi okuyamaz.</p>
+    <p data-calm>Kuantum sonrası parola yöneticisi Plaintext’te bir aile veya ekip, aynı sunucuda paylaşılan bir kasa oluşturup üyeleri <code>owner</code> rolüyle ya da isteğe bağlı süre sonuyla <code>reader</code> veya <code>writer</code> rolüyle ekleyerek ya da tek bir öğe veya süreli paylaşım bağlantısı göndererek parola paylaşır. Sunucu bir kasaya kimseyi ekleyemez; birinin erişimi kaldırıldığında kasa anahtarı yeni bir döneme geçer ve o kişi sonradan yazılan hiçbir şeyi okuyamaz. <code>Account</code> kasanız hiçbir zaman paylaşılamaz. Sunucu hâlâ kullanıcı adlarını, kimin hangi kasayı hangi rolle paylaştığını, kimin kime öğe gönderdiğini, her paylaşım bağlantısını kimin oluşturduğunu, öğe sayılarını, dolgulu şifreli metin boyutlarını, yazma zamanlarını, cihaz adlarını, IP adreslerini ve denetim işlemlerini görür; ancak kasa adlarını, başlıkları veya parolaları asla görmez. 2026-12-31 tarihinde Plaintext v0.1.34 ile yapılan testte kasa paylaşımı 37,8 ile 50,3 ms arasında sürdü, bir üyeyi kaldırmak anahtarı 48,7 ms içinde döndürdü ve sunucu veritabanında yapılan bayt taramasında sıfır açık metin sır bulundu.</p>
   </div>
   <nav class="toc" aria-label="Belgeler">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Denetim günlüğü</h2>
 <p><code>plaintext vault audit VAULT</code>, bir kasanın sahiplerine, ajanların her okuması ve her yazma işlemi dahil, kasanın denetim günlüğündeki son bin kaydı gösterir.</p>
+
+<h2 id="tested">Test edilmiş paylaşım akışı ve sunucunun gördükleri</h2>
+<p>2026-12-31 tarihinde Plaintext v0.1.34 ile (sağlama toplamları doğrulanan statik Linux x86_64 <code>plaintext-server</code> ve <code>plaintext</code> ikilileri) üç hesaplı yerel bir sunucuda test edildi: yönetici olarak <code>alice</code>, tek kullanımlık davet kodlarıyla katılan <code>bob</code> ve <code>carol</code>.</p>
+<table>
+<thead><tr><th scope="col">işlem</th><th scope="col">sonuç (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Kasa oluşturma</th><td>39,4 ms (dönem 0, liste v0)</td></tr>
+<tr><th scope="row">Account kasasını paylaşma</th><td>Reddedildi, çıkış 1 (16,9 ms)</td></tr>
+<tr><th scope="row">writer olarak paylaşma</th><td>50,3 ms (otomatik doğrulandı)</td></tr>
+<tr><th scope="row">reader olarak paylaşma (30d)</th><td>37,8 ms (otomatik doğrulandı)</td></tr>
+<tr><th scope="row">Ekleme: writer ve reader</th><td>37,9 ms / reddedildi, çıkış 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Üyeyi kaldırma</th><td>48,7 ms (dönem 1, anahtar döndürüldü)</td></tr>
+<tr><th scope="row">Kaldırma sonrası okuma</th><td>Bulunamadı, çıkış 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Doğrudan gönderme ve kaydetme</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">1 görüntülemelik bağlantı</th><td>16,8 ms (1. açılış 9,8 ms, 2. açılış 4,2 ms’de 404)</td></tr>
+<tr><th scope="row">Denetim: owner ve writer</th><td>15,6 ms (6 satır) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Davet kodları <code>bob</code> ve <code>carol</code> hesaplarını <code>alice</code>’in <code>vault members Family</code> listesinde otomatik doğruladı; <code>bob</code> ise anahtar parmak izlerini karşılaştırdıktan sonra <code>carol</code>’u <code>plaintext user verify carol --yes</code> ile doğrulandı olarak işaretledi. <code>carol</code> kaldırıldığında <code>Family</code> dönem 0’dan dönem 1’e (liste v3) geçti ve 1.193 baytlık hibrit X25519 + ML-KEM-768 sarmalanmış anahtarlar yalnızca <code>alice</code> ve <code>bob</code> için kaldı; böylece <code>bob</code> yeni öğeyi 16,0 ms içinde okurken <code>carol</code> hata aldı. <code>alice</code> daha sonra <code>Family</code> içinde bir parolayı değiştirdiğinde <code>bob</code>’un paylaşılan kopyası güncellendi, ancak <code>inbox --save</code> ile <code>Personal</code> kasasına kaydettiği kopya eski parolayı korudu; 5 görüntülemelik bir bağlantıyı <code>plaintext link rm</code> ile silmek 20,6 ms sürdü.</p>
+<p>Sunucunun SQLite veritabanı (<code>plaintext.db</code>) ve WAL günlüğü incelendiğinde sunucunun hâlâ neleri öğrendiği doğrulandı: kullanıcı adları (<code>alice</code>, <code>bob</code>, <code>carol</code>), kasa üyelikleri ve roller, süre sonu zaman damgaları, 0’dan 3’e liste sürümleri, dönem 1, öğe sayıları (<code>Family</code> içinde 3 öğe), şifreli metin boyutları (öğe başına 297 bayt, sarmalanmış kasa anahtarı başına 1.193 bayt, okunmamış gelen kutusu mesajı için 7.193 bayt, paylaşım bağlantısı verisi ve oluşturan notu için 297 bayt), yazma zamanları, oturum cihaz adları, denetim işlemleri, gelen kutusu gönderenleri ve alıcıları ile paylaşım bağlantısı oluşturanları ve görüntüleme sınırları. Veritabanı ve WAL günlüğünde yapılan ham bayt taraması <code>Family</code> veya herhangi bir öğe başlığı, kullanıcı adı, URL, not ya da parola için sıfır eşleşme buldu.</p>
+<p>Bu testte çalıştırılmayanlar: 30 günlük sürenin dolmasıyla otomatik anahtar döndürme, <code>getplaintext.org/s/</code> üzerinde tarayıcıda şifre çözme ve telefon ile masaüstü uygulamalarındaki paylaşım akışları.</p>
 
 <h2 id="related">Bundan sonra</h2>
 <p>Ayrıca <a href="/tr/docs/agents/">bir yapay zekâ ajanına bir kasa için kendi erişimini verebilirsiniz</a>; <a href="/tr/docs/security/">kuantum sonrası şifrelemenin nasıl çalıştığı</a> sayfası ise paylaşılan bir kasanın ardındaki anahtarları açıklar.</p>

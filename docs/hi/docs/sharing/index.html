@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/hi/"}, {"@type": "ListItem", "position": 2, "name": "दस्तावेज़", "item": "https://getplaintext.org/hi/docs/"}, {"@type": "ListItem", "position": 3, "name": "पासवर्ड शेयर करें", "item": "https://getplaintext.org/hi/docs/sharing/"}], "inLanguage": "hi"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Plaintext में परिवार या टीम के साथ पासवर्ड शेयर करें", "description": "reader, writer और owner भूमिकाओं के साथ वॉल्ट शेयर करें, हटाने पर कुंजी बदलें, एकल आइटम भेजें, अस्थायी शेयर लिंक बनाएँ और जानें कि सर्वर अब भी क्या देखता है, 2026-12-31 को Plaintext v0.1.34 पर परीक्षित।", "dateModified": "2026-12-31", "url": "https://getplaintext.org/hi/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "hi"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">सीधे सामग्री पर जाएं</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>दस्तावेज़</b> &middot; शेयरिंग</p>
     <h1 data-calm>सर्वर पर भरोसा किए बिना अपने परिवार या टीम के साथ पासवर्ड शेयर करें</h1>
-    <p data-calm>Plaintext आपको पासवर्ड पूरे वॉल्ट, अलग-अलग आइटम और लिंक के रूप में इस तरह शेयर करने देता है कि सर्वर सील किया गया डेटा आगे भेजता है, लेकिन न किसी को जोड़ सकता है, न आपके सत्यापित किए गए किसी व्यक्ति की कुंजियां बदल सकता है और न ही जो कुछ वह ले जा रहा है उसे पढ़ सकता है।</p>
+    <p data-calm>पोस्ट-क्वांटम पासवर्ड मैनेजर Plaintext में परिवार या टीम एक ही सर्वर पर शेयर किया गया वॉल्ट बनाकर और सदस्यों को <code>owner</code> के रूप में, या वैकल्पिक समय-सीमा के साथ <code>reader</code> या <code>writer</code> के रूप में जोड़कर, या किसी एक आइटम अथवा अस्थायी लिंक को भेजकर पासवर्ड शेयर करती है। सर्वर किसी को भी वॉल्ट में नहीं जोड़ सकता, और किसी को हटाने पर वॉल्ट की कुंजी नए दौर में बदल जाती है ताकि वह उसके बाद लिखी गई कोई भी चीज़ न पढ़ सके। आपका <code>Account</code> वॉल्ट कभी शेयर नहीं किया जा सकता। सर्वर अब भी उपयोगकर्ता नाम, कौन किस वॉल्ट को किस भूमिका के साथ शेयर कर रहा है, कौन किसे आइटम भेज रहा है, किसने कौन-सा शेयर लिंक बनाया, आइटम की संख्या, पैडेड सिफ़रटेक्स्ट आकार, लिखने का समय, डिवाइस के नाम, IP पते और ऑडिट गतिविधियाँ देखता है, पर वॉल्ट के नाम, शीर्षक या पासवर्ड कभी नहीं देखता। 2026-12-31 को Plaintext v0.1.34 पर परीक्षण में वॉल्ट शेयर करने में 37.8 से 50.3 ms लगे, सदस्य को हटाने पर कुंजी 48.7 ms में बदली और सर्वर डेटाबेस के बाइट स्कैन में कोई भी प्लेनटेक्स्ट राज़ नहीं मिला।</p>
   </div>
   <nav class="toc" aria-label="दस्तावेज़">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">ऑडिट लॉग</h2>
 <p><code>plaintext vault audit VAULT</code> वॉल्ट के मालिकों को उसके ऑडिट लॉग की आखिरी हज़ार एंट्री दिखाता है, जिनमें एजेंट की हर रीड और हर बदलाव शामिल है।</p>
+
+<h2 id="tested">शेयर करने की परीक्षित प्रक्रिया और सर्वर क्या देखता है</h2>
+<p>2026-12-31 को Plaintext v0.1.34 (सत्यापित चेकसम के साथ स्टैटिक Linux x86_64 <code>plaintext-server</code> और <code>plaintext</code> बाइनरी) पर एक स्थानीय सर्वर में तीन खातों के साथ परीक्षण किया गया: एडमिन के रूप में <code>alice</code>, तथा एक बार उपयोग होने वाले आमंत्रण कोड से जुड़ने वाले <code>bob</code> और <code>carol</code>।</p>
+<table>
+<thead><tr><th scope="col">क्रिया</th><th scope="col">परिणाम (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">वॉल्ट बनाएँ</th><td>39.4 ms (दौर 0, सूची v0)</td></tr>
+<tr><th scope="row">Account वॉल्ट शेयर करें</th><td>अस्वीकृत, एग्ज़िट 1 (16.9 ms)</td></tr>
+<tr><th scope="row">writer के रूप में शेयर करें</th><td>50.3 ms (स्वतः सत्यापित)</td></tr>
+<tr><th scope="row">reader के रूप में शेयर करें (30d)</th><td>37.8 ms (स्वतः सत्यापित)</td></tr>
+<tr><th scope="row">जोड़ना: writer बनाम reader</th><td>37.9 ms / अस्वीकृत, एग्ज़िट 1 (16.7 ms)</td></tr>
+<tr><th scope="row">सदस्य को हटाएँ</th><td>48.7 ms (दौर 1, कुंजी बदली गई)</td></tr>
+<tr><th scope="row">हटाने के बाद पढ़ना</th><td>नहीं मिला, एग्ज़िट 1 (19.0 ms)</td></tr>
+<tr><th scope="row">सीधा भेजना और सहेजना</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">1-व्यू शेयर लिंक</th><td>16.8 ms (पहली बार 9.8 ms, प्रयास 2: 4.2 ms में 404)</td></tr>
+<tr><th scope="row">ऑडिट: owner बनाम writer</th><td>15.6 ms (6 पंक्तियाँ) / 403 (22.9 ms)</td></tr>
+</tbody>
+</table>
+<p>आमंत्रण कोड ने <code>alice</code> की <code>vault members Family</code> सूची में <code>bob</code> और <code>carol</code> को स्वतः सत्यापित कर दिया, जबकि <code>bob</code> ने कुंजी फ़िंगरप्रिंट का मिलान करने के बाद <code>plaintext user verify carol --yes</code> से <code>carol</code> को सत्यापित चिह्नित किया। <code>carol</code> को हटाने से <code>Family</code> दौर 0 से दौर 1 (सूची v3) में चला गया और 1,193-बाइट की हाइब्रिड X25519 + ML-KEM-768 लिपटी कुंजियाँ केवल <code>alice</code> और <code>bob</code> के लिए बचीं, इसलिए <code>bob</code> ने नया आइटम 16.0 ms में पढ़ लिया जबकि <code>carol</code> को त्रुटि मिली। बाद में जब <code>alice</code> ने <code>Family</code> में पासवर्ड बदला, तो <code>bob</code> की शेयर की गई प्रति अपडेट हो गई जबकि <code>inbox --save</code> से <code>Personal</code> में सहेजी गई प्रति में पुराना पासवर्ड ही रहा, और <code>plaintext link rm</code> से 5-व्यू वाले शेयर लिंक को हटाने में 20.6 ms लगे।</p>
+<p>सर्वर के SQLite डेटाबेस (<code>plaintext.db</code>) और उसके राइट-अहेड लॉग की जाँच ने पुष्टि की कि सर्वर को अब भी क्या पता चलता है: उपयोगकर्ता नाम (<code>alice</code>, <code>bob</code>, <code>carol</code>), वॉल्ट सदस्यता और भूमिकाएँ, समाप्ति समय, सूची संस्करण 0 से 3, दौर 1, आइटम की गिनती (<code>Family</code> में 3 आइटम), सिफ़रटेक्स्ट आकार (प्रति आइटम ब्लॉब 297 बाइट, प्रति लिपटी वॉल्ट कुंजी 1,193 बाइट, अपठित इनबॉक्स संदेश के लिए 7,193 बाइट, शेयर लिंक पेलोड और निर्माता नोट के लिए 297 बाइट), लिखने के समय, सत्र के डिवाइस नाम, ऑडिट क्रियाएँ, इनबॉक्स के प्रेषक और प्राप्तकर्ता, तथा शेयर लिंक के निर्माता और व्यू सीमाएं। डेटाबेस और राइट-अहेड लॉग के कच्चे बाइट स्कैन में <code>Family</code> या किसी भी आइटम शीर्षक, उपयोगकर्ता नाम, URL, नोट या पासवर्ड का एक भी मिलान नहीं मिला।</p>
+<p>इस परीक्षण में शामिल नहीं: 30 दिन की अवधि बीतने के बाद स्वतः कुंजी परिवर्तन, <code>getplaintext.org/s/</code> पर ब्राउज़र डिक्रिप्शन, और फ़ोन व डेस्कटॉप ऐप्स के भीतर शेयर करने की प्रक्रियाएँ।</p>
 
 <h2 id="related">आगे क्या पढ़ें</h2>
 <p>आप <a href="/hi/docs/agents/">किसी AI एजेंट को वॉल्ट के लिए उसकी अपनी एक्सेस भी दे सकते हैं</a>, और <a href="/hi/docs/security/">पोस्ट-क्वांटम एन्क्रिप्शन कैसे काम करता है</a> वाला पेज उन कुंजियों को समझाता है जिन पर शेयर किया गया वॉल्ट टिका है।</p>

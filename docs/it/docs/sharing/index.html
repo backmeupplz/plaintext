@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/it/"}, {"@type": "ListItem", "position": 2, "name": "Documentazione", "item": "https://getplaintext.org/it/docs/"}, {"@type": "ListItem", "position": 3, "name": "Condividere le password", "item": "https://getplaintext.org/it/docs/sharing/"}], "inLanguage": "it"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Condividere password con famiglia o team in Plaintext", "description": "Condividi casseforti con ruoli reader, writer e owner, ruota le chiavi alla revoca, invia singoli elementi, crea link a scadenza e scopri cosa vede ancora il server, testato il 2026-12-31 con Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/it/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "it"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Vai al contenuto</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>documentazione</b> &middot; condivisione</p>
     <h1 data-calm>Condividi le password con la famiglia o il team senza fidarti del server</h1>
-    <p data-calm>Plaintext ti permette di condividere le password come intere casseforti, singoli elementi e link, in modo che il server inoltri dati sigillati senza poter aggiungere nessuno, sostituire le chiavi di chi hai verificato o leggere ciò che trasporta.</p>
+    <p data-calm>In Plaintext, un password manager post-quantistico, una famiglia o un team condivide le password creando una cassaforte condivisa sullo stesso server e aggiungendo i membri come <code>owner</code>, oppure come <code>reader</code> o <code>writer</code> con una scadenza facoltativa, oppure inviando un singolo elemento o un link a scadenza. Il server non può aggiungere nessuno a una cassaforte e revocare qualcuno ruota la chiave della cassaforte verso una nuova epoca, così quella persona non può leggere nulla di ciò che viene scritto dopo. La tua cassaforte <code>Account</code> non può mai essere condivisa. Il server vede comunque nomi utente, chi condivide quale cassaforte con quale ruolo, chi invia un elemento a chi, chi ha creato ogni link di condivisione, conteggi degli elementi, dimensioni con padding del testo cifrato, orari di scrittura, nomi dei dispositivi, indirizzi IP e azioni di audit, mai nomi delle casseforti, titoli o password. Testato il 2026-12-31 con Plaintext v0.1.34, condividere una cassaforte ha richiesto da 37,8 a 50,3 ms, revocare un membro ha ruotato la chiave in 48,7 ms e una scansione dei byte del database del server ha trovato zero segreti in chiaro.</p>
   </div>
   <nav class="toc" aria-label="Documentazione">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Log di audit</h2>
 <p><code>plaintext vault audit VAULT</code> mostra ai proprietari di una cassaforte le ultime mille voci del suo log di audit, comprese tutte le letture degli agenti e tutte le scritture.</p>
+
+<h2 id="tested">Procedura di condivisione testata e cosa vede il server</h2>
+<p>Testato il 2026-12-31 con Plaintext v0.1.34 (binari statici Linux x86_64 <code>plaintext-server</code> e <code>plaintext</code>, checksum verificati) su un server locale con tre account: <code>alice</code> come amministratrice, più <code>bob</code> e <code>carol</code> iscritti con codici di invito monouso.</p>
+<table>
+<thead><tr><th scope="col">azione</th><th scope="col">risultato (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Crea cassaforte</th><td>39,4 ms (epoca 0, elenco v0)</td></tr>
+<tr><th scope="row">Condividi cassaforte Account</th><td>Rifiutato, uscita 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Condividi come writer</th><td>50,3 ms (verificato automaticamente)</td></tr>
+<tr><th scope="row">Condividi come reader (30d)</th><td>37,8 ms (verificato automaticamente)</td></tr>
+<tr><th scope="row">Aggiunta: writer vs reader</th><td>37,9 ms / rifiutato, uscita 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Revoca membro</th><td>48,7 ms (epoca 1, chiave ruotata)</td></tr>
+<tr><th scope="row">Lettura dopo revoca</th><td>Non trovato, uscita 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Invio diretto e salvataggio</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Link di condivisione da 1 vista</th><td>16,8 ms (1ª apertura 9,8 ms, 2ª 404 in 4,2 ms)</td></tr>
+<tr><th scope="row">Audit: owner vs writer</th><td>15,6 ms (6 righe) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>I codici di invito hanno verificato automaticamente <code>bob</code> e <code>carol</code> nell’elenco <code>vault members Family</code> di <code>alice</code>, mentre <code>bob</code> ha contrassegnato <code>carol</code> come verificata con <code>plaintext user verify carol --yes</code> dopo aver confrontato l’impronta della chiave. La revoca di <code>carol</code> ha portato <code>Family</code> dall’epoca 0 all’epoca 1 (elenco v3) lasciando chiavi ibride X25519 + ML-KEM-768 incapsulate da 1.193 byte solo per <code>alice</code> e <code>bob</code>, così <code>bob</code> ha letto un nuovo elemento in 16,0 ms mentre <code>carol</code> ha ricevuto un errore. Quando <code>alice</code> ha poi cambiato una password in <code>Family</code>, la copia condivisa di <code>bob</code> si è aggiornata mentre la copia salvata con <code>inbox --save</code> in <code>Personal</code> ha mantenuto la vecchia password, ed eliminare un link di condivisione da 5 viste con <code>plaintext link rm</code> ha richiesto 20,6 ms.</p>
+<p>L’ispezione del database SQLite del server (<code>plaintext.db</code>) e del relativo log WAL ha confermato ciò che il server apprende ancora: nomi utente (<code>alice</code>, <code>bob</code>, <code>carol</code>), appartenenza e ruoli delle casseforti, scadenze, versioni dell’elenco da 0 a 3, epoca 1, numero di elementi (3 elementi in <code>Family</code>), dimensioni del testo cifrato (297 byte per ogni elemento, 1.193 byte per ogni chiave di cassaforte incapsulata, 7.193 byte per il messaggio non letto nella posta in arrivo, 297 byte per il payload del link di condivisione e la nota del creatore), orari di scrittura, nomi dei dispositivi di sessione, azioni di audit, mittenti e destinatari dei messaggi in arrivo, e creatori e limiti di visualizzazione dei link di condivisione. Una scansione grezza dei byte del database e del log WAL non ha trovato alcuna corrispondenza per <code>Family</code> né per alcun titolo, nome utente, URL, nota o password.</p>
+<p>Non eseguito in questo test: rotazione automatica della chiave allo scadere dei 30 giorni, decifratura nel browser su <code>getplaintext.org/s/</code> e flussi di condivisione nelle app mobile e desktop.</p>
 
 <h2 id="related">Dove proseguire</h2>
 <p>Puoi anche <a href="/it/docs/agents/">dare a un agente di IA un accesso tutto suo a una cassaforte</a>, e la pagina su <a href="/it/docs/security/">come funziona la crittografia post-quantistica</a> spiega le chiavi alla base di una cassaforte condivisa.</p>

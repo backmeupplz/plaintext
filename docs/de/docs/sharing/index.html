@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Doku", "item": "https://getplaintext.org/de/docs/"}, {"@type": "ListItem", "position": 3, "name": "Passwörter teilen", "item": "https://getplaintext.org/de/docs/sharing/"}], "inLanguage": "de"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Passwörter mit Familie oder Team in Plaintext teilen", "description": "Tresore mit Reader-, Writer- und Owner-Rollen teilen, Schlüssel beim Entzug rotieren, einzelne Einträge senden, ablaufende Freigabelinks erstellen und sehen, was der Server weiterhin erfährt, getestet am 2026-12-31 mit Plaintext v0.1.34.", "dateModified": "2026-12-31", "url": "https://getplaintext.org/de/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "de"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>doku</b> &middot; teilen</p>
     <h1 data-calm>Teile Passwörter mit deiner Familie oder deinem Team, ohne dem Server zu vertrauen</h1>
-    <p data-calm>Mit Plaintext teilst du Passwörter als ganze Tresore, einzelne Einträge und Links so, dass der Server versiegelte Daten weiterreicht, ohne jemanden hinzufügen, die Schlüssel einer von dir verifizierten Person austauschen oder lesen zu können, was er transportiert.</p>
+    <p data-calm>In Plaintext, einem Post-Quanten-Passwortmanager, teilen Familien oder Teams Passwörter, indem sie einen gemeinsamen Tresor auf demselben Server anlegen und Mitglieder als <code>owner</code> oder als <code>reader</code> bzw. <code>writer</code> mit optionalem Ablaufdatum hinzufügen, oder einzelne Einträge und zeitlich begrenzte Links weitergeben. Der Server kann niemanden zu einem Tresor hinzufügen, und beim Entfernen eines Mitglieds wechselt der Schlüssel in eine neue Epoche, sodass diese Person nichts mehr lesen kann, was danach geschrieben wird. Dein <code>Account</code>-Tresor lässt sich niemals teilen. Der Server sieht weiterhin Benutzernamen, wer welchen Tresor mit welcher Rolle teilt, wer wem einen Eintrag sendet, wer welchen Freigabelink erstellt hat, Eintragszahlen, aufgefüllte Geheimtextgrößen, Schreibzeiten, Gerätenamen, IP-Adressen und Audit-Einträge, aber niemals Tresornamen, Titel oder Passwörter. Im Test vom 2026-12-31 mit Plaintext v0.1.34 dauerte das Teilen eines Tresors 37,8 bis 50,3 ms, das Entziehen eines Zugangs samt Schlüsselwechsel 48,7 ms, und ein Byte-Scan der Serverdatenbank fand null Klartext-Geheimnisse.</p>
   </div>
   <nav class="toc" aria-label="Doku">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">Audit-Log</h2>
 <p><code>plaintext vault audit VAULT</code> zeigt den Eigentümern eines Tresors die letzten tausend Einträge seines Audit-Logs, einschließlich jedes Lesezugriffs eines Agenten und jedes Schreibvorgangs.</p>
+
+<h2 id="tested">Getesteter Ablauf beim Teilen und was der Server sieht</h2>
+<p>Getestet am 2026-12-31 mit Plaintext v0.1.34 (statische Linux-x86_64-Binärdateien <code>plaintext-server</code> und <code>plaintext</code>, Prüfsummen verifiziert) auf einem lokalen Server mit drei Konten: <code>alice</code> als Admin sowie <code>bob</code> und <code>carol</code> über Einmal-Einladungscodes.</p>
+<table>
+<thead><tr><th scope="col">Aktion</th><th scope="col">Ergebnis (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Tresor anlegen</th><td>39,4 ms (Epoche 0, Mitgliederliste v0)</td></tr>
+<tr><th scope="row">Account-Tresor teilen</th><td>Abgelehnt, Exit 1 (16,9 ms)</td></tr>
+<tr><th scope="row">Als Writer teilen</th><td>50,3 ms (automatisch verifiziert)</td></tr>
+<tr><th scope="row">Als Reader teilen (30d)</th><td>37,8 ms (automatisch verifiziert)</td></tr>
+<tr><th scope="row">Eintrag anlegen: Writer vs. Reader</th><td>37,9 ms / abgelehnt, Exit 1 (16,7 ms)</td></tr>
+<tr><th scope="row">Mitglied entfernen</th><td>48,7 ms (Epoche 1, Schlüssel rotiert)</td></tr>
+<tr><th scope="row">Lesen nach Entzug</th><td>Nicht gefunden, Exit 1 (19,0 ms)</td></tr>
+<tr><th scope="row">Direkt senden und speichern</th><td>25,5 ms / 22,9 ms</td></tr>
+<tr><th scope="row">Freigabelink für 1 Aufruf</th><td>16,8 ms (1. Öffnen 9,8 ms, 2. Mal 404 in 4,2 ms)</td></tr>
+<tr><th scope="row">Audit: Owner vs. Writer</th><td>15,6 ms (6 Zeilen) / 403 (22,9 ms)</td></tr>
+</tbody>
+</table>
+<p>Die Einladungscodes verifizierten <code>bob</code> und <code>carol</code> automatisch in der Liste <code>vault members Family</code> von <code>alice</code>, während <code>bob</code> nach dem Vergleichen der Schlüssel-Fingerabdrücke <code>carol</code> mit <code>plaintext user verify carol --yes</code> als verifiziert markierte. Das Entfernen von <code>carol</code> brachte <code>Family</code> von Epoche 0 auf Epoche 1 (Mitgliederliste v3) und ließ hybride, mit X25519 + ML-KEM-768 verpackte Schlüssel von 1.193 Byte nur für <code>alice</code> und <code>bob</code> zurück, sodass <code>bob</code> einen neuen Eintrag in 16,0 ms las, während <code>carol</code> einen Fehler erhielt. Als <code>alice</code> später ein Passwort in <code>Family</code> änderte, aktualisierte sich die geteilte Kopie von <code>bob</code>, während der über <code>inbox --save</code> in <code>Personal</code> gespeicherte Stand das alte Passwort behielt; das Löschen eines Freigabelinks mit 5 Aufrufen per <code>plaintext link rm</code> dauerte 20,6 ms.</p>
+<p>Die Prüfung der SQLite-Datenbank des Servers (<code>plaintext.db</code>) samt Write-Ahead-Log bestätigte, was der Server weiterhin erfährt: Benutzernamen (<code>alice</code>, <code>bob</code>, <code>carol</code>), Tresor-Mitgliedschaften und Rollen, Ablaufzeitpunkte, Mitgliederlisten-Versionen 0 bis 3, Epoche 1, Eintragszahlen (3 Einträge in <code>Family</code>), Geheimtextgrößen (297 Byte pro Eintrags-Blob, 1.193 Byte pro verpacktem Tresorschlüssel, 7.193 Byte für die ungelesene Posteingangsnachricht, 297 Byte für die Link-Nutzdaten und deren Erstellernotiz), Schreibzeiten, Gerätenamen von Sitzungen, Audit-Aktionen, Absender und Empfänger im Posteingang sowie Ersteller und Aufruflimits von Freigabelinks. Ein Rohbyte-Scan der Datenbank und des Write-Ahead-Logs fand null Treffer für <code>Family</code> oder irgendeinen Eintragstitel, Benutzernamen, eine URL, eine Notiz oder ein Passwort.</p>
+<p>In diesem Test nicht ausgeführt: automatischer Schlüsselwechsel nach Ablauf einer Frist von 30 Tagen, Entschlüsselung im Browser auf <code>getplaintext.org/s/</code> sowie Freigabeabläufe in den Smartphone- und Desktop-Apps.</p>
 
 <h2 id="related">Wie es weitergeht</h2>
 <p>Du kannst auch <a href="/de/docs/agents/">einem KI-Agenten eigenen Zugriff auf einen Tresor geben</a>. Welche Schlüssel hinter einem geteilten Tresor stehen, erfährst du unter <a href="/de/docs/security/">So funktioniert die Post-Quanten-Verschlüsselung</a>.</p>

@@ -79,6 +79,9 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Plaintext", "item": "https://getplaintext.org/zh-hans/"}, {"@type": "ListItem", "position": 2, "name": "文档", "item": "https://getplaintext.org/zh-hans/docs/"}, {"@type": "ListItem", "position": 3, "name": "共享密码", "item": "https://getplaintext.org/zh-hans/docs/sharing/"}], "inLanguage": "zh-Hans"}
 </script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "在 Plaintext 中与家人或团队共享密码", "description": "按 reader、writer 和 owner 角色共享保险库、撤销时轮换密钥、单独发送项目、创建过期共享链接并查看服务器仍能得知哪些信息，2026-12-31 于 Plaintext v0.1.34 实测。", "dateModified": "2026-12-31", "url": "https://getplaintext.org/zh-hans/docs/sharing/", "author": {"@type": "Person", "name": "Nikita Kolmogorov", "url": "https://borodutch.com"}, "inLanguage": "zh-Hans"}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -95,7 +98,7 @@
   <div class="dochead">
     <p class="kicker" data-calm><b>文档</b> &middot; 共享</p>
     <h1 data-calm>无需信任服务器，即可与家人或团队共享密码</h1>
-    <p data-calm>Plaintext 让你能以整个保险库、单个项目和链接的形式共享密码，服务器只负责转发封装好的数据，既无法添加任何人，也无法替换你已验证过的人的密钥，也无法读取它所传递的内容。</p>
+    <p data-calm>在后量子密码管理器 Plaintext 中，家庭或团队可以在同一台服务器上创建共享保险库，按 <code>owner</code> 角色添加成员，或按 <code>reader</code>、<code>writer</code> 角色添加成员并可选设置过期时间，也可以单独发送某一个项目或创建会过期的共享链接。服务器无法向保险库添加任何人，撤销成员会将保险库密钥轮换到新纪元，使其无法读取此后写入的任何内容。你的 <code>Account</code> 保险库永远无法共享。服务器仍能看到用户名、谁以何种角色共享了哪个保险库、谁向谁发送了项目、谁创建了每个共享链接、项目数量、填充后的密文大小、写入时间、设备名称、IP 地址和审计操作，但绝看不到保险库名称、标题或密码。2026-12-31 使用 Plaintext v0.1.34 实测：共享保险库耗时 37.8 至 50.3 ms，撤销成员并轮换密钥耗时 48.7 ms，对服务器数据库进行字节扫描未发现任何明文机密。</p>
   </div>
   <nav class="toc" aria-label="文档">
     <ol>
@@ -142,6 +145,27 @@ plaintext vault revoke Family carol</code></pre>
 
 <h2 id="audit">审计日志</h2>
 <p><code>plaintext vault audit VAULT</code> 会向保险库的所有者显示其审计日志中最近的一千条记录，包括智能体的每次读取，以及所有的写入。</p>
+
+<h2 id="tested">实测共享流程与服务器可见信息</h2>
+<p>2026-12-31 使用 Plaintext v0.1.34（已校验校验和的 Linux x86_64 静态二进制文件 <code>plaintext-server</code> 与 <code>plaintext</code>）在本地服务器上以三个账户完成测试：<code>alice</code> 为管理员，<code>bob</code> 和 <code>carol</code> 通过一次性邀请码加入。</p>
+<table>
+<thead><tr><th scope="col">操作</th><th scope="col">结果 (v0.1.34)</th></tr></thead>
+<tbody>
+<tr><th scope="row">创建保险库</th><td>39.4 ms（纪元 0，成员名单 v0）</td></tr>
+<tr><th scope="row">共享 Account 保险库</th><td>拒绝，退出码 1（16.9 ms）</td></tr>
+<tr><th scope="row">以 writer 共享</th><td>50.3 ms（自动验证）</td></tr>
+<tr><th scope="row">以 reader 共享 (30d)</th><td>37.8 ms（自动验证）</td></tr>
+<tr><th scope="row">添加项目：writer 对比 reader</th><td>37.9 ms / 拒绝，退出码 1（16.7 ms）</td></tr>
+<tr><th scope="row">撤销成员</th><td>48.7 ms（纪元 1，已轮换密钥）</td></tr>
+<tr><th scope="row">撤销后读取</th><td>未找到，退出码 1（19.0 ms）</td></tr>
+<tr><th scope="row">直接发送并保存</th><td>25.5 ms / 22.9 ms</td></tr>
+<tr><th scope="row">1 次查看共享链接</th><td>16.8 ms（首次打开 9.8 ms，第 2 次 4.2 ms 返回 404）</td></tr>
+<tr><th scope="row">审计日志：owner 对比 writer</th><td>15.6 ms（6 条）/ 403（22.9 ms）</td></tr>
+</tbody>
+</table>
+<p>邀请码在 <code>alice</code> 的 <code>vault members Family</code> 列表中自动验证了 <code>bob</code> 和 <code>carol</code>，而 <code>bob</code> 在比对密钥指纹后，使用 <code>plaintext user verify carol --yes</code> 将 <code>carol</code> 标记为已验证。撤销 <code>carol</code> 后，<code>Family</code> 从纪元 0 进入纪元 1（成员名单 v3），且仅保留了 <code>alice</code> 和 <code>bob</code> 各自的 1,193 字节混合 X25519 + ML-KEM-768 封装密钥，因此 <code>bob</code> 在 16.0 ms 内读到了新项目，而 <code>carol</code> 收到错误。当 <code>alice</code> 随后修改 <code>Family</code> 中的密码时，<code>bob</code> 的共享副本随之更新，但他通过 <code>inbox --save</code> 保存到 <code>Personal</code> 的快照仍保留旧密码；使用 <code>plaintext link rm</code> 删除一条 5 次查看共享链接耗时 20.6 ms。</p>
+<p>检查服务器的 SQLite 数据库（<code>plaintext.db</code>）及其预写日志确认了服务器仍能得知的信息：用户名（<code>alice</code>、<code>bob</code>、<code>carol</code>）、保险库成员与角色、过期时间戳、成员名单版本 0 至 3、纪元 1、项目数量（<code>Family</code> 中有 3 个项目）、密文大小（每个项目 297 字节、每份封装保险库密钥 1,193 字节、未读收件箱消息 7,193 字节、共享链接载荷与创建者备注各 297 字节）、写入时间、会话设备名、审计操作、收件箱消息的发送者与接收者，以及共享链接的创建者与查看次数上限。对数据库和预写日志做原始字节扫描后，未找到任何与 <code>Family</code> 或任何项目标题、用户名、URL、备注或密码匹配的内容。</p>
+<p>本次未测试：30 天期限届满后的自动密钥轮换、在 <code>getplaintext.org/s/</code> 上的浏览器解密，以及手机和桌面应用内的共享流程。</p>
 
 <h2 id="related">接下来看什么</h2>
 <p>你还可以<a href="/zh-hans/docs/agents/">为 AI 智能体提供它自己的保险库访问权限</a>，而<a href="/zh-hans/docs/security/">后量子加密的工作原理</a>解释了共享保险库背后的密钥。</p>
