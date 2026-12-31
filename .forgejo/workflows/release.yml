@@ -449,7 +449,7 @@ jobs:
       DEBIAN_IMAGE: "debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c"
       UBUNTU_IMAGE: "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
       FEDORA_IMAGE: "fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
-      ARCH_IMAGE: "archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334"
+      ARCH_IMAGE: "archlinux:latest@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c"
       SNAPCRAFT_IMAGE: "ghcr.io/canonical/snapcraft:8_core24@sha256:f51fc5081f844bece0bb69d7b19a9c543f4666685da630dd9f9f7d0fb74e08f5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -709,7 +709,7 @@ jobs:
     strategy:
       matrix: # one, so Renovate finds the digest as it does in packages-check, whose pkgcheck images this works like
         include:
-          - { image: "archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334", pkgcheck: arch }
+          - { image: "archlinux:latest@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c", pkgcheck: arch }
     container: ${{ github.event_name != 'release' && github.event.pull_request.user.login != 'renovate' && format('forgejo-ci.invalid/pkgcheck:{0}', matrix.pkgcheck) || matrix.image }}
     steps:
       - run: | # for the actions below
@@ -1117,7 +1117,7 @@ jobs:
     needs: release
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04
-    container: "archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334"
+    container: "archlinux:latest@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c"
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils # nodejs for the action below, diffutils for cmp
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1144,7 +1144,7 @@ jobs:
     needs: release
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04
-    container: "archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334"
+    container: "archlinux:latest@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c"
     steps:
       - run: pacman -Syu --noconfirm --needed nodejs git openssh base-devel namcap diffutils sway mesa # sway and mesa for smoke.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
