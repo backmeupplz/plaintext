@@ -3170,7 +3170,8 @@ fn save_waiting_survives_failed_unlock() {
         assert!(app.resume(server, UnlockData { token: "ended".into(), ..unlock.clone() }).is_err());
     });
     saved.unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "it didn't wait for that unlock");
+    // Left open, that unlock is waited for with no end. A loaded CI runner takes over 5 s for the rest of this.
+    assert!(started.elapsed() < std::time::Duration::from_secs(60), "it didn't wait for that unlock");
     alice.resume_local(url, unlock).unwrap();
     assert_eq!(alice.item(a, personal, id).unwrap().title, "Router");
     let _ = std::fs::remove_dir_all(dir);

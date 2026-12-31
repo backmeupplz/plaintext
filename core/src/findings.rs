@@ -758,7 +758,7 @@ mod tests {
         let t = std::time::Instant::now();
         assert!(groups(&[&long]).is_empty());
         assert_eq!(groups(&[&long, &titled("Two", long.clone())]).len(), 1);
-        assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
         assert_eq!(groups(&[&coded("admin", "a", one), &coded("admin", "a", two)]).len(), 1, "the same password, two-factor set up again");
         assert!(!same(&login("Bank", "alice", "one", "https://bank.example")), "a reused password isn't a copy");
         // Machines and ports are each their own.

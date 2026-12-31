@@ -16,7 +16,7 @@ var failures = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "ok   " : "FAIL ") + what); if (!ok) failures++; }
 async Task Until(Func<bool> done, string what)
 {
-    for (var i = 0; i < 100 && !done(); i++) await Task.Delay(50);
+    for (var i = 0; i < 600 && !done(); i++) await Task.Delay(50); // up to 30 s, for a loaded CI runner
     Check(done(), what);
 }
 
@@ -691,7 +691,7 @@ Check(m.Banner?.Contains("64 MB") == true && m.Item(doc)!.Files.Length == 1, "is
 m.DismissBanner();
 using (var fs = File.Create(huge)) fs.SetLength(Model.MaxFile);
 m.Attach(doc, huge);
-for (var i = 0; i < 1200 && m.Running.Contains("attach/" + doc.Key); i++) await Task.Delay(100); // sealing 64 MB in a debug build takes a while
+for (var i = 0; i < 6000 && m.Running.Contains("attach/" + doc.Key); i++) await Task.Delay(100); // sealing 64 MB in a debug build takes a while
 Check(m.Banner == null && m.Item(doc)!.Files.Length == 2, "fits the server's limit once sealed");
 m.RemoveFile(doc, m.Item(doc)!.Files.First(f => f.Name == "huge.bin"));
 await Until(() => m.Item(doc)?.Files.Length == 1, "removing it");

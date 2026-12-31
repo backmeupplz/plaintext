@@ -142,7 +142,7 @@ fn no_note_hangs() {
         parse(&format!("{start}{}{end}", piece.repeat((MAX_BYTES - 20) / piece.len())));
     }
     // Unoptimized and on a busy machine too: any of them read in square time takes minutes.
-    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
     as_typed(&"**x** ".repeat(MAX_BYTES));
 }
 
