@@ -229,7 +229,13 @@ jobs:
           # The tests run dozens of servers at once: raise the open-files limit (never lower it), up to what the runner allows.
           [ "$(ulimit -n)" -ge 4096 ] || ulimit -n 4096 2>/dev/null || ulimit -n "$(ulimit -Hn)"
           echo "open files: $(ulimit -n)"
-          cargo test --locked --features plaintext-ffi/ssh
+          # On the loaded, sandboxed runner pull requests get, a different time-sensitive test failed in each run
+          # (3 of 3 Renovate runs on 2026-12-29), so nothing merged. One more try there; a real failure fails twice.
+          cargo test --locked --features plaintext-ffi/ssh || {
+            [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 1
+            echo "::warning::tests failed, trying once more"
+            cargo test --locked --features plaintext-ffi/ssh
+          }
       - name: The CLI docs show the release key docs/install checks
         run: |
           key=$(sed -n "s/^key='\(.*\)'$/\1/p" docs/install)
