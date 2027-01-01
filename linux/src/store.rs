@@ -111,6 +111,9 @@ pub struct Settings {
     pub sort_recent: bool,
     /// The sidebar's Categories are open, listing each kind of item.
     pub categories_open: bool,
+    /// The accounts (by id) whose vaults are folded away in the sidebar, and whether its Tags are.
+    pub accounts_folded: Vec<String>,
+    pub tags_folded: bool,
     /// A new login starts with *Fill only on this subdomain* on.
     pub new_exact: bool,
     /// Watchtower asks Have I Been Pwned about each password (opt-in).
@@ -168,6 +171,8 @@ impl Default for Settings {
             recent_servers: vec![],
             sort_recent: false,
             categories_open: false,
+            accounts_folded: vec![],
+            tags_folded: false,
             new_exact: true,
             breach_check: false,
             site_icons: true,
@@ -563,6 +568,8 @@ mod tests {
         assert!(!s.minimize_after_copy);
         assert!(s.step_aside);
         assert!(!s.trust_picks);
+        // The sidebar's accounts and Tags start open.
+        assert!(s.accounts_folded.is_empty() && !s.tags_folded);
         assert_eq!(s.gen_account.kind, GenKind::Words);
         assert!(s.biometrics);
         let k = Known { id: "ab".into(), server: "https://vault.example.com:8443".into(), username: "alex".into() };

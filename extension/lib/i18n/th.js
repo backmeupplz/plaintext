@@ -883,6 +883,9 @@ export default {
 "SSH key": "คีย์ SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "ตามเบราว์เซอร์นี้",
+"Same password in {n} items": {
+"other": "ใช้รหัสผ่านเดียวกันใน {n} รายการ"
+},
 "Save": "บันทึก",
 "Save a passkey for {site}?": "บันทึกพาสคีย์สำหรับ {site} ใช่ไหม",
 "Save a passkey for {user} on {site}?": "บันทึกพาสคีย์สำหรับ {user} บน {site} ใช่ไหม",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "แสดงรหัส QR",
 "Show a code to scan": "แสดงรหัสให้สแกน",
 "Show again": "แสดงอีกครั้ง",
+"Show in Watchtower": "แสดงใน Watchtower",
 "Show password": "แสดงรหัสผ่าน",
 "Show the code": "แสดงรหัส",
 "Show the list on {site} again": "แสดงรายการบน {site} อีกครั้ง",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "ใช้ {how} เมื่อเบราว์เซอร์ขอ",
 "Use {how} when your browser asks. It asks twice.": "ใช้ {how} เมื่อเบราว์เซอร์ขอ เบราว์เซอร์จะขอสองครั้ง",
 "Use {name} on this page": "ใช้ {name} ในหน้านี้",
-"Used in {n} other items": {
-"other": "ใช้ในรายการอื่น {n} รายการ"
-},
 "Username": "ชื่อผู้ใช้",
 "Username: {name}": "ชื่อผู้ใช้: {name}",
 "Uses without seeing": "ใช้โดยไม่เห็น",

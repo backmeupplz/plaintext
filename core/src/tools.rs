@@ -536,6 +536,78 @@ pub fn duplicate_groups<'f, 'a, K>(flagged: &'f [Flagged<'a, K>]) -> Vec<Vec<&'f
         .collect()
 }
 
+/// The items among what `watch` flagged that share one password (`Finding::Reused`).
+pub struct ReusedGroup<'f, 'a, K> {
+    /// By title.
+    pub items: Vec<&'f Flagged<'a, K>>,
+    /// Those of them that are one login saved more than once, whichever vaults they're in (`findings::copies`), the one
+    /// changed last first; empty when each is a login of its own, which wants a new password and not a merge.
+    /// ponytail: only the biggest such set; merging it shows the next.
+    pub same: Vec<&'f Flagged<'a, K>>,
+}
+
+/// Every password more than one item has, each with its items, in the order of their first title.
+pub fn reused_groups<'f, 'a, K>(flagged: &'f [Flagged<'a, K>]) -> Vec<ReusedGroup<'f, 'a, K>> {
+    let mut groups: BTreeMap<&str, Vec<&Flagged<K>>> = BTreeMap::new();
+    let mut order = vec![];
+    for f in flagged.iter().filter(|f| f.findings.contains(&Finding::Reused)) {
+        let g = groups.entry(f.item.password.as_str()).or_default();
+        if g.is_empty() {
+            order.push(f.item.password.as_str());
+        }
+        g.push(f);
+    }
+    order
+        .into_iter()
+        .filter_map(|p| groups.remove(p))
+        .map(|items| {
+            // As if in one vault: `copies` looks within each.
+            let rows: Vec<_> = items.iter().map(|f| (Hex([0; 16]), f.item)).collect();
+            let of_one_kind = |g: &Vec<usize>| g.iter().all(|i| items[*i].item.kind == items[g[0]].item.kind);
+            let mut same: Vec<_> = findings::copies(&rows).into_iter().filter(of_one_kind).max_by_key(Vec::len).unwrap_or_default().into_iter().map(|i| items[i]).collect();
+            same.sort_by_key(|f| std::cmp::Reverse(f.item.updated));
+            ReusedGroup { items, same }
+        })
+        .collect()
+}
+
+/// How many tags `suggest_tags` offers at most.
+const TAG_SUGGESTIONS: usize = 6;
+
+/// The tags to offer under a field of tags separated by commas, for the last one in it: with nothing typed there, the
+/// ones on the most items; else those that begin with what's typed, then those that hold it, whatever the case. Not the
+/// ones the field has already. `tags`: every tag in use, once per item that has it.
+/// ponytail: the last tag, not the one the caret is in; the fields would have to say where that is.
+pub fn suggest_tags<'a>(typed: &str, tags: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let (before, last) = typed.rsplit_once(',').unwrap_or(("", typed));
+    let typed_last = last.trim();
+    let last = typed_last.to_lowercase();
+    let have: BTreeSet<&str> = before.split(',').map(str::trim).chain([typed_last]).collect();
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for t in tags {
+        *counts.entry(t).or_default() += 1;
+    }
+    let mut found: Vec<_> = counts
+        .into_iter()
+        // One with a comma (the CLI takes those) would come out of the field as two.
+        .filter(|(t, _)| !t.is_empty() && !t.contains(',') && !have.contains(t))
+        .filter_map(|(t, n)| {
+            let low = t.to_lowercase();
+            low.contains(&last).then(|| (!low.starts_with(&last), std::cmp::Reverse(n), low, t))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().take(TAG_SUGGESTIONS).map(|(.., t)| t.to_string()).collect()
+}
+
+/// The field's text once `tag` (from `suggest_tags`) is picked: it takes the place of the last one, ready for the next.
+pub fn pick_tag(typed: &str, tag: &str) -> String {
+    match typed.rsplit_once(',') {
+        Some((before, _)) => format!("{}, {tag}, ", before.trim_end()),
+        None => format!("{tag}, "),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -647,6 +719,43 @@ mod tests {
         assert_eq!(r[0].findings, [Finding::Weak, Finding::Reused]);
         // Alone, it isn't reused.
         assert_eq!(watch([("one", v, Hex([1; 16]), &a), ("two", v, Hex([1; 16]), &a)], now(0))[0].findings, [Finding::Weak]);
+    }
+
+    #[test]
+    fn reused_passwords_by_password() {
+        let login = |title: &str, pw: &str, url: &str, updated: u64| Item { kind: "login".into(), title: title.into(), username: "ann".into(), password: pw.into(), urls: vec![url.into()], updated, ..Default::default() };
+        let (v, w) = (Hex([9; 16]), Hex([8; 16]));
+        // One login in two vaults and another site with its password; two sites with another; one alone.
+        let all = [
+            (v, login("Amex", "hunter2", "https://amex.example", 1)),
+            (w, login("American Express", "hunter2", "https://www.amex.example/in", 2)),
+            (v, login("Zoo", "hunter2", "https://zoo.example", 3)),
+            (v, login("Bank", "swordfish", "https://bank.example", 1)),
+            (v, login("Cafe", "swordfish", "https://cafe.example", 1)),
+            (v, login("Alone", "only-here", "https://alone.example", 1)),
+        ];
+        let found = watch(all.iter().enumerate().map(|(i, (v, it))| ((), *v, Hex([i as u8; 16]), it)), now(0));
+        let titles = |l: &[&Flagged<()>]| l.iter().map(|f| f.item.title.clone()).collect::<Vec<_>>();
+        let r: Vec<_> = reused_groups(&found).iter().map(|g| (titles(&g.items), titles(&g.same))).collect();
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0], (vec!["American Express".into(), "Amex".into(), "Zoo".into()], vec!["American Express".into(), "Amex".into()]));
+        assert_eq!(r[1], (vec!["Bank".into(), "Cafe".into()], vec![]));
+    }
+
+    #[test]
+    fn tags_as_you_type() {
+        let tags = ["Work", "work", "Work", "homework", "Travel", "family", "a,b", ""];
+        let s = |typed: &str| suggest_tags(typed, tags);
+        assert_eq!(s(""), ["Work", "family", "homework", "Travel", "work"], "the most used first");
+        assert_eq!(s("wo"), ["Work", "work", "homework"], "what begins so, then what holds it");
+        assert_eq!(s("Travel, WO"), ["Work", "work", "homework"]);
+        assert_eq!(s("Work, "), ["family", "homework", "Travel", "work"], "not one it has");
+        assert_eq!(s("Work"), ["work", "homework"], "nor the one typed out");
+        assert!(s("zzz").is_empty());
+        assert_eq!(suggest_tags("", ["a", "b", "c", "d", "e", "f", "g"]).len(), TAG_SUGGESTIONS);
+        assert_eq!(pick_tag("", "Work"), "Work, ");
+        assert_eq!(pick_tag("wo", "Work"), "Work, ");
+        assert_eq!(pick_tag("Travel,wo", "Work"), "Travel, Work, ");
     }
 
     #[test]

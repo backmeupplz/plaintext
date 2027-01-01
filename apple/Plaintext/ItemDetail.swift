@@ -237,7 +237,8 @@ struct ItemDetail: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            if canEdit { Button("Edit") { model.edit(ref) }.keyboardShortcut("e") }
+            // (⌘E is the Item menu's: here it stayed with the item shown before.)
+            if canEdit { Button("Edit") { model.edit(ref) } }
             if canWrite && trashed { Button("Restore") { model.restore(ref) } }
             if canWrite || !trashed {
                 Menu {

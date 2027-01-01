@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">SSHキー</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">このデバイスと同じ</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">{n}件のアイテムで同じパスワード</item>
+    </plurals>
     <string name="t_efc007a393f6">保存</string>
     <string name="t_1c7481031f64">{site}のパスキーを保存しますか？</string>
     <string name="t_55c25c59070c">{site}の{user}用のパスキーを保存しますか？</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">スキャン用のコードを表示</string>
     <string name="t_e4e9cfccd8d5">新しいコードを表示</string>
     <string name="t_60174b8740a1">再表示</string>
+    <string name="t_30cb929e7fa4">Watchtowerで表示</string>
     <string name="t_cff6ee0b2729">キーボードにログインを表示</string>
     <string name="t_044b852f30b6">パスワードを表示</string>
     <string name="t_ec2cd05235df">コードを表示</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">セキュリティキーを使う</string>
     <string name="t_28cbb194a643">パスワードを使う</string>
     <string name="t_bd005deb8efa">見ずに使用</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">ほかの{n}件のアイテムで使用</item>
-    </plurals>
     <string name="t_84c29015de33">ユーザー名</string>
     <string name="t_dabc6cf7e459">ユーザー名は、小文字の英字、数字、ドット、ハイフン、アンダースコアで2〜32文字です。</string>
     <string name="t_d9dcd2731586">見ずに使用</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name}はあなたと共有されなくなったため、このデバイス上の次の変更は送信できません：</string>
     <string name="t_483d48303803">{name}への招待を取り消しました。</string>
     <string name="t_aa0278951fdd">{name}がスクリプト用に作成したものです。それぞれが読めるのは、一覧にあるアイテムの最新のコピーだけです。</string>
+    <string name="t_4b24b1263148">{host}の{name}</string>
     <string name="t_f4fffdbda2f1">{server}の{name}</string>
     <string name="t_d9120cdb4b3d">{name}がチームのオーナーになりました。</string>
     <string name="t_cc1c814d4519">{name}を追加しました。今すぐ「設定」→「{username}」から緊急キットを保存してください。</string>

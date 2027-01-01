@@ -100,7 +100,13 @@ form > button.primary, .card > button.primary { width: 100%; margin-top: 8px; }
 .nav.account strong, .nav.account small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .nav.account small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .nav.account .icon { width: 16px; height: 16px; color: var(--muted); }
-.group-label { font-size: 12px; color: var(--muted); margin: 0 10px 4px; overflow-wrap: anywhere; }
+.account-row { display: flex; }
+.account-row > .account { flex: 1; min-width: 0; padding-inline-start: 2px; }
+.account-row > .fold { flex: none; width: 28px; height: 48px; }
+.account-row > .fold .icon { width: 16px; height: 16px; }
+.fold[aria-expanded='true'] > .icon { transform: rotate(90deg); }
+[dir=rtl] .fold[aria-expanded='false'] > .icon { transform: scaleX(-1); }
+.folds { display: flex; flex-direction: column; gap: 2px; }
 .side-foot { margin-top: auto; padding-top: 14px; }
 .group.gap { margin-top: 22px; }
 .pane { container: pane / inline-size; position: relative; display: flex; flex-direction: column; min-width: 0; border-inline-end: 1px solid var(--line); }
@@ -243,6 +249,8 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .dates { margin-top: 20px; }
 .scrim { display: none; }
 .only-narrow { display: none; }
+/* Over the sidebar's Categories, which is beside the list here. */
+.pane > .kind-chips { display: none; }
 /* Settings: no list, so its page takes the list's column too (a hidden pane leaves no column of its own). */
 .shell.wide-detail { grid-template-columns: 240px 1fr; }
 .shell.wide-detail .pane { display: none; }
@@ -255,6 +263,9 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .field-edit .label-input { min-height: 32px; padding: 4px 8px; font-size: 13px; color: var(--muted); background: none; border-color: transparent; margin-bottom: 4px; }
 .field-edit .label-input:hover { border-color: var(--line); }
 .add-field { margin: 14px 0; }
+.tag-offers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag-offers button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; }
+.tag-offers:empty { display: none; }
 /* Someone's own templates: their list, and the pictures to pick from. */
 .own-template .target { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
@@ -273,6 +284,9 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 /* Watchtower: the summary, the breach check, a list per finding; its notes on an item and in the editor. */
 .stats { list-style: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
 .stats li { background: var(--surface); border-radius: 12px; min-height: 64px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.stats li:has(button) { padding: 0; }
+.stats button { width: 100%; min-height: 64px; padding: 8px; border: 1px solid transparent; border-radius: 12px; background: none; flex-direction: column; gap: 0; font: inherit; }
+.stats button:hover { border-color: var(--muted); }
 .stats strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 .stats span { font-size: 12px; color: var(--muted); }
 .breach-check .error { margin: 8px 0; }
@@ -285,6 +299,11 @@ header.bar { display: flex; align-items: center; gap: 6px; padding: 10px; border
 .watch-open .sub { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A group of copies, with Merge… and Dismiss for all of it. */
 .watch-copies { border: 1px solid var(--line); border-radius: 12px; padding: 0 10px 10px; margin: 0 0 12px; }
+.watch-copies h4 { margin: 10px 4px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.watch-group h3 { scroll-margin-top: 12px; }
+.watch-others { list-style: none; margin: 0; padding-inline-start: 24px; }
+.watch-others .watch-open { margin: 0; min-height: 48px; width: 100%; }
+.watch-notes .show-group { margin-inline-start: 24px; padding-inline: 4px; }
 .watch-notes, .change-note { border: 1px solid var(--line); border-inline-start: 3px solid var(--warn); border-radius: 10px; padding: 8px 14px; margin: 0 0 16px; }
 .watch-notes p { display: flex; gap: 8px; margin: 6px 0; color: var(--warn); font-size: 14px; }
 .watch-notes p .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; }
@@ -451,6 +470,7 @@ dialog.sheet .segmented { margin-bottom: 14px; }
   .shell.side-open .side { transform: none; visibility: visible; }
   .shell.side-open .scrim { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / 0.35); z-index: 4; }
   .only-narrow { display: inline-flex; }
+  .pane > .kind-chips { display: flex; border-bottom: 1px solid var(--line); }
   .item-head .only-narrow { display: none; }
   /* The menu button leaves a narrow list's search no room, so the search takes a line of its own. */
   @container pane (max-width: 349px) {

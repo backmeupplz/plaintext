@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "ตามเบราว์เซอร์นี้",
  "Same as this device": "ตามอุปกรณ์นี้",
+ "Same password in {n} items": {
+  "other": "ใช้รหัสผ่านเดียวกันใน {n} รายการ"
+ },
  "Save": "บันทึก",
  "Save ({keys})": "บันทึก ({keys})",
  "Save a passkey for {site}": "บันทึกพาสคีย์สำหรับ {site}",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "แสดงรหัสให้สแกน",
  "Show a new code": "แสดงรหัสใหม่",
  "Show again": "แสดงอีกครั้ง",
+ "Show in Watchtower": "แสดงใน Watchtower",
  "Show logins in the keyboard": "แสดงข้อมูลเข้าสู่ระบบบนแป้นพิมพ์",
  "Show password": "แสดงรหัสผ่าน",
  "Show recovery codes": "แสดงรหัสกู้คืน",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "ใช้ {how} เมื่อเบราว์เซอร์ขอ",
  "Use {how} when your browser asks. It asks twice.": "ใช้ {how} เมื่อเบราว์เซอร์ขอ เบราว์เซอร์จะขอสองครั้ง",
  "Use {name} on this page": "ใช้ {name} ในหน้านี้",
- "Used in {n} other items": {
-  "other": "ใช้ในรายการอื่น {n} รายการ"
- },
  "Username": "ชื่อผู้ใช้",
  "Username: {name}": "ชื่อผู้ใช้: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "ชื่อผู้ใช้ประกอบด้วยตัวพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง 2–32 ตัว",

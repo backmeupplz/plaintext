@@ -8,14 +8,14 @@ final class PlaintextTests: XCTestCase {
     /// t() and the String Catalog tools/i18n.py writes (L10n.swift): plural forms, placeholders, and each language built in.
     func testTranslations() throws {
         try XCTSkipUnless(appLanguage == "en", "the English strings, on a Mac set to English")
-        XCTAssertEqual(t("Used in {n} other items", n: 1), "Used in 1 other item")
-        XCTAssertEqual(t("Used in {n} other items", n: 3), "Used in 3 other items")
+        XCTAssertEqual(t("{n} items", n: 1), "1 item")
+        XCTAssertEqual(t("{n} items", n: 3), "3 items")
         XCTAssertEqual(t("Strength: {strength}", ["strength": "Strong"]), "Strength: Strong")
         XCTAssertEqual(t("not a key {x}", ["x": 1]), "not a key 1")
         XCTAssertEqual(t("not a key {a} {b}", ["a": "{b}", "b": "B"]), "not a key {b} B")
         XCTAssertEqual(vaultName("Family"), "Family")
         let ru = try XCTUnwrap(Bundle.main.path(forResource: "ru", ofType: "lproj").flatMap(Bundle.init(path:)))
-        let form = ru.localizedString(forKey: "Used in {n} other items", value: nil, table: nil)
+        let form = ru.localizedString(forKey: "{n} items", value: nil, table: nil)
         XCTAssertNotEqual(String(format: form, locale: Locale(identifier: "ru"), 1), String(format: form, locale: Locale(identifier: "ru"), 5))
         XCTAssertEqual(Set(Bundle.main.localizations).intersection(languages.map(\.code)).count, languages.count)
     }
@@ -268,6 +268,15 @@ final class PlaintextTests: XCTestCase {
         let (kinds, tags) = AppModel.kindsAndTags([item("note", ["work"]), item("login", ["Home", "work"]), item("login", []), item("newer", ["b"])], order: itemKinds().map(\.id))
         XCTAssertEqual(kinds, [Count(name: "login", n: 2), Count(name: "note", n: 1), Count(name: "newer", n: 1)])
         XCTAssertEqual(tags, [Count(name: "b", n: 1), Count(name: "Home", n: 1), Count(name: "work", n: 2)])
+    }
+
+    /// The accounts folded in the sidebar, as `@AppStorage` keeps them.
+    func testFoldedAccounts() {
+        XCTAssertTrue(AccountIds(rawValue: "").ids.isEmpty)
+        var folded = AccountIds()
+        folded.ids = ["b2", "a1"]
+        XCTAssertEqual(folded.rawValue, "a1 b2")
+        XCTAssertEqual(AccountIds(rawValue: folded.rawValue), folded)
     }
 
     /// A click picks one item, ⌘-click several, and Recently Deleted one at a time (UI.md "Selecting many").

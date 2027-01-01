@@ -103,6 +103,11 @@ struct HomeView: View {
             model.showItems = false
             tab = .items
         }
+        // *Show in Watchtower* on an item's page; `WatchtowerView` scrolls to the list.
+        .onChanged(of: model.watchList) { _, f in
+            guard f != nil else { return }
+            if split { model.nav = .watchtower } else { (tab, watchPath) = (.watchtower, []) }
+        }
         .sheet(item: model.binding(\.editor)) { req in
             Group { if let link = req.code { CodePicker(link: link) } else { ItemEditor(request: req) } }
                 #if os(macOS)
@@ -306,12 +311,16 @@ struct VaultMenu: View {
                 }
             }
             if !model.tagCounts.isEmpty {
-                Section(t("Tags")) {
+                Menu {
                     Picker("Tags", selection: model.binding(\.nav)) {
                         ForEach(model.tagCounts, id: \.name) { tag in
                             Label { Text(verbatim: tag.name); Text(verbatim: "\(tag.n)") } icon: { Image(systemName: "tag") }.tag(Nav?.some(.tag(tag.name)))
                         }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    Label("Tags", systemImage: "tag")
                 }
             }
             Section {
@@ -636,6 +645,11 @@ struct Sidebar: View {
     @State private var target: String?
     @State private var creating: String?
     @AppStorage(Prefs.categoriesOpen) private var categoriesOpen = false
+    @AppStorage(Prefs.tagsOpen) private var tagsOpen = true
+    @AppStorage(Prefs.foldedAccounts) private var folded = AccountIds()
+    #if os(macOS)
+    @Environment(\.layoutDirection) private var direction
+    #endif
 
     init(gear: @escaping () -> Void = {}) { self.gear = gear }
 
@@ -649,6 +663,43 @@ struct Sidebar: View {
         } icon: {
             Image(systemName: icon)
         }
+    }
+
+    /// Rows that fold away under their heading, which is pressed anywhere, not just on its arrow.
+    private func fold(_ label: String, icon: String, _ open: Binding<Bool>, @ViewBuilder rows: @escaping () -> some View) -> some View {
+        DisclosureGroup(isExpanded: open, content: rows) {
+            Button { withAnimation { open.wrappedValue.toggle() } } label: {
+                Label(label, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(shown(open.wrappedValue))
+        }
+    }
+
+    private func shown(_ open: Bool) -> String { open ? t("Expanded") : t("Collapsed") }
+
+    /// In the icons' column, so that the name lines up with theirs.
+    #if os(macOS)
+    private static let (arrowWidth, arrowGap): (CGFloat, CGFloat) = (18, 12)
+    #else
+    private static let (arrowWidth, arrowGap): (CGFloat, CGFloat) = (30, 6)
+    #endif
+
+    /// Folds away what's under an account; the rest of its heading opens its settings.
+    private func arrow(_ k: KnownAccount) -> some View {
+        let open = !folded.ids.contains(k.id)
+        return Button { withAnimation { folded.ids.formSymmetricDifference([k.id]) } } label: {
+            Image(systemName: open ? "chevron.down" : "chevron.forward")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: Self.arrowWidth)
+                .padding(.trailing, Self.arrowGap)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t("Vaults") + ", " + t("{name} on {host}", ["name": k.username, "host": k.host]))
+        .accessibilityValue(shown(open))
     }
 
     private func heading(_ k: KnownAccount) -> some View {
@@ -682,27 +733,31 @@ struct Sidebar: View {
                 if model.hasPlaces { Label("Nearby", systemImage: "location").tag(Nav.nearby) }
                 // A row per kind the vaults hold, counting what's outside Archive.
                 if !model.kinds.isEmpty {
-                    DisclosureGroup(isExpanded: $categoriesOpen) {
+                    fold(t("Categories"), icon: "square.grid.2x2", $categoriesOpen) {
                         ForEach(model.kinds, id: \.name) { k in
                             counted(kindPlural(k.name), icon: kindIcon(k.name, k.icon), k.n).tag(Nav.kind(k.name))
                         }
-                    } label: {
-                        // The whole row, not just its arrow.
-                        Button { withAnimation { categoriesOpen.toggle() } } label: {
-                            Label("Categories", systemImage: "square.grid.2x2").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
             }
             // Each account over its vaults, *New vault* and *People*; it opens its settings, where a locked one unlocks.
             ForEach(model.known) { k in
                 Section {
-                    heading(k).tag(Nav.account(k.id))
-                    if model.account(k.id) == nil {
+                    let open = model.account(k.id) != nil
+                    HStack(spacing: 0) {
+                        if open { arrow(k) }
+                        heading(k)
+                            #if os(iOS)
+                            // Its own tap: a finger's next to the arrow is the arrow's otherwise, over a short name too.
+                            .onTapGesture { model.nav = .account(k.id) }
+                            #endif
+                    }
+                    .tag(Nav.account(k.id))
+                    if !open {
                         action(t("Unlock"), icon: "lock.open", for: k) { model.nav = .account(k.id) }
                     }
-                    ForEach(model.vaults.filter { $0.accountId == k.id }, id: \.key) { v in
+                    let shown = open && !folded.ids.contains(k.id)
+                    ForEach(shown ? model.vaults.filter { $0.accountId == k.id } : [], id: \.key) { v in
                         counted(vaultName(v.name), icon: v.members.count > 1 ? "person.2" : "lock", Int(v.itemCount))
                             .tag(Nav.vault(account: v.accountId, id: v.id))
                             // Items dragged from the list move here (UI.md "Selecting many"): the vault under the pointer lights up.
@@ -711,18 +766,20 @@ struct Sidebar: View {
                             })) { model.drop($0, on: v) }
                             .listRowBackground(target == v.key ? RoundedRectangle(cornerRadius: 6).fill(Palette.accent.opacity(0.3)) : nil)
                     }
-                    if model.account(k.id) != nil {
+                    if shown {
                         action(t("New vault"), icon: "plus", for: k) { creating = k.id }
                         Label("People", systemImage: "person.2").tag(Nav.people(k.id)).accessibilityLabel(model.named(t("People"), k))
                     }
                 }
             }
             if !model.tagCounts.isEmpty {
-                Section("Tags") {
-                    ForEach(model.tagCounts, id: \.name) { tag in
-                        counted(tag.name, icon: "tag", tag.n)
-                            .tag(Nav.tag(tag.name))
-                            .contextMenu { TagMenuItems(tag: tag.name) }
+                Section {
+                    fold(t("Tags"), icon: "tag", $tagsOpen) {
+                        ForEach(model.tagCounts, id: \.name) { tag in
+                            counted(tag.name, icon: "tag", tag.n)
+                                .tag(Nav.tag(tag.name))
+                                .contextMenu { TagMenuItems(tag: tag.name) }
+                        }
                     }
                 }
             }
@@ -745,6 +802,14 @@ struct Sidebar: View {
             #endif
         }
         .listStyle(.sidebar)
+        #if os(macOS)
+        // ← and → on an account fold and unfold it, as on an outline's rows (the other way round in Arabic).
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            guard case .account(let id)? = model.nav, model.account(id) != nil else { return .ignored }
+            withAnimation { if (press.key == .leftArrow) == (direction == .leftToRight) { folded.ids.insert(id) } else { folded.ids.remove(id) } }
+            return .handled
+        }
+        #endif
         .modifier(NewVaultDialog(account: $creating) { model.nav = .vault(account: $0, id: $1) })
         .scrollContentBackground(.hidden)
         .background(Palette.surface)
@@ -853,6 +918,10 @@ struct ItemList: View {
                     #endif
                 }
                 .background(Palette.bg)
+            } else if kindChips {
+                // (A point down: a scroll view right at the navigation bar reaches up under it, and iOS 27 then draws none
+                // of its chips at most launches.)
+                KindChips().padding(.top, 1).background(Palette.bg)
             }
         }
         .modifier(PhoneSearch(enabled: !split, query: model.binding(\.query)))
@@ -890,6 +959,15 @@ struct ItemList: View {
         #endif
         // Into starts on the vault in view.
         .sheet(isPresented: $importing) { ImportView(shown: model.vaultInView) }
+    }
+
+    /// Categories at the top, where there's no sidebar to have them (UI.md "Home"), and while it would narrow something.
+    private var kindChips: Bool {
+        guard !split, !model.selecting, model.kinds.count > 1 else { return false }
+        switch model.nav ?? .all {
+        case .all, .kind: return true
+        default: return false
+        }
     }
 
     /// Under the list while selecting on a phone: *Move to vault…*, *Merge…* and *Delete*, for every item picked.
@@ -1139,6 +1217,61 @@ struct ItemList: View {
     #endif
 }
 
+/// *All items* and each kind there is, one filled in: opens that list, and the search typed stays.
+private struct KindChips: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let on = model.nav ?? .all
+        ScrollViewReader { proxy in
+            Chips {
+                chip(t("All items"), .all, on)
+                ForEach(model.kinds, id: \.name) { chip(kindPlural($0.name), .kind($0.name), on) }
+            }
+            .onChanged(of: on, initial: true) { _, on in withAnimation { proxy.scrollTo(on, anchor: .center) } }
+        }
+    }
+
+    private func chip(_ name: String, _ nav: Nav, _ on: Nav) -> some View {
+        Chip(name: name, on: nav == on) { model.nav = nav }.id(nav)
+    }
+}
+
+/// A row of `Chip`s that scrolls sideways.
+struct Chips<Content: View>: View {
+    var inset: CGFloat = 16
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { content }.padding(.horizontal, inset) }
+    }
+}
+
+struct Chip: View {
+    let name: String
+    var on = false
+    let run: () -> Void
+
+    var body: some View {
+        Button(action: run) {
+            Text(verbatim: name)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .foregroundStyle(on ? Palette.accentFg : Palette.fg)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(on ? Palette.accent : Palette.surface, in: Capsule())
+                .overlay { if !on { Capsule().strokeBorder(Palette.line) } }
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 #if os(iOS)
 /// *Select*'s edit mode, turned on and off in an update of its own, right after the one that changed `on`: a List that
 /// gets it along with the rest of that change can miss it until its next update, a tap's, which it then clears (#1824).
@@ -1216,7 +1349,8 @@ private struct PhoneSearch: ViewModifier {
     let enabled: Bool
     @Binding var query: String
     func body(content: Content) -> some View {
-        if enabled { content.background(SearchWatch()).searchable(text: $query, prompt: t("Search")) } else { content }
+        // (Inline: a large title, which is empty here, would leave its room blank and hide the search until a pull.)
+        if enabled { content.background(SearchWatch()).searchable(text: $query, prompt: t("Search")).inlineTitle() } else { content }
     }
 }
 
@@ -1293,9 +1427,7 @@ struct ItemRow: View, Equatable {
             return [distanceText(m), item.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
         }
         if !vault, case .vault = model.nav ?? .all { return item.subtitle }
-        let multi = model.accounts.count > 1 || model.vaults.count > 1
-        guard multi else { return item.subtitle }
-        return [item.subtitle, item.vaultName.isEmpty ? "" : vaultName(item.vaultName)].filter { !$0.isEmpty }.joined(separator: " · ")
+        return model.secondary(item)
     }
 }
 

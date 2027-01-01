@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Giống trình duyệt này",
  "Same as this device": "Giống thiết bị này",
+ "Same password in {n} items": {
+  "other": "Cùng một mật khẩu trong {n} mục"
+ },
  "Save": "Lưu",
  "Save ({keys})": "Lưu ({keys})",
  "Save a passkey for {site}": "Lưu khóa truy cập cho {site}",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "Hiện mã để quét",
  "Show a new code": "Hiện mã mới",
  "Show again": "Hiện lại",
+ "Show in Watchtower": "Hiện trong Watchtower",
  "Show logins in the keyboard": "Hiện thông tin đăng nhập trên bàn phím",
  "Show password": "Hiện mật khẩu",
  "Show recovery codes": "Hiện mã khôi phục",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "Dùng {how} khi trình duyệt yêu cầu.",
  "Use {how} when your browser asks. It asks twice.": "Dùng {how} khi trình duyệt yêu cầu. Trình duyệt sẽ hỏi hai lần.",
  "Use {name} on this page": "Dùng {name} trên trang này",
- "Used in {n} other items": {
-  "other": "Được dùng trong {n} mục khác"
- },
  "Username": "Tên người dùng",
  "Username: {name}": "Tên người dùng: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Tên người dùng gồm 2–32 chữ cái thường, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.",

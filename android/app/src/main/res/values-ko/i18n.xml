@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">SSH 키</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">기기 설정과 동일</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">항목 {n}개에 같은 비밀번호</item>
+    </plurals>
     <string name="t_efc007a393f6">저장</string>
     <string name="t_1c7481031f64">{site}의 패스키를 저장할까요?</string>
     <string name="t_55c25c59070c">{site}의 {user}용 패스키를 저장할까요?</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">스캔할 코드 표시</string>
     <string name="t_e4e9cfccd8d5">새 코드 표시</string>
     <string name="t_60174b8740a1">다시 표시</string>
+    <string name="t_30cb929e7fa4">Watchtower에서 보기</string>
     <string name="t_cff6ee0b2729">키보드에 로그인 정보 표시</string>
     <string name="t_044b852f30b6">비밀번호 표시</string>
     <string name="t_ec2cd05235df">코드 표시</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">내 보안 키 사용</string>
     <string name="t_28cbb194a643">비밀번호 사용</string>
     <string name="t_bd005deb8efa">보지 않고 사용</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">다른 항목 {n}개에서 사용 중</item>
-    </plurals>
     <string name="t_84c29015de33">사용자 이름</string>
     <string name="t_dabc6cf7e459">사용자 이름은 영문 소문자, 숫자, 마침표, 대시 또는 밑줄로 된 2~32자예요.</string>
     <string name="t_d9dcd2731586">보지 않고 사용</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name}이(가) 더 이상 나와 공유되지 않아서 이 기기의 다음 변경 사항을 보낼 수 없어요:</string>
     <string name="t_483d48303803">{name}에 대한 초대를 취소했어요.</string>
     <string name="t_aa0278951fdd">{name}이(가) 자기 스크립트용으로 만든 에이전트예요. 각각 목록에 있는 항목의 최신 사본만 읽어요.</string>
+    <string name="t_4b24b1263148">{host}의 {name}</string>
     <string name="t_f4fffdbda2f1">{server}의 {name}</string>
     <string name="t_d9120cdb4b3d">이제 {name}이(가) 팀의 소유자예요.</string>
     <string name="t_cc1c814d4519">{name}을(를) 추가했어요. 지금 설정 → {username}에서 비상 키트를 저장하세요.</string>

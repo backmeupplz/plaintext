@@ -1033,6 +1033,14 @@
 "SSH key": "مفتاح SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "مثل هذا الجهاز",
+"Same password in {n} items": {
+"few": "كلمة المرور نفسها في {n} عناصر",
+"many": "كلمة المرور نفسها في {n} عنصرًا",
+"one": "كلمة المرور نفسها في عنصر واحد",
+"other": "كلمة المرور نفسها في {n} عنصر",
+"two": "كلمة المرور نفسها في عنصرين",
+"zero": "كلمة المرور نفسها ليست في أي عنصر"
+},
 "Save": "حفظ",
 "Save a passkey for {site}?": "هل تريد حفظ مفتاح مرور لـ {site}؟",
 "Save a passkey for {user} on {site}?": "هل تريد حفظ مفتاح مرور لـ {user} على {site}؟",
@@ -1129,6 +1137,7 @@
 "Show QR code": "إظهار رمز QR",
 "Show a code to scan": "عرض رمز للمسح",
 "Show again": "إظهار مجددًا",
+"Show in Watchtower": "إظهار في Watchtower",
 "Show the code": "إظهار الرمز",
 "Show this for {title} again": "إظهار هذا لـ {title} مجددًا",
 "Show {label} in large type": "عرض {label} بخط كبير",
@@ -1502,14 +1511,6 @@
 "Use without seeing": "الاستخدام دون رؤية",
 "Use your SSH key “{key}”?": "استخدام مفتاح SSH «{key}»؟",
 "Use your password instead": "استخدام كلمة المرور بدلًا من ذلك",
-"Used in {n} other items": {
-"few": "مستخدمة في {n} عناصر أخرى",
-"many": "مستخدمة في {n} عنصرًا آخر",
-"one": "مستخدمة في عنصر آخر",
-"other": "مستخدمة في {n} عنصر آخر",
-"two": "مستخدمة في عنصرين آخرين",
-"zero": "غير مستخدمة في عناصر أخرى"
-},
 "Username": "اسم المستخدم",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "يتكون اسم المستخدم من 2 إلى 32 رمزًا: أحرف لاتينية صغيرة أو أرقام أو نقاط أو شرطات أو شرطات سفلية.",
 "Uses Howdy. {why}": "يستخدم Howdy. {why}",

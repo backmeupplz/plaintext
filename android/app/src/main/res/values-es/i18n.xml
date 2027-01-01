@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">Clave SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">El mismo que el dispositivo</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">La misma contraseña en {n} elemento</item>
+        <item quantity="other">La misma contraseña en {n} elementos</item>
+    </plurals>
     <string name="t_efc007a393f6">Guardar</string>
     <string name="t_1c7481031f64">¿Guardar una llave de acceso para {site}?</string>
     <string name="t_55c25c59070c">¿Guardar una llave de acceso para {user} en {site}?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Mostrar un código para escanear</string>
     <string name="t_e4e9cfccd8d5">Mostrar un código nuevo</string>
     <string name="t_60174b8740a1">Volver a mostrar</string>
+    <string name="t_30cb929e7fa4">Mostrar en Watchtower</string>
     <string name="t_cff6ee0b2729">Mostrar credenciales en el teclado</string>
     <string name="t_044b852f30b6">Mostrar contraseña</string>
     <string name="t_ec2cd05235df">Mostrar el código</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Usar mi llave de seguridad</string>
     <string name="t_28cbb194a643">Usar contraseña</string>
     <string name="t_bd005deb8efa">Usar sin ver</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Usado en {n} elemento más</item>
-        <item quantity="other">Usado en {n} elementos más</item>
-    </plurals>
     <string name="t_84c29015de33">Nombre de usuario</string>
     <string name="t_dabc6cf7e459">Los nombres de usuario tienen de 2 a 32 letras minúsculas, números, puntos, guiones o guiones bajos.</string>
     <string name="t_d9dcd2731586">Usa sin ver</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} ya no se comparte contigo, así que estos cambios de este dispositivo no se pueden enviar:</string>
     <string name="t_483d48303803">{name} ya no está invitado.</string>
     <string name="t_aa0278951fdd">{name} los creó para sus scripts. Cada uno solo lee copias actualizadas de los elementos de la lista.</string>
+    <string name="t_4b24b1263148">{name} en {host}</string>
     <string name="t_f4fffdbda2f1">{name} en {server}</string>
     <string name="t_d9120cdb4b3d">{name} ya es el propietario del equipo.</string>
     <string name="t_cc1c814d4519">Se añadió {name}. Guarda ahora su kit de emergencia desde Configuración → {username}.</string>

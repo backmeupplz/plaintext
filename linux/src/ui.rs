@@ -4,7 +4,7 @@ use crate::l10n::{t, tf};
 use crate::model::Model;
 use adw::prelude::*;
 use gtk::{gdk, glib, pango};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// UI.md's tokens as libadwaita's colors (light, dark), so stock widgets follow them in both themes: the sidebar on
@@ -85,6 +85,7 @@ textview.inline-text, textview.inline-text > text { background: transparent; }
 .error { color: @destructive_color; }
 .warning-note { color: @warning_color; }
 .tag { background: @card_bg_color; border-radius: 6px; padding: 4px 8px; color: @pt_muted; }
+.tag-chip { border-radius: 999px; padding: 2px 12px; min-height: 26px; font-weight: normal; }
 .choice { padding: 6px; }
 .lock-column { padding: 32px 0; margin-bottom: 96px; }
 .lock-who { margin-top: 6px; }
@@ -118,6 +119,7 @@ textview.inline-text, textview.inline-text > text { background: transparent; }
 .lock-page .lock-target.listening:focus-visible:not(.shake) { animation: none; outline-color: alpha(@accent_color, 0.5); }
 .lock-page .lock-target.shake:focus-visible { outline-color: alpha(@accent_color, 0.5); }
 .navigation-sidebar > row.sidebar-account { margin-top: 10px; }
+.sidebar-fold { min-width: 24px; min-height: 24px; padding: 0; margin: 0 -4px; }
 .navigation-sidebar > row.sidebar-gap { min-height: 12px; padding: 0; background: none; }
 .skeleton-block { background: @pt_line; border-radius: 6px; }
 /* A button waiting on what it started (busy()): itself, not greyed out, with dots that light up in turn. */
@@ -740,6 +742,114 @@ pub fn boxed_list() -> gtk::ListBox {
     l.add_css_class("boxed-list");
     l.set_selection_mode(gtk::SelectionMode::None);
     l
+}
+
+/// `f`, once `w` and what's around it, just added or moved, are laid out: where they are is known.
+pub fn laid_out<W: IsA<gtk::Widget>>(w: &W, f: impl Fn(&W) + 'static) {
+    let frames = Cell::new(0);
+    w.add_tick_callback(move |w, _| {
+        // The first frame's layout comes after this runs in it.
+        frames.set(frames.get() + 1);
+        if frames.get() < 3 {
+            return glib::ControlFlow::Continue;
+        }
+        f(w);
+        glib::ControlFlow::Break
+    });
+}
+
+/// Under a field of tags separated by commas, its row in the same list: the tags in use that fit what's typed, as chips
+/// (UI.md "The editor"). It shows while the field or a chip has the keyboard and there are any.
+pub fn tag_chips(model: &Rc<Model>, field: &adw::EntryRow) -> adw::PreferencesRow {
+    let row = adw::PreferencesRow::new();
+    row.set_activatable(false);
+    row.set_focusable(false);
+    row.set_visible(false);
+    let flow = gtk::FlowBox::new();
+    flow.set_selection_mode(gtk::SelectionMode::None);
+    flow.set_max_children_per_line(6);
+    flow.set_row_spacing(6);
+    flow.set_column_spacing(6);
+    flow.set_margin_top(8);
+    flow.set_margin_bottom(8);
+    flow.set_margin_start(8);
+    flow.set_margin_end(8);
+    flow.set_halign(gtk::Align::Start);
+    flow.update_property(&[gtk::accessible::Property::Label(t("Tags"))]);
+    row.set_child(Some(&flow));
+    let (m, f, r) = (Rc::downgrade(model), field.downgrade(), row.downgrade());
+    let shown: RefCell<Vec<String>> = RefCell::default();
+    let fill = Rc::new(move || {
+        let (Some(m), Some(field), Some(row)) = (m.upgrade(), f.upgrade(), r.upgrade()) else { return };
+        let Some(flow) = row.child().and_downcast::<gtk::FlowBox>() else { return };
+        let on = [field.state_flags(), row.state_flags()].iter().any(|s| s.contains(gtk::StateFlags::FOCUS_WITHIN));
+        let tags = if on { m.core.suggest_tags(field.text().into()) } else { vec![] };
+        row.set_visible(!tags.is_empty());
+        if *shown.borrow() == tags {
+            return;
+        }
+        flow.remove_all();
+        for tag in &tags {
+            let l = gtk::Label::new(Some(tag));
+            l.set_ellipsize(pango::EllipsizeMode::End);
+            l.set_max_width_chars(24);
+            let b = gtk::Button::new();
+            b.set_child(Some(&l));
+            b.add_css_class("tag-chip");
+            // The keyboard stays in the field as one is clicked.
+            b.set_focus_on_click(false);
+            let (f, tag) = (field.downgrade(), tag.clone());
+            b.connect_clicked(move |_| {
+                let Some(f) = f.upgrade() else { return };
+                f.set_text(&plaintext_ffi::pick_tag(f.text().into(), tag.clone()));
+                f.grab_focus();
+                f.set_position(-1);
+            });
+            flow.insert(&b, -1);
+            // Tab goes to the chip itself.
+            b.parent().iter().for_each(|c| c.set_focusable(false));
+        }
+        *shown.borrow_mut() = tags;
+        // The field may be the last thing in the window.
+        laid_out(&row, |row| {
+            if let Some(v) = row.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>().filter(|_| row.is_visible()) {
+                v.scroll_to(row, None);
+            }
+        });
+    });
+    let g = fill.clone();
+    field.connect_changed(move |_| g());
+    // As the keyboard comes and goes. Gone, they stay a moment (it may be on its way to a chip, or a finger is down), and
+    // while a button of the mouse is: what's under them would move away from the press, and the click be lost.
+    let waiting = Rc::new(Cell::new(false));
+    let focus = move |w: &gtk::Widget, before: gtk::StateFlags| {
+        let has = |s: gtk::StateFlags| s.contains(gtk::StateFlags::FOCUS_WITHIN);
+        let fill = fill.clone();
+        if has(w.state_flags()) == has(before) {
+            return;
+        }
+        if has(w.state_flags()) {
+            glib::idle_add_local_once(move || fill());
+            return;
+        }
+        if waiting.replace(true) {
+            return;
+        }
+        let (waiting, w) = (waiting.clone(), w.downgrade());
+        glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
+            let held = || w.upgrade()?.native()?.surface()?.device_position(&gdk::Display::default()?.default_seat()?.pointer()?);
+            if held().is_some_and(|(_, _, m)| m.contains(gdk::ModifierType::BUTTON1_MASK)) {
+                return glib::ControlFlow::Continue;
+            }
+            waiting.set(false);
+            fill();
+            glib::ControlFlow::Break
+        });
+    };
+    let on = focus.clone();
+    field.connect_state_flags_changed(move |w, before| on(w.upcast_ref(), before));
+    row.connect_state_flags_changed(move |w, before| focus(w.upcast_ref(), before));
+    row
 }
 
 /// The meter under a password field: a bar and "Good · 74 bits".

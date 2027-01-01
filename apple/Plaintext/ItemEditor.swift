@@ -188,10 +188,11 @@ struct ItemEditor: View {
                 Toggle("Hide notes until revealed", isOn: $d.concealNotes)
             }
             Section("Tags") {
-                TextField("work, finance", text: $tagText).plainInput()
+                TagField(t("work, finance"), text: $tagText)
             }
         }
         .formStyle(.grouped)
+        .revealsTags()
         .scrollContentBackground(.hidden)
         .background(Palette.bg)
         // Here, not on the banner, which this sheet covers; pinned, wherever the form is scrolled.
@@ -625,4 +626,56 @@ extension Binding {
     func element<E>(_ i: Int, or fallback: E) -> Binding<E> where Value == [E] {
         Binding<E>(get: { i < wrappedValue.count ? wrappedValue[i] : fallback }, set: { if i < wrappedValue.count { wrappedValue[i] = $0 } })
     }
+}
+
+/// A field of tags separated by commas; while it has the keyboard, the tags in use that fit the one being typed are under
+/// it, and picking one puts it there with a comma for the next.
+struct TagField: View {
+    @EnvironmentObject var model: AppModel
+    let prompt: String
+    @Binding var text: String
+    @FocusState private var typing: Bool
+    /// The chip the keyboard is on (a Mac's Tab, where the system goes through buttons too).
+    @FocusState private var chip: String?
+    @Environment(\.tagProxy) private var proxy
+    @State private var chips = UUID()
+
+    init(_ prompt: String, text: Binding<String>) {
+        self.prompt = prompt
+        _text = text
+    }
+
+    var body: some View {
+        let tags = typing || chip != nil ? model.core.suggestTags(typed: text) : []
+        TextField(prompt, text: $text).plainInput().focused($typing)
+            .task(id: tags.isEmpty) {
+                // The system keeps the field over the keyboard, not what's under it: once the keyboard is up.
+                guard !tags.isEmpty, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+                withAnimation { proxy?.scrollTo(chips) }
+            }
+        if !tags.isEmpty {
+            Chips(inset: 0) {
+                ForEach(tags, id: \.self) { tag in
+                    Chip(name: tag) {
+                        text = pickTag(typed: text, tag: tag)
+                        typing = true
+                        #if os(macOS)
+                        Desktop.caretToEnd()
+                        #endif
+                    }
+                    .focused($chip, equals: tag)
+                }
+            }
+            .id(chips)
+        }
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var tagProxy: ScrollViewProxy?
+}
+
+extension View {
+    /// For a form with a `TagField`: brings its suggestions into view.
+    func revealsTags() -> some View { ScrollViewReader { self.environment(\.tagProxy, $0) } }
 }

@@ -237,7 +237,7 @@ fun ItemEditor(r: Route.Edit) {
             TextButton(onClick = { sectionName = "" }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.size(6.dp)); Text(t("Add section")) }
             Field(t("Notes"), d.notes, { d = d.copy(notes = it) }, singleLine = false)
             SwitchRow(t("Hide notes until revealed"), d.concealNotes) { d = d.copy(concealNotes = it) }
-            Field(t("Tags"), d.tags.joinToString(", "), { d = d.copy(tags = it.split(",").map { tag -> tag.trimStart() }) }, note = t("Separate tags with commas."))
+            TagsField(t("Tags"), d.tags, { d = d.copy(tags = it) }, note = t("Separate tags with commas."))
             Spacer(Modifier.size(48.dp))
         }
     }

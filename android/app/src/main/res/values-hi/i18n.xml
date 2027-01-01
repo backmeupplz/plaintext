@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH कुंजी</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">इस डिवाइस जैसी</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">{n} आइटम में एक ही पासवर्ड</item>
+        <item quantity="other">{n} आइटम में एक ही पासवर्ड</item>
+    </plurals>
     <string name="t_efc007a393f6">सेव करें</string>
     <string name="t_1c7481031f64">{site} के लिए पासकी सेव करें?</string>
     <string name="t_55c25c59070c">{site} पर {user} के लिए पासकी सेव करें?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">स्कैन करने के लिए कोड दिखाएं</string>
     <string name="t_e4e9cfccd8d5">नया कोड दिखाएं</string>
     <string name="t_60174b8740a1">फिर से दिखाएं</string>
+    <string name="t_30cb929e7fa4">Watchtower में दिखाएं</string>
     <string name="t_cff6ee0b2729">कीबोर्ड में लॉगिन दिखाएँ</string>
     <string name="t_044b852f30b6">पासवर्ड दिखाएं</string>
     <string name="t_ec2cd05235df">कोड दिखाएं</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">मेरी सुरक्षा कुंजी इस्तेमाल करें</string>
     <string name="t_28cbb194a643">पासवर्ड इस्तेमाल करें</string>
     <string name="t_bd005deb8efa">बिना देखे इस्तेमाल करें</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">{n} दूसरे आइटम में इस्तेमाल हुआ</item>
-        <item quantity="other">{n} दूसरे आइटम में इस्तेमाल हुआ</item>
-    </plurals>
     <string name="t_84c29015de33">उपयोगकर्ता नाम</string>
     <string name="t_dabc6cf7e459">उपयोगकर्ता नाम में 2–32 छोटे अक्षर, अंक, डॉट, डैश या अंडरस्कोर होते हैं।</string>
     <string name="t_d9dcd2731586">बिना देखे इस्तेमाल करता है</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} अब आपके साथ शेयर नहीं है, इसलिए इस डिवाइस के ये बदलाव भेजे नहीं जा सकते:</string>
     <string name="t_483d48303803">{name} अब आमंत्रित नहीं हैं।</string>
     <string name="t_aa0278951fdd">{name} ने इन्हें अपनी स्क्रिप्ट के लिए बनाया है। हर एक सिर्फ़ सूची में दिए गए आइटम की अप-टू-डेट कॉपियां पढ़ता है।</string>
+    <string name="t_4b24b1263148">{host} पर {name}</string>
     <string name="t_f4fffdbda2f1">{server} पर {name}</string>
     <string name="t_d9120cdb4b3d">अब {name} टीम के मालिक हैं।</string>
     <string name="t_cc1c814d4519">{name} जोड़ दिया गया। अभी सेटिंग → {username} से इसकी इमरजेंसी किट सेव करें।</string>

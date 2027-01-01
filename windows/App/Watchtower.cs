@@ -1,20 +1,24 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using uniffi.plaintext_ffi;
 using static Plaintext.Ui;
 
 namespace Plaintext;
 
 /// <summary>
-/// Watchtower: a count per finding, the opt-in breach check, and a list per finding. "Change" keeps a new password in
-/// the item's history, then opens the editor with it and the site; "Merge…" makes one item of copies. What needn't be
-/// fixed can be dismissed, and waits in a Dismissed group at the end, with Show again.
+/// Watchtower: a count per finding, which goes to its list, the opt-in breach check, and a list per finding. "Change"
+/// keeps a new password in the item's history, then opens the editor with it and the site; "Merge…" makes one item of
+/// copies. What needn't be fixed can be dismissed, and waits in a Dismissed group at the end, with Show again.
 /// </summary>
 static class WatchtowerPage
 {
-    public static UIElement Build(Model model, HomeScreen home)
+    /// <summary>The page, gone to a list, or scrolled back to where it was: so far past that list's heading (<see cref="At"/>).</summary>
+    public static ScrollViewer Build(Model model, HomeScreen home, (string List, double? Past)? at)
     {
+        // Each list's heading, by its name: what its count goes to.
+        var lists = new Dictionary<string, FrameworkElement>();
         List<WatchItem> With(Finding f) => [.. model.Watch.Where(w => w.Findings.Contains(f))];
         var breachOn = model.Store.BreachCheck;
         var breachKnown = breachOn && !model.BreachChecking && model.BreachChecked;
@@ -24,20 +28,35 @@ static class WatchtowerPage
             .ToList();
 
         var col = Col(12, Title(L("Watchtower"), 26));
-        var counts = new (string, int?)[]
+        var counts = new (string, int?, string List)[]
         {
-            (L("Breached"), breachKnown ? breached.Count : null), (L("Breached sites"), breachOn && !model.BreachChecking && model.SitesKnown ? With(Finding.BreachedSite).Count : null),
-            (L("Weak"), With(Finding.Weak).Count), (L("Reused"), With(Finding.Reused).Count), (L("Unsecured"), With(Finding.Unsecured).Count),
-            (L("Expiring"), With(Finding.Expiring).Count), (L("Duplicates"), With(Finding.Duplicate).Count),
-            (L("No 2FA"), With(Finding.NoTwoFactor).Count), (L("No passkey"), With(Finding.PasskeyAvailable).Count),
+            (L("Breached"), breachKnown ? breached.Count : null, L("Breached")),
+            (L("Breached sites"), breachOn && !model.BreachChecking && model.SitesKnown ? With(Finding.BreachedSite).Count : null, Name(Finding.BreachedSite)),
+            (L("Weak"), With(Finding.Weak).Count, Name(Finding.Weak)), (L("Reused"), With(Finding.Reused).Count, Name(Finding.Reused)),
+            (L("Unsecured"), With(Finding.Unsecured).Count, Name(Finding.Unsecured)), (L("Expiring"), With(Finding.Expiring).Count, Name(Finding.Expiring)),
+            (L("Duplicates"), With(Finding.Duplicate).Count, Name(Finding.Duplicate)), (L("No 2FA"), With(Finding.NoTwoFactor).Count, Name(Finding.NoTwoFactor)),
+            (L("No passkey"), With(Finding.PasskeyAvailable).Count, Name(Finding.PasskeyAvailable)),
         };
         // Tiles share one width: 120, or wider when a label ("Mehrfach verwendet") needs it, so none wraps out of its tile.
         var widest = counts.Max(c => Muted(c.Item1, 12).Also(t => t.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity))).DesiredSize.Width);
         var stats = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = Math.Max(120, Math.Ceiling(widest) + 28), ItemHeight = 76 };
-        foreach (var (label, n) in counts)
+        ScrollViewer page = null!;
+        foreach (var (label, n, list) in counts)
         {
-            var stat = Card(Col(0, T(n?.ToString() ?? "–", 24, n > 0 ? P.Warn : P.Fg, semibold: true).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center),
-                Muted(label, 12).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center)).Also(c => c.VerticalAlignment = VerticalAlignment.Center), 8);
+            var face = Col(0, T(n?.ToString() ?? "–", 24, n > 0 ? P.Warn : P.Fg, semibold: true).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center),
+                Muted(label, 12).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center)).Also(c => c.VerticalAlignment = VerticalAlignment.Center);
+            // With something in its list, a button that goes there, looking like the card.
+            FrameworkElement stat = !(n > 0) ? Card(face, 8) : new Button
+            {
+                Content = face,
+                Background = P.Surface,
+                BorderBrush = P.Line,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(8),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+            }.Also(b => b.Click += (_, _) => GoTo(page, list, animate: Animations));
             stat.Margin = new Thickness(0, 0, 8, 8);
             AutomationProperties.SetName(stat, n is int count ? Lf("{label}: {count}", ("label", label), ("count", count)) : Lf("{label}: not checked", ("label", label)));
             stats.Children.Add(stat);
@@ -60,7 +79,6 @@ static class WatchtowerPage
 
         List<Line> Lines(Finding f) => [.. With(f).Select(w => new Line(new ItemRef(w.AccountId, w.VaultId, w.Id), w.Title, f switch
         {
-            Finding.Reused => Lf("Used in {n} other items", ("n", w.ReusedWith)),
             Finding.BreachedSite => $"{w.Breach} · {Text.Day(w.BreachDay)}",
             Finding.Expiring => w.Expired ? Lf("Expired {date}", ("date", Text.Day(w.Expires))) : Lf("Expires {date}", ("date", Text.Day(w.Expires))),
             _ => w.Subtitle,
@@ -69,7 +87,7 @@ static class WatchtowerPage
         {
             var list = rows.ToList();
             if (list.Count == 0) return;
-            col.Children.Add(Label(title).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
+            col.Children.Add(lists[title] = Label(title).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
             foreach (var r in list) col.Children.Add(r);
         }
         void Found(Finding f, Act act) => Group(Name(f), Lines(f).Select(l => ItemRow(model, home, l, act)));
@@ -77,7 +95,7 @@ static class WatchtowerPage
         Group(L("Breached"), breached.Select(l => ItemRow(model, home, l, Act.Change)));
         Found(Finding.BreachedSite, Act.Change | Act.Dismiss);
         Found(Finding.Weak, Act.Change);
-        Found(Finding.Reused, Act.Change);
+        Group(Name(Finding.Reused), model.Reused.Select(g => Reused(model, home, g)));
         Found(Finding.Unsecured, Act.None);
         Found(Finding.Expiring, Act.Dismiss);
         Group(Name(Finding.Duplicate), model.Duplicates.Select(g => Copies(model, home, g)));
@@ -92,8 +110,28 @@ static class WatchtowerPage
                 new HyperlinkButton { Content = "passkeys.2fa.directory", NavigateUri = new Uri("https://passkeys.2fa.directory"), FontSize = 12, Padding = new Thickness(0, 4, 0, 4) })).Also(c => c.Margin = new Thickness(0, 16, 0, 0)));
         col.Children.Add(new Border { Height = 24 });
         AutomationProperties.SetName(col, L("Watchtower"));
-        return Ui.Page(col, 760);
+        page = Ui.Page(col, 760);
+        page.Tag = lists;
+        if (at is var (to, past)) page.Loaded += (_, _) => GoTo(page, to, past);
+        return page;
     }
+
+    /// <summary>Brings a list to the top of the page, and the keyboard to its first item; with <paramref name="past"/>, only scrolls, so far past its heading.</summary>
+    static void GoTo(ScrollViewer page, string list, double? past = null, bool animate = false)
+    {
+        if (!((Dictionary<string, FrameworkElement>)page.Tag).TryGetValue(list, out var heading)) return;
+        page.UpdateLayout();
+        // First: what takes the keyboard is scrolled into view too.
+        if (past == null && heading.Parent is Panel all && FocusManager.FindFirstFocusableElement(all.Children[all.Children.IndexOf(heading) + 1]) is Control first) first.Focus(FocusState.Programmatic);
+        page.ChangeView(null, Y(heading, page) + page.VerticalOffset + (past ?? 0), null, !animate);
+    }
+
+    /// <summary>Where a page is scrolled to, as <see cref="Build"/> takes it: the last list that begins above, or null at the top.</summary>
+    public static (string List, double? Past)? At(ScrollViewer page) =>
+        ((Dictionary<string, FrameworkElement>)page.Tag).Select(l => (l.Key, Past: -Y(l.Value, page))).Where(l => l.Past > -1).OrderBy(l => l.Past).Select(l => ((string, double?)?)(l.Key, l.Past)).FirstOrDefault();
+
+    /// <summary>How far under the page's top <paramref name="e"/> is now, with the space over it.</summary>
+    static double Y(FrameworkElement e, ScrollViewer page) => e.TransformToVisual(page).TransformPoint(new Windows.Foundation.Point(0, 0)).Y - e.Margin.Top;
 
     /// <summary>A row's buttons: Change the password, Dismiss the finding or Show it again, or none.</summary>
     [Flags]
@@ -103,7 +141,7 @@ static class WatchtowerPage
     record Line(ItemRef Item, string Title, string Why, Finding? Finding = null);
 
     /// <summary>A finding, as Watchtower's lists name it.</summary>
-    static string Name(Finding f) => f switch
+    public static string Name(Finding f) => f switch
     {
         Finding.BreachedSite => L("Breached sites"),
         Finding.Weak => L("Weak passwords"),
@@ -140,7 +178,10 @@ static class WatchtowerPage
         return open;
     }
 
-    static UIElement ItemRow(Model model, HomeScreen home, Line w, Act act)
+    static UIElement ItemRow(Model model, HomeScreen home, Line w, Act act) => Card(Buttons(model, home, w, act), 4);
+
+    /// <summary>A row without its card: the item, and its buttons.</summary>
+    static Grid Buttons(Model model, HomeScreen home, Line w, Act act)
     {
         var r = w.Item;
         var title = ("title", (object)Text.Untitled(w.Title));
@@ -162,7 +203,24 @@ static class WatchtowerPage
                 (false, true) => Lf("Show this for {title} again", title),
             }, () => model.Dismiss(f, r, w.Title, !again), enabled: !model.Running.Contains("dismiss/" + r.Key))
             : null;
-        return Card(Spread(Opens(home, r, w.Title, w.Why), change, dismiss), 4);
+        return Spread(Opens(home, r, w.Title, w.Why), change, dismiss);
+    }
+
+    /// <summary>The button that makes one item of <paramref name="items"/>, named for the first.</summary>
+    static Button MergeButton(Model model, ItemSummary[] items, bool enabled)
+    {
+        Button b = null!;
+        return b = RowButton(L("Merge…"), Lf("Merge the copies of {title}", ("title", Text.Untitled(items[0].Title))), () => Dialogs.Run(model, () => Dialogs.Merge(model, b.XamlRoot, items.Select(HomeScreen.Ref).ToArray())), enabled);
+    }
+
+    /// <summary>Items that share a password, each with Change, then Merge… for the ones among them that are one login saved more than once.</summary>
+    static UIElement Reused(Model model, HomeScreen home, ReusedGroup g)
+    {
+        var col = Col(0, Muted(Lf("Same password in {n} items", ("n", g.Items.Length)), 12).Also(t => t.Margin = new Thickness(4, 4, 4, 2)));
+        foreach (var s in g.Items) col.Children.Add(Buttons(model, home, new Line(HomeScreen.Ref(s), s.Title, home.WithVault(s)), Act.Change));
+        if (g.Same.Length > 1 && g.Same.All(s => model.CanWrite(s.AccountId, s.VaultId)))
+            col.Children.Add(MergeButton(model, g.Same, !model.Running.Contains(Model.Merging)).Also(b => b.Margin = new Thickness(0, 4, 0, 4)));
+        return Card(col, 4);
     }
 
     /// <summary>One of a group of copies: what it is and when it changed.</summary>
@@ -183,7 +241,7 @@ static class WatchtowerPage
             var r = new ItemRef(first.AccountId, first.VaultId, first.Id);
             var title = ("title", (object)Text.Untitled(first.Title));
             var busy = model.Running.Contains("dismiss/" + r.Key) || model.Running.Contains(Model.Merging);
-            var merge = RowButton(L("Merge…"), Lf("Merge the copies of {title}", title), () => Dialogs.Run(model, () => Dialogs.Merge(model, col.XamlRoot, g.Items.Select(i => new ItemRef(i.AccountId, i.VaultId, i.Id)).ToArray())), !busy);
+            var merge = MergeButton(model, g.Items, !busy);
             var dismiss = RowButton(L("Dismiss"), Lf("Dismiss this for {title}", title), () => model.Dismiss(Finding.Duplicate, r, first.Title, true, [.. g.Items.Select(i => i.Id)]), !busy);
             col.Children.Add(Row(8, dismiss, g.Items.DistinctBy(i => i.Kind).Count() == 1 ? merge : null).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 4, 0, 4); }));
         }

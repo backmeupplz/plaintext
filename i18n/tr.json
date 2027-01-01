@@ -1583,6 +1583,10 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Bu tarayıcıyla aynı",
  "Same as this device": "Bu cihazla aynı",
+ "Same password in {n} items": {
+  "one": "{n} öğede aynı parola",
+  "other": "{n} öğede aynı parola"
+ },
  "Save": "Kaydet",
  "Save ({keys})": "Kaydet ({keys})",
  "Save a passkey for {site}": "{site} için geçiş anahtarı kaydet",
@@ -1736,6 +1740,7 @@
  "Show a code to scan": "Taranacak bir kod göster",
  "Show a new code": "Yeni kod göster",
  "Show again": "Yeniden göster",
+ "Show in Watchtower": "Watchtower’da göster",
  "Show logins in the keyboard": "Giriş bilgilerini klavyede göster",
  "Show password": "Parolayı göster",
  "Show recovery codes": "Kurtarma kodlarını göster",
@@ -2475,10 +2480,6 @@
  "Use {how} when your browser asks.": "Tarayıcınız sorduğunda {how} ile onaylayın.",
  "Use {how} when your browser asks. It asks twice.": "Tarayıcınız sorduğunda {how} ile onaylayın. İki kez sorar.",
  "Use {name} on this page": "Bu sayfada kullan: {name}",
- "Used in {n} other items": {
-  "one": "{n} başka öğede kullanılıyor",
-  "other": "{n} başka öğede kullanılıyor"
- },
  "Username": "Kullanıcı adı",
  "Username: {name}": "Kullanıcı adı: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Kullanıcı adları 2–32 karakterden oluşur: küçük harfler, rakamlar, noktalar, tireler veya alt çizgiler.",

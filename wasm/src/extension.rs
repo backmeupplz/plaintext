@@ -701,7 +701,7 @@ pub fn watch_rows<T: AsyncTransport>(s: &Session<T>) -> impl Iterator<Item = (He
 }
 
 /// Watchtower over every account's rows (`key` says whose; `core::tools::watch`), with the breached sites (`sites`,
-/// empty while the breach check is off): `{list, off, duplicates}`.
+/// empty while the breach check is off): `{list, off, duplicates, reused}`.
 ///
 /// - `list` is `[{key, vault, id, title, subtitle, kind, findings, reused_with, writable, brand}]`, by title. `findings`
 ///   are `Finding`'s names, without what the item dismissed (`Item::watchtower_exclusions`). An `expiring` one has
@@ -711,6 +711,8 @@ pub fn watch_rows<T: AsyncTransport>(s: &Session<T>) -> impl Iterator<Item = (He
 ///   `findings`. One that isn't true any more (a one-time code since) isn't among them.
 /// - `duplicates` is `[{key, vault, writable, passwords_differ, items: [{id, title, subtitle, kind, updated, brand}]}]`,
 ///   each group in one vault, the item to keep first.
+/// - `reused` is `[{items, same}]`, a group per password, each of its items as in `duplicates` with its own `key`, `vault`
+///   and `writable`. `same`: those of them that are one login saved more than once (`core::tools::reused_groups`).
 pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Item, bool)>, sites: &core::findings::SiteBreaches) -> Value {
     use core::tools::{Finding, Flagged};
     let now = now_ms();
@@ -742,10 +744,16 @@ pub fn watchtower<'a>(rows: impl IntoIterator<Item = (&'a str, Hex, Hex, &'a Ite
             .collect();
         json!({ "key": g[0].key.0, "vault": g[0].vault.to_string(), "writable": g[0].key.1, "passwords_differ": passwords.len() > 1, "items": items })
     });
+    let some = |l: &[&Flagged<(&str, bool)>]| {
+        l.iter()
+            .map(|f| json!({ "key": f.key.0, "vault": f.vault.to_string(), "writable": f.key.1, "id": f.id.to_string(), "title": f.item.title, "subtitle": f.item.subtitle(), "kind": f.item.kind, "updated": f.item.updated, "brand": brand(f.item) }))
+            .collect::<Vec<_>>()
+    };
     json!({
         "list": found.iter().filter(|f| !f.findings.is_empty()).map(|f| row(f, &f.findings)).collect::<Vec<_>>(),
         "off": found.iter().map(|f| (f, off(f))).filter(|(_, o)| !o.is_empty()).map(|(f, o)| row(f, &o)).collect::<Vec<_>>(),
         "duplicates": groups.collect::<Vec<_>>(),
+        "reused": core::tools::reused_groups(&found).iter().map(|g| json!({ "items": some(&g.items), "same": some(&g.same) })).collect::<Vec<_>>(),
     })
 }
 

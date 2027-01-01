@@ -1583,6 +1583,10 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Wie dieser Browser",
  "Same as this device": "Wie dieses Gerät",
+ "Same password in {n} items": {
+  "one": "Dasselbe Passwort in {n} Eintrag",
+  "other": "Dasselbe Passwort in {n} Einträgen"
+ },
  "Save": "Speichern",
  "Save ({keys})": "Speichern ({keys})",
  "Save a passkey for {site}": "Passkey für {site} speichern",
@@ -1736,6 +1740,7 @@
  "Show a code to scan": "Code zum Scannen anzeigen",
  "Show a new code": "Neuen Code anzeigen",
  "Show again": "Wieder anzeigen",
+ "Show in Watchtower": "In Watchtower anzeigen",
  "Show logins in the keyboard": "Logins in der Tastatur anzeigen",
  "Show password": "Passwort anzeigen",
  "Show recovery codes": "Wiederherstellungscodes anzeigen",
@@ -2475,10 +2480,6 @@
  "Use {how} when your browser asks.": "Bestätige mit {how}, wenn dein Browser danach fragt.",
  "Use {how} when your browser asks. It asks twice.": "Bestätige mit {how}, wenn dein Browser danach fragt. Er fragt zweimal.",
  "Use {name} on this page": "{name} auf dieser Seite verwenden",
- "Used in {n} other items": {
-  "one": "In {n} weiteren Eintrag verwendet",
-  "other": "In {n} weiteren Einträgen verwendet"
- },
  "Username": "Benutzername",
  "Username: {name}": "Benutzername: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Benutzernamen bestehen aus 2–32 Kleinbuchstaben, Ziffern, Punkten, Bindestrichen oder Unterstrichen.",

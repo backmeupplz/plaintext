@@ -904,6 +904,10 @@ export default {
 "SSH key": "SSH anahtarı",
 "SWIFT": "SWIFT",
 "Same as this browser": "Bu tarayıcıyla aynı",
+"Same password in {n} items": {
+"one": "{n} öğede aynı parola",
+"other": "{n} öğede aynı parola"
+},
 "Save": "Kaydet",
 "Save a passkey for {site}?": "{site} için geçiş anahtarı kaydedilsin mi?",
 "Save a passkey for {user} on {site}?": "{site} üzerinde {user} için bir geçiş anahtarı kaydedilsin mi?",
@@ -992,6 +996,7 @@ export default {
 "Show QR code": "QR kodunu göster",
 "Show a code to scan": "Taranacak bir kod göster",
 "Show again": "Yeniden göster",
+"Show in Watchtower": "Watchtower’da göster",
 "Show password": "Parolayı göster",
 "Show the code": "Kodu göster",
 "Show the list on {site} again": "Listeyi {site} üzerinde yeniden göster",
@@ -1372,10 +1377,6 @@ export default {
 "Use {how} when your browser asks.": "Tarayıcınız sorduğunda {how} ile onaylayın.",
 "Use {how} when your browser asks. It asks twice.": "Tarayıcınız sorduğunda {how} ile onaylayın. İki kez sorar.",
 "Use {name} on this page": "Bu sayfada kullan: {name}",
-"Used in {n} other items": {
-"one": "{n} başka öğede kullanılıyor",
-"other": "{n} başka öğede kullanılıyor"
-},
 "Username": "Kullanıcı adı",
 "Username: {name}": "Kullanıcı adı: {name}",
 "Uses without seeing": "Görmeden kullanır",

@@ -923,6 +923,9 @@
 "SSH key": "SSH 키",
 "SWIFT": "SWIFT",
 "Same as this device": "기기 설정과 동일",
+"Same password in {n} items": {
+"other": "항목 {n}개에 같은 비밀번호"
+},
 "Save": "저장",
 "Save a passkey for {site}?": "{site}의 패스키를 저장할까요?",
 "Save a passkey for {user} on {site}?": "{site}의 {user}용 패스키를 저장할까요?",
@@ -1014,6 +1017,7 @@
 "Show QR code": "QR 코드 표시",
 "Show a code to scan": "스캔할 코드 표시",
 "Show again": "다시 표시",
+"Show in Watchtower": "Watchtower에서 보기",
 "Show the code": "코드 표시",
 "Show this for {title} again": "{title}에서 이 알림 다시 표시",
 "Show {label} in large type": "{label}을(를) 큰 글씨로 보기",
@@ -1352,9 +1356,6 @@
 "Use without seeing": "보지 않고 사용",
 "Use your SSH key “{key}”?": "SSH 키 “{key}”을(를) 사용할까요?",
 "Use your password instead": "대신 비밀번호 사용",
-"Used in {n} other items": {
-"other": "다른 항목 {n}개에서 사용 중"
-},
 "Username": "사용자 이름",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "사용자 이름은 영문 소문자, 숫자, 마침표, 대시 또는 밑줄로 된 2~32자예요.",
 "Uses Howdy. {why}": "Howdy를 사용해요. {why}",

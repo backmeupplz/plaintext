@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "ブラウザと同じ",
  "Same as this device": "このデバイスと同じ",
+ "Same password in {n} items": {
+  "other": "{n}件のアイテムで同じパスワード"
+ },
  "Save": "保存",
  "Save ({keys})": "保存（{keys}）",
  "Save a passkey for {site}": "{site}のパスキーを保存",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "スキャン用のコードを表示",
  "Show a new code": "新しいコードを表示",
  "Show again": "再表示",
+ "Show in Watchtower": "Watchtowerで表示",
  "Show logins in the keyboard": "キーボードにログインを表示",
  "Show password": "パスワードを表示",
  "Show recovery codes": "リカバリーコードを表示",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "ブラウザから求められたら{how}を使ってください。",
  "Use {how} when your browser asks. It asks twice.": "ブラウザから求められたら{how}を使ってください。2回求められます。",
  "Use {name} on this page": "{name}をこのページで使う",
- "Used in {n} other items": {
-  "other": "ほかの{n}件のアイテムで使用"
- },
  "Username": "ユーザー名",
  "Username: {name}": "ユーザー名：{name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "ユーザー名は、小文字の英字、数字、ドット、ハイフン、アンダースコアで2〜32文字です。",

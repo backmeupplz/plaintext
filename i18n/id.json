@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Sama dengan browser ini",
  "Same as this device": "Sama dengan perangkat ini",
+ "Same password in {n} items": {
+  "other": "Kata sandi yang sama di {n} item"
+ },
  "Save": "Simpan",
  "Save ({keys})": "Simpan ({keys})",
  "Save a passkey for {site}": "Simpan kunci sandi untuk {site}",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "Tampilkan kode untuk dipindai",
  "Show a new code": "Tampilkan kode baru",
  "Show again": "Tampilkan lagi",
+ "Show in Watchtower": "Tampilkan di Watchtower",
  "Show logins in the keyboard": "Tampilkan info masuk di keyboard",
  "Show password": "Tampilkan kata sandi",
  "Show recovery codes": "Tampilkan kode pemulihan",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "Gunakan {how} saat browser meminta.",
  "Use {how} when your browser asks. It asks twice.": "Gunakan {how} saat browser meminta. Browser akan meminta dua kali.",
  "Use {name} on this page": "Gunakan {name} di halaman ini",
- "Used in {n} other items": {
-  "other": "Dipakai di {n} item lain"
- },
  "Username": "Nama pengguna",
  "Username: {name}": "Nama pengguna: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Nama pengguna terdiri dari 2–32 huruf kecil, angka, titik, tanda hubung, atau garis bawah.",

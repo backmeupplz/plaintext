@@ -128,6 +128,8 @@ internal sealed partial class Model
     public WatchItem[] Dismissed { get; private set; } = [];
     /// <summary>Items that look like copies of each other, a group in one vault each.</summary>
     public DuplicateGroup[] Duplicates { get; private set; } = [];
+    /// <summary>Passwords more than one item has, each with its items, in any vault.</summary>
+    public ReusedGroup[] Reused { get; private set; } = [];
     /// <summary>The list of breached sites is here, so <see cref="Watch"/> knows of them.</summary>
     public bool SitesKnown { get; private set; }
     /// <summary>Passwords found in breaches, by <see cref="ItemRef.Key"/>, once Watchtower's check ran.</summary>
@@ -741,7 +743,7 @@ internal sealed partial class Model
     void ClearScreen(bool keepClipboard = false)
     {
         idle?.Cancel();
-        Accounts = []; Items = []; Vaults = []; Watch = []; Dismissed = []; Duplicates = []; SitesKnown = false;
+        Accounts = []; Items = []; Vaults = []; Watch = []; Dismissed = []; Duplicates = []; Reused = []; SitesKnown = false;
         Breached = new Dictionary<string, ulong>();
         BreachChecked = false;
         breachSeen.Clear();
@@ -1028,7 +1030,7 @@ internal sealed partial class Model
         Accounts = Core.Accounts();
         Vaults = Core.Vaults();
         var found = Core.Watchtower();
-        (Watch, Dismissed, Duplicates, SitesKnown) = (found.Items, found.Dismissed, found.Duplicates, found.SitesKnown);
+        (Watch, Dismissed, Duplicates, Reused, SitesKnown) = (found.Items, found.Dismissed, found.Duplicates, found.Reused, found.SitesKnown);
         // One pass over every item: the sidebar's kinds and tags.
         var every = Core.Items(null, null, "", false);
         (Kinds, Tags) = KindsAndTags(every, KindOrder);

@@ -891,6 +891,10 @@
 "SSH key": "Clave SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "El mismo que el dispositivo",
+"Same password in {n} items": {
+"one": "La misma contraseña en {n} elemento",
+"other": "La misma contraseña en {n} elementos"
+},
 "Save": "Guardar",
 "Save ({keys})": "Guardar ({keys})",
 "Save a passkey for {site}": "Guardar una llave de acceso para {site}",
@@ -978,6 +982,7 @@
 "Show QR code": "Mostrar código QR",
 "Show a code to scan": "Mostrar un código para escanear",
 "Show again": "Volver a mostrar",
+"Show in Watchtower": "Mostrar en Watchtower",
 "Show password": "Mostrar contraseña",
 "Show recovery codes": "Mostrar códigos de recuperación",
 "Show the code": "Mostrar el código",
@@ -1276,10 +1281,6 @@
 "Use this code": "Usar este código",
 "Use without seeing": "Usar sin ver",
 "Use your SSH key “{key}”?": "¿Usar tu clave SSH “{key}”?",
-"Used in {n} other items": {
-"one": "Usado en {n} elemento más",
-"other": "Usado en {n} elementos más"
-},
 "Username": "Nombre de usuario",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Los nombres de usuario tienen de 2 a 32 letras minúsculas, números, puntos, guiones o guiones bajos.",
 "Uses without seeing": "Usa sin ver",

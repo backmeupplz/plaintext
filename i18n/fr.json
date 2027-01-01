@@ -1583,6 +1583,10 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Celle du navigateur",
  "Same as this device": "Celle de l’appareil",
+ "Same password in {n} items": {
+  "one": "Même mot de passe dans {n} élément",
+  "other": "Même mot de passe dans {n} éléments"
+ },
  "Save": "Enregistrer",
  "Save ({keys})": "Enregistrer ({keys})",
  "Save a passkey for {site}": "Enregistrer une clé d’accès pour {site}",
@@ -1736,6 +1740,7 @@
  "Show a code to scan": "Afficher un code à scanner",
  "Show a new code": "Afficher un nouveau code",
  "Show again": "Afficher de nouveau",
+ "Show in Watchtower": "Afficher dans Watchtower",
  "Show logins in the keyboard": "Afficher les identifiants dans le clavier",
  "Show password": "Afficher le mot de passe",
  "Show recovery codes": "Afficher les codes de récupération",
@@ -2475,10 +2480,6 @@
  "Use {how} when your browser asks.": "Utilisez {how} quand votre navigateur le demande.",
  "Use {how} when your browser asks. It asks twice.": "Utilisez {how} quand votre navigateur le demande. Il le demande deux fois.",
  "Use {name} on this page": "Utiliser {name} sur cette page",
- "Used in {n} other items": {
-  "one": "Utilisé dans {n} autre élément",
-  "other": "Utilisé dans {n} autres éléments"
- },
  "Username": "Nom d’utilisateur",
  "Username: {name}": "Nom d’utilisateur : {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Les noms d’utilisateur comptent de 2 à 32 caractères : lettres minuscules, chiffres, points, tirets ou traits de soulignement.",

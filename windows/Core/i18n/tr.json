@@ -891,6 +891,10 @@
 "SSH key": "SSH anahtarı",
 "SWIFT": "SWIFT",
 "Same as this device": "Bu cihazla aynı",
+"Same password in {n} items": {
+"one": "{n} öğede aynı parola",
+"other": "{n} öğede aynı parola"
+},
 "Save": "Kaydet",
 "Save ({keys})": "Kaydet ({keys})",
 "Save a passkey for {site}": "{site} için geçiş anahtarı kaydet",
@@ -978,6 +982,7 @@
 "Show QR code": "QR kodunu göster",
 "Show a code to scan": "Taranacak bir kod göster",
 "Show again": "Yeniden göster",
+"Show in Watchtower": "Watchtower’da göster",
 "Show password": "Parolayı göster",
 "Show recovery codes": "Kurtarma kodlarını göster",
 "Show the code": "Kodu göster",
@@ -1276,10 +1281,6 @@
 "Use this code": "Bu kodu kullan",
 "Use without seeing": "Görmeden kullan",
 "Use your SSH key “{key}”?": "“{key}” SSH anahtarınız kullanılsın mı?",
-"Used in {n} other items": {
-"one": "{n} başka öğede kullanılıyor",
-"other": "{n} başka öğede kullanılıyor"
-},
 "Username": "Kullanıcı adı",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Kullanıcı adları 2–32 karakterden oluşur: küçük harfler, rakamlar, noktalar, tireler veya alt çizgiler.",
 "Uses without seeing": "Görmeden kullanır",

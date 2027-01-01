@@ -946,6 +946,12 @@ export default {
 "SSH key": "Ключ SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "Як у браузері",
+"Same password in {n} items": {
+"few": "Той самий пароль у {n} записах",
+"many": "Той самий пароль у {n} записах",
+"one": "Той самий пароль у {n} записі",
+"other": "Той самий пароль у {n} запису"
+},
 "Save": "Зберегти",
 "Save a passkey for {site}?": "Зберегти ключ доступу для {site}?",
 "Save a passkey for {user} on {site}?": "Зберегти ключ доступу для {user} на {site}?",
@@ -1036,6 +1042,7 @@ export default {
 "Show QR code": "Показати QR-код",
 "Show a code to scan": "Показати код для сканування",
 "Show again": "Показати знову",
+"Show in Watchtower": "Показати у Watchtower",
 "Show password": "Показати пароль",
 "Show the code": "Показати код",
 "Show the list on {site} again": "Знову показувати список на {site}",
@@ -1428,12 +1435,6 @@ export default {
 "Use {how} when your browser asks.": "Коли браузер попросить, підтвердьте через {how}.",
 "Use {how} when your browser asks. It asks twice.": "Коли браузер попросить, підтвердьте через {how}. Він попросить двічі.",
 "Use {name} on this page": "Використати на цій сторінці: {name}",
-"Used in {n} other items": {
-"few": "Використано ще в {n} записах",
-"many": "Використано ще в {n} записах",
-"one": "Використано ще в {n} записі",
-"other": "Використано ще в {n} запису"
-},
 "Username": "Ім’я користувача",
 "Username: {name}": "Ім’я користувача: {name}",
 "Uses without seeing": "Використовує, не бачачи",

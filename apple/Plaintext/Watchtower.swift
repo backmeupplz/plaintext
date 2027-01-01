@@ -17,18 +17,37 @@ struct WatchtowerView: View {
     private var breachKnown: Bool { breachCheck && !checking && model.breachCounted }
 
     var body: some View {
-        List {
+        ScrollViewReader { proxy in
+            // Asked for on an item's page (*Show in Watchtower*), perhaps before this was ever on screen.
+            // To the middle: at the top, a list's first row would push its name under the bar.
+            lists { to in withAnimation { proxy.scrollTo(to, anchor: .center) } }
+                .task(id: model.watchList) {
+                    guard let f = model.watchList else { return }
+                    try? await Task.sleep(for: .milliseconds(300)) // once it's laid out, and on a phone in view
+                    guard !Task.isCancelled else { return }
+                    model.watchList = nil
+                    withAnimation { proxy.scrollTo(findingName(f), anchor: .center) }
+                }
+        }
+    }
+
+    private func lists(_ go: @escaping (String) -> Void) -> some View {
+        // A count that brings its list into view. Not with none, or while it isn't known.
+        func stat(_ label: String, _ n: Int?, _ list: String) -> some View {
+            Button { go(list) } label: { tile(label, n) }.buttonStyle(.plain).allowsHitTesting((n ?? 0) > 0).accessibilityRemoveTraits((n ?? 0) > 0 ? [] : .isButton)
+        }
+        return List {
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
-                    stat(t("Weak"), items(.weak).count)
-                    stat(t("Reused"), items(.reused).count)
-                    stat(t("Breached"), breachKnown ? breachedItems.count : nil)
-                    stat(t("Breached sites"), breachCheck && !checking && model.sitesKnown ? items(.breachedSite).count : nil)
-                    stat(t("Unsecured"), items(.unsecured).count)
-                    stat(t("Expiring"), items(.expiring).count)
-                    stat(t("Duplicates"), items(.duplicate).count)
-                    stat(t("No 2FA"), items(.noTwoFactor).count)
-                    stat(t("No passkey"), items(.passkeyAvailable).count)
+                    stat(t("Weak"), items(.weak).count, findingName(.weak))
+                    stat(t("Reused"), items(.reused).count, findingName(.reused))
+                    stat(t("Breached"), breachKnown ? breachedItems.count : nil, t("Breached"))
+                    stat(t("Breached sites"), breachCheck && !checking && model.sitesKnown ? items(.breachedSite).count : nil, findingName(.breachedSite))
+                    stat(t("Unsecured"), items(.unsecured).count, findingName(.unsecured))
+                    stat(t("Expiring"), items(.expiring).count, findingName(.expiring))
+                    stat(t("Duplicates"), items(.duplicate).count, findingName(.duplicate))
+                    stat(t("No 2FA"), items(.noTwoFactor).count, findingName(.noTwoFactor))
+                    stat(t("No passkey"), items(.passkeyAvailable).count, findingName(.passkeyAvailable))
                 }
                 .padding(.vertical, 6)
             }
@@ -58,9 +77,9 @@ struct WatchtowerView: View {
             .listRowBackground(Palette.surface)
             group(t("Breached"), breachedItems.map { s in WatchItem(accountId: s.accountId, vaultId: s.vaultId, id: s.id, title: s.title, subtitle: t("Seen in {n} breaches", n: Int(model.breached[s.key] ?? 0)), findings: [], reusedWith: 0, expires: 0, expired: false, breach: "", breachDay: 0, copies: 0) }, nil, .change)
             group(findingName(.breachedSite), items(.breachedSite), .breachedSite, .change, .dismiss)
-            group(t("Weak passwords"), items(.weak), .weak, .change)
-            group(t("Reused passwords"), items(.reused), .reused, .change)
-            group(t("Unsecured websites"), items(.unsecured), .unsecured)
+            group(findingName(.weak), items(.weak), .weak, .change)
+            reused
+            group(findingName(.unsecured), items(.unsecured), .unsecured)
             group(findingName(.expiring), items(.expiring), .expiring, .dismiss)
             copies
             group(findingName(.noTwoFactor), items(.noTwoFactor), .noTwoFactor, .dismiss)
@@ -76,7 +95,7 @@ struct WatchtowerView: View {
             let off = model.dismissed.flatMap { w in w.findings.map { Off(item: w, finding: $0) } }
             if !off.isEmpty {
                 Section(t("Dismissed")) {
-                    ForEach(off) { o in line(o.item, o.finding, sub: findingName(o.finding), [.showAgain]) }
+                    ForEach(off) { o in line(o.item.ref, o.item.title, o.finding, sub: findingName(o.finding), [.showAgain]) }
                 }
             }
             // The licence both lists ask for (CC BY 4.0).
@@ -106,13 +125,14 @@ struct WatchtowerView: View {
         }
     }
 
-    private func stat(_ label: String, _ n: Int?) -> some View {
+    private func tile(_ label: String, _ n: Int?) -> some View {
         VStack(spacing: 2) {
             Text(n.map(String.init) ?? "–").font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle((n ?? 0) > 0 ? Palette.warn : Palette.fg)
-            Text(label).font(.caption).foregroundStyle(Palette.muted)
+            Text(label).font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 64)
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
@@ -130,9 +150,33 @@ struct WatchtowerView: View {
     private func group(_ title: String, _ list: [WatchItem], _ finding: Finding?, _ acts: Act...) -> some View {
         if !list.isEmpty {
             Section(title) {
-                ForEach(list, id: \.id) { w in line(w, finding, sub: subtitle(w, finding), acts) }
+                ForEach(list, id: \.id) { w in line(w.ref, w.title, finding, sub: subtitle(w, finding), acts) }
             }
+            .id(title)
         }
+    }
+
+    /// The reused passwords, each with the items that have it, and Merge… for those that are one login.
+    private var reused: some View {
+        ForEach(Array(model.reused.enumerated()), id: \.element.items.first?.key) { n, g in
+            Section {
+                Text(t("Same password in {n} items", n: g.items.count)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Palette.surface)
+                ForEach(g.items, id: \.key) { i in line(i.ref, i.title, .reused, sub: model.secondary(i), [.change]) }
+                if let first = g.same.first, g.same.allSatisfy({ model.canEdit($0.ref) }) {
+                    merge(g.same, first.title).buttonStyle(.borderless).font(.subheadline).listRowBackground(Palette.surface)
+                }
+            } header: {
+                if n == 0 { Text(findingName(.reused)) }
+            }
+            .id(n == 0 ? findingName(.reused) : "reused \(n)")
+        }
+    }
+
+    private func merge(_ items: [ItemSummary], _ title: String) -> some View {
+        Button("Merge…") { merging = model.merging(items.map(\.ref)) }
+            .accessibilityLabel(t("Merge the copies of {title}", ["title": title.isEmpty ? t("Untitled") : title]))
     }
 
     /// The groups of copies, each with Merge… and Dismiss for all of it.
@@ -148,8 +192,7 @@ struct WatchtowerView: View {
                     let title = first.title.isEmpty ? t("Untitled") : first.title
                     HStack(spacing: 16) {
                         if g.items.allSatisfy({ $0.kind == first.kind }) {
-                            Button("Merge…") { merging = model.merging(g.items.map(\.ref)) }
-                                .accessibilityLabel(t("Merge the copies of {title}", ["title": title]))
+                            merge(g.items, title)
                         }
                         Button("Dismiss") { model.dismiss(.duplicate, first.ref, ids: g.items.map(\.id), title: first.title, true) }
                             .help(t("Dismiss this for {title}", ["title": title]))
@@ -162,6 +205,7 @@ struct WatchtowerView: View {
             } header: {
                 if n == 0 { Text(findingName(.duplicate)) }
             }
+            .id(n == 0 ? findingName(.duplicate) : "duplicate \(n)")
         }
     }
 
@@ -175,20 +219,19 @@ struct WatchtowerView: View {
         }
     }
 
-    private func line(_ w: WatchItem, _ finding: Finding?, sub: String, _ acts: [Act]) -> some View {
-        let ref = ItemRef(account: w.accountId, vault: w.vaultId, item: w.id)
-        return HStack(spacing: 12) {
-            open(ref) { row(w.title, sub) }
+    private func line(_ ref: ItemRef, _ name: String, _ finding: Finding?, sub: String, _ acts: [Act]) -> some View {
+        HStack(spacing: 12) {
+            open(ref) { row(name, sub) }
             if model.canEdit(ref) {
-                let title = ["title": w.title.isEmpty ? t("Untitled") : w.title]
+                let title = ["title": name.isEmpty ? t("Untitled") : name]
                 ForEach(acts, id: \.self) { act in
                     switch act {
                     case .change: Button("Change") { fix(ref) }
                     case .dismiss:
-                        Button("Dismiss") { if let finding { model.dismiss(finding, ref, title: w.title, true) } }
+                        Button("Dismiss") { if let finding { model.dismiss(finding, ref, title: name, true) } }
                             .help(finding == .noTwoFactor ? t("Stop suggesting two-factor for {title}", title) : t("Dismiss this for {title}", title))
                     case .showAgain:
-                        Button("Show again") { if let finding { model.dismiss(finding, ref, title: w.title, false) } }
+                        Button("Show again") { if let finding { model.dismiss(finding, ref, title: name, false) } }
                             .help(finding == .noTwoFactor ? t("Suggest two-factor for {title} again", title) : t("Show this for {title} again", title))
                     }
                 }
@@ -201,7 +244,6 @@ struct WatchtowerView: View {
 
     private func subtitle(_ w: WatchItem, _ finding: Finding?) -> String {
         switch finding {
-        case .reused: t("Used in {n} other items", n: Int(w.reusedWith))
         case .expiring: w.expired ? t("Expired {date}", ["date": day(w.expires)]) : t("Expires {date}", ["date": day(w.expires)])
         case .breachedSite: "\(w.breach) · \(day(w.breachDay))"
         default: w.subtitle
@@ -381,6 +423,7 @@ struct MergeSheet: View {
 
 /// The inline Watchtower notes on an item. `onDismiss`: *Dismiss* on the notes that can be, where the item can be edited.
 struct WatchBanner: View {
+    @EnvironmentObject var model: AppModel
     let item: WatchItem?
     var breached: UInt64?
     var onDismiss: ((Finding) -> Void)?
@@ -393,11 +436,15 @@ struct WatchBanner: View {
                     switch f {
                     case .breachedSite: line(f, t("{site} had a data breach on {date}, after this password was set. Change it.", ["site": item.breach, "date": day(item.breachDay)]), nil)
                     case .weak: Note(text: t("This password is easy to guess. Change it."))
-                    case .reused: Note(text: t("This password is reused in {n} other items. Change it.", n: Int(item.reusedWith)))
+                    case .reused:
+                        Note(text: t("This password is reused in {n} other items. Change it.", n: Int(item.reusedWith)))
+                        others(f, model.reused.map(\.items), item.ref)
                     case .unsecured: Note(text: t("This website address doesn't use https."))
                     case .expiring:
                         line(f, item.expired ? t("This expired on {date}. Update it, or archive it if you don’t need it any more.", ["date": day(item.expires)]) : t("This expires on {date}.", ["date": day(item.expires)]), "calendar.badge.exclamationmark")
-                    case .duplicate: Note(text: t("This looks like a copy of {n} other items in this vault. Watchtower can merge them.", n: Int(item.copies)), icon: "doc.on.doc")
+                    case .duplicate:
+                        Note(text: t("This looks like a copy of {n} other items in this vault. Watchtower can merge them.", n: Int(item.copies)), icon: "doc.on.doc")
+                        others(f, model.duplicates.map(\.items), item.ref)
                     case .noTwoFactor: line(f, t("This site offers two-factor authentication. Add a one-time code."), "lock.badge.clock")
                     case .passkeyAvailable: line(f, t("This site takes passkeys. You can make one in your account’s settings there."), "person.badge.key")
                     }
@@ -405,6 +452,17 @@ struct WatchBanner: View {
             }
         }
         .listRowBackground(Palette.surface)
+    }
+
+    /// The items the one here shares a finding with, each opening, and the way to their list in Watchtower.
+    @ViewBuilder
+    private func others(_ f: Finding, _ groups: [[ItemSummary]], _ here: ItemRef) -> some View {
+        ForEach((groups.first { $0.contains { $0.ref == here } } ?? []).filter { $0.ref != here }.prefix(5), id: \.key) { i in
+            Button { model.show(item: i) } label: { ItemRow(item: i, vault: true) }.buttonStyle(.plain)
+        }
+        Button("Show in Watchtower") { model.watchList = f }
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
     }
 
     /// A note with Dismiss.

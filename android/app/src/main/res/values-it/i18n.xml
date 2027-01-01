@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">Chiave SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Come questo dispositivo</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Stessa password in {n} elemento</item>
+        <item quantity="other">Stessa password in {n} elementi</item>
+    </plurals>
     <string name="t_efc007a393f6">Salva</string>
     <string name="t_1c7481031f64">Salvare una passkey per {site}?</string>
     <string name="t_55c25c59070c">Salvare una passkey per {user} su {site}?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Mostra un codice da scansionare</string>
     <string name="t_e4e9cfccd8d5">Mostra un nuovo codice</string>
     <string name="t_60174b8740a1">Mostra di nuovo</string>
+    <string name="t_30cb929e7fa4">Mostra in Watchtower</string>
     <string name="t_cff6ee0b2729">Mostra i login nella tastiera</string>
     <string name="t_044b852f30b6">Mostra password</string>
     <string name="t_ec2cd05235df">Mostra il codice</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Usa la mia chiave di sicurezza</string>
     <string name="t_28cbb194a643">Usa password</string>
     <string name="t_bd005deb8efa">Usa senza vedere</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Usata in {n} altro elemento</item>
-        <item quantity="other">Usata in altri {n} elementi</item>
-    </plurals>
     <string name="t_84c29015de33">Nome utente</string>
     <string name="t_dabc6cf7e459">I nomi utente sono fatti di 2–32 lettere minuscole, cifre, punti, trattini o trattini bassi.</string>
     <string name="t_d9dcd2731586">Usa senza vedere</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} non è più condivisa con te, quindi queste modifiche su questo dispositivo non possono essere inviate:</string>
     <string name="t_483d48303803">{name} non è più invitato.</string>
     <string name="t_aa0278951fdd">{name} li ha creati per i suoi script. Ognuno legge solo copie aggiornate degli elementi elencati.</string>
+    <string name="t_4b24b1263148">{name} su {host}</string>
     <string name="t_f4fffdbda2f1">{name} su {server}</string>
     <string name="t_d9120cdb4b3d">Ora il team è di {name}.</string>
     <string name="t_cc1c814d4519">{name} è stato aggiunto. Salva subito il suo kit di emergenza da Impostazioni → {username}.</string>

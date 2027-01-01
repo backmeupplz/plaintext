@@ -478,10 +478,10 @@ struct AccessFields: View {
         // iOS shows a form's text field without its title: it goes above once something's typed.
         VStack(alignment: .leading, spacing: 2) {
             if !d.tags.isEmpty { Text("Only items tagged (optional)").font(.caption).foregroundStyle(Palette.muted) }
-            TextField("Only items tagged (optional)", text: $d.tags).plainInput()
+            TagField(t("Only items tagged (optional)"), text: $d.tags)
         }
         #else
-        TextField("Only items tagged (optional)", text: $d.tags).plainInput()
+        TagField(t("Only items tagged (optional)"), text: $d.tags)
         #endif
         Toggle(isOn: $d.ask) {
             Text("Ask me first")
@@ -636,6 +636,7 @@ struct NewAgent: View {
                 }
             }
             .formStyle(.grouped)
+            .revealsTags()
             .navigationTitle("New agent")
             .inlineTitle()
             .toolbar {
@@ -723,6 +724,7 @@ struct ChangeAccess: View {
                 if let error { Note(text: error, icon: "exclamationmark.circle", color: Palette.danger) }
             }
             .formStyle(.grouped)
+            .revealsTags()
             .navigationTitle(t("{name} in {vault}", ["name": c.agent, "vault": vault]))
             .inlineTitle()
             .toolbar {

@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">Khóa SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Giống thiết bị này</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">Cùng một mật khẩu trong {n} mục</item>
+    </plurals>
     <string name="t_efc007a393f6">Lưu</string>
     <string name="t_1c7481031f64">Lưu khóa truy cập cho {site}?</string>
     <string name="t_55c25c59070c">Lưu khóa truy cập cho {user} trên {site}?</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">Hiện mã để quét</string>
     <string name="t_e4e9cfccd8d5">Hiện mã mới</string>
     <string name="t_60174b8740a1">Hiện lại</string>
+    <string name="t_30cb929e7fa4">Hiện trong Watchtower</string>
     <string name="t_cff6ee0b2729">Hiện thông tin đăng nhập trên bàn phím</string>
     <string name="t_044b852f30b6">Hiện mật khẩu</string>
     <string name="t_ec2cd05235df">Hiện mã</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">Dùng khóa bảo mật của tôi</string>
     <string name="t_28cbb194a643">Dùng mật khẩu</string>
     <string name="t_bd005deb8efa">Dùng mà không xem</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">Được dùng trong {n} mục khác</item>
-    </plurals>
     <string name="t_84c29015de33">Tên người dùng</string>
     <string name="t_dabc6cf7e459">Tên người dùng gồm 2–32 chữ cái thường, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.</string>
     <string name="t_d9dcd2731586">Dùng mà không xem</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name} không còn được chia sẻ với bạn, nên không thể gửi các thay đổi này trên thiết bị này:</string>
     <string name="t_483d48303803">{name} không còn được mời nữa.</string>
     <string name="t_aa0278951fdd">{name} đã tạo các tác nhân này cho script của mình. Mỗi tác nhân chỉ đọc bản sao cập nhật của các mục được liệt kê.</string>
+    <string name="t_4b24b1263148">{name} trên {host}</string>
     <string name="t_f4fffdbda2f1">{name} trên {server}</string>
     <string name="t_d9120cdb4b3d">Giờ {name} là chủ sở hữu nhóm.</string>
     <string name="t_cc1c814d4519">Đã thêm {name}. Hãy lưu bộ khẩn cấp của tài khoản này ngay tại Cài đặt → {username}.</string>

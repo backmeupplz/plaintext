@@ -945,6 +945,10 @@
 "SSH key": "SSH-sleutel",
 "SWIFT": "SWIFT",
 "Same as this device": "Zoals dit apparaat",
+"Same password in {n} items": {
+"one": "Zelfde wachtwoord in {n} item",
+"other": "Zelfde wachtwoord in {n} items"
+},
 "Save": "Opslaan",
 "Save a passkey for {site}?": "Toegangssleutel voor {site} opslaan?",
 "Save a passkey for {user} on {site}?": "Toegangssleutel voor {user} op {site} opslaan?",
@@ -1037,6 +1041,7 @@
 "Show QR code": "QR-code tonen",
 "Show a code to scan": "Code tonen om te scannen",
 "Show again": "Weer tonen",
+"Show in Watchtower": "Tonen in Watchtower",
 "Show the code": "Code tonen",
 "Show this for {title} again": "Dit weer tonen voor {title}",
 "Show {label} in large type": "{label} in grote letters tonen",
@@ -1382,10 +1387,6 @@
 "Use without seeing": "Gebruiken zonder te zien",
 "Use your SSH key “{key}”?": "Je SSH-sleutel “{key}” gebruiken?",
 "Use your password instead": "Liever je wachtwoord gebruiken",
-"Used in {n} other items": {
-"one": "Gebruikt in {n} ander item",
-"other": "Gebruikt in {n} andere items"
-},
 "Username": "Gebruikersnaam",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Gebruikersnamen bestaan uit 2–32 kleine letters, cijfers, punten, streepjes of underscores.",
 "Uses Howdy. {why}": "Gebruikt Howdy. {why}",

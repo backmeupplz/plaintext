@@ -883,6 +883,9 @@ export default {
 "SSH key": "SSHキー",
 "SWIFT": "SWIFT",
 "Same as this browser": "ブラウザと同じ",
+"Same password in {n} items": {
+"other": "{n}件のアイテムで同じパスワード"
+},
 "Save": "保存",
 "Save a passkey for {site}?": "{site}のパスキーを保存しますか？",
 "Save a passkey for {user} on {site}?": "{site}の{user}用のパスキーを保存しますか？",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "QRコードを表示",
 "Show a code to scan": "スキャン用のコードを表示",
 "Show again": "再表示",
+"Show in Watchtower": "Watchtowerで表示",
 "Show password": "パスワードを表示",
 "Show the code": "コードを表示",
 "Show the list on {site} again": "{site}でリストを再び表示",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "ブラウザから求められたら{how}を使ってください。",
 "Use {how} when your browser asks. It asks twice.": "ブラウザから求められたら{how}を使ってください。2回求められます。",
 "Use {name} on this page": "{name}をこのページで使う",
-"Used in {n} other items": {
-"other": "ほかの{n}件のアイテムで使用"
-},
 "Username": "ユーザー名",
 "Username: {name}": "ユーザー名：{name}",
 "Uses without seeing": "見ずに使用",

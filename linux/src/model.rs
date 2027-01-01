@@ -8,7 +8,7 @@ use crate::store::{Keychain, Known, Settings};
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemKey, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PeoplePage, PlaintextApp, PlaintextError, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
+use plaintext_ffi::{AccountInfo, AgentApproval, AgentInfo, AuditData, DuplicateGroup, Finding, ImportFormat, ImportListener, ImportPart, ImportResult, ImportStep, InboxEntry, ItemData, ItemKey, ItemLink, ItemSummary, LoginResult, MemberInfo, NoticeInfo, PeoplePage, PlaintextApp, PlaintextError, ReusedGroup, Role, SessionData, SigninKeysData, UnlockData, VaultInfo, WatchItem};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -143,6 +143,8 @@ pub struct Hooks {
     pub notice: Option<Box<dyn Fn(&AccountInfo, &NoticeInfo)>>,
     /// Show an item in the list that has it (an item link's, or one related to the item shown).
     pub show_item: Option<Rc<dyn Fn(&ItemSummary)>>,
+    /// Show one of Watchtower's lists: a finding's, or the breached passwords'.
+    pub show_finding: Option<Rc<dyn Fn(Option<Finding>)>>,
     /// A one-time code's link was opened: ask which login it goes in.
     pub add_code: Option<Rc<dyn Fn(&str)>>,
     /// What quitting now would lose may have changed (`guard_exit` in main.rs).
@@ -151,13 +153,21 @@ pub struct Hooks {
     pub copied: Option<Box<dyn Fn()>>,
 }
 
+/// What folds in the sidebar: the kinds, an account's rows (by id) and the tags.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Fold {
+    Categories,
+    Account(String),
+    Tags,
+}
+
 pub struct Model {
     pub core: Arc<PlaintextApp>,
     pub keys: Arc<Keychain>,
     pub settings: RefCell<Settings>,
     pub hooks: RefCell<Hooks>,
-    /// The Categories row was just pressed: the keyboard stays on it as the sidebar is drawn again.
-    pub categories_toggled: Cell<bool>,
+    /// What was just folded or opened: the keyboard stays on it as the sidebar is drawn again.
+    pub folded: RefCell<Option<Fold>>,
 
     pub locked: Cell<bool>,
     pub unlocking: Cell<bool>,
@@ -213,6 +223,8 @@ pub struct Model {
     pub dismissed: RefCell<Vec<WatchItem>>,
     /// Items that look like copies of each other, a group in one vault each.
     pub duplicates: RefCell<Vec<DuplicateGroup>>,
+    /// The passwords more than one item has, each with its items.
+    pub reused: RefCell<Vec<ReusedGroup>>,
     /// The list of breached sites is here, so `watch` knows of them.
     pub sites_known: Cell<bool>,
     /// Watchtower's breach check: how many breaches each item's password was seen in (`ItemRef::key`), when > 0.
@@ -321,7 +333,7 @@ impl Model {
             keys,
             settings: RefCell::new(settings),
             hooks: RefCell::default(),
-            categories_toggled: Cell::default(),
+            folded: RefCell::default(),
             locked: Cell::new(true),
             unlocking: Cell::new(false),
             arming: Cell::new(false),
@@ -352,6 +364,7 @@ impl Model {
             watch: RefCell::default(),
             dismissed: RefCell::default(),
             duplicates: RefCell::default(),
+            reused: RefCell::default(),
             sites_known: Cell::new(false),
             breached: RefCell::default(),
             breach_checking: Cell::new(false),
@@ -1107,6 +1120,14 @@ impl Model {
         }
     }
 
+    /// Go to a list in Watchtower: a finding's, or the breached passwords'.
+    pub fn show_finding(&self, f: Option<Finding>) {
+        let show = self.hooks.borrow().show_finding.clone();
+        if let Some(show) = show {
+            show(f);
+        }
+    }
+
     /// An item link was opened: any page or program can do that, so all it does is show the item, after the unlock when
     /// locked. Or a one-time code's, which asks for the login it goes in and is saved only by the editor.
     pub fn open_link(self: &Rc<Self>, link: String) {
@@ -1228,6 +1249,7 @@ impl Model {
         self.watch.borrow_mut().clear();
         self.dismissed.borrow_mut().clear();
         self.duplicates.borrow_mut().clear();
+        self.reused.borrow_mut().clear();
         self.sites_known.set(false);
         self.reset_breaches();
         // After the run counter moved on, so a lookup finishing now can't put its count back.
@@ -1280,6 +1302,7 @@ impl Model {
         self.keys.forget(id);
         // Its session is in the PIN's copy too; what stays open is sealed again (`arm_pin`) once it's gone.
         self.settings.borrow_mut().pin.remove(id);
+        self.settings.borrow_mut().accounts_folded.retain(|a| a != id);
         self.core.disarm_pin();
         self.store_known(self.known().into_iter().filter(|o| o.id != id).collect());
         self.inbox.borrow_mut().remove(id);
@@ -1344,6 +1367,7 @@ impl Model {
         *self.watch.borrow_mut() = found.items;
         *self.dismissed.borrow_mut() = found.dismissed;
         *self.duplicates.borrow_mut() = found.duplicates;
+        *self.reused.borrow_mut() = found.reused;
         self.sites_known.set(found.sites_known);
         // One pass over every item: the sidebar's kinds and tags, and the breach check.
         let every = self.core.items(None, None, String::new(), false);
@@ -1380,14 +1404,30 @@ impl Model {
         self.search();
     }
 
-    /// The sidebar's Categories row: show or hide the kinds under it, kept across launches.
-    pub fn toggle_categories(&self) {
+    /// Whether the sidebar shows what's under it.
+    pub fn unfolded(&self, f: &Fold) -> bool {
+        let s = self.settings.borrow();
+        match f {
+            Fold::Categories => s.categories_open,
+            Fold::Account(id) => !s.accounts_folded.contains(id),
+            Fold::Tags => !s.tags_folded,
+        }
+    }
+
+    /// The sidebar's Categories, an account or Tags: show or hide the rows under it, kept across launches.
+    pub fn toggle_fold(&self, f: Fold) {
+        let open = self.unfolded(&f);
         {
             let mut s = self.settings.borrow_mut();
-            s.categories_open = !s.categories_open;
+            match &f {
+                Fold::Categories => s.categories_open = !open,
+                Fold::Account(id) if open => s.accounts_folded.push(id.clone()),
+                Fold::Account(id) => s.accounts_folded.retain(|a| a != id),
+                Fold::Tags => s.tags_folded = open,
+            }
         }
         self.save_settings();
-        self.categories_toggled.set(true);
+        *self.folded.borrow_mut() = Some(f);
         self.redraw();
     }
 

@@ -983,6 +983,16 @@ pub struct DuplicateGroup {
     pub passwords_differ: bool,
 }
 
+/// Items that share one password.
+#[derive(uniffi::Record, Clone)]
+pub struct ReusedGroup {
+    /// By title, in any account and vault.
+    pub items: Vec<ItemSummary>,
+    /// Those of them that are one login saved more than once, in whichever vaults, to offer *Merge…* for (the one changed
+    /// last first); empty when there are none.
+    pub same: Vec<ItemSummary>,
+}
+
 /// Items to merge into one (`merge_preview`), for *Which one do you want to keep?*
 #[derive(uniffi::Record, Clone)]
 pub struct MergePreview {
@@ -1009,6 +1019,8 @@ pub struct Watch {
     /// Items with a finding dismissed (`set_dismissed`) that would show otherwise; their `findings` are those.
     pub dismissed: Vec<WatchItem>,
     pub duplicates: Vec<DuplicateGroup>,
+    /// The reused passwords, each with its items.
+    pub reused: Vec<ReusedGroup>,
     /// The list of breached sites is here (`load_breached_sites`): without it, there being no `BreachedSite` means nothing.
     pub sites_known: bool,
 }
@@ -1200,6 +1212,11 @@ fn language() -> String {
 }
 
 /// A policy in the apps' words: "names only · edits and deletes".
+#[uniffi::export]
+pub fn pick_tag(typed: String, tag: String) -> String {
+    tools::pick_tag(&typed, &tag)
+}
+
 #[uniffi::export]
 pub fn agent_policy_summary(policy: AgentPolicy) -> String {
     Policy::from(policy).summary()
@@ -3096,6 +3113,13 @@ impl PlaintextApp {
         t.sort_by_key(|x| x.to_lowercase());
         t.dedup();
         t
+    }
+
+    /// The tags to offer under a field of tags separated by commas, for the last one in it (`tools::suggest_tags`): the
+    /// ones in use on any live item, in every open account.
+    pub fn suggest_tags(&self, typed: String) -> Vec<String> {
+        let rows = self.rows.read().expect("lock");
+        tools::suggest_tags(&typed, rows.iter().filter(|r| !r.item.is_trashed()).flat_map(|r| r.item.tags.iter().map(String::as_str)))
     }
 
     /// Rename the tag `from` to `to` (or take it off, `to` None) on every live item that has it, archived ones too, in
@@ -5271,6 +5295,7 @@ impl PlaintextApp {
             items: found.iter().filter(|f| !f.findings.is_empty()).map(|f| item(f, f.findings.clone())).collect(),
             dismissed: found.iter().map(|f| (f, off(f))).filter(|(_, o)| !o.is_empty()).map(|(f, o)| item(f, o)).collect(),
             duplicates: duplicates.collect(),
+            reused: tools::reused_groups(&found).into_iter().map(|g| ReusedGroup { items: g.items.iter().map(|f| summary(f.key)).collect(), same: g.same.iter().map(|f| summary(f.key)).collect() }).collect(),
             sites_known,
         }
     }

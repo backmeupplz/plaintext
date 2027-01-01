@@ -1637,6 +1637,12 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Jak w przeglądarce",
  "Same as this device": "Jak na tym urządzeniu",
+ "Same password in {n} items": {
+  "few": "To samo hasło w {n} elementach",
+  "many": "To samo hasło w {n} elementach",
+  "one": "To samo hasło w {n} elemencie",
+  "other": "To samo hasło w {n} elementu"
+ },
  "Save": "Zapisz",
  "Save ({keys})": "Zapisz ({keys})",
  "Save a passkey for {site}": "Zapisz klucz dostępu dla {site}",
@@ -1792,6 +1798,7 @@
  "Show a code to scan": "Pokaż kod do zeskanowania",
  "Show a new code": "Pokaż nowy kod",
  "Show again": "Pokaż ponownie",
+ "Show in Watchtower": "Pokaż w Watchtower",
  "Show logins in the keyboard": "Pokazuj dane logowania na klawiaturze",
  "Show password": "Pokaż hasło",
  "Show recovery codes": "Pokaż kody odzyskiwania",
@@ -2557,12 +2564,6 @@
  "Use {how} when your browser asks.": "Gdy przeglądarka poprosi, użyj: {how}.",
  "Use {how} when your browser asks. It asks twice.": "Gdy przeglądarka poprosi, użyj: {how}. Poprosi dwa razy.",
  "Use {name} on this page": "Użyj na tej stronie: {name}",
- "Used in {n} other items": {
-  "few": "Użyte w {n} innych elementach",
-  "many": "Użyte w {n} innych elementach",
-  "one": "Użyte w {n} innym elemencie",
-  "other": "Użyte w {n} innych elementach"
- },
  "Username": "Nazwa użytkownika",
  "Username: {name}": "Nazwa użytkownika: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Nazwa użytkownika to 2–32 małe litery, cyfry, kropki, myślniki lub podkreślenia.",

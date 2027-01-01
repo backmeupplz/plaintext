@@ -4,13 +4,13 @@
 use crate::editor::{self, kind_icon, kind_name};
 use crate::l10n::{lookup, t, tf};
 use crate::location::Fix;
-use crate::model::{Filter, ItemRef, Model, Page, account_label, date_text, day_text};
+use crate::model::{Filter, Fold, ItemRef, Model, Page, account_label, date_text, day_text};
 use crate::sharing::vault_name;
 use crate::store::Known;
 use crate::ui::{self, boxed_list, hbox, label, vbox};
 use adw::prelude::*;
 use gtk::{glib, pango};
-use plaintext_ffi::{DuplicateGroup, Finding, ItemData, ItemSummary, Role, WatchItem};
+use plaintext_ffi::{Finding, ItemData, ItemSummary, Role, WatchItem};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -24,6 +24,8 @@ pub struct Home {
     find: Rc<dyn Fn()>,
     /// Show an item, in the list that has it.
     pub show: Rc<dyn Fn(&ItemSummary)>,
+    /// Show Watchtower at one of its lists.
+    pub show_finding: Rc<dyn Fn(Option<Finding>)>,
     list: gtk::ListBox,
     model: Rc<Model>,
     inner: adw::NavigationSplitView,
@@ -59,8 +61,8 @@ impl Home {
 enum Nav {
     Items(Filter),
     Page(Page),
-    /// Shows or hides the kinds under it.
-    Categories,
+    /// Shows or hides the kinds or the tags under it.
+    Fold(Fold),
     /// An account over its vaults, or its *Unlock*: opens its page in Settings.
     Account(String),
     NewVault(String),
@@ -365,6 +367,10 @@ pub fn home(model: &Rc<Model>) -> Home {
     // How many of the list's rows are drawn (`fill_list`), and whether it has more.
     let limit = Rc::new(std::cell::Cell::new(PAGE));
     let more = Rc::new(std::cell::Cell::new(false));
+    // The list of Watchtower's the next draw brings into view, and the one the rows drawn start at (`first_row`) until
+    // the list is scrolled back to its top.
+    let want_list: Rc<RefCell<Option<Option<Finding>>>> = Rc::default();
+    let from: Rc<RefCell<Option<Option<Finding>>>> = Rc::default();
 
     let fill_sidebar = {
         let (m, sidebar_list, filters, filling) = (model.clone(), sidebar_list.clone(), filters.clone(), filling.clone());
@@ -376,15 +382,16 @@ pub fn home(model: &Rc<Model>) -> Home {
             let unread = m.inbox_count();
             let watch = m.watch_count();
             let (kinds, tags) = (m.kinds.borrow().clone(), m.tags.borrow().clone());
-            let categories = m.settings.borrow().categories_open;
+            let (categories, tags_open) = (m.unfolded(&Fold::Categories), m.unfolded(&Fold::Tags));
             // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
             let sig = format!(
-                "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{unread}|{watch}|{}",
+                "{:?}|{:?}|{kinds:?}|{categories}|{tags:?}|{tags_open}|{unread}|{watch}|{:?}|{}",
                 accounts,
                 vaults.iter().map(|v| (&v.account_id, &v.id, &v.name, v.role == Some(Role::Reader), v.item_count)).collect::<Vec<_>>(),
+                m.settings.borrow().accounts_folded,
                 m.has_places.get()
             );
-            let toggled = m.categories_toggled.take();
+            let toggled = m.folded.take();
             let focused = sidebar_list.root().and_then(|r| r.focus()).is_some_and(|f| f.is_ancestor(&sidebar_list));
             if *drawn.borrow() != sig {
                 *drawn.borrow_mut() = sig;
@@ -412,16 +419,13 @@ pub fn home(model: &Rc<Model>) -> Home {
                     r
                 };
                 let row = |icon: &str, text: &str, count: Option<u32>| row_with(icon, text, count, "muted");
-                let heading = |text: &str| {
-                    let h = label(text, &["heading", "muted"]);
-                    h.set_margin_top(12);
-                    h.set_margin_start(6);
-                    h.set_ellipsize(pango::EllipsizeMode::End);
-                    let r = gtk::ListBoxRow::new();
-                    r.set_child(Some(&h));
-                    r.set_activatable(false);
+                // Pressing it shows or hides what's under it; it's no list of its own.
+                let folds = |r: &gtk::ListBoxRow, open: bool| {
+                    if let Some(h) = r.child().and_downcast::<gtk::Box>() {
+                        h.append(&gtk::Image::from_icon_name(fold_icon(open)));
+                    }
                     r.set_selectable(false);
-                    r
+                    r.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
                 };
                 // As UI.md's sidebar: every item, then by kind, vault and tag; the pages; Archive and Recently Deleted.
                 sidebar_list.append(&row("view-list-symbolic", t("All items"), None));
@@ -434,14 +438,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                 }
                 if !kinds.is_empty() {
                     let r = row("view-app-grid-symbolic", t("Categories"), None);
-                    if let Some(h) = r.child().and_downcast::<gtk::Box>() {
-                        h.append(&gtk::Image::from_icon_name(if categories { "pan-down-symbolic" } else { "pan-end-symbolic" }));
-                    }
-                    // Pressing it shows or hides the kinds; it's no list of its own.
-                    r.set_selectable(false);
-                    r.update_state(&[gtk::accessible::State::Expanded(Some(categories))]);
+                    folds(&r, categories);
                     sidebar_list.append(&r);
-                    fs.push(Nav::Categories);
+                    fs.push(Nav::Fold(Fold::Categories));
                 }
                 for (k, n, icon) in kinds.iter().filter(|_| categories) {
                     let r = row(kind_icon(k, icon), &kind_plural(k), Some(*n));
@@ -452,7 +451,8 @@ pub fn home(model: &Rc<Model>) -> Home {
                     fs.push(Nav::Items(Filter::Kind(k.clone())));
                 }
                 for (a, open) in &accounts {
-                    // The account over its vaults, *New vault* and *People*; it opens its page in Settings. A locked one has *Unlock*.
+                    // The account over its vaults, *New vault* and *People*, which its arrow folds away; the rest of it opens
+                    // its page in Settings. A locked one has *Unlock*, and no arrow.
                     let who = tf("{name} on {host}", &[("name", &a.username), ("host", &a.host())]);
                     let names = vbox(0);
                     names.set_hexpand(true);
@@ -464,6 +464,21 @@ pub fn home(model: &Rc<Model>) -> Home {
                     let h = hbox(10);
                     h.set_margin_top(4);
                     h.set_margin_bottom(4);
+                    let fold = Fold::Account(a.id.clone());
+                    let shown = m.unfolded(&fold);
+                    if *open {
+                        let arrow = ui::icon_button(fold_icon(shown), t("Vaults"));
+                        arrow.add_css_class("sidebar-fold");
+                        arrow.update_property(&[gtk::accessible::Property::Label(&format!("{}, {who}", t("Vaults")))]);
+                        arrow.update_state(&[gtk::accessible::State::Expanded(Some(shown))]);
+                        let m = m.clone();
+                        arrow.connect_clicked(move |_| {
+                            // After the press is over: it draws the rows again, this one too.
+                            let (m, fold) = (m.clone(), fold.clone());
+                            glib::idle_add_local_once(move || m.toggle_fold(fold));
+                        });
+                        h.append(&arrow);
+                    }
                     h.append(&names);
                     let gear = gtk::Image::from_icon_name("applications-system-symbolic");
                     gear.add_css_class("muted");
@@ -489,6 +504,9 @@ pub fn home(model: &Rc<Model>) -> Home {
                         fs.push(Nav::Account(a.id.clone()));
                         continue;
                     }
+                    if !shown {
+                        continue;
+                    }
                     for v in vaults.iter().filter(|v| v.account_id == a.id) {
                         let name = vault_name(&v.name);
                         sidebar_list.append(&row(if v.role == Some(Role::Reader) { "view-reveal-symbolic" } else { "drive-harddisk-symbolic" }, name, Some(v.item_count)));
@@ -502,9 +520,20 @@ pub fn home(model: &Rc<Model>) -> Home {
                     fs.push(Nav::People(a.id.clone()));
                 }
                 if !tags.is_empty() {
-                    sidebar_list.append(&heading(t("Tags")));
-                    fs.push(Nav::Heading);
-                    for (t, n) in &tags {
+                    let l = label(t("Tags"), &["heading", "muted"]);
+                    l.set_hexpand(true);
+                    l.set_ellipsize(pango::EllipsizeMode::End);
+                    let h = hbox(10);
+                    h.set_margin_top(4);
+                    h.set_margin_bottom(4);
+                    h.append(&l);
+                    let r = gtk::ListBoxRow::new();
+                    r.add_css_class("sidebar-account");
+                    r.set_child(Some(&h));
+                    folds(&r, tags_open);
+                    sidebar_list.append(&r);
+                    fs.push(Nav::Fold(Fold::Tags));
+                    for (t, n) in tags.iter().filter(|_| tags_open) {
                         sidebar_list.append(&row("user-bookmarks-symbolic", t, Some(*n)));
                         fs.push(Nav::Items(Filter::Tag(t.clone())));
                     }
@@ -539,13 +568,23 @@ pub fn home(model: &Rc<Model>) -> Home {
                 Some(p) => Nav::Page(p),
                 None => Nav::Items(m.filter.borrow().clone()),
             };
-            // A kind's list with the categories closed: no row is selected, and the keyboard goes to Categories.
+            // A list whose row is folded away: no row is selected, and the keyboard goes to what it's folded under.
+            let over = match &current {
+                Nav::Items(Filter::Vault(a, _)) | Nav::People(a) => Nav::Account(a.clone()),
+                Nav::Items(Filter::Tag(_)) => Nav::Fold(Fold::Tags),
+                _ => Nav::Fold(Fold::Categories),
+            };
             let at = |n: &Nav| filters.borrow().iter().position(|f| f == n).and_then(|i| sidebar_list.row_at_index(i as i32));
             let selected = at(&current);
             if sidebar_list.selected_row() != selected {
                 sidebar_list.select_row(selected.as_ref());
             }
-            let row = if toggled { at(&Nav::Categories) } else { selected.or_else(|| at(&Nav::Categories)) };
+            let row = match &toggled {
+                // On its arrow, not the row, which opens Settings.
+                Some(Fold::Account(a)) => at(&Nav::Account(a.clone())).and_then(|r| r.child()?.first_child()),
+                Some(f) => at(&Nav::Fold(f.clone())).and_upcast(),
+                None => selected.or_else(|| at(&over)).and_upcast::<gtk::Widget>(),
+            };
             // Drawn again with the keyboard in it: back to the selected row, so arrow keys keep moving.
             if focused
                 && sidebar_list.focus_child().is_none()
@@ -662,6 +701,7 @@ pub fn home(model: &Rc<Model>) -> Home {
         let search_w = search.downgrade();
         let (inner_w, want_top, auto) = (inner.downgrade(), want_top.clone(), auto.clone());
         let (syncing, limit, more, people_bars) = (syncing.clone(), limit.clone(), more.clone(), people_bars.clone());
+        let (want_list, from, list_box, list_sw) = (want_list.clone(), from.clone(), list_box.downgrade(), list_sw.downgrade());
         // The list and search the rows were drawn for: another starts from the first `PAGE` again. This and the maps
         // below are shared by every clone of this closure: the fold handler's are taken before the first draw, and with
         // maps of their own they added every row again beside the ones shown.
@@ -719,13 +759,28 @@ pub fn home(model: &Rc<Model>) -> Home {
             if *drawn_for.borrow() != now_for {
                 *drawn_for.borrow_mut() = now_for;
                 limit.set(PAGE);
+                from.take();
             }
-            let n = rows.len().min(limit.get());
-            more.set(n < rows.len());
+            let heading = |f: Option<Finding>| rows.iter().position(|r| matches!(r, Row::Heading(h) if *h == list_name(f)));
+            // The list asked for: as many more rows as it takes, or only those from it on.
+            let want = want_list.take();
+            let at = want.and_then(heading);
+            if let Some(i) = at {
+                let far = first_row(i, rows.len()) > 0;
+                *from.borrow_mut() = want.filter(|_| far);
+                limit.set(if far { i + PAGE } else { limit.get().max(i + PAGE) });
+            }
+            let start = from.borrow().and_then(heading).map_or(0, |i| first_row(i, rows.len()));
+            if start == 0 && from.take().is_some() {
+                // What it started at is gone (the last of them fixed).
+                limit.set(PAGE);
+            }
+            let n = rows.len().min(limit.get()).max(start);
+            more.set(n < rows.len() || start > 0);
             // Only the rows that changed are made again: the rest stay as they are, where they are (`Row::key` says
             // what a row shows). With hundreds of items, making and laying out every row held the window up for a
             // third of a second and more, and a sync, an action or a search key redrew them all.
-            let keys: Vec<String> = rows[..n].iter().map(|r| r.key(&m)).collect();
+            let keys: Vec<String> = rows[start..n].iter().map(|r| r.key(&m)).collect();
             let mut old = std::mem::take(&mut *drawn.borrow_mut());
             let mut spare = std::mem::take(&mut *spares.borrow_mut());
             // ponytail: spares only ever grow (edited items leave their old rows); dropped when there are far more
@@ -745,7 +800,7 @@ pub fn home(model: &Rc<Model>) -> Home {
                 }
             }
             let mut now = HashMap::with_capacity(keys.len());
-            for (i, (mut k, row)) in keys.into_iter().zip(&rows).enumerate() {
+            for (i, (mut k, row)) in keys.into_iter().zip(&rows[start..]).enumerate() {
                 // The same row twice (never expected): one of its own.
                 if now.contains_key(&k) {
                     k = format!("{k}\u{1f}{i}");
@@ -761,6 +816,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             }
             *drawn.borrow_mut() = now;
             *spares.borrow_mut() = spare;
+            let row_at = |i: usize| i.checked_sub(start).and_then(|i| list.row_at_index(i as i32));
             // Recently Deleted's items open one at a time; the other lists take a selection of many.
             list.set_selection_mode(if filter == Filter::Trash { gtk::SelectionMode::Single } else { gtk::SelectionMode::Multiple });
             list.unselect_all();
@@ -776,7 +832,7 @@ pub fn home(model: &Rc<Model>) -> Home {
             };
             if picked.len() > 1 {
                 // One not drawn stays picked all the same (`select_row(None)` would unselect them all).
-                for row in picked.iter().filter_map(|i| list.row_at_index(*i as i32)) {
+                for row in picked.iter().filter_map(|i| row_at(*i)) {
                     list.select_row(Some(&row));
                 }
                 *m.picked.borrow_mut() = picked.iter().filter_map(|i| rs[*i].clone()).collect();
@@ -811,11 +867,11 @@ pub fn home(model: &Rc<Model>) -> Home {
                 m.picked.borrow_mut().clear();
                 *m.selected.borrow_mut() = i.and_then(|i| rs[i].clone());
                 // Not drawn yet (far down the list): the item pane shows it, and its row is selected once drawn.
-                if let Some(row) = i.and_then(|i| list.row_at_index(i as i32)) {
+                if let Some(row) = i.and_then(row_at) {
                     list.select_row(Some(&row));
                 }
             }
-            *refs.borrow_mut() = rs.into_iter().map(|r| r.unwrap_or(ItemRef { account: String::new(), vault: String::new(), item: String::new() })).collect();
+            *refs.borrow_mut() = rs.into_iter().skip(start).map(|r| r.unwrap_or(ItemRef { account: String::new(), vault: String::new(), item: String::new() })).collect();
             let (title, sub) = match &filter {
                 Filter::All => (t("All items").to_string(), String::new()),
                 Filter::Favorites => (t("Favorites").into(), String::new()),
@@ -892,6 +948,9 @@ pub fn home(model: &Rc<Model>) -> Home {
             let everyday = matches!(filter, Filter::All | Filter::Vault(..) | Filter::Kind(_) | Filter::Tag(_));
             setup.fill(&m, everyday && !searching && !span, !items.is_empty());
             span_setup.fill(&m, span && matches!(filter, Filter::All | Filter::Vault(..)), false);
+            if let (Some(row), Some(all), Some(sw)) = (at.and_then(row_at), list_box.upgrade(), list_sw.upgrade()) {
+                to_top(&row, &all, &sw);
+            }
             filling.set(false);
         }
     };
@@ -1015,6 +1074,32 @@ pub fn home(model: &Rc<Model>) -> Home {
         })
     };
 
+    // One of Watchtower's lists, from an item's note or a count on the card. The whole list: the search is over.
+    let show_finding: Rc<dyn Fn(Option<Finding>)> = {
+        let (m, open) = (model.clone(), open.clone());
+        let (inner_w, search_w, outer_w) = (inner.downgrade(), search.downgrade(), outer.downgrade());
+        Rc::new(move |f| {
+            if m.page.get().is_some() {
+                open(None);
+            }
+            m.query.borrow_mut().clear();
+            if let Some(s) = search_w.upgrade() {
+                s.set_text("");
+            }
+            *m.filter.borrow_mut() = Filter::Watchtower;
+            m.picked.borrow_mut().clear();
+            *want_list.borrow_mut() = Some(f);
+            if let Some(o) = outer_w.upgrade().filter(|o| o.is_collapsed()) {
+                o.set_show_sidebar(false);
+            }
+            if let Some(i) = inner_w.upgrade() {
+                i.set_show_content(false);
+            }
+            m.search();
+            m.breaches_wanted();
+        })
+    };
+
     // The search, shown and focused: typing, or Ctrl+F, in an empty list's place or on the item's page when folded.
     let find: Rc<dyn Fn()> = {
         let (m, content, inner, search) = (Rc::downgrade(model), content.downgrade(), inner.downgrade(), search.downgrade());
@@ -1042,10 +1127,10 @@ pub fn home(model: &Rc<Model>) -> Home {
         sidebar_list.connect_row_activated(move |_, row| {
             let nav = filters2.borrow().get(row.index() as usize).cloned();
             match nav {
-                Some(Nav::Categories) => {
+                Some(Nav::Fold(f)) => {
                     // After the press is over: it draws the rows again, this one too.
                     let m = m2.clone();
-                    glib::idle_add_local_once(move || m.toggle_categories());
+                    glib::idle_add_local_once(move || m.toggle_fold(f));
                 }
                 Some(Nav::Account(id)) => {
                     if let Some(k) = m2.known_one(&id) {
@@ -1206,12 +1291,22 @@ pub fn home(model: &Rc<Model>) -> Home {
         });
         let adj = list_sw.vadjustment();
         let g = grow.clone();
-        adj.connect_value_changed(move |a| g(a));
+        // Back at the top, the rows start from the first again.
+        let (mw, lim, fr) = (Rc::downgrade(model), limit.clone(), from.clone());
+        adj.connect_value_changed(move |a| {
+            if a.value() > 0.0 || fr.take().is_none() {
+                return g(a);
+            }
+            lim.set(PAGE);
+            let mw = mw.clone();
+            glib::idle_add_local_once(move || mw.upgrade().iter().for_each(|m| m.changed()));
+        });
         adj.connect_changed(move |a| grow(a));
         // Ctrl+A (the list's own, the search's, the window's): every row first, so a move or delete takes every match.
-        let (mw, lim, mo) = (Rc::downgrade(model), limit.clone(), more.clone());
+        let (mw, lim, mo, fr) = (Rc::downgrade(model), limit.clone(), more.clone(), from.clone());
         list.connect_select_all(move |_| {
             if mo.get() {
+                fr.take();
                 lim.set(usize::MAX);
                 if let Some(m) = mw.upgrade() {
                     m.changed();
@@ -1581,13 +1676,24 @@ pub fn home(model: &Rc<Model>) -> Home {
     }
     refresh();
     ui::focus_when_shown(&bin, &search);
-    Home { root: bin.upcast(), search, refresh, open, find, show, list, model: model.clone(), inner }
+    Home { root: bin.upcast(), search, refresh, open, find, show, show_finding, list, model: model.clone(), inner }
+}
+
+/// The arrow of what folds in the sidebar.
+fn fold_icon(open: bool) -> &'static str {
+    if open { "pan-down-symbolic" } else { "pan-end-symbolic" }
 }
 
 /// The item pane's narrowest beside a list dragged wide (px).
 const ITEM_MIN: f64 = 360.0;
 /// The item list's rows drawn at a time (`fill_list`): screens' worth, few enough to add or take out in milliseconds.
 pub const PAGE: usize = 60;
+
+/// The first row drawn of `len`, to have row `at` in view: all of them from the first, or, far down, from `at` on (and
+/// no fewer than `PAGE`), since thousands of rows take seconds to draw.
+fn first_row(at: usize, len: usize) -> usize {
+    if at > 3 * PAGE { at.min(len.saturating_sub(PAGE)) } else { 0 }
+}
 
 /// The list's width beside the item (px), in panes `total` wide: as last dragged, else a quarter of them between `min`
 /// and `dflt`; never under `min`, nor so wide the item pane gets under `ITEM_MIN`.
@@ -1937,8 +2043,10 @@ enum Row {
     Item(ItemSummary),
     /// In a Watchtower group: why it's there, and its button.
     Watch(ItemSummary, String, WatchAct),
-    /// Under a group of copies: its buttons.
-    Copies(DuplicateGroup),
+    /// Under a group of copies: its buttons, *Dismiss* for the ones in Duplicates.
+    Copies(Vec<ItemSummary>, bool),
+    /// In Reused passwords, over the items that share one: how many they are, and the first.
+    Same(usize, String),
     /// At the end of Watchtower: whose lists it goes by, as their licence (CC BY 4.0) asks.
     Credit,
 }
@@ -1946,7 +2054,7 @@ enum Row {
 impl Row {
     fn item(&self) -> Option<ItemRef> {
         match self {
-            Row::Heading(_) | Row::Copies(_) | Row::Credit => None,
+            Row::Heading(_) | Row::Copies(..) | Row::Same(..) | Row::Credit => None,
             Row::Item(s) | Row::Watch(s, ..) => Some(ItemRef::of(s)),
         }
     }
@@ -1967,7 +2075,8 @@ impl Row {
                 let act = if m.can_write(&s.account_id, &s.vault_id) { *act } else { WatchAct::None };
                 format!("w\u{1f}{act:?}\u{1f}{}", item(s, sub))
             }
-            Row::Copies(g) => format!("c\u{1f}{}\u{1f}{}", g.passwords_differ, g.items.iter().map(|i| item(i, &copy_text(i))).collect::<Vec<_>>().join("\u{1f}")),
+            Row::Copies(g, off) => format!("c\u{1f}{off}\u{1f}{}", g.iter().map(|i| item(i, &copy_text(i))).collect::<Vec<_>>().join("\u{1f}")),
+            Row::Same(n, first) => format!("s\u{1f}{n}\u{1f}{first}"),
             Row::Credit => "credit".to_string(),
         }
     }
@@ -1984,7 +2093,15 @@ impl Row {
             }
             Row::Item(s) => item_row(m, s),
             Row::Watch(s, sub, act) => watch_row(m, s, sub, *act),
-            Row::Copies(g) => copies_row(m, g),
+            Row::Copies(g, off) => copies_row(m, g, *off),
+            Row::Same(n, _) => {
+                let l = label(&tf("Same password in {n} items", &[("n", n)]), &["muted", "caption"]);
+                l.set_margin_top(6);
+                l.set_margin_start(6);
+                let r = quiet_row();
+                r.set_child(Some(&l));
+                r
+            }
             Row::Credit => {
                 let r = quiet_row();
                 let l = label("", &["muted", "caption"]);
@@ -2238,7 +2355,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
     if trashed {
         body.append(&label(&tf("Deleted {date}. It’s deleted for good 30 days after that.", &[("date", &date_text(d.trashed))]), &["muted"]));
     }
-    // Each note, and the finding its Dismiss is about, where the item can be edited.
+    // Each note, and the finding it's about: Dismiss takes off the ones that can be, where the item can be edited.
     let mut texts = vec![];
     if let Some(n) = model.breached.borrow().get(&r.key()) {
         texts.push((tf("This password appeared in {n} data breaches. Change it.", &[("n", n)]), None));
@@ -2256,8 +2373,7 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
                 Finding::NoTwoFactor => t("This site offers two-factor authentication. Add a one-time code.").to_string(),
                 Finding::PasskeyAvailable => t("This site takes passkeys. You can make one in your account’s settings there.").to_string(),
             };
-            let off = matches!(f, Finding::BreachedSite | Finding::Expiring | Finding::NoTwoFactor | Finding::PasskeyAvailable);
-            (text, (off && can_edit).then_some(*f))
+            (text, Some(*f))
         }));
     }
     if !texts.is_empty() {
@@ -2268,10 +2384,14 @@ fn detail(model: &Rc<Model>, r: &ItemRef) -> (gtk::Widget, String) {
         inner.set_margin_bottom(12);
         inner.set_margin_start(12);
         inner.set_margin_end(12);
-        for (text, dismissable) in texts {
+        for (text, finding) in texts {
             let l = label(&text, &["warning-note"]);
-            let Some(f) = dismissable else {
+            let dismissable = |f: &Finding| can_edit && matches!(f, Finding::BreachedSite | Finding::Expiring | Finding::NoTwoFactor | Finding::PasskeyAvailable);
+            let Some(f) = finding.filter(dismissable) else {
                 inner.append(&l);
+                if let Some(f @ (Finding::Reused | Finding::Duplicate)) = finding {
+                    others(model, r, f, &inner);
+                }
                 continue;
             };
             let line = hbox(8);
@@ -2383,6 +2503,29 @@ fn item_line(model: &Rc<Model>, s: &ItemSummary) -> adw::ActionRow {
     row.add_prefix(&crate::icons::tile(model, &s.title, &s.brand, &s.account_id, &s.icon_host, 32, false));
     row.set_activatable(true);
     row
+}
+
+/// Under the note about a reused password or copies: the other items, each opening on a click, and all of them in
+/// Watchtower.
+fn others(model: &Rc<Model>, r: &ItemRef, f: Finding, body: &gtk::Box) {
+    let of = |items: &[ItemSummary]| items.iter().any(|i| ItemRef::of(i) == *r).then(|| items.iter().filter(|i| ItemRef::of(i) != *r).take(5).cloned().collect::<Vec<_>>());
+    let found = if f == Finding::Reused { model.reused.borrow().iter().find_map(|g| of(&g.items)) } else { model.duplicates.borrow().iter().find_map(|g| of(&g.items)) };
+    let g = boxed_list();
+    for s in found.unwrap_or_default() {
+        let row = item_line(model, &s);
+        let m = model.clone();
+        row.connect_activated(move |_| m.show_item(&s));
+        g.append(&row);
+    }
+    let all = adw::ActionRow::new();
+    all.set_title(t("Show in Watchtower"));
+    all.add_prefix(&gtk::Image::from_icon_name("security-high-symbolic"));
+    all.set_activatable(true);
+    all.add_css_class("accent");
+    let m = model.clone();
+    all.connect_activated(move |_| m.show_finding(Some(f)));
+    g.append(&all);
+    body.append(&g);
 }
 
 /// The items that belong with this one (UI.md "Item detail"), each opening on a click, and where the item can be
@@ -2804,7 +2947,7 @@ pub fn edit_selected(parent: &impl IsA<gtk::Widget>, model: &Rc<Model>) {
 #[derive(Clone)]
 struct WatchHeader {
     root: gtk::Box,
-    counts: Vec<(gtk::Label, gtk::Box)>,
+    counts: Vec<(gtk::Label, gtk::Button)>,
     breach: adw::SwitchRow,
     status: gtk::Label,
     /// The running check's progress, under `status`.
@@ -2815,6 +2958,7 @@ struct WatchHeader {
     fine: gtk::Label,
 }
 
+/// The counts, and the list each one is of (`list_name`).
 const STATS: [&str; 9] = [
     /* i18n */ "Breached",
     /* i18n */ "Breached sites",
@@ -2825,6 +2969,17 @@ const STATS: [&str; 9] = [
     /* i18n */ "Duplicates",
     /* i18n */ "No 2FA",
     /* i18n */ "No passkey",
+];
+const LISTS: [Option<Finding>; 9] = [
+    None,
+    Some(Finding::BreachedSite),
+    Some(Finding::Weak),
+    Some(Finding::Reused),
+    Some(Finding::Unsecured),
+    Some(Finding::Expiring),
+    Some(Finding::Duplicate),
+    Some(Finding::NoTwoFactor),
+    Some(Finding::PasskeyAvailable),
 ];
 
 impl WatchHeader {
@@ -2843,19 +2998,30 @@ impl WatchHeader {
         flow.set_row_spacing(6);
         let counts = STATS
             .iter()
-            .map(|name| {
-                let card = vbox(0);
-                card.add_css_class("card");
-                card.set_focusable(true);
+            .zip(LISTS)
+            .map(|(name, list)| {
+                let v = vbox(0);
                 let n = label("", &["title-3"]);
                 n.set_xalign(0.5);
                 n.set_margin_top(8);
                 let l = label(t(name), &["muted", "caption"]);
                 l.set_xalign(0.5);
                 l.set_margin_bottom(8);
-                card.append(&n);
-                card.append(&l);
+                v.append(&n);
+                v.append(&l);
+                let card = gtk::Button::new();
+                card.add_css_class("card");
+                card.set_child(Some(&v));
+                let (m, count) = (Rc::downgrade(model), n.downgrade());
+                card.connect_clicked(move |_| {
+                    // With something in its list: `fill` marks those.
+                    if let (Some(m), Some(_)) = (m.upgrade(), count.upgrade().filter(|n| n.has_css_class("warning"))) {
+                        m.show_finding(list);
+                    }
+                });
                 flow.insert(&card, -1);
+                // Tab goes to the button itself.
+                card.parent().iter().for_each(|c| c.set_focusable(false));
                 (n, card)
             })
             .collect();
@@ -2920,8 +3086,11 @@ impl WatchHeader {
         // that didn't finish left of the last one while the next one runs.
         let known = on && (m.breach_checked.get() || breached > 0);
         let sites = (on && m.sites_known.get()).then(|| with(Finding::BreachedSite));
-        let rest = [Finding::Weak, Finding::Reused, Finding::Unsecured, Finding::Expiring, Finding::Duplicate, Finding::NoTwoFactor, Finding::PasskeyAvailable].map(|f| Some(with(f)));
-        let ns: Vec<Option<usize>> = [known.then_some(breached), sites].into_iter().chain(rest).collect();
+        let ns = LISTS.map(|f| match f {
+            None => known.then_some(breached),
+            Some(Finding::BreachedSite) => sites,
+            Some(f) => Some(with(f)),
+        });
         for ((l, card), (n, name)) in self.counts.iter().zip(ns.iter().zip(STATS)) {
             l.set_text(&n.map_or("–".to_string(), |n| n.to_string()));
             if n.is_some_and(|n| n > 0) {
@@ -3085,6 +3254,8 @@ enum WatchAct {
     None,
     /// A new password fixes it.
     Change,
+    /// The same, in a list of its own: an item that's in both has a row in each (`Row::key`).
+    ChangeReused,
     /// The same, or the finding (a breached site) can be dismissed.
     ChangeOrDismiss,
     /// Stop showing the finding, or show it again.
@@ -3092,7 +3263,7 @@ enum WatchAct {
     ShowAgain(Finding),
 }
 
-/// A finding that can be dismissed, as Watchtower's lists name it.
+/// A finding, as Watchtower's lists name it.
 fn finding_name(f: Finding) -> &'static str {
     match f {
         Finding::BreachedSite => t("Breached sites"),
@@ -3106,10 +3277,38 @@ fn finding_name(f: Finding) -> &'static str {
     }
 }
 
+/// The heading of a finding's list, or of the breached passwords'.
+fn list_name(f: Option<Finding>) -> &'static str {
+    f.map_or_else(|| t("Breached"), finding_name)
+}
+
+/// Scroll to `row` of the list in `all`, and put the keyboard on the first item under it, once the rows are laid out.
+fn to_top(row: &gtk::ListBoxRow, all: &gtk::Box, sw: &gtk::ScrolledWindow) {
+    let (all, sw) = (all.downgrade(), sw.downgrade());
+    ui::laid_out(row, move |row| {
+        if let (Some(all), Some(sw)) = (all.upgrade(), sw.upgrade()) {
+            let mut next = row.next_sibling();
+            while let Some(r) = next.take_if(|r| !r.downcast_ref::<gtk::ListBoxRow>().is_some_and(|r| r.is_selectable())) {
+                next = r.next_sibling();
+            }
+            next.iter().for_each(|r| _ = r.grab_focus());
+            if let Some(p) = row.compute_point(&all, &gtk::graphene::Point::zero()) {
+                sw.vadjustment().set_value(f64::from(p.y()));
+            }
+        }
+    });
+}
+
 /// One of a group of copies: what it is and when it changed.
 fn copy_text(s: &ItemSummary) -> String {
     let changed = tf("Changed {date}", &[("date", &day_text(s.updated / 1000))]);
     if s.subtitle.is_empty() { changed } else { format!("{} · {changed}", s.subtitle) }
+}
+
+/// One of the items that share a password: its secondary line, and its vault when there are `several`.
+fn reused_text(s: &ItemSummary, several: bool) -> String {
+    let vault = if several { vault_name(&s.vault_name) } else { "" };
+    [s.subtitle.as_str(), vault].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
 /// Watchtower's lists, each item with the line saying why and its button, then what was dismissed.
@@ -3125,7 +3324,6 @@ fn watch_rows(m: &Model, items: &[ItemSummary]) -> Vec<Row> {
             .filter_map(|s| {
                 let w = watch_by.get(&ItemRef::of(s).key()).map(|n| &watch[*n]).filter(|w| w.findings.contains(&f))?;
                 let sub = match f {
-                    Finding::Reused => tf("Used in {n} other items", &[("n", &w.reused_with)]),
                     Finding::Expiring if w.expired => tf("Expired {date}", &[("date", &day_text(w.expires))]),
                     Finding::Expiring => tf("Expires {date}", &[("date", &day_text(w.expires))]),
                     Finding::BreachedSite => format!("{} · {}", w.breach, day_text(w.breach_day)),
@@ -3140,12 +3338,28 @@ fn watch_rows(m: &Model, items: &[ItemSummary]) -> Vec<Row> {
         .filter_map(|s| breached.get(&ItemRef::of(s).key()).map(|n| Row::Watch(s.clone(), tf("Seen in {n} breaches", &[("n", n)]), WatchAct::Change)))
         .collect();
     // A group a search finds one of shows whole: what there is to merge.
-    let groups = m.duplicates.borrow().iter().filter(|g| g.items.iter().any(|i| items.iter().any(|s| s.id == i.id && s.vault_id == i.vault_id))).cloned().collect::<Vec<_>>();
+    let listed: std::collections::HashSet<(&str, &str, &str)> = items.iter().map(|s| (s.account_id.as_str(), s.vault_id.as_str(), s.id.as_str())).collect();
+    let found = |g: &[ItemSummary]| g.iter().any(|i| listed.contains(&(i.account_id.as_str(), i.vault_id.as_str(), i.id.as_str())));
+    let groups = m.duplicates.borrow().iter().filter(|g| found(&g.items)).cloned().collect::<Vec<_>>();
     let copies = groups
         .into_iter()
         .flat_map(|g| {
             let rows: Vec<Row> = g.items.iter().map(|i| Row::Watch(i.clone(), copy_text(i), WatchAct::None)).collect();
-            rows.into_iter().chain(m.can_write(&g.account_id, &g.vault_id).then_some(Row::Copies(g)))
+            rows.into_iter().chain(m.can_write(&g.account_id, &g.vault_id).then_some(Row::Copies(g.items, true)))
+        })
+        .collect();
+    let several = m.vaults.borrow().len() > 1;
+    let reused = m
+        .reused
+        .borrow()
+        .iter()
+        .filter(|g| found(&g.items))
+        .flat_map(|g| {
+            let merge = g.same.len() > 1 && g.same.iter().all(|i| m.can_write(&i.account_id, &i.vault_id));
+            std::iter::once(Row::Same(g.items.len(), ItemRef::of(&g.items[0]).key()))
+                .chain(g.items.iter().map(|i| Row::Watch(i.clone(), reused_text(i, several), WatchAct::ChangeReused)))
+                .chain(merge.then(|| Row::Copies(g.same.clone(), false)))
+                .collect::<Vec<_>>()
         })
         .collect();
     // The list is narrow: its shorter name for what expires.
@@ -3154,11 +3368,11 @@ fn watch_rows(m: &Model, items: &[ItemSummary]) -> Vec<Row> {
         .flat_map(|s| dismissed_by.get(&ItemRef::of(s).key()).into_iter().flat_map(|n| &dismissed[*n].findings).map(|f| Row::Watch(s.clone(), if *f == Finding::Expiring { t("Expiring") } else { finding_name(*f) }.to_string(), WatchAct::ShowAgain(*f))))
         .collect();
     let groups: Vec<(&'static str, Vec<Row>)> = vec![
-        (t("Breached"), gone),
+        (list_name(None), gone),
         (finding_name(Finding::BreachedSite), with(Finding::BreachedSite, WatchAct::ChangeOrDismiss)),
-        (t("Weak passwords"), with(Finding::Weak, WatchAct::Change)),
-        (t("Reused passwords"), with(Finding::Reused, WatchAct::Change)),
-        (t("Unsecured websites"), with(Finding::Unsecured, WatchAct::None)),
+        (finding_name(Finding::Weak), with(Finding::Weak, WatchAct::Change)),
+        (finding_name(Finding::Reused), reused),
+        (finding_name(Finding::Unsecured), with(Finding::Unsecured, WatchAct::None)),
         (finding_name(Finding::Expiring), with(Finding::Expiring, WatchAct::Dismiss(Finding::Expiring))),
         (finding_name(Finding::Duplicate), copies),
         (finding_name(Finding::NoTwoFactor), with(Finding::NoTwoFactor, WatchAct::Dismiss(Finding::NoTwoFactor))),
@@ -3170,24 +3384,26 @@ fn watch_rows(m: &Model, items: &[ItemSummary]) -> Vec<Row> {
     rows
 }
 
-/// Under a group of copies: Merge… and Dismiss for all of it.
-fn copies_row(model: &Rc<Model>, g: &DuplicateGroup) -> gtk::ListBoxRow {
+/// Under a group of copies: Merge…, and with `dismiss` Dismiss, for all of it.
+fn copies_row(model: &Rc<Model>, g: &[ItemSummary], dismiss: bool) -> gtk::ListBoxRow {
     let row = quiet_row();
     let h = hbox(8);
     h.set_halign(gtk::Align::End);
     h.set_margin_bottom(8);
-    let first = &g.items[0];
+    let first = &g[0];
     let title = if first.title.is_empty() { t("Untitled") } else { &first.title };
     let merge = ui::button(t("Merge…"), &["flat"]);
     merge.set_tooltip_text(Some(&tf("Merge the copies of {title}", &[("title", &title)])));
-    let (m, refs) = (model.clone(), g.items.iter().map(ItemRef::of).collect::<Vec<_>>());
+    let (m, refs) = (model.clone(), g.iter().map(ItemRef::of).collect::<Vec<_>>());
     merge.connect_clicked(move |b| merge_dialog(b, &m, refs.clone()));
-    let off = ui::button(t("Dismiss"), &["flat"]);
-    off.set_tooltip_text(Some(&tf("Dismiss this for {title}", &[("title", &title)])));
-    let (m, r, it, ids) = (model.clone(), ItemRef::of(first), first.title.clone(), g.items.iter().map(|i| i.id.clone()).collect::<Vec<_>>());
-    off.connect_clicked(move |_| m.dismiss_finding(Finding::Duplicate, &r, ids.clone(), &it, true));
-    h.append(&off);
-    if g.items.iter().all(|i| i.kind == first.kind) {
+    if dismiss {
+        let off = ui::button(t("Dismiss"), &["flat"]);
+        off.set_tooltip_text(Some(&tf("Dismiss this for {title}", &[("title", &title)])));
+        let (m, r, it, ids) = (model.clone(), ItemRef::of(first), first.title.clone(), g.iter().map(|i| i.id.clone()).collect::<Vec<_>>());
+        off.connect_clicked(move |_| m.dismiss_finding(Finding::Duplicate, &r, ids.clone(), &it, true));
+        h.append(&off);
+    }
+    if g.iter().all(|i| i.kind == first.kind) {
         h.append(&merge);
     }
     row.set_child(Some(&h));
@@ -3304,7 +3520,7 @@ fn watch_row(model: &Rc<Model>, s: &ItemSummary, sub: &str, act: WatchAct) -> gt
     };
     let buttons = match act {
         WatchAct::None => vec![],
-        WatchAct::Change => vec![change()],
+        WatchAct::Change | WatchAct::ChangeReused => vec![change()],
         WatchAct::ChangeOrDismiss => vec![change(), dismiss(Finding::BreachedSite, true)],
         WatchAct::Dismiss(f) => vec![dismiss(f, true)],
         WatchAct::ShowAgain(f) => vec![dismiss(f, false)],
@@ -3368,6 +3584,23 @@ mod tests {
         // Dragged as far left as it goes: the minimum, not the default (`connect_drag_update` passes at least it).
         assert_eq!(list_width(300.0, 1400.0, 300.0, 420.0), 300.0);
         assert_eq!(list_width(700.0, 620.0, 300.0, 420.0), 300.0);
+    }
+
+    #[test]
+    fn a_list_far_down_is_drawn_from_its_heading() {
+        assert_eq!(first_row(0, 5000), 0);
+        assert_eq!(first_row(3 * PAGE, 5000), 0);
+        assert_eq!(first_row(4000, 5000), 4000);
+        // Near the end: still enough rows to fill a window and scroll back.
+        assert_eq!(first_row(4990, 5000), 5000 - PAGE);
+    }
+
+    #[test]
+    fn each_count_has_its_list() {
+        assert_eq!(list_name(LISTS[0]), "Breached");
+        for (stat, list) in [("Weak", "Weak passwords"), ("Reused", "Reused passwords"), ("No 2FA", "Two-factor available"), ("No passkey", "Passkey available")] {
+            assert_eq!(list_name(LISTS[STATS.iter().position(|s| *s == stat).unwrap()]), list);
+        }
     }
 
     #[test]

@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH-nyckel</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Samma som enheten</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Samma lösenord i {n} objekt</item>
+        <item quantity="other">Samma lösenord i {n} objekt</item>
+    </plurals>
     <string name="t_efc007a393f6">Spara</string>
     <string name="t_1c7481031f64">Spara en lösennyckel för {site}?</string>
     <string name="t_55c25c59070c">Spara en lösennyckel för {user} på {site}?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Visa en kod att skanna</string>
     <string name="t_e4e9cfccd8d5">Visa en ny kod</string>
     <string name="t_60174b8740a1">Visa igen</string>
+    <string name="t_30cb929e7fa4">Visa i Watchtower</string>
     <string name="t_cff6ee0b2729">Visa inloggningar i tangentbordet</string>
     <string name="t_044b852f30b6">Visa lösenord</string>
     <string name="t_ec2cd05235df">Visa koden</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Använd min säkerhetsnyckel</string>
     <string name="t_28cbb194a643">Använd lösenord</string>
     <string name="t_bd005deb8efa">Använd utan att se</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Används i {n} annat objekt</item>
-        <item quantity="other">Används i {n} andra objekt</item>
-    </plurals>
     <string name="t_84c29015de33">Användarnamn</string>
     <string name="t_dabc6cf7e459">Användarnamn består av 2–32 gemener, siffror, punkter, bindestreck eller understreck.</string>
     <string name="t_d9dcd2731586">Använder utan att se</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} delas inte längre med dig, så de här ändringarna på enheten kan inte skickas:</string>
     <string name="t_483d48303803">{name} är inte längre inbjuden.</string>
     <string name="t_aa0278951fdd">{name} skapade dessa för sina skript. Var och en läser bara aktuella kopior av objekten i listan.</string>
+    <string name="t_4b24b1263148">{name} på {host}</string>
     <string name="t_f4fffdbda2f1">{name} på {server}</string>
     <string name="t_d9120cdb4b3d">{name} äger nu teamet.</string>
     <string name="t_cc1c814d4519">{name} har lagts till. Spara kontots nödkit nu under Inställningar → {username}.</string>

@@ -149,6 +149,9 @@ internal sealed class Store
     public bool Hello { get => Get("hello", true); set => Set("hello", value); }
     /// <summary>The sidebar's Categories are open, listing each kind of item.</summary>
     public bool CategoriesOpen { get => Get("categoriesOpen", false); set => Set("categoriesOpen", value); }
+    /// <summary>What's folded away in the sidebar and the vault menu, each open at first: accounts by their ids, and "tags".</summary>
+    public IReadOnlyList<string> Folded => Get("folded", "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    public void Fold(string part, bool folded) => Set("folded", string.Join(',', Folded.Where(x => x != part).Concat(folded ? [part] : Array.Empty<string>())));
     public bool SortRecent { get => Get("sortRecent", false); set => Set("sortRecent", value); }
     /// <summary>A new login starts with "Fill only on this subdomain" on.</summary>
     public bool NewExact { get => Get("newExact", true); set => Set("newExact", value); }
@@ -281,7 +284,8 @@ internal sealed class Store
     }
 
     public void Forget(string account) =>
-        Set(("session." + account, null), ("helloSession." + account, null), ("sk." + account, null), ("sessionIds." + account, null));
+        Set(("session." + account, null), ("helloSession." + account, null), ("sk." + account, null), ("sessionIds." + account, null),
+            ("folded", string.Join(',', Folded.Where(x => x != account))));
 
     /// <summary>This device's sessions of the account that still need ending, newest (the current one) last.</summary>
     public IReadOnlyList<string> SessionIds(string account) => Get("sessionIds." + account, "").Split(',', StringSplitOptions.RemoveEmptyEntries);

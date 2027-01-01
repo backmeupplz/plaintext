@@ -870,6 +870,12 @@
     <string name="t_aab2dc756143">Klucz SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Jak na tym urządzeniu</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="few">To samo hasło w {n} elementach</item>
+        <item quantity="many">To samo hasło w {n} elementach</item>
+        <item quantity="one">To samo hasło w {n} elemencie</item>
+        <item quantity="other">To samo hasło w {n} elementu</item>
+    </plurals>
     <string name="t_efc007a393f6">Zapisz</string>
     <string name="t_1c7481031f64">Zapisać klucz dostępu dla {site}?</string>
     <string name="t_55c25c59070c">Zapisać klucz dostępu dla {user} w {site}?</string>
@@ -963,6 +969,7 @@
     <string name="t_b2209deb9d92">Pokaż kod do zeskanowania</string>
     <string name="t_e4e9cfccd8d5">Pokaż nowy kod</string>
     <string name="t_60174b8740a1">Pokaż ponownie</string>
+    <string name="t_30cb929e7fa4">Pokaż w Watchtower</string>
     <string name="t_cff6ee0b2729">Pokazuj dane logowania na klawiaturze</string>
     <string name="t_044b852f30b6">Pokaż hasło</string>
     <string name="t_ec2cd05235df">Pokaż kod</string>
@@ -1314,12 +1321,6 @@
     <string name="t_acd409db861f">Użyj mojego klucza bezpieczeństwa</string>
     <string name="t_28cbb194a643">Użyj hasła</string>
     <string name="t_bd005deb8efa">Używanie bez wglądu</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="few">Użyte w {n} innych elementach</item>
-        <item quantity="many">Użyte w {n} innych elementach</item>
-        <item quantity="one">Użyte w {n} innym elemencie</item>
-        <item quantity="other">Użyte w {n} innych elementach</item>
-    </plurals>
     <string name="t_84c29015de33">Nazwa użytkownika</string>
     <string name="t_dabc6cf7e459">Nazwa użytkownika to 2–32 małe litery, cyfry, kropki, myślniki lub podkreślenia.</string>
     <string name="t_d9dcd2731586">Używa bez wglądu</string>
@@ -1561,6 +1562,7 @@
     <string name="t_f8a724091eec">Sejf {name} nie jest już Ci udostępniony, więc tych zmian z tego urządzenia nie można wysłać:</string>
     <string name="t_483d48303803">Zaproszenie dla {name} zostało anulowane.</string>
     <string name="t_aa0278951fdd">Agent {name} utworzył ich dla swoich skryptów. Każdy z nich odczytuje tylko aktualne kopie wymienionych elementów.</string>
+    <string name="t_4b24b1263148">{name} na {host}</string>
     <string name="t_f4fffdbda2f1">{name} na {server}</string>
     <string name="t_d9120cdb4b3d">{name} jest teraz właścicielem zespołu.</string>
     <string name="t_cc1c814d4519">Dodano konto {name}. Zapisz teraz jego zestaw awaryjny w Ustawienia → {username}.</string>

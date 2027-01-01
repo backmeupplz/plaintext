@@ -883,6 +883,9 @@ export default {
 "SSH key": "SSH 金鑰",
 "SWIFT": "SWIFT",
 "Same as this browser": "與這個瀏覽器相同",
+"Same password in {n} items": {
+"other": "{n} 個項目使用同一組密碼"
+},
 "Save": "儲存",
 "Save a passkey for {site}?": "要為 {site} 儲存密碼金鑰嗎？",
 "Save a passkey for {user} on {site}?": "要為 {user} 在 {site} 上儲存密碼金鑰嗎？",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "顯示 QR 碼",
 "Show a code to scan": "顯示代碼以供掃描",
 "Show again": "重新顯示",
+"Show in Watchtower": "在 Watchtower 中顯示",
 "Show password": "顯示密碼",
 "Show the code": "顯示代碼",
 "Show the list on {site} again": "在 {site} 上重新顯示清單",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "瀏覽器詢問時，請使用 {how}。",
 "Use {how} when your browser asks. It asks twice.": "瀏覽器詢問時，請使用 {how}。它會詢問兩次。",
 "Use {name} on this page": "在這個頁面上使用 {name}",
-"Used in {n} other items": {
-"other": "用於其他 {n} 個項目"
-},
 "Username": "使用者名稱",
 "Username: {name}": "使用者名稱：{name}",
 "Uses without seeing": "可使用但看不到",

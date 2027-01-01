@@ -923,6 +923,9 @@
 "SSH key": "คีย์ SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "ตามอุปกรณ์นี้",
+"Same password in {n} items": {
+"other": "ใช้รหัสผ่านเดียวกันใน {n} รายการ"
+},
 "Save": "บันทึก",
 "Save a passkey for {site}?": "บันทึกพาสคีย์สำหรับ {site} ใช่ไหม",
 "Save a passkey for {user} on {site}?": "บันทึกพาสคีย์สำหรับ {user} บน {site} ใช่ไหม",
@@ -1014,6 +1017,7 @@
 "Show QR code": "แสดงรหัส QR",
 "Show a code to scan": "แสดงรหัสให้สแกน",
 "Show again": "แสดงอีกครั้ง",
+"Show in Watchtower": "แสดงใน Watchtower",
 "Show the code": "แสดงรหัส",
 "Show this for {title} again": "แสดงสิ่งนี้สำหรับ {title} อีกครั้ง",
 "Show {label} in large type": "แสดง {label} เป็นตัวอักษรใหญ่",
@@ -1352,9 +1356,6 @@
 "Use without seeing": "ใช้โดยไม่เห็น",
 "Use your SSH key “{key}”?": "ใช้คีย์ SSH “{key}” ของคุณใช่ไหม",
 "Use your password instead": "ใช้รหัสผ่านแทน",
-"Used in {n} other items": {
-"other": "ใช้ในรายการอื่น {n} รายการ"
-},
 "Username": "ชื่อผู้ใช้",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "ชื่อผู้ใช้ประกอบด้วยตัวพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง 2–32 ตัว",
 "Uses Howdy. {why}": "ใช้ Howdy {why}",

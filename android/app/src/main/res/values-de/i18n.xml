@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH-Schlüssel</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Wie dieses Gerät</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Dasselbe Passwort in {n} Eintrag</item>
+        <item quantity="other">Dasselbe Passwort in {n} Einträgen</item>
+    </plurals>
     <string name="t_efc007a393f6">Speichern</string>
     <string name="t_1c7481031f64">Passkey für {site} speichern?</string>
     <string name="t_55c25c59070c">Passkey für {user} auf {site} speichern?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Code zum Scannen anzeigen</string>
     <string name="t_e4e9cfccd8d5">Neuen Code anzeigen</string>
     <string name="t_60174b8740a1">Wieder anzeigen</string>
+    <string name="t_30cb929e7fa4">In Watchtower anzeigen</string>
     <string name="t_cff6ee0b2729">Logins in der Tastatur anzeigen</string>
     <string name="t_044b852f30b6">Passwort anzeigen</string>
     <string name="t_ec2cd05235df">Code anzeigen</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Meinen Sicherheitsschlüssel verwenden</string>
     <string name="t_28cbb194a643">Passwort verwenden</string>
     <string name="t_bd005deb8efa">Nutzen, ohne zu sehen</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">In {n} weiteren Eintrag verwendet</item>
-        <item quantity="other">In {n} weiteren Einträgen verwendet</item>
-    </plurals>
     <string name="t_84c29015de33">Benutzername</string>
     <string name="t_dabc6cf7e459">Benutzernamen bestehen aus 2–32 Kleinbuchstaben, Ziffern, Punkten, Bindestrichen oder Unterstrichen.</string>
     <string name="t_d9dcd2731586">Nutzt, ohne zu sehen</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} ist nicht mehr mit dir geteilt, deshalb können diese Änderungen auf diesem Gerät nicht gesendet werden:</string>
     <string name="t_483d48303803">{name} ist nicht mehr eingeladen.</string>
     <string name="t_aa0278951fdd">{name} hat diese für seine Skripte erstellt. Jeder liest nur aktuelle Kopien der aufgeführten Einträge.</string>
+    <string name="t_4b24b1263148">{name} auf {host}</string>
     <string name="t_f4fffdbda2f1">{name} auf {server}</string>
     <string name="t_d9120cdb4b3d">{name} ist jetzt Eigentümer des Teams.</string>
     <string name="t_cc1c814d4519">{name} wurde hinzugefügt. Sichere jetzt das zugehörige Notfall-Kit unter Einstellungen → {username}.</string>

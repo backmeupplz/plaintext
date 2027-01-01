@@ -1,17 +1,23 @@
 package com.borodutch.plaintext
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,17 +50,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.AndroidClipboard
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +77,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
+import uniffi.plaintext_ffi.pickTag
 
 /** The scroll of a keyed list of [items]. A keyed list holds on to its first visible row, so one that a sync (or a
  *  shorter search) puts above it would be off-screen: at the very top the list stays at the top, and shows it. */
@@ -166,6 +180,8 @@ fun Field(
     revealed: Boolean? = null,
     /** Starts focused with its text selected, a suggestion to type over. */
     suggested: Boolean = false,
+    /** Another number, along with a new [value], puts the caret at its end. */
+    atEnd: Int = 0,
     onDone: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
@@ -177,7 +193,7 @@ fun Field(
     // Compose's text fields need the platform's AndroidClipboard, so anything else is left alone.
     val clipboard = remember(base, secret) { if (secret && base is AndroidClipboard) SensitiveClipboard(base, context.applicationContext) else base }
     // The field keeps its own selection, as BasicTextField(String) does: a changed value keeps it, clamped.
-    var state by remember { mutableStateOf(TextFieldValue(value, if (suggested) TextRange(0, value.length) else TextRange.Zero)) }
+    var state by remember(atEnd) { mutableStateOf(TextFieldValue(value, if (suggested) TextRange(0, value.length) else if (atEnd > 0) TextRange(value.length) else TextRange.Zero)) }
     val focus = remember { FocusRequester() }
     if (suggested) LaunchedEffect(Unit) { focus.requestFocus() }
     val shown = state.copy(text = value)
@@ -228,6 +244,52 @@ fun Field(
             ),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         ) }
+        if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** The tags typed in a field of them, without the space after each comma. */
+fun splitTags(text: String) = text.split(",").map { it.trimStart() }
+
+/** What the field shows for [tags]: as [typed] for as long as that's what they are, so "a,b" doesn't turn into "a, b"
+ *  under the caret. */
+fun tagsText(typed: String, tags: List<String>) = typed.takeIf { splitTags(it) == tags } ?: tags.joinToString(", ")
+
+/** A field of tags separated by commas. While it has the keyboard, the tags in use that fit the last one being typed are
+ *  chips under it (`suggest_tags`): picking one puts it in place of that, ready for the next. */
+@Composable
+fun TagsField(label: String, tags: List<String>, onChange: (List<String>) -> Unit, modifier: Modifier = Modifier, note: String? = null) {
+    val model = LocalContext.current.model
+    var typed by remember { mutableStateOf("") }
+    val text = tagsText(typed, tags)
+    var picked by remember { mutableIntStateOf(0) }
+    var focused by remember { mutableStateOf(false) }
+    val field = remember { FocusRequester() }
+    val view = remember { BringIntoViewRequester() }
+    val chips = remember(text, focused, model.version) { if (focused) model.core.suggestTags(text) else emptyList() }
+    Column(modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Field(label, text, { typed = it; onChange(splitTags(it)) }, Modifier.focusRequester(field).focusGroup(), atEnd = picked)
+        if (chips.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                chips.forEach { tag ->
+                    SuggestionChip(
+                        {
+                            typed = pickTag(text, tag)
+                            picked++
+                            onChange(splitTags(typed))
+                            // From a keyboard's Tab and Return too.
+                            field.requestFocus()
+                        },
+                        { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content)) },
+                        colors = SuggestionChipDefaults.suggestionChipColors(labelColor = P.fg),
+                    )
+                }
+            }
+            // The keyboard coming up keeps only the field itself in sight.
+            val ime = WindowInsets.ime
+            val density = LocalDensity.current
+            LaunchedEffect(chips.size) { snapshotFlow { ime.getBottom(density) }.collectLatest { view.bringIntoView() } }
+        }
         if (note != null) Text(note, color = P.muted, style = MaterialTheme.typography.bodySmall)
     }
 }

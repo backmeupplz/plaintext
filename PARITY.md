@@ -49,6 +49,8 @@ Every feature is in every app, and a release waits until each app has every feat
 | Sort by recently changed (Settings) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | No app sorts by most recently *used* (UI.md's wording); they all sort by last change. CLI: `ls --sort changed`. |
 | Filter by kind | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `ls --kind K`. |
 | Filter by tag | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `ls --tag T`. |
+| Suggest the tags in use while typing one | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | In the item editor and an agent's *Only items tagged*, through core `suggest_tags`. Ext: in the full view; the popup's editor has no tags. A terminal suggests nothing while a command is typed: `plaintext tag ls` lists them. |
+| Categories as chips at the top of the list | ✓ | ✓ | — | ✓ | — | — | ✓ | ✓ | — | UI.md "Home". Where there's no sidebar: the iPad's at compact width, the web app's in a narrow window, the extension's popup too. The Mac, Windows and Linux have Categories in the sidebar, and Windows in the vault menu of a narrow window. CLI: `ls --kind K`. |
 | Rename or remove a tag on every item | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | The CLI has `plaintext tag rename` and `tag rm`; Linux and Windows have it in the sidebar's tag menu, the Apple apps in the sidebar's tag menu and a tag's list, and Android in a tag's list, through ffi `retag`, which the other apps call too; the web app and the extension's full view over a tag's list, through wasm `retag`. |
 | Item detail: reveal, copy, Large type | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | The CLI shows a value with `get ITEM FIELD` (pipe it to copy) but never copies it itself, like the clipboard row says, and a terminal has no Large type. |
 | One-time code with countdown and next code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Paired with a desktop app, the popup previews the next code only when the app sends it (its releases after 0.1.12). |
@@ -121,6 +123,8 @@ Every feature is in every app, and a release waits until each app has every feat
 | Remove agent | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | **Watchtower** | | | | | | | | | | |
 | Weak, reused, unsecured, no 2FA; breach check | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| Reused passwords grouped, each with its items and *Merge…*; an item's note lists the others | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `watchtower --json` names them in `reused_with`, and `merge KEEP OTHERS` merges them. |
+| Press a count to see its list | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | A terminal has nothing to press. |
 | Change password from a finding | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `edit --generate` keeps the old one in history. |
 | Expired or expiring soon | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Breached sites, with the breach check | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | CLI: `watchtower --breaches`. |
@@ -156,6 +160,7 @@ Every feature is in every app, and a release waits until each app has every feat
 | Keyboard autofill suggestions | ✓ | ✓ | — | ✓ | — | — | — | — | — | The phones' keyboard bars (iOS QuickType, Android's inline suggestions); desktops have none. |
 | **Desktop layout (#1500, Linux first)** | | | | | | | | | | |
 | Sidebar: Favorites, kinds, vaults, Tags, then the rest | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | UI.md "Desktop sidebar". The iPad's columns share the Mac's sidebar; phones, Android tablets and the CLI keep their own layouts, with Categories in the vault menu. The kinds sit under Categories, closed until pressed. |
+| Each account's vaults and the Tags fold, as Categories does | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | UI.md "Desktop sidebar". In Android's vault menu too. The iPhone has no sidebar, and its system menu closes at a tap: the tags have a menu of their own there, and accounts don't fold. The CLI has no sidebar. |
 | Unlock look (wordmark, round fingerprint target, or) | — | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | UI.md "Unlock" → "The look". Web and extension: a passkey or security key is the round target, since browsers have no fingerprint reader of their own. Phones, tablets and the CLI keep their own layouts. |
 | Loading: skeleton rows, busy buttons with dots, no spinners | — | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | UI.md "Loading" covers the desktop apps and the web app; phones, tablets and the CLI keep their own loading. The extension's popup keeps its layout, with the same three dots for what's loading. |
 | No empty item pane; search miss offers New item | — | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | Desktop layouts; phones, tablets and the CLI keep their own. |

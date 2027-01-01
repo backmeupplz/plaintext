@@ -872,6 +872,9 @@
 "SSH key": "Khóa SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "Giống thiết bị này",
+"Same password in {n} items": {
+"other": "Cùng một mật khẩu trong {n} mục"
+},
 "Save": "Lưu",
 "Save ({keys})": "Lưu ({keys})",
 "Save a passkey for {site}": "Lưu khóa truy cập cho {site}",
@@ -958,6 +961,7 @@
 "Show QR code": "Hiện mã QR",
 "Show a code to scan": "Hiện mã để quét",
 "Show again": "Hiện lại",
+"Show in Watchtower": "Hiện trong Watchtower",
 "Show password": "Hiện mật khẩu",
 "Show recovery codes": "Hiện mã khôi phục",
 "Show the code": "Hiện mã",
@@ -1250,9 +1254,6 @@
 "Use this code": "Dùng mã này",
 "Use without seeing": "Dùng mà không xem",
 "Use your SSH key “{key}”?": "Dùng khóa SSH “{key}” của bạn?",
-"Used in {n} other items": {
-"other": "Được dùng trong {n} mục khác"
-},
 "Username": "Tên người dùng",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Tên người dùng gồm 2–32 chữ cái thường, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.",
 "Uses without seeing": "Dùng mà không xem",

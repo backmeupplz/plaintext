@@ -883,6 +883,9 @@ export default {
 "SSH key": "SSH 키",
 "SWIFT": "SWIFT",
 "Same as this browser": "브라우저와 동일",
+"Same password in {n} items": {
+"other": "항목 {n}개에 같은 비밀번호"
+},
 "Save": "저장",
 "Save a passkey for {site}?": "{site}의 패스키를 저장할까요?",
 "Save a passkey for {user} on {site}?": "{site}의 {user}용 패스키를 저장할까요?",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "QR 코드 표시",
 "Show a code to scan": "스캔할 코드 표시",
 "Show again": "다시 표시",
+"Show in Watchtower": "Watchtower에서 보기",
 "Show password": "비밀번호 표시",
 "Show the code": "코드 표시",
 "Show the list on {site} again": "{site}에서 목록 다시 표시",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "브라우저가 요청하면 {how}를 사용하세요.",
 "Use {how} when your browser asks. It asks twice.": "브라우저가 요청하면 {how}를 사용하세요. 두 번 요청해요.",
 "Use {name} on this page": "이 페이지에서 {name} 사용",
-"Used in {n} other items": {
-"other": "다른 항목 {n}개에서 사용 중"
-},
 "Username": "사용자 이름",
 "Username: {name}": "사용자 이름: {name}",
 "Uses without seeing": "보지 않고 사용",

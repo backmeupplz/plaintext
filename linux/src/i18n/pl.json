@@ -989,6 +989,12 @@
 "SSH key": "Klucz SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "Jak na tym urządzeniu",
+"Same password in {n} items": {
+"few": "To samo hasło w {n} elementach",
+"many": "To samo hasło w {n} elementach",
+"one": "To samo hasło w {n} elemencie",
+"other": "To samo hasło w {n} elementu"
+},
 "Save": "Zapisz",
 "Save a passkey for {site}?": "Zapisać klucz dostępu dla {site}?",
 "Save a passkey for {user} on {site}?": "Zapisać klucz dostępu dla {user} w {site}?",
@@ -1083,6 +1089,7 @@
 "Show QR code": "Pokaż kod QR",
 "Show a code to scan": "Pokaż kod do zeskanowania",
 "Show again": "Pokaż ponownie",
+"Show in Watchtower": "Pokaż w Watchtower",
 "Show the code": "Pokaż kod",
 "Show this for {title} again": "Pokaż to ponownie dla „{title}”",
 "Show {label} in large type": "Pokaż dużą czcionką: {label}",
@@ -1442,12 +1449,6 @@
 "Use without seeing": "Używanie bez wglądu",
 "Use your SSH key “{key}”?": "Użyć Twojego klucza SSH „{key}”?",
 "Use your password instead": "Użyj zamiast tego hasła",
-"Used in {n} other items": {
-"few": "Użyte w {n} innych elementach",
-"many": "Użyte w {n} innych elementach",
-"one": "Użyte w {n} innym elemencie",
-"other": "Użyte w {n} innych elementach"
-},
 "Username": "Nazwa użytkownika",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Nazwa użytkownika to 2–32 małe litery, cyfry, kropki, myślniki lub podkreślenia.",
 "Uses Howdy. {why}": "Używa Howdy. {why}",

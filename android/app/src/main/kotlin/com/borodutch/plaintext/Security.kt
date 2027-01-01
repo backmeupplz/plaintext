@@ -115,6 +115,13 @@ class Vault(private val context: Context) {
     var categoriesOpen: Boolean
         get() = prefs.getBoolean("categoriesOpen", false)
         set(v) = prefs.edit().putBoolean("categoriesOpen", v).apply()
+    /** The accounts folded in the vault menu, by id, and whether its Tags are: open at first. */
+    var accountsFolded: Set<String>
+        get() = prefs.getStringSet("accountsFolded", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("accountsFolded", v).apply()
+    var tagsFolded: Boolean
+        get() = prefs.getBoolean("tagsFolded", false)
+        set(v) = prefs.edit().putBoolean("tagsFolded", v).apply()
     var sortRecent: Boolean
         get() = prefs.getBoolean("sortRecent", false)
         set(v) = prefs.edit().putBoolean("sortRecent", v).apply()
@@ -248,6 +255,7 @@ class Vault(private val context: Context) {
 
     fun forget(account: String) {
         unstored.remove(account)
+        accountsFolded -= account
         prefs.edit().remove("$SESSION$account").remove("$LEGACY$account").remove("sk.$account").remove("sessionIds.$account").apply()
     }
 

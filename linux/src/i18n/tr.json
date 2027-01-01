@@ -945,6 +945,10 @@
 "SSH key": "SSH anahtarı",
 "SWIFT": "SWIFT",
 "Same as this device": "Bu cihazla aynı",
+"Same password in {n} items": {
+"one": "{n} öğede aynı parola",
+"other": "{n} öğede aynı parola"
+},
 "Save": "Kaydet",
 "Save a passkey for {site}?": "{site} için geçiş anahtarı kaydedilsin mi?",
 "Save a passkey for {user} on {site}?": "{site} üzerinde {user} için bir geçiş anahtarı kaydedilsin mi?",
@@ -1037,6 +1041,7 @@
 "Show QR code": "QR kodunu göster",
 "Show a code to scan": "Taranacak bir kod göster",
 "Show again": "Yeniden göster",
+"Show in Watchtower": "Watchtower’da göster",
 "Show the code": "Kodu göster",
 "Show this for {title} again": "{title} için bunu yeniden göster",
 "Show {label} in large type": "{label} alanını büyük yazıyla göster",
@@ -1382,10 +1387,6 @@
 "Use without seeing": "Görmeden kullan",
 "Use your SSH key “{key}”?": "“{key}” SSH anahtarınız kullanılsın mı?",
 "Use your password instead": "Bunun yerine parolanızı kullanın",
-"Used in {n} other items": {
-"one": "{n} başka öğede kullanılıyor",
-"other": "{n} başka öğede kullanılıyor"
-},
 "Username": "Kullanıcı adı",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Kullanıcı adları 2–32 karakterden oluşur: küçük harfler, rakamlar, noktalar, tireler veya alt çizgiler.",
 "Uses Howdy. {why}": "Howdy kullanır. {why}",

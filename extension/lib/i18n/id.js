@@ -883,6 +883,9 @@ export default {
 "SSH key": "Kunci SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "Sama dengan browser ini",
+"Same password in {n} items": {
+"other": "Kata sandi yang sama di {n} item"
+},
 "Save": "Simpan",
 "Save a passkey for {site}?": "Simpan kunci sandi untuk {site}?",
 "Save a passkey for {user} on {site}?": "Simpan kunci sandi untuk {user} di {site}?",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "Tampilkan kode QR",
 "Show a code to scan": "Tampilkan kode untuk dipindai",
 "Show again": "Tampilkan lagi",
+"Show in Watchtower": "Tampilkan di Watchtower",
 "Show password": "Tampilkan kata sandi",
 "Show the code": "Tampilkan kode",
 "Show the list on {site} again": "Tampilkan lagi daftar di {site}",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "Gunakan {how} saat browser meminta.",
 "Use {how} when your browser asks. It asks twice.": "Gunakan {how} saat browser meminta. Browser akan meminta dua kali.",
 "Use {name} on this page": "Gunakan {name} di halaman ini",
-"Used in {n} other items": {
-"other": "Dipakai di {n} item lain"
-},
 "Username": "Nama pengguna",
 "Username: {name}": "Nama pengguna: {name}",
 "Uses without seeing": "Memakai tanpa melihat",

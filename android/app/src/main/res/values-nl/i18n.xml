@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH-sleutel</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Zoals dit apparaat</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Zelfde wachtwoord in {n} item</item>
+        <item quantity="other">Zelfde wachtwoord in {n} items</item>
+    </plurals>
     <string name="t_efc007a393f6">Opslaan</string>
     <string name="t_1c7481031f64">Toegangssleutel voor {site} opslaan?</string>
     <string name="t_55c25c59070c">Toegangssleutel voor {user} op {site} opslaan?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Code tonen om te scannen</string>
     <string name="t_e4e9cfccd8d5">Nieuwe code tonen</string>
     <string name="t_60174b8740a1">Weer tonen</string>
+    <string name="t_30cb929e7fa4">Tonen in Watchtower</string>
     <string name="t_cff6ee0b2729">Logins in het toetsenbord tonen</string>
     <string name="t_044b852f30b6">Wachtwoord tonen</string>
     <string name="t_ec2cd05235df">Code tonen</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Mijn beveiligingssleutel gebruiken</string>
     <string name="t_28cbb194a643">Wachtwoord gebruiken</string>
     <string name="t_bd005deb8efa">Gebruiken zonder te zien</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Gebruikt in {n} ander item</item>
-        <item quantity="other">Gebruikt in {n} andere items</item>
-    </plurals>
     <string name="t_84c29015de33">Gebruikersnaam</string>
     <string name="t_dabc6cf7e459">Gebruikersnamen bestaan uit 2–32 kleine letters, cijfers, punten, streepjes of underscores.</string>
     <string name="t_d9dcd2731586">Gebruikt zonder te zien</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} wordt niet meer met je gedeeld, dus deze wijzigingen op dit apparaat kunnen niet worden verstuurd:</string>
     <string name="t_483d48303803">{name} is niet meer uitgenodigd.</string>
     <string name="t_aa0278951fdd">{name} heeft deze gemaakt voor zijn scripts. Elk leest alleen actuele kopieën van de vermelde items.</string>
+    <string name="t_4b24b1263148">{name} op {host}</string>
     <string name="t_f4fffdbda2f1">{name} op {server}</string>
     <string name="t_d9120cdb4b3d">{name} is nu eigenaar van het team.</string>
     <string name="t_cc1c814d4519">{name} is toegevoegd. Bewaar nu de noodkit ervan via Instellingen → {username}.</string>

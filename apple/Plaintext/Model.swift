@@ -30,6 +30,10 @@ extension ItemSummary {
     var key: String { ref.id }
 }
 
+extension WatchItem {
+    var ref: ItemRef { ItemRef(account: accountId, vault: vaultId, item: id) }
+}
+
 extension VaultInfo {
     var key: String { "\(accountId)/\(id)" }
 }
@@ -122,6 +126,9 @@ enum Prefs {
     static let sortRecent = "sortRecent"
     /// The sidebar's Categories are open, listing each kind of item.
     static let categoriesOpen = "categoriesOpen"
+    /// Its Tags are open, and the accounts whose vaults are folded away there (`AccountIds`).
+    static let tagsOpen = "tagsOpen"
+    static let foldedAccounts = "foldedAccounts"
     /// Settings' *Website icons*: each site's own icon, asked from that site (DESIGN.md "Website icons").
     static let siteIcons = "siteIcons"
     /// Mac: Quick Access's shortcut (`HotKey.choices` or "Off"), staying in the menu bar when the window closes,
@@ -138,7 +145,7 @@ enum Prefs {
         // Launch arguments (`-linkPage …`) would override these settings.
         UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
         #endif
-        UserDefaults.standard.register(defaults: [autoLockMinutes: 10, clipboardSeconds: 90, linkPage: defaultLinkPage(), biometrics: true, hideOnShare: true, quickAccessKey: "⇧⌘Space", keepRunning: true, siteIcons: true, stepAside: true])
+        UserDefaults.standard.register(defaults: [autoLockMinutes: 10, clipboardSeconds: 90, linkPage: defaultLinkPage(), biometrics: true, hideOnShare: true, quickAccessKey: "⇧⌘Space", keepRunning: true, siteIcons: true, stepAside: true, tagsOpen: true])
     }
 
     static var clipboard: Int { UserDefaults.standard.integer(forKey: clipboardSeconds) }
@@ -150,7 +157,7 @@ enum Prefs {
 
     /// The last account left this device: whoever sets it up next starts from the defaults.
     @MainActor static func reset() {
-        for k in [autoLockMinutes, clipboardSeconds, minimizeAfterCopy, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons] {
+        for k in [autoLockMinutes, clipboardSeconds, minimizeAfterCopy, linkPage, biometrics, hideOnShare, recentServers, breachCheck, sortRecent, quickAccessKey, keepRunning, lockOnClose, siteIcons, tagsOpen, foldedAccounts] {
             UserDefaults.standard.removeObject(forKey: k)
         }
         for k in [AppGroup.offerLogins, AppGroup.signInAutomatically, AppGroup.neverHereKey, AppGroup.newExactKey] { AppGroup.defaults.removeObject(forKey: k) }
@@ -161,6 +168,14 @@ enum Prefs {
         SSHAgent.shared.reset()
         #endif
     }
+}
+
+/// Accounts by id, for `@AppStorage`.
+struct AccountIds: RawRepresentable, Equatable {
+    var ids: Set<String> = []
+    init() {}
+    init(rawValue: String) { ids = Set(rawValue.split(separator: " ").map(String.init)) }
+    var rawValue: String { ids.sorted().joined(separator: " ") }
 }
 
 extension Binding {
@@ -277,6 +292,10 @@ final class AppModel: ObservableObject {
     @Tracked var dismissed: [WatchItem] = []
     /// Items that look like copies of each other, a group in one vault each.
     @Tracked var duplicates: [DuplicateGroup] = []
+    /// Items that share a password, a group for each.
+    @Tracked var reused: [ReusedGroup] = []
+    /// The list of Watchtower's to bring into view, asked for on an item's page: Home goes there, and it scrolls.
+    @Tracked var watchList: Finding? = nil
     @Tracked var inbox: [String: [InboxEntry]] = [:]
     /// Your agents' sessions waiting to be let into a vault set to Ask me first, by account (`pollApprovals`).
     @Tracked var approvals: [String: [AgentApproval]] = [:]
@@ -858,6 +877,7 @@ final class AppModel: ObservableObject {
         watch = []
         dismissed = []
         duplicates = []
+        reused = []
         (breachCounted, sitesKnown) = (false, false)
         kinds = []
         tagCounts = []
@@ -983,7 +1003,7 @@ final class AppModel: ObservableObject {
         vaults = core.vaults()
         tags = core.tags()
         let found = core.watchtower()
-        (watch, dismissed, duplicates, sitesKnown) = (found.items, found.dismissed, found.duplicates, found.sitesKnown)
+        (watch, dismissed, duplicates, reused, sitesKnown) = (found.items, found.dismissed, found.duplicates, found.reused, found.sitesKnown)
         allItems = core.items(account: nil, vault: nil, query: "", archived: false)
         (kinds, tagCounts) = AppModel.kindsAndTags(allItems, order: itemKinds().map(\.id))
         // The last item of a kind or with a tag gone: back to every item (which reloads). Not while every account is
@@ -1260,6 +1280,12 @@ final class AppModel: ObservableObject {
     func problemText(_ p: String) -> String { t(capitalized(p.components(separatedBy: " (plaintext ").first ?? p)) }
 
     private func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    /// An item's secondary line, with its vault when there are several.
+    func secondary(_ i: ItemSummary) -> String {
+        guard accounts.count > 1 || vaults.count > 1 else { return i.subtitle }
+        return [i.subtitle, i.vaultName.isEmpty ? "" : vaultName(i.vaultName)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     /// What reads the same under each account names it to VoiceOver when there are several.
     func named(_ label: String, _ k: KnownAccount) -> String { known.count > 1 ? label + ", " + k.name : label }

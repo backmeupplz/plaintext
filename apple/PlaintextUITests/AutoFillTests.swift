@@ -685,9 +685,9 @@ final class AutoFillTests: XCTestCase {
         func show(_ row: String) {
             if phone {
                 wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vault: '")).firstMatch).tap()
-                let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
-                if !row.waitForExistence(timeout: 3) { wait(app.buttons["Categories"]).tap() }
-                wait(row).tap()
+                wait(app.buttons[row == "work" ? "Tags" : "Categories"]).tap()
+                // (The menu's: a category's chip over the list has the same name.)
+                wait(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch).tap()
             } else {
                 if row != "work", !app.staticTexts[row].exists { sidebar("Categories") }
                 sidebar(row)
@@ -751,6 +751,142 @@ final class AutoFillTests: XCTestCase {
         _ = wait(site("https://github.com"))
         sleep(1)
         XCTAssertTrue(site("https://github.com").exists, "GitHub stays open")
+    }
+
+    /// An element's average color on the screen, 0–255 each.
+    func color(_ e: XCUIElement) throws -> (Int, Int, Int) {
+        let image = try XCTUnwrap(CIImage(image: e.screenshot().image))
+        let average = try XCTUnwrap(CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: image, kCIInputExtentKey: CIVector(cgRect: image.extent)])?.outputImage)
+        var px = [UInt8](repeating: 0, count: 4)
+        CIContext().render(average, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return (Int(px[0]), Int(px[1]), Int(px[2]))
+    }
+
+    /// What gets you to an item faster (FOLDS=1), on iPhone and iPad: the categories over the phone's list, an account's
+    /// vaults and the tags folding away in the iPad's sidebar, a suggested tag in the editor, and a reused password's items.
+    func testCategoriesTagsAndReused() throws {
+        // In portrait an 11-inch iPad's sidebar lies over the list.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        try signIn(autoFill: false)
+        let phone = app.tabBars.buttons["Settings"].waitForExistence(timeout: 5)
+        let site = app.staticTexts["Local site"].firstMatch, wifi = app.staticTexts["Home Wi-Fi"].firstMatch
+        _ = wait(site)
+        if phone {
+            let all = app.buttons["All items"], logins = app.buttons["Logins"], networks = app.buttons["Wi-Fi Networks"]
+            XCTAssertTrue(wait(all).isSelected)
+            shot("chips")
+            // Drawn too, filled in green: a scroll view at the navigation bar can be there to tap and not to see.
+            let (r, g, b) = try color(all)
+            XCTAssertTrue(g > r + 20 && g > b + 10, "the chips aren't drawn: \(r) \(g) \(b)")
+            app.swipeUp()
+            XCTAssertTrue(all.isHittable, "they stay as the list scrolls")
+            shot("chips-scrolled")
+            app.swipeDown()
+            for _ in 0..<3 where !networks.isHittable { logins.swipeLeft() }
+            wait(networks).tap()
+            XCTAssertTrue(site.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(wifi.exists && networks.isSelected)
+            shot("chip-wifi")
+            // The search stays from one to the next, also where nothing matches.
+            let search = app.searchFields.firstMatch
+            wait(search).tap()
+            app.typeText("github")
+            XCTAssertTrue(wifi.waitForNonExistence(timeout: 10))
+            shot("chips-no-match")
+            for _ in 0..<3 where !logins.isHittable { networks.swipeRight() }
+            wait(logins).tap()
+            _ = wait(app.staticTexts["GitHub"])
+            XCTAssertEqual(search.value as? String, "github")
+            shot("chips-search")
+            let close = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'close', 'Close'}")).firstMatch
+            wait(close).tap()
+            for _ in 0..<3 where !all.isHittable { logins.swipeRight() }
+            wait(all).tap()
+            // Not while selecting, nor over a tag's list.
+            wait(app.buttons["Select"]).tap()
+            XCTAssertTrue(logins.waitForNonExistence(timeout: 5))
+            app.buttons["Cancel"].tap()
+            _ = wait(logins)
+            wait(app.buttons["Vault: All items"]).tap()
+            shot("menu")
+            wait(app.buttons["Tags"]).tap()
+            shot("menu-tags")
+            wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'work'")).firstMatch).tap()
+            _ = wait(app.buttons["Vault: #work"])
+            XCTAssertTrue(logins.waitForNonExistence(timeout: 5))
+            shot("tag")
+            wait(app.buttons["Vault: #work"]).tap()
+            wait(app.collectionViews.buttons["All items"].firstMatch).tap()
+        } else {
+            let side = app.collectionViews["Sidebar"]
+            let arrow = side.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Vaults, alice on '")).firstMatch
+            let old = side.staticTexts["Old"].firstMatch
+            sidebar("Old")
+            _ = wait(app.navigationBars["Old"])
+            XCTAssertEqual(wait(arrow).value as? String, "Expanded")
+            shot("sidebar")
+            arrow.tap()
+            XCTAssertTrue(old.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(side.staticTexts["New vault"].exists)
+            XCTAssertEqual(arrow.value as? String, "Collapsed")
+            XCTAssertTrue(app.navigationBars["Old"].exists, "the list shown stays")
+            sidebar("Tags")
+            XCTAssertTrue(side.staticTexts["work"].waitForNonExistence(timeout: 5))
+            shot("sidebar-folded")
+            // The rest of the heading still opens the account.
+            sidebar(tap: side.staticTexts["alice"].firstMatch)
+            _ = wait(app.staticTexts["Your fingerprint"])
+            XCTAssertFalse(old.exists)
+            arrow.tap()
+            _ = wait(old)
+            sidebar("Tags")
+            sidebar("work")
+            _ = wait(app.staticTexts["GitHub"])
+            sidebar("All items")
+        }
+
+        // The tags in use that the item hasn't, and the keyboard stays for the next.
+        wait(app.staticTexts["GitHub"].firstMatch).tap()
+        wait(app.buttons["Edit"].firstMatch).tap()
+        let tags = app.textFields.matching(NSPredicate(format: "value BEGINSWITH 'work'")).firstMatch
+        for _ in 0..<6 where !(tags.exists && tags.isHittable) { app.swipeUp() }
+        // At its end, after "work".
+        wait(tags).coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.typeText(", f")
+        let family = app.buttons["family"].firstMatch
+        XCTAssertTrue(wait(family).isHittable, "under the keyboard")
+        shot("tag-suggested")
+        family.tap()
+        app.typeText("x")
+        XCTAssertEqual(tags.value as? String, "work, family, x")
+        shot("tag-picked")
+        app.buttons["Cancel"].tap()
+        wait(app.buttons["Discard changes"].firstMatch).tap()
+
+        // Its note lists the others; *Show in Watchtower* and the count over the lists bring the group into view.
+        let group = app.staticTexts["Same password in 3 items"]
+        let show = app.buttons["Show in Watchtower"]
+        _ = wait(show)
+        _ = wait(app.staticTexts["GitHub (old)"].firstMatch)
+        shot("note")
+        show.tap()
+        for _ in 0..<20 where !(group.exists && group.isHittable) { usleep(500_000) }
+        XCTAssertTrue(group.isHittable, "the reused passwords in view")
+        XCTAssertTrue(app.staticTexts["Reused passwords"].firstMatch.isHittable, "with its name over it")
+        shot("shown-in-watchtower")
+        for _ in 0..<4 { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeDown() }
+        let count = app.buttons.matching(NSPredicate(format: "label == '3, Reused'")).firstMatch
+        for _ in 0..<4 where !(count.exists && count.isHittable) { app.swipeDown() }
+        shot("watchtower")
+        wait(count).tap()
+        for _ in 0..<20 where !(group.exists && group.isHittable) { usleep(500_000) }
+        XCTAssertTrue(group.isHittable, "the count brings them into view")
+        let merge = app.buttons["Merge the copies of GitHub (old)"]
+        for _ in 0..<3 where !(merge.exists && merge.isHittable) { app.swipeUp() }
+        shot("reused")
+        wait(merge).tap()
+        _ = wait(app.staticTexts["Merge 2 items into one?"])
+        shot("merge")
     }
 
     /// A share link's fields (LINK=1), on iPhone and iPad: all on to begin with, nothing to create with none on, and a

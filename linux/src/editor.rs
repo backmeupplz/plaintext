@@ -822,6 +822,7 @@ fn open_editor(parent: &gtk::Widget, model: &Rc<Model>, account: String, vault: 
     let dd = d.clone();
     tags.connect_changed(move |e| dd.borrow_mut().tags = e.text().split(',').map(|t| t.trim().to_string()).collect());
     tags_group.add(&tags);
+    tags_group.add(&ui::tag_chips(model, &tags));
     let hint = label(t("Separate tags with commas."), &["dim-label", "caption"]);
     hint.set_margin_top(8);
     hint.set_margin_start(2);

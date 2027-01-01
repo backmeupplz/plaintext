@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "브라우저와 동일",
  "Same as this device": "기기 설정과 동일",
+ "Same password in {n} items": {
+  "other": "항목 {n}개에 같은 비밀번호"
+ },
  "Save": "저장",
  "Save ({keys})": "저장 ({keys})",
  "Save a passkey for {site}": "{site}의 패스키 저장",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "스캔할 코드 표시",
  "Show a new code": "새 코드 표시",
  "Show again": "다시 표시",
+ "Show in Watchtower": "Watchtower에서 보기",
  "Show logins in the keyboard": "키보드에 로그인 정보 표시",
  "Show password": "비밀번호 표시",
  "Show recovery codes": "복구 코드 표시",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "브라우저가 요청하면 {how}를 사용하세요.",
  "Use {how} when your browser asks. It asks twice.": "브라우저가 요청하면 {how}를 사용하세요. 두 번 요청해요.",
  "Use {name} on this page": "이 페이지에서 {name} 사용",
- "Used in {n} other items": {
-  "other": "다른 항목 {n}개에서 사용 중"
- },
  "Username": "사용자 이름",
  "Username: {name}": "사용자 이름: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "사용자 이름은 영문 소문자, 숫자, 마침표, 대시 또는 밑줄로 된 2~32자예요.",

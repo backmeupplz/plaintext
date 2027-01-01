@@ -945,6 +945,10 @@
 "SSH key": "SSH-nyckel",
 "SWIFT": "SWIFT",
 "Same as this device": "Samma som enheten",
+"Same password in {n} items": {
+"one": "Samma lösenord i {n} objekt",
+"other": "Samma lösenord i {n} objekt"
+},
 "Save": "Spara",
 "Save a passkey for {site}?": "Spara en lösennyckel för {site}?",
 "Save a passkey for {user} on {site}?": "Spara en lösennyckel för {user} på {site}?",
@@ -1037,6 +1041,7 @@
 "Show QR code": "Visa QR-kod",
 "Show a code to scan": "Visa en kod att skanna",
 "Show again": "Visa igen",
+"Show in Watchtower": "Visa i Watchtower",
 "Show the code": "Visa koden",
 "Show this for {title} again": "Visa detta för {title} igen",
 "Show {label} in large type": "Visa {label} i stor text",
@@ -1382,10 +1387,6 @@
 "Use without seeing": "Använd utan att se",
 "Use your SSH key “{key}”?": "Vill du använda din SSH-nyckel ”{key}”?",
 "Use your password instead": "Använd lösenordet i stället",
-"Used in {n} other items": {
-"one": "Används i {n} annat objekt",
-"other": "Används i {n} andra objekt"
-},
 "Username": "Användarnamn",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Användarnamn består av 2–32 gemener, siffror, punkter, bindestreck eller understreck.",
 "Uses Howdy. {why}": "Använder Howdy. {why}",

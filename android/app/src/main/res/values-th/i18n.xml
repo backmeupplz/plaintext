@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">คีย์ SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">ตามอุปกรณ์นี้</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">ใช้รหัสผ่านเดียวกันใน {n} รายการ</item>
+    </plurals>
     <string name="t_efc007a393f6">บันทึก</string>
     <string name="t_1c7481031f64">บันทึกพาสคีย์สำหรับ {site} ใช่ไหม</string>
     <string name="t_55c25c59070c">บันทึกพาสคีย์สำหรับ {user} บน {site} ใช่ไหม</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">แสดงรหัสให้สแกน</string>
     <string name="t_e4e9cfccd8d5">แสดงรหัสใหม่</string>
     <string name="t_60174b8740a1">แสดงอีกครั้ง</string>
+    <string name="t_30cb929e7fa4">แสดงใน Watchtower</string>
     <string name="t_cff6ee0b2729">แสดงข้อมูลเข้าสู่ระบบบนแป้นพิมพ์</string>
     <string name="t_044b852f30b6">แสดงรหัสผ่าน</string>
     <string name="t_ec2cd05235df">แสดงรหัส</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">ใช้คีย์ความปลอดภัยของฉัน</string>
     <string name="t_28cbb194a643">ใช้รหัสผ่าน</string>
     <string name="t_bd005deb8efa">ใช้โดยไม่เห็น</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">ใช้ในรายการอื่น {n} รายการ</item>
-    </plurals>
     <string name="t_84c29015de33">ชื่อผู้ใช้</string>
     <string name="t_dabc6cf7e459">ชื่อผู้ใช้ประกอบด้วยตัวพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง 2–32 ตัว</string>
     <string name="t_d9dcd2731586">ใช้โดยไม่เห็น</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name} ไม่ได้แชร์กับคุณแล้ว การเปลี่ยนแปลงเหล่านี้ในอุปกรณ์นี้จึงส่งไม่ได้:</string>
     <string name="t_483d48303803">ยกเลิกคำเชิญ {name} แล้ว</string>
     <string name="t_aa0278951fdd">{name} สร้างเอเจนต์เหล่านี้สำหรับสคริปต์ของตน แต่ละตัวอ่านได้เฉพาะสำเนาล่าสุดของรายการที่ระบุไว้</string>
+    <string name="t_4b24b1263148">{name} บน {host}</string>
     <string name="t_f4fffdbda2f1">{name} บน {server}</string>
     <string name="t_d9120cdb4b3d">ตอนนี้ {name} เป็นเจ้าของทีมแล้ว</string>
     <string name="t_cc1c814d4519">เพิ่ม {name} แล้ว บันทึกชุดฉุกเฉินของบัญชีนี้จาก “การตั้งค่า” → {username} ตอนนี้</string>

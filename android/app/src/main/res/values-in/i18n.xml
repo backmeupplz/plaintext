@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">Kunci SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Sama dengan perangkat ini</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">Kata sandi yang sama di {n} item</item>
+    </plurals>
     <string name="t_efc007a393f6">Simpan</string>
     <string name="t_1c7481031f64">Simpan kunci sandi untuk {site}?</string>
     <string name="t_55c25c59070c">Simpan kunci sandi untuk {user} di {site}?</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">Tampilkan kode untuk dipindai</string>
     <string name="t_e4e9cfccd8d5">Tampilkan kode baru</string>
     <string name="t_60174b8740a1">Tampilkan lagi</string>
+    <string name="t_30cb929e7fa4">Tampilkan di Watchtower</string>
     <string name="t_cff6ee0b2729">Tampilkan info masuk di keyboard</string>
     <string name="t_044b852f30b6">Tampilkan kata sandi</string>
     <string name="t_ec2cd05235df">Tampilkan kode</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">Gunakan kunci keamanan saya</string>
     <string name="t_28cbb194a643">Gunakan kata sandi</string>
     <string name="t_bd005deb8efa">Pakai tanpa melihat</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">Dipakai di {n} item lain</item>
-    </plurals>
     <string name="t_84c29015de33">Nama pengguna</string>
     <string name="t_dabc6cf7e459">Nama pengguna terdiri dari 2–32 huruf kecil, angka, titik, tanda hubung, atau garis bawah.</string>
     <string name="t_d9dcd2731586">Memakai tanpa melihat</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name} tidak lagi dibagikan kepada Anda, jadi perubahan berikut di perangkat ini tidak dapat dikirim:</string>
     <string name="t_483d48303803">{name} tidak lagi diundang.</string>
     <string name="t_aa0278951fdd">{name} membuat agen ini untuk skripnya. Masing-masing hanya membaca salinan terbaru dari item yang tercantum.</string>
+    <string name="t_4b24b1263148">{name} di {host}</string>
     <string name="t_f4fffdbda2f1">{name} di {server}</string>
     <string name="t_d9120cdb4b3d">{name} kini pemilik tim ini.</string>
     <string name="t_cc1c814d4519">{name} ditambahkan. Simpan Kit Darurat akun itu sekarang dari Pengaturan → {username}.</string>

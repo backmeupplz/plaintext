@@ -64,6 +64,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
@@ -134,6 +136,8 @@ private fun Main() {
     BackHandler(enabled = top != null || model.tab != Tab.Items) {
         if (top != null) model.pop() else model.tab = Tab.Items
     }
+    // Each tab keeps its place in its list while a page covers it on a phone, or another tab shows. A lock takes this too.
+    val places = rememberSaveableStateHolder()
     // The window's size, not the screen's: split screen and freeform windows count.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_DP.dp
@@ -149,7 +153,7 @@ private fun Main() {
                 val list = if (single) Modifier.weight(1f) else Modifier.width(listWidth)
                 // Beside the rail and the detail pane, the window's side insets (a cutout, side nav buttons) are theirs.
                 val sides = if (single) Modifier else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                Box(list.fillMaxHeight().then(sides)) { CompositionLocalProvider(LocalWide provides wide) { Tabs(bar = single) } }
+                Box(list.fillMaxHeight().then(sides)) { CompositionLocalProvider(LocalWide provides wide) { Tabs(places, bar = single) } }
             }
             if (!single) VerticalDivider(color = P.surface)
             if (!single || page != null) {
@@ -231,7 +235,7 @@ private fun Rail() {
 }
 
 @Composable
-private fun Tabs(bar: Boolean) {
+private fun Tabs(places: SaveableStateHolder, bar: Boolean) {
     val model = LocalContext.current.model
     Scaffold(
         containerColor = P.bg,
@@ -243,11 +247,14 @@ private fun Tabs(bar: Boolean) {
         },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
-            when (model.tab) {
-                Tab.Items -> ItemsScreen()
-                Tab.Watchtower -> WatchtowerScreen()
-                Tab.Inbox -> InboxScreen()
-                Tab.Settings -> SettingsScreen()
+            val tab = model.tab
+            places.SaveableStateProvider(tab) {
+                when (tab) {
+                    Tab.Items -> ItemsScreen()
+                    Tab.Watchtower -> WatchtowerScreen()
+                    Tab.Inbox -> InboxScreen()
+                    Tab.Settings -> SettingsScreen()
+                }
             }
         }
     }

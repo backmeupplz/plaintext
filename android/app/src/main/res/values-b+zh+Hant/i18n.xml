@@ -819,6 +819,9 @@
     <string name="t_aab2dc756143">SSH 金鑰</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">與這台裝置相同</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="other">{n} 個項目使用同一組密碼</item>
+    </plurals>
     <string name="t_efc007a393f6">儲存</string>
     <string name="t_1c7481031f64">要為 {site} 儲存密碼金鑰嗎？</string>
     <string name="t_55c25c59070c">要為 {user} 在 {site} 上儲存密碼金鑰嗎？</string>
@@ -909,6 +912,7 @@
     <string name="t_b2209deb9d92">顯示代碼以供掃描</string>
     <string name="t_e4e9cfccd8d5">顯示新的代碼</string>
     <string name="t_60174b8740a1">重新顯示</string>
+    <string name="t_30cb929e7fa4">在 Watchtower 中顯示</string>
     <string name="t_cff6ee0b2729">在鍵盤上顯示登入資料</string>
     <string name="t_044b852f30b6">顯示密碼</string>
     <string name="t_ec2cd05235df">顯示代碼</string>
@@ -1230,9 +1234,6 @@
     <string name="t_acd409db861f">使用我的安全金鑰</string>
     <string name="t_28cbb194a643">使用密碼</string>
     <string name="t_bd005deb8efa">使用但看不到</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="other">用於其他 {n} 個項目</item>
-    </plurals>
     <string name="t_84c29015de33">使用者名稱</string>
     <string name="t_dabc6cf7e459">使用者名稱為 2–32 個小寫字母、數字、句點、連字號或底線。</string>
     <string name="t_d9dcd2731586">可使用但看不到</string>
@@ -1468,6 +1469,7 @@
     <string name="t_f8a724091eec">{name} 已不再與你分享，所以這台裝置上的以下變更無法送出：</string>
     <string name="t_483d48303803">已取消對 {name} 的邀請。</string>
     <string name="t_aa0278951fdd">{name} 為自己的指令碼建立了這些子代理程式。每個子代理程式只能讀取所列項目的最新副本。</string>
+    <string name="t_4b24b1263148">{host} 上的 {name}</string>
     <string name="t_f4fffdbda2f1">{server} 上的 {name}</string>
     <string name="t_d9120cdb4b3d">{name} 現在是團隊的擁有者。</string>
     <string name="t_cc1c814d4519">已新增 {name}。請立即在「設定」→ {username} 中儲存它的緊急工具包。</string>

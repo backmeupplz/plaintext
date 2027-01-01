@@ -904,6 +904,10 @@ export default {
 "SSH key": "Clé SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "Celle du navigateur",
+"Same password in {n} items": {
+"one": "Même mot de passe dans {n} élément",
+"other": "Même mot de passe dans {n} éléments"
+},
 "Save": "Enregistrer",
 "Save a passkey for {site}?": "Enregistrer une clé d’accès pour {site} ?",
 "Save a passkey for {user} on {site}?": "Enregistrer une clé d’accès pour {user} sur {site} ?",
@@ -992,6 +996,7 @@ export default {
 "Show QR code": "Afficher le code QR",
 "Show a code to scan": "Afficher un code à scanner",
 "Show again": "Afficher de nouveau",
+"Show in Watchtower": "Afficher dans Watchtower",
 "Show password": "Afficher le mot de passe",
 "Show the code": "Afficher le code",
 "Show the list on {site} again": "Afficher de nouveau la liste sur {site}",
@@ -1372,10 +1377,6 @@ export default {
 "Use {how} when your browser asks.": "Utilisez {how} quand votre navigateur le demande.",
 "Use {how} when your browser asks. It asks twice.": "Utilisez {how} quand votre navigateur le demande. Il le demande deux fois.",
 "Use {name} on this page": "Utiliser {name} sur cette page",
-"Used in {n} other items": {
-"one": "Utilisé dans {n} autre élément",
-"other": "Utilisé dans {n} autres éléments"
-},
 "Username": "Nom d’utilisateur",
 "Username: {name}": "Nom d’utilisateur : {name}",
 "Uses without seeing": "Utilise sans voir",

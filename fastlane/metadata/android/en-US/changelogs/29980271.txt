@@ -1,0 +1,5 @@
+• Categories are at the top of the list as chips: Logins, Payment Cards, Secure Notes and your own. One tap shows just those.
+• Adding a tag suggests the ones you already use.
+• Each account's vaults and the tags fold away in the menu.
+• Watchtower puts items with the same password together, to open, change or merge. An item's page shows them too.
+• Lists keep their place when you go back.

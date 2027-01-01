@@ -27,6 +27,8 @@
 # two copies of a login and dismisses a two-factor finding in Watchtower and on the item, with Undo and Show again.
 # With SELECT=1 it selects two items and deletes them with one Undo, merges two from two vaults, filters by a kind and
 # a tag from the vault menu (the iPad's sidebar) and renames the tag (UI.md "Selecting many on a touch screen").
+# With FOLDS=1 it narrows the list with the categories over it, folds an account's vaults and the tags away in the iPad's
+# sidebar, picks a suggested tag in the editor, and goes between an item and its reused password's list in Watchtower.
 # With SHARE=1 it shares an empty vault from the bar over its list with bob, offered by name, changes his role where he's
 # listed and removes him.
 # With ACCOUNTS=1 it goes through what's under each account in the vault menu or the sidebar, one of them locked.
@@ -225,6 +227,12 @@ else
     pt vault create Old >/dev/null
     pt add "Old GitHub" --username octo-old --generate --vault Old >/dev/null
   fi
+  if [ "${FOLDS:-}" = 1 ]; then # the same password as Local site's, two of them one login
+    pt add GitHub --username octo --url https://github.com --password --tag work >/dev/null
+    pt add "Home Wi-Fi" --kind wifi --notes "hall" >/dev/null
+    pt vault create Old >/dev/null
+    pt add "GitHub (old)" --username octo --url https://github.com --password --tag family --vault Old >/dev/null
+  fi
 fi
 
 # Enrolled Face ID (or Touch ID) that matches whenever something asks.
@@ -250,6 +258,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${STORE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testStoreScreens
 [ "${FOLD:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFoldKeepsThePlace
 [ "${SELECT:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSelectMany
+[ "${FOLDS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testCategoriesTagsAndReused
 [ "${SHARE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSharesAVault
 [ "${PEOPLE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPeople
 [ "${ACCOUNTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testAccounts

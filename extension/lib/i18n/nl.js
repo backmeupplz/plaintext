@@ -904,6 +904,10 @@ export default {
 "SSH key": "SSH-sleutel",
 "SWIFT": "SWIFT",
 "Same as this browser": "Zoals deze browser",
+"Same password in {n} items": {
+"one": "Zelfde wachtwoord in {n} item",
+"other": "Zelfde wachtwoord in {n} items"
+},
 "Save": "Opslaan",
 "Save a passkey for {site}?": "Toegangssleutel voor {site} opslaan?",
 "Save a passkey for {user} on {site}?": "Toegangssleutel voor {user} op {site} opslaan?",
@@ -992,6 +996,7 @@ export default {
 "Show QR code": "QR-code tonen",
 "Show a code to scan": "Code tonen om te scannen",
 "Show again": "Weer tonen",
+"Show in Watchtower": "Tonen in Watchtower",
 "Show password": "Wachtwoord tonen",
 "Show the code": "Code tonen",
 "Show the list on {site} again": "De lijst weer tonen op {site}",
@@ -1372,10 +1377,6 @@ export default {
 "Use {how} when your browser asks.": "Gebruik {how} als je browser erom vraagt.",
 "Use {how} when your browser asks. It asks twice.": "Gebruik {how} als je browser erom vraagt. Hij vraagt het twee keer.",
 "Use {name} on this page": "{name} op deze pagina gebruiken",
-"Used in {n} other items": {
-"one": "Gebruikt in {n} ander item",
-"other": "Gebruikt in {n} andere items"
-},
 "Username": "Gebruikersnaam",
 "Username: {name}": "Gebruikersnaam: {name}",
 "Uses without seeing": "Gebruikt zonder te zien",

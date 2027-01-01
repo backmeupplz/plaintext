@@ -61,6 +61,9 @@ sealed class HomeScreen : IScreen
     /// <summary>What Settings opens on.</summary>
     AccountRow? settingsOn;
     ItemDetail? detail;
+    /// <summary>Watchtower's page as last drawn, and the list an item's note opened it at.</summary>
+    ScrollViewer? watchtower;
+    Finding? watchAt;
     /// <summary>The item's earlier version open in its place, by when it was saved (a sync can move its index).</summary>
     (ItemRef Item, ulong At)? openVersion;
     /// <summary>The version just closed, whose History row takes the keyboard back; and whether one was just opened.</summary>
@@ -196,7 +199,7 @@ sealed class HomeScreen : IScreen
         {
             if (updatingList || sideList.SelectedItem is not ListViewItem item) return;
             // Categories, an account and what it does aren't lists: the one shown stays selected.
-            if (item.Tag is CategoriesRow or AccountRow { Part: not AccountPart.People }) { SelectSidebar(); return; }
+            if (item.Tag is FoldRow or AccountRow { Part: not AccountPart.People }) { SelectSidebar(); return; }
             if (item.Tag is Filter f) GoTo(f);
             else if (item.Tag is AccountRow people) Go(people);
             else if (item.Tag is Pane p) { if (p == Pane.Watchtower) ShowWatchtower(); else Show(p); }
@@ -385,14 +388,15 @@ sealed class HomeScreen : IScreen
 
     /// <summary>
     /// The lists, as UI.md's desktop sidebar has them: All items, Favorites, each kind the vaults hold, each account over
-    /// its vaults, *New vault* and *People* (or *Unlock*, locked), the tags (nothing to open is a heading). Archive and
-    /// Recently Deleted come after the pages. The kinds go under Categories.
+    /// its vaults, *New vault* and *People* (or *Unlock*, locked), the tags. Archive and Recently Deleted come after the
+    /// pages. The kinds go under Categories and the tags under Tags, which fold, as an account does (<see cref="Under"/>).
     /// </summary>
-    IEnumerable<(object? Opens, string Name, string Glyph, int? Count)> Filters()
+    IEnumerable<(object Opens, string Name, string Glyph, int? Count)> Filters()
     {
         yield return (new Filter.All(), L("All items"), "\uE8D7", null);
         yield return (new Filter.Favorites(), L("Favorites"), "\uE734", null);
         if (model.HasPlaces) yield return (new Filter.Nearby(), L("Nearby"), "\uE81D", null);
+        if (model.Kinds.Length > 0) yield return (new FoldRow(CategoriesFold), L("Categories"), "\uE8A9", null);
         foreach (var (kind, n, icon) in model.Kinds) yield return (new Filter.Kind(kind), KindPlural(kind), KindGlyph(kind, icon), n);
         foreach (var a in model.Known)
         {
@@ -410,7 +414,7 @@ sealed class HomeScreen : IScreen
         }
         if (model.Tags.Length > 0)
         {
-            yield return (null, L("Tags"), "", null);
+            yield return (new FoldRow(TagsFold), L("Tags"), "\uE8EC", null);
             foreach (var (tag, n) in model.Tags) yield return (new Filter.Tag(tag), tag, "\uE8EC", n);
         }
     }
@@ -421,8 +425,7 @@ sealed class HomeScreen : IScreen
         var watch = model.Watch.Length;
         var filters = Filters().ToList();
         // Drawn again only when the rows change: a selection alone keeps them (and the keyboard's place in them).
-        var open = model.Store.CategoriesOpen;
-        var sig = string.Join("|", filters.Select(f => $"{f.Opens}{f.Name}{f.Count}")) + $"|{open}|{unread}|{watch}|{P.Dark}";
+        var sig = string.Join("|", filters.Select(f => $"{f.Opens}{f.Name}{f.Count}")) + $"|{model.Store.CategoriesOpen}|{string.Join(",", model.Store.Folded)}|{unread}|{watch}|{P.Dark}";
         updatingList = true;
         if (sig != sidebarDrawn)
         {
@@ -442,19 +445,13 @@ sealed class HomeScreen : IScreen
                 if (tag is Filter.Tag ft) item.ContextFlyout = Dialogs.TagActions(model, () => view.XamlRoot, ft.Name);
                 sideList.Items.Add(item);
             }
-            void Heading(string name, double top = 8) => sideList.Items.Add(new ListViewItem { Content = Label(name), IsEnabled = false, IsTabStop = false, MinHeight = 28, Padding = new Thickness(12, top, 12, 0) });
-            var categories = false;
             foreach (var (f, name, glyph, count) in filters)
             {
-                if (f is Filter.Kind && !categories)
-                {
-                    categories = true;
-                    Categories(open);
-                }
-                if (f == null) Heading(name);
+                if (Under(f) is { } part && !IsOpen(part)) continue;
+                if (f is FoldRow fold) FoldHeading(fold, name, glyph);
                 else if (f is AccountRow { Part: AccountPart.Settings } account) AccountHeading(account, name);
-                else if (f is not Filter.Kind || open) Add(f, name, glyph, count);
-                if (f is Filter.Kind && open) ((ListViewItem)sideList.Items[^1]).Padding = new Thickness(28, 0, 12, 0);
+                else Add(f, name, glyph, count);
+                if (f is Filter.Kind or Filter.Tag) ((ListViewItem)sideList.Items[^1]).Padding = new Thickness(28, 0, 12, 0);
                 // The rows that say the same under each account name it to a screen reader.
                 if (f is AccountRow { Part: not AccountPart.Settings } its && model.KnownAccount(its.Account) is { } known)
                 {
@@ -495,8 +492,36 @@ sealed class HomeScreen : IScreen
         sidebar.Child = g;
     }
 
-    /// <summary>What the Categories row carries where the others have their filter or page.</summary>
-    sealed record CategoriesRow;
+    /// <summary>What the Categories and Tags rows carry where the others have their filter or page: what they fold.</summary>
+    sealed record FoldRow(string Part);
+    const string CategoriesFold = "categories", TagsFold = "tags";
+
+    /// <summary>What folds a row away with it: Categories, Tags or its account (by id). An account's own row and a locked one's Unlock always show.</summary>
+    static string? Under(object row) => row switch
+    {
+        Filter.Kind => CategoriesFold,
+        Filter.Tag => TagsFold,
+        Filter.Vault v => v.Account,
+        AccountRow { Part: AccountPart.NewVault or AccountPart.People } r => r.Account,
+        _ => null,
+    };
+
+    bool IsOpen(string part) => part == CategoriesFold ? model.Store.CategoriesOpen : !model.Store.Folded.Contains(part);
+
+    /// <summary>Folds <paramref name="part"/> or opens it, kept on this PC. <paramref name="row"/>, drawn again, has the keyboard: itself, or its arrow.</summary>
+    void Fold(string part, object row)
+    {
+        var open = !IsOpen(part);
+        try { if (part == CategoriesFold) model.Store.CategoriesOpen = open; else model.Store.Fold(part, !open); } catch (Exception) { } // only a convenience
+        Sidebar();
+        BuildVaultMenu();
+        sideList.UpdateLayout(); // the new row takes the keyboard only once it's laid out
+        var item = sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => Equals(i.Tag, row));
+        ((item?.Content as Grid)?.Children.OfType<Button>().FirstOrDefault() ?? (Control?)item)?.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>The arrow of something that folds: down when it's open, to its rows' side when not.</summary>
+    static FontIcon FoldArrow(bool open) => Glyph(open ? "\uE70D" : Chevron, 10, P.Muted);
 
     /// <summary>What an account's rows carry: which account, and what the row opens.</summary>
     public sealed record AccountRow(string Account, AccountPart Part);
@@ -509,14 +534,42 @@ sealed class HomeScreen : IScreen
         else ShowSettings(r);
     }
 
-    /// <summary>An account over its vaults: its username and server, which open its page in Settings.</summary>
+    /// <summary>
+    /// An account over its vaults: its username and server, which open its page in Settings, after the arrow that folds
+    /// what's under it (none on a locked one, whose Unlock always shows).
+    /// </summary>
     void AccountHeading(AccountRow r, string spoken)
     {
         if (model.KnownAccount(r.Account) is not { } k) return;
+        var locked = model.Account(k.Id) == null;
+        var names = Col(0, T(k.Username, 14, semibold: true, wrap: false), T(k.Host + (locked ? " · " + L("Locked") : ""), 12, P.Muted, wrap: false));
+        names.VerticalAlignment = VerticalAlignment.Center;
+        var row = Spread(names, Glyph("\uE713", 14, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center));
+        // Every account's name starts where its vaults' names do.
+        if (locked) names.Margin = new Thickness(28, 0, 0, 0);
+        else
+        {
+            var open = IsOpen(k.Id);
+            var arrow = new Button
+            {
+                Content = FoldArrow(open),
+                Width = 32,
+                Height = 32,
+                Padding = new Thickness(0),
+                Margin = new Thickness(-8, 0, 0, 0),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+            };
+            AutomationProperties.SetName(arrow, $"{VaultsOf(k)}, {(open ? L("Expanded") : L("Collapsed"))}");
+            ToolTipService.SetToolTip(arrow, L("Vaults"));
+            arrow.Click += (_, _) => Fold(k.Id, r);
+            foreach (var c in row.Children) Grid.SetColumn((FrameworkElement)c, Grid.GetColumn((FrameworkElement)c) + 1);
+            row.ColumnDefinitions.Insert(0, new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Insert(0, arrow);
+        }
         var item = new ListViewItem
         {
-            Content = Spread(Col(0, T(k.Username, 14, semibold: true, wrap: false), T(k.Host + (model.Account(k.Id) == null ? " · " + L("Locked") : ""), 12, P.Muted, wrap: false)),
-                Glyph("\uE713", 14, P.Muted).Also(g => g.VerticalAlignment = VerticalAlignment.Center)),
+            Content = row,
             Tag = r,
             MinHeight = 48,
             Margin = new Thickness(0, 8, 0, 0),
@@ -529,39 +582,37 @@ sealed class HomeScreen : IScreen
         sideList.Items.Add(item);
     }
 
-    /// <summary>A row that does something when it's pressed (a click, Enter or Space), not when the arrows reach it.</summary>
+    /// <summary>What an account's arrow folds, for a screen reader: several accounts each have one.</summary>
+    static string VaultsOf(KnownAccount k) => $"{L("Vaults")}, {Lf("{name} on {host}", ("name", k.Username), ("host", k.Host))}";
+
+    /// <summary>A row that does something when it's pressed (a click, Enter or Space), not when the arrows reach it, nor when a button in it is.</summary>
     static void OnPress(ListViewItem item, Action act)
     {
-        item.Tapped += (_, e) => { e.Handled = true; act(); };
+        item.Tapped += (_, e) => { if (OnButton(e.OriginalSource, item)) return; e.Handled = true; act(); };
         item.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key is not (VirtualKey.Enter or VirtualKey.Space)) return;
+            if (e.Key is not (VirtualKey.Enter or VirtualKey.Space) || OnButton(e.OriginalSource, item)) return;
             e.Handled = true;
             act();
         };
     }
 
-    /// <summary>The sidebar row of the list or page shown (none for a kind while Categories is closed).</summary>
+    /// <summary>The sidebar row of the list or page shown (none for one that's folded away).</summary>
     public void SelectSidebar() => Quietly(() =>
     {
         object current = pane is Pane.Watchtower or Pane.Inbox or Pane.Sharing or Pane.Agents ? pane : pane == Pane.Settings ? settings?.At ?? (object)"none" : model.Filter;
         sideList.SelectedItem = sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => Equals(i.Tag, current));
     });
 
-    /// <summary>Categories: a click, Enter or Space shows or hides the kinds under it, kept on this PC.</summary>
-    void Categories(bool open)
+    /// <summary>Categories or Tags: a click, Enter or Space shows or hides the kinds or tags under it.</summary>
+    void FoldHeading(FoldRow r, string name, string glyph)
     {
-        var row = Spread(Row(12, Glyph("\uE8A9", 16, P.Accent), T(L("Categories"), 14, wrap: false)), Glyph(open ? "\uE70D" : "\uE76C", 10, P.Muted));
-        var item = new ListViewItem { Content = row, Tag = new CategoriesRow(), MinHeight = 40, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetName(item, $"{L("Categories")}, {(open ? L("Expanded") : L("Collapsed"))}");
-        void Toggle()
-        {
-            model.Store.CategoriesOpen = !open;
-            Sidebar();
-            sideList.UpdateLayout(); // the new row takes the keyboard only once it's laid out
-            sideList.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag is CategoriesRow)?.Focus(FocusState.Programmatic);
-        }
-        OnPress(item, Toggle);
+        var open = IsOpen(r.Part);
+        var row = Spread(Row(12, Glyph(glyph, 16, P.Accent), T(name, 14, wrap: false)), FoldArrow(open));
+        var item = new ListViewItem { Content = row, Tag = r, MinHeight = 40, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (r.Part == TagsFold) item.Margin = new Thickness(0, 8, 0, 0); // apart from the accounts, as they are from each other
+        AutomationProperties.SetName(item, $"{name}, {(open ? L("Expanded") : L("Collapsed"))}");
+        OnPress(item, () => Fold(r.Part, r));
         sideList.Items.Add(item);
     }
 
@@ -672,11 +723,19 @@ sealed class HomeScreen : IScreen
     void BuildVaultMenu()
     {
         var menu = new MenuFlyout();
-        var kinds = new MenuFlyoutSubItem { Text = L("Categories"), Icon = new FontIcon { Glyph = "\uE8A9" } };
+        // The kinds and the tags are in menus of their own, and so is what's under an account folded in the sidebar.
+        MenuFlyoutSubItem? sub = null;
+        string? subOf = null;
         foreach (var (f, name, glyph, count) in Filters().Append((new Filter.Archive(), L("Archive"), "\uE7B8", null)).Append((new Filter.Trash(), L("Recently Deleted"), "\uE74D", null)))
         {
             if (f is Filter.Archive) menu.Items.Add(new MenuFlyoutSeparator());
-            if (f == null) { menu.Items.Add(new MenuFlyoutSeparator()); continue; }
+            if (f is FoldRow fold)
+            {
+                if (fold.Part == TagsFold) menu.Items.Add(new MenuFlyoutSeparator());
+                menu.Items.Add(sub = new MenuFlyoutSubItem { Text = name, Icon = new FontIcon { Glyph = glyph } });
+                subOf = fold.Part;
+                continue;
+            }
             var i = new MenuFlyoutItem { Text = count == null ? name : $"{name} ({count})", Icon = new FontIcon { Glyph = glyph } };
             if (f is AccountRow r)
             {
@@ -685,9 +744,14 @@ sealed class HomeScreen : IScreen
                 i.Click += (_, _) => Go(r);
             }
             else if (f is Filter to) i.Click += (_, _) => GoTo(to);
-            if (f is not Filter.Kind) { menu.Items.Add(i); continue; }
-            if (kinds.Items.Count == 0) menu.Items.Add(kinds);
-            kinds.Items.Add(i);
+            if (Under(f) is not { } part || (part != subOf && IsOpen(part))) { menu.Items.Add(i); continue; }
+            if (part != subOf)
+            {
+                subOf = part;
+                menu.Items.Add(sub = new MenuFlyoutSubItem { Text = L("Vaults"), Icon = new FontIcon { Glyph = "\uE72E" } });
+                if (model.KnownAccount(part) is { } whose) AutomationProperties.SetName(sub, VaultsOf(whose));
+            }
+            sub!.Items.Add(i);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         var into = model.Filter is Filter.Vault iv && model.CanWrite(iv.Account, iv.Id) ? FilterName(iv) : null;
@@ -871,7 +935,7 @@ sealed class HomeScreen : IScreen
         saveLast.Start();
     }
 
-    static ItemRef Ref(ItemSummary s) => new(s.AccountId, s.VaultId, s.Id);
+    public static ItemRef Ref(ItemSummary s) => new(s.AccountId, s.VaultId, s.Id);
 
     /// <summary>Changes the list's selection without it opening anything.</summary>
     void Quietly(Action a)
@@ -1088,7 +1152,7 @@ sealed class HomeScreen : IScreen
     }
 
     /// <summary>A row's secondary line, naming the vault where there's more than one.</summary>
-    string WithVault(ItemSummary s) => model.Accounts.Length > 1 || model.Vaults.Length > 1
+    public string WithVault(ItemSummary s) => model.Accounts.Length > 1 || model.Vaults.Length > 1
         ? string.Join(" · ", new[] { s.Subtitle, s.VaultName.Length > 0 ? Text.VaultName(s.VaultName) : "" }.Where(x => x.Length > 0)) : s.Subtitle;
 
     /// <summary>A row: its tile, title (in full in a tooltip when cut short), secondary line; right-click for the quick actions, a copy button on hover.</summary>
@@ -1440,7 +1504,8 @@ sealed class HomeScreen : IScreen
             Pane.Item when selected != null => (detail = new ItemDetail(model, this, selected, openVersion is { } v && v.Item == selected ? v.At : null)).View,
             Pane.Edit when editor != null => editor.View,
             Pane.Settings => (settings ??= new SettingsPage(model, this, settingsOn)).View,
-            Pane.Watchtower => WatchtowerPage.Build(model, this),
+            // Drawn again (a check done, something merged), it stays where it was scrolled to.
+            Pane.Watchtower => watchtower = WatchtowerPage.Build(model, this, watchtower is { IsLoaded: true } was ? WatchtowerPage.At(was) : watchAt is { } f ? (WatchtowerPage.Name(f), null) : null),
             Pane.Inbox => (inbox ??= new InboxPage(model)).View,
             Pane.Sharing => (sharing ??= new SharingPage(model, peopleOf)).View,
             Pane.Agents => (agents ??= new AgentsPage(model)).View,
@@ -1501,13 +1566,15 @@ sealed class HomeScreen : IScreen
         Layout(view.ActualWidth);
     }
 
-    public void ShowWatchtower()
+    /// <summary>Watchtower, at the list of <paramref name="at"/> when an item's note asks for it.</summary>
+    public void ShowWatchtower(Finding? at = null)
     {
-        if (AskFirst(ShowWatchtower)) { Sidebar(); return; } // the sidebar's highlight back, should the discard be cancelled; Discard comes back here
+        if (AskFirst(() => ShowWatchtower(at))) { Sidebar(); return; } // the sidebar's highlight back, should the discard be cancelled; Discard comes back here
         selected = null;
         auto = false;
         SelectRow(null);
         pane = Pane.Watchtower;
+        watchAt = at;
         Sidebar();
         // Turned on earlier (a lock forgets what it found): check again.
         if (model.Store.BreachCheck && !(model.BreachChecked && model.SitesKnown)) model.CheckBreaches();

@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH key</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Same as this device</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Same password in {n} item</item>
+        <item quantity="other">Same password in {n} items</item>
+    </plurals>
     <string name="t_efc007a393f6">Save</string>
     <string name="t_1c7481031f64">Save a passkey for {site}?</string>
     <string name="t_55c25c59070c">Save a passkey for {user} on {site}?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Show a code to scan</string>
     <string name="t_e4e9cfccd8d5">Show a new code</string>
     <string name="t_60174b8740a1">Show again</string>
+    <string name="t_30cb929e7fa4">Show in Watchtower</string>
     <string name="t_cff6ee0b2729">Show logins in the keyboard</string>
     <string name="t_044b852f30b6">Show password</string>
     <string name="t_ec2cd05235df">Show the code</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Use my security key</string>
     <string name="t_28cbb194a643">Use password</string>
     <string name="t_bd005deb8efa">Use without seeing</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Used in {n} other item</item>
-        <item quantity="other">Used in {n} other items</item>
-    </plurals>
     <string name="t_84c29015de33">Username</string>
     <string name="t_dabc6cf7e459">Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.</string>
     <string name="t_d9dcd2731586">Uses without seeing</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} isn\'t shared with you any more, so these changes on this device can\'t be sent:</string>
     <string name="t_483d48303803">{name} isn’t invited any more.</string>
     <string name="t_aa0278951fdd">{name} made these for its scripts. Each reads only up-to-date copies of the items listed.</string>
+    <string name="t_4b24b1263148">{name} on {host}</string>
     <string name="t_f4fffdbda2f1">{name} on {server}</string>
     <string name="t_d9120cdb4b3d">{name} owns the team now.</string>
     <string name="t_cc1c814d4519">{name} was added. Save its Emergency Kit from Settings → {username} now.</string>

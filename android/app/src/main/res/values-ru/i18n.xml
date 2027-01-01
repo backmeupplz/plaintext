@@ -870,6 +870,12 @@
     <string name="t_aab2dc756143">SSH-ключ</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Как на этом устройстве</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="few">Один и тот же пароль в {n} записях</item>
+        <item quantity="many">Один и тот же пароль в {n} записях</item>
+        <item quantity="one">Один и тот же пароль в {n} записи</item>
+        <item quantity="other">Один и тот же пароль в {n} записи</item>
+    </plurals>
     <string name="t_efc007a393f6">Сохранить</string>
     <string name="t_1c7481031f64">Сохранить ключ доступа для {site}?</string>
     <string name="t_55c25c59070c">Сохранить ключ доступа для {user} на {site}?</string>
@@ -963,6 +969,7 @@
     <string name="t_b2209deb9d92">Показать код для сканирования</string>
     <string name="t_e4e9cfccd8d5">Показать новый код</string>
     <string name="t_60174b8740a1">Показать снова</string>
+    <string name="t_30cb929e7fa4">Показать в Watchtower</string>
     <string name="t_cff6ee0b2729">Показывать логины на клавиатуре</string>
     <string name="t_044b852f30b6">Показать пароль</string>
     <string name="t_ec2cd05235df">Показать код</string>
@@ -1314,12 +1321,6 @@
     <string name="t_acd409db861f">Использовать мой ключ безопасности</string>
     <string name="t_28cbb194a643">Использовать пароль</string>
     <string name="t_bd005deb8efa">Использовать, не видя</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="few">Используется еще в {n} записях</item>
-        <item quantity="many">Используется еще в {n} записях</item>
-        <item quantity="one">Используется еще в {n} записи</item>
-        <item quantity="other">Используется еще в {n} записях</item>
-    </plurals>
     <string name="t_84c29015de33">Имя пользователя</string>
     <string name="t_dabc6cf7e459">Имя пользователя — это 2–32 строчные буквы, цифры, точки, дефисы или подчеркивания.</string>
     <string name="t_d9dcd2731586">Использует, не видя</string>
@@ -1561,6 +1562,7 @@
     <string name="t_f8a724091eec">У вас больше нет доступа к {name}, поэтому эти изменения на этом устройстве нельзя отправить:</string>
     <string name="t_483d48303803">Приглашение для {name} отменено.</string>
     <string name="t_aa0278951fdd">Их создал агент {name} для своих скриптов. Каждый из них читает только актуальные копии перечисленных записей.</string>
+    <string name="t_4b24b1263148">{name} на {host}</string>
     <string name="t_f4fffdbda2f1">{name} на {server}</string>
     <string name="t_d9120cdb4b3d">Теперь владелец команды — {name}.</string>
     <string name="t_cc1c814d4519">Аккаунт {name} добавлен. Сохраните сейчас его аварийный набор в разделе «Настройки» → {username}.</string>

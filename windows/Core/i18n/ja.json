@@ -872,6 +872,9 @@
 "SSH key": "SSHキー",
 "SWIFT": "SWIFT",
 "Same as this device": "このデバイスと同じ",
+"Same password in {n} items": {
+"other": "{n}件のアイテムで同じパスワード"
+},
 "Save": "保存",
 "Save ({keys})": "保存（{keys}）",
 "Save a passkey for {site}": "{site}のパスキーを保存",
@@ -958,6 +961,7 @@
 "Show QR code": "QRコードを表示",
 "Show a code to scan": "スキャン用のコードを表示",
 "Show again": "再表示",
+"Show in Watchtower": "Watchtowerで表示",
 "Show password": "パスワードを表示",
 "Show recovery codes": "リカバリーコードを表示",
 "Show the code": "コードを表示",
@@ -1250,9 +1254,6 @@
 "Use this code": "このコードを使う",
 "Use without seeing": "見ずに使用",
 "Use your SSH key “{key}”?": "SSHキー「{key}」を使用しますか？",
-"Used in {n} other items": {
-"other": "ほかの{n}件のアイテムで使用"
-},
 "Username": "ユーザー名",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "ユーザー名は、小文字の英字、数字、ドット、ハイフン、アンダースコアで2〜32文字です。",
 "Uses without seeing": "見ずに使用",

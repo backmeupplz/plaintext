@@ -194,6 +194,13 @@ fn build(app: &adw::Application, hidden: bool) -> Rc<Model> {
                 show(s);
             }
         }));
+        let hm = home.clone();
+        h.show_finding = Some(Rc::new(move |f| {
+            let show = hm.borrow().as_ref().map(|h| h.show_finding.clone());
+            if let Some(show) = show {
+                show(f);
+            }
+        }));
         let (m, win) = (Rc::downgrade(&model), window.downgrade());
         h.add_code = Some(Rc::new(move |link| {
             let (Some(m), Some(w)) = (m.upgrade(), win.upgrade()) else { return };

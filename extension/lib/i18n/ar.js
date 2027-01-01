@@ -988,6 +988,14 @@ export default {
 "SSH key": "مفتاح SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "مثل هذا المتصفح",
+"Same password in {n} items": {
+"few": "كلمة المرور نفسها في {n} عناصر",
+"many": "كلمة المرور نفسها في {n} عنصرًا",
+"one": "كلمة المرور نفسها في عنصر واحد",
+"other": "كلمة المرور نفسها في {n} عنصر",
+"two": "كلمة المرور نفسها في عنصرين",
+"zero": "كلمة المرور نفسها ليست في أي عنصر"
+},
 "Save": "حفظ",
 "Save a passkey for {site}?": "هل تريد حفظ مفتاح مرور لـ {site}؟",
 "Save a passkey for {user} on {site}?": "هل تريد حفظ مفتاح مرور لـ {user} على {site}؟",
@@ -1080,6 +1088,7 @@ export default {
 "Show QR code": "إظهار رمز QR",
 "Show a code to scan": "عرض رمز للمسح",
 "Show again": "إظهار مجددًا",
+"Show in Watchtower": "إظهار في Watchtower",
 "Show password": "إظهار كلمة المرور",
 "Show the code": "إظهار الرمز",
 "Show the list on {site} again": "إظهار القائمة على {site} من جديد",
@@ -1484,14 +1493,6 @@ export default {
 "Use {how} when your browser asks.": "استخدم {how} عندما يطلب متصفحك ذلك.",
 "Use {how} when your browser asks. It asks twice.": "استخدم {how} عندما يطلب متصفحك ذلك. سيطلبه مرتين.",
 "Use {name} on this page": "استخدام {name} في هذه الصفحة",
-"Used in {n} other items": {
-"few": "مستخدمة في {n} عناصر أخرى",
-"many": "مستخدمة في {n} عنصرًا آخر",
-"one": "مستخدمة في عنصر آخر",
-"other": "مستخدمة في {n} عنصر آخر",
-"two": "مستخدمة في عنصرين آخرين",
-"zero": "غير مستخدمة في عناصر أخرى"
-},
 "Username": "اسم المستخدم",
 "Username: {name}": "اسم المستخدم: {name}",
 "Uses without seeing": "يستخدم دون أن يرى",

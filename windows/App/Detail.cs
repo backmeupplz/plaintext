@@ -271,11 +271,7 @@ sealed class ItemDetail
         var g = Group();
         foreach (var s in items)
         {
-            var name = Text.Untitled(s.Title);
-            var row = SharingPage.RowButton(ItemLine(s), $"{name}, {ItemNote(s)}", () => home.Open(new ItemRef(s.AccountId, s.VaultId, s.Id)));
-            row.Padding = new Thickness(12, 6, 12, 6);
-            row.CornerRadius = new CornerRadius(8);
-            g.Children.Add(Spread(row, canEdit ? Icon(Symbol.Remove, Lf("Remove {name} from related items", ("name", name)), () => model.SetRelated(r, s.Id, false))
+            g.Children.Add(Spread(Opens(s, ItemNote(s)), canEdit ? Icon(Symbol.Remove, Lf("Remove {name} from related items", ("name", Text.Untitled(s.Title))), () => model.SetRelated(r, s.Id, false))
                 .Also(b => { b.VerticalAlignment = VerticalAlignment.Center; b.IsEnabled = !model.Running.Contains($"related/{r.Key}/{s.Id}"); }) : null));
         }
         if (canEdit)
@@ -293,7 +289,14 @@ sealed class ItemDetail
 
     static string ItemNote(ItemSummary s) => s.Subtitle.Length > 0 ? s.Subtitle : Text.KindName(s.Kind);
 
-    UIElement ItemLine(ItemSummary s) => ItemLine(model, s, ItemNote(s));
+    /// <summary>A row for another item, which opens it.</summary>
+    Button Opens(ItemSummary s, string note)
+    {
+        var row = SharingPage.RowButton(ItemLine(model, s, note), $"{Text.Untitled(s.Title)}, {note}", () => home.Open(HomeScreen.Ref(s)));
+        row.Padding = new Thickness(12, 6, 12, 6);
+        row.CornerRadius = new CornerRadius(8);
+        return row;
+    }
 
     static UIElement ItemLine(Model model, ItemSummary s, string note) => Row(12, Icons.Tile(model, s, 32),
         Col(0, T(Text.Untitled(s.Title), wrap: false), T(note, 12, P.Muted, wrap: false)).Also(c => c.VerticalAlignment = VerticalAlignment.Center));
@@ -577,7 +580,10 @@ sealed class ItemDetail
         return b;
     }
 
-    /// <summary>Watchtower's notes on the item; those that needn't be fixed have Dismiss where the item can be edited.</summary>
+    /// <summary>
+    /// Watchtower's notes on the item; those that needn't be fixed have Dismiss where the item can be edited, and those
+    /// about a shared password and copies name the other items, five at most.
+    /// </summary>
     UIElement WatchNotes(WatchItem? w, ulong? breaches, bool canEdit, string title)
     {
         var col = Col(6);
@@ -605,6 +611,13 @@ sealed class ItemDetail
                 note = Spread(note, dismiss);
             }
             col.Children.Add(note);
+            var group = (f switch { Finding.Reused => model.Reused.Select(g => g.Items), Finding.Duplicate => model.Duplicates.Select(g => g.Items), _ => null })?
+                .FirstOrDefault(g => g.Any(s => HomeScreen.Ref(s) == r));
+            if (group == null) continue;
+            var others = Group();
+            foreach (var s in group.Where(s => HomeScreen.Ref(s) != r).Take(5)) others.Children.Add(Opens(s, home.WithVault(s) is { Length: > 0 } x ? x : Text.KindName(s.Kind)));
+            others.Children.Add(Link(L("Show in Watchtower"), () => home.ShowWatchtower(f)).Also(l => l.HorizontalAlignment = HorizontalAlignment.Left));
+            col.Children.Add(others);
         }
         return Card(col, 12);
     }

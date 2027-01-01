@@ -1637,6 +1637,12 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "Как в браузере",
  "Same as this device": "Как на этом устройстве",
+ "Same password in {n} items": {
+  "few": "Один и тот же пароль в {n} записях",
+  "many": "Один и тот же пароль в {n} записях",
+  "one": "Один и тот же пароль в {n} записи",
+  "other": "Один и тот же пароль в {n} записи"
+ },
  "Save": "Сохранить",
  "Save ({keys})": "Сохранить ({keys})",
  "Save a passkey for {site}": "Сохранить ключ доступа для {site}",
@@ -1792,6 +1798,7 @@
  "Show a code to scan": "Показать код для сканирования",
  "Show a new code": "Показать новый код",
  "Show again": "Показать снова",
+ "Show in Watchtower": "Показать в Watchtower",
  "Show logins in the keyboard": "Показывать логины на клавиатуре",
  "Show password": "Показать пароль",
  "Show recovery codes": "Показать коды восстановления",
@@ -2557,12 +2564,6 @@
  "Use {how} when your browser asks.": "Когда браузер попросит, используйте {how}.",
  "Use {how} when your browser asks. It asks twice.": "Когда браузер попросит, используйте {how}. Он попросит дважды.",
  "Use {name} on this page": "Использовать на этой странице: {name}",
- "Used in {n} other items": {
-  "few": "Используется еще в {n} записях",
-  "many": "Используется еще в {n} записях",
-  "one": "Используется еще в {n} записи",
-  "other": "Используется еще в {n} записях"
- },
  "Username": "Имя пользователя",
  "Username: {name}": "Имя пользователя: {name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Имя пользователя — это 2–32 строчные буквы, цифры, точки, дефисы или подчеркивания.",

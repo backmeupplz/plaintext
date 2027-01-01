@@ -904,6 +904,10 @@ export default {
 "SSH key": "SSH-nyckel",
 "SWIFT": "SWIFT",
 "Same as this browser": "Samma som webbläsaren",
+"Same password in {n} items": {
+"one": "Samma lösenord i {n} objekt",
+"other": "Samma lösenord i {n} objekt"
+},
 "Save": "Spara",
 "Save a passkey for {site}?": "Spara en lösennyckel för {site}?",
 "Save a passkey for {user} on {site}?": "Spara en lösennyckel för {user} på {site}?",
@@ -992,6 +996,7 @@ export default {
 "Show QR code": "Visa QR-kod",
 "Show a code to scan": "Visa en kod att skanna",
 "Show again": "Visa igen",
+"Show in Watchtower": "Visa i Watchtower",
 "Show password": "Visa lösenord",
 "Show the code": "Visa koden",
 "Show the list on {site} again": "Visa listan på {site} igen",
@@ -1372,10 +1377,6 @@ export default {
 "Use {how} when your browser asks.": "Använd {how} när webbläsaren frågar.",
 "Use {how} when your browser asks. It asks twice.": "Använd {how} när webbläsaren frågar. Den frågar två gånger.",
 "Use {name} on this page": "Använd {name} på den här sidan",
-"Used in {n} other items": {
-"one": "Används i {n} annat objekt",
-"other": "Används i {n} andra objekt"
-},
 "Username": "Användarnamn",
 "Username: {name}": "Användarnamn: {name}",
 "Uses without seeing": "Använder utan att se",

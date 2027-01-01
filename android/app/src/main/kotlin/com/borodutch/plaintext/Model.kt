@@ -48,6 +48,7 @@ import uniffi.plaintext_ffi.NoticeInfo
 import uniffi.plaintext_ffi.PeoplePage
 import uniffi.plaintext_ffi.PlaintextApp
 import uniffi.plaintext_ffi.PlaintextException
+import uniffi.plaintext_ffi.ReusedGroup
 import uniffi.plaintext_ffi.Role
 import uniffi.plaintext_ffi.UnlockData
 import uniffi.plaintext_ffi.UnsentChanges
@@ -244,6 +245,10 @@ class Model(val context: Context) {
     var dismissed by mutableStateOf(listOf<WatchItem>())
     /** Items that look like copies of each other, a group in one vault each. */
     var duplicates by mutableStateOf(listOf<DuplicateGroup>())
+    /** The reused passwords, a group of items each. */
+    var reused by mutableStateOf(listOf<ReusedGroup>())
+    /** The list Watchtower is to open at ([showInWatchtower]), until it has. */
+    var watchAt by mutableStateOf<Finding?>(null)
     var inbox by mutableStateOf(mapOf<String, List<InboxEntry>>())
     /** Your agents' sessions waiting to be let into a vault set to Ask me first, by account ([pollApprovals]). */
     var approvals by mutableStateOf(mapOf<String, List<AgentApproval>>())
@@ -487,6 +492,13 @@ class Model(val context: Context) {
         if (t != Tab.Items && filter == Filter.Nearby && fix != Fix.Denied) { leaveNearby(); requery() }
         tab = t
         stack.clear()
+    }
+    /** An item's *Show in Watchtower*: [f]'s list there. On a wide window the item stays open beside it ([beside]). */
+    fun showInWatchtower(f: Finding, beside: Boolean) {
+        val open = if (beside) stack.toList() else emptyList()
+        select(Tab.Watchtower)
+        stack.addAll(open)
+        watchAt = f
     }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
@@ -1176,7 +1188,7 @@ class Model(val context: Context) {
         bannerUnsent = null
         bannerLeave = null
         idleJob?.cancel()
-        accounts = emptyList(); items = emptyList(); vaults = emptyList(); watch = emptyList(); dismissed = emptyList(); duplicates = emptyList(); breachCounted = false; sitesKnown = false; kinds = emptyList(); tags = emptyList()
+        accounts = emptyList(); items = emptyList(); vaults = emptyList(); watch = emptyList(); dismissed = emptyList(); duplicates = emptyList(); reused = emptyList(); watchAt = null; breachCounted = false; sitesKnown = false; kinds = emptyList(); tags = emptyList()
         inbox = emptyMap(); breached = emptyMap(); agents = emptyMap(); verifiedAgents = emptySet()
         approvals = emptyMap()
         Approvals.clear(context)
@@ -1273,7 +1285,7 @@ class Model(val context: Context) {
         // (no longer shared, say) or is gone needs a new review.
         reviewing?.let { r -> if (warning(r.account, r.vault) != r.warning) reviewing = null }
         vaults = core.vaults()
-        core.watchtower().let { watch = it.items; dismissed = it.dismissed; duplicates = it.duplicates; sitesKnown = it.sitesKnown }
+        core.watchtower().let { watch = it.items; dismissed = it.dismissed; duplicates = it.duplicates; reused = it.reused; sitesKnown = it.sitesKnown }
         val every = core.items(null, null, "", false)
         ownIcons = every.filter { it.icon.isNotEmpty() && ownKind(it.kind) != null }.associate { it.kind to it.icon }
         val (k, tg) = kindsAndTags(every.map { it.kind to it.tags }, itemKinds().map { it.id })
@@ -1361,7 +1373,8 @@ class Model(val context: Context) {
         filter = f
         items = emptyList() // another list may have none of what the search found: it stays, for the next one
         endSelection()
-        reload()
+        // A chip's list: reading everything again (Watchtower too) takes far longer than the list, and changes nothing.
+        if (f == Filter.All || f is Filter.Kind) requery() else reload()
     }
 
     fun endSelection() {

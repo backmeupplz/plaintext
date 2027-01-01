@@ -923,6 +923,9 @@
 "SSH key": "Kunci SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "Sama dengan perangkat ini",
+"Same password in {n} items": {
+"other": "Kata sandi yang sama di {n} item"
+},
 "Save": "Simpan",
 "Save a passkey for {site}?": "Simpan kunci sandi untuk {site}?",
 "Save a passkey for {user} on {site}?": "Simpan kunci sandi untuk {user} di {site}?",
@@ -1014,6 +1017,7 @@
 "Show QR code": "Tampilkan kode QR",
 "Show a code to scan": "Tampilkan kode untuk dipindai",
 "Show again": "Tampilkan lagi",
+"Show in Watchtower": "Tampilkan di Watchtower",
 "Show the code": "Tampilkan kode",
 "Show this for {title} again": "Tampilkan lagi ini untuk {title}",
 "Show {label} in large type": "Tampilkan {label} dalam teks besar",
@@ -1352,9 +1356,6 @@
 "Use without seeing": "Pakai tanpa melihat",
 "Use your SSH key “{key}”?": "Gunakan kunci SSH Anda “{key}”?",
 "Use your password instead": "Gunakan kata sandi saja",
-"Used in {n} other items": {
-"other": "Dipakai di {n} item lain"
-},
 "Username": "Nama pengguna",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Nama pengguna terdiri dari 2–32 huruf kecil, angka, titik, tanda hubung, atau garis bawah.",
 "Uses Howdy. {why}": "Memakai Howdy. {why}",

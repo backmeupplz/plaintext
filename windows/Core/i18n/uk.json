@@ -929,6 +929,12 @@
 "SSH key": "Ключ SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "Як на цьому пристрої",
+"Same password in {n} items": {
+"few": "Той самий пароль у {n} записах",
+"many": "Той самий пароль у {n} записах",
+"one": "Той самий пароль у {n} записі",
+"other": "Той самий пароль у {n} запису"
+},
 "Save": "Зберегти",
 "Save ({keys})": "Зберегти ({keys})",
 "Save a passkey for {site}": "Зберегти ключ доступу для {site}",
@@ -1018,6 +1024,7 @@
 "Show QR code": "Показати QR-код",
 "Show a code to scan": "Показати код для сканування",
 "Show again": "Показати знову",
+"Show in Watchtower": "Показати у Watchtower",
 "Show password": "Показати пароль",
 "Show recovery codes": "Показати коди відновлення",
 "Show the code": "Показати код",
@@ -1328,12 +1335,6 @@
 "Use this code": "Використати цей код",
 "Use without seeing": "Використовувати, не бачачи",
 "Use your SSH key “{key}”?": "Використати ваш ключ SSH «{key}»?",
-"Used in {n} other items": {
-"few": "Використано ще в {n} записах",
-"many": "Використано ще в {n} записах",
-"one": "Використано ще в {n} записі",
-"other": "Використано ще в {n} запису"
-},
 "Username": "Ім’я користувача",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Ім’я користувача — це 2–32 малі латинські літери, цифри, крапки, дефіси або підкреслення.",
 "Uses without seeing": "Використовує, не бачачи",

@@ -945,6 +945,10 @@
 "SSH key": "Chave SSH",
 "SWIFT": "SWIFT",
 "Same as this device": "Igual ao deste dispositivo",
+"Same password in {n} items": {
+"one": "A mesma senha em {n} item",
+"other": "A mesma senha em {n} itens"
+},
 "Save": "Salvar",
 "Save a passkey for {site}?": "Salvar uma chave de acesso para {site}?",
 "Save a passkey for {user} on {site}?": "Salvar uma chave de acesso para {user} em {site}?",
@@ -1037,6 +1041,7 @@
 "Show QR code": "Mostrar código QR",
 "Show a code to scan": "Mostrar um código para escanear",
 "Show again": "Mostrar de novo",
+"Show in Watchtower": "Mostrar no Watchtower",
 "Show the code": "Mostrar o código",
 "Show this for {title} again": "Mostrar isto de novo para {title}",
 "Show {label} in large type": "Mostrar {label} em letras grandes",
@@ -1382,10 +1387,6 @@
 "Use without seeing": "Usar sem ver",
 "Use your SSH key “{key}”?": "Usar sua chave SSH “{key}”?",
 "Use your password instead": "Usar a senha",
-"Used in {n} other items": {
-"one": "Usada em mais {n} item",
-"other": "Usada em mais {n} itens"
-},
 "Username": "Nome de usuário",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Nomes de usuário têm de 2 a 32 letras minúsculas, números, pontos, hífens ou sublinhados.",
 "Uses Howdy. {why}": "Usa o Howdy. {why}",

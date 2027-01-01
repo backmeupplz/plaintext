@@ -162,6 +162,18 @@ Check(m.Items.Any(i => i.Id == id && i.HasPassword), "a new login shows in the l
 await m.Pushing;
 Check(m.Core.Accounts().All(a => !a.Pending) && m.Banner == null, "Save keeps it here at once and sends it in the background");
 Check(m.Items.First(i => i.Id == id).Brand == "github" && Ffi.BrandTile("github", false) is { Path: ['M', ..], W: > 0 }, "with GitHub's built-in logo (the ffi is built with its brands)");
+// The sidebar's folds (UI.md "Desktop sidebar"): open at first, by account and "tags", kept on this PC.
+Check(m.Store.Folded.Count == 0, "the accounts and Tags are open at first");
+m.Store.Fold(acct, true);
+m.Store.Fold("tags", true);
+m.Store.Fold("tags", true);
+m.Store.Fold("other", true);
+Check(new Store(dir, new FakeProtector()).Folded.SequenceEqual([acct, "tags", "other"]), "what's folded is kept, once each");
+m.Store.Forget("other");
+m.Store.Fold(acct, false);
+Check(new Store(dir, new FakeProtector()).Folded.SequenceEqual(["tags"]), "an account opened again, or signed out of, isn't kept");
+m.Store.Fold("tags", false);
+
 Check(m.Store.SiteIcons && m.Core.SiteIcon(acct, "github.com") == null, "website icons are on by default, and none is kept yet");
 m.SetSiteIcons(false);
 Check(!new Store(dir, new FakeProtector()).SiteIcons && m.Core.FetchSiteIcon(acct, "github.com") == null, "turned off, it's saved and no site is asked");
@@ -225,6 +237,7 @@ Check(m.Items.Length == 1 && m.Tags.Length == 2, "a search narrows it without re
 m.SetQuery("");
 m.SetFilter(new Filter.Tag("work"));
 Check(m.Items.Length == 2, "a tag's list");
+Check(m.Core.SuggestTags("").SequenceEqual(["work", "Code"]) && m.Core.SuggestTags("Code, WO").SequenceEqual(["work"]) && Ffi.PickTag("Code, WO", "work") == "Code, work, ", "the tags in use are offered as one is typed, and the one picked takes its place");
 m.Retag("work", " job ");
 await Until(() => !m.Running.Contains("retag") && m.Tags.SequenceEqual([("Code", 1), ("job", 2)]), "renaming a tag renames it on every item");
 Check(m.Filter is Filter.Tag { Name: "job" } && m.Items.Length == 2 && m.Toast?.Message == "Renamed the tag on 2 items", "the list follows it to its new name, and a toast says how many changed");
@@ -790,6 +803,7 @@ var weak = new ItemRef(acct, vault, Ffi.NewItemId());
 await m.Save(acct, vault, null, weak.Item, Ffi.ItemTemplate("login") with { Title = "Shop", Password = "password1", Urls = ["http://shop.example"] });
 var w = m.Watch.FirstOrDefault(x => x.Id == weak.Item);
 Check(w != null && w.Findings.Contains(Finding.Weak) && w.Findings.Contains(Finding.Reused) && w.Findings.Contains(Finding.Unsecured) && w.ReusedWith == 1, "Watchtower finds a weak, reused password on an http site");
+Check(m.Reused.First(g => g.Items.Any(i => i.Id == weak.Item)) is { Same.Length: 0 } reused && reused.Items.Select(i => i.Title).SequenceEqual(["Forum", "Shop"]), "a reused password lists its items; two logins of their own aren't offered as one");
 ItemData? editing = null;
 m.ChangePassword(weak, d => editing = d);
 await Until(() => editing != null, "Change");
@@ -843,6 +857,13 @@ m.Merge([.. Group()!.Items.Where(i => i.Id != copyA.Item)], Group()!.Items.First
 await Until(() => Group() == null && m.Toast?.Message == "Merged into Wiki", "Merge makes one item of them");
 Check(m.Item(copyA)! is { Password: "correct-horse-battery-staple-11" } kept && kept.Notes.EndsWith("The old one") && kept.PasswordHistory.Any(h => h.Password == "correct-horse-battery-staple-12")
     && m.Core.Items(acct, vault, "", false).All(i => i.Id != copyB.Item), "the one kept has its own password, the other's notes, and its password in the history");
+
+// One login in two vaults: no group of copies, but a reused password's, which offers to merge them.
+var twin = new ItemRef(acct, work.Id, Ffi.NewItemId());
+await m.Save(acct, work.Id, null, twin.Item, m.Item(copyA)! with { Title = "Wiki twin" });
+Check(Group() == null && m.Reused.First(g => g.Items.Any(i => i.Id == copyA.Item)) is { Items.Length: 2, Same.Length: 2 } pair && pair.Same[0].Id == twin.Item, "one login in two vaults shares its password, and can be merged");
+m.Merge([m.Items.First(i => i.Id == twin.Item)], m.Items.First(i => i.Id == copyA.Item));
+await Until(() => m.Reused.All(g => g.Items.All(i => i.Id != copyA.Item)) && !m.Running.Contains(Model.Merging), "merged, the group goes");
 
 // Merge… for picked items: one type only, across vaults, with the other in Recently Deleted of its own vault.
 var copyC = new ItemRef(acct, work.Id, Ffi.NewItemId());

@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">Clé SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Celle de l’appareil</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">Même mot de passe dans {n} élément</item>
+        <item quantity="other">Même mot de passe dans {n} éléments</item>
+    </plurals>
     <string name="t_efc007a393f6">Enregistrer</string>
     <string name="t_1c7481031f64">Enregistrer une clé d’accès pour {site} ?</string>
     <string name="t_55c25c59070c">Enregistrer une clé d’accès pour {user} sur {site} ?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Afficher un code à scanner</string>
     <string name="t_e4e9cfccd8d5">Afficher un nouveau code</string>
     <string name="t_60174b8740a1">Afficher de nouveau</string>
+    <string name="t_30cb929e7fa4">Afficher dans Watchtower</string>
     <string name="t_cff6ee0b2729">Afficher les identifiants dans le clavier</string>
     <string name="t_044b852f30b6">Afficher le mot de passe</string>
     <string name="t_ec2cd05235df">Afficher le code</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Utiliser ma clé de sécurité</string>
     <string name="t_28cbb194a643">Utiliser le mot de passe</string>
     <string name="t_bd005deb8efa">Utiliser sans voir</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">Utilisé dans {n} autre élément</item>
-        <item quantity="other">Utilisé dans {n} autres éléments</item>
-    </plurals>
     <string name="t_84c29015de33">Nom d’utilisateur</string>
     <string name="t_dabc6cf7e459">Les noms d’utilisateur comptent de 2 à 32 caractères : lettres minuscules, chiffres, points, tirets ou traits de soulignement.</string>
     <string name="t_d9dcd2731586">Utilise sans voir</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} n’est plus partagé avec vous : ces modifications sur cet appareil ne peuvent donc pas être envoyées :</string>
     <string name="t_483d48303803">{name} n’est plus invité.</string>
     <string name="t_aa0278951fdd">{name} les a créés pour ses scripts. Chacun ne lit que des copies à jour des éléments listés.</string>
+    <string name="t_4b24b1263148">{name} sur {host}</string>
     <string name="t_f4fffdbda2f1">{name} sur {server}</string>
     <string name="t_d9120cdb4b3d">{name} est désormais propriétaire de l’équipe.</string>
     <string name="t_cc1c814d4519">{name} a été ajouté. Enregistrez maintenant son kit d’urgence depuis Paramètres → {username}.</string>

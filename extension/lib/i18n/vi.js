@@ -883,6 +883,9 @@ export default {
 "SSH key": "Khóa SSH",
 "SWIFT": "SWIFT",
 "Same as this browser": "Giống trình duyệt này",
+"Same password in {n} items": {
+"other": "Cùng một mật khẩu trong {n} mục"
+},
 "Save": "Lưu",
 "Save a passkey for {site}?": "Lưu khóa truy cập cho {site}?",
 "Save a passkey for {user} on {site}?": "Lưu khóa truy cập cho {user} trên {site}?",
@@ -970,6 +973,7 @@ export default {
 "Show QR code": "Hiện mã QR",
 "Show a code to scan": "Hiện mã để quét",
 "Show again": "Hiện lại",
+"Show in Watchtower": "Hiện trong Watchtower",
 "Show password": "Hiện mật khẩu",
 "Show the code": "Hiện mã",
 "Show the list on {site} again": "Hiện lại danh sách trên {site}",
@@ -1344,9 +1348,6 @@ export default {
 "Use {how} when your browser asks.": "Dùng {how} khi trình duyệt yêu cầu.",
 "Use {how} when your browser asks. It asks twice.": "Dùng {how} khi trình duyệt yêu cầu. Trình duyệt sẽ hỏi hai lần.",
 "Use {name} on this page": "Dùng {name} trên trang này",
-"Used in {n} other items": {
-"other": "Được dùng trong {n} mục khác"
-},
 "Username": "Tên người dùng",
 "Username: {name}": "Tên người dùng: {name}",
 "Uses without seeing": "Dùng mà không xem",

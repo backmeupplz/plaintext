@@ -1700,6 +1700,10 @@ fn watchtower_across_accounts_change_and_breaches() {
     assert_eq!(brief, [("Own", "hal", true, 1), ("Shared", "gus", true, 1)]);
     assert_eq!(r[0]["findings"], json!(["weak", "reused", "unsecured", "no_two_factor"]));
     assert_eq!(r[1]["findings"], json!(["weak", "reused"]));
+    let groups = watchtower(rows!(), &none)["reused"].clone();
+    let who = |l: &Value| l.as_array().unwrap().iter().map(|i| (i["title"].as_str().unwrap().to_string(), i["key"].as_str().unwrap().to_string(), i["writable"] == true)).collect::<Vec<_>>();
+    assert_eq!((groups.as_array().unwrap().len(), who(&groups[0]["items"])), (1, vec![("Own".into(), "hal".into(), true), ("Shared".into(), "gus".into(), true)]));
+    assert_eq!(groups[0]["same"], json!([]));
 
     // Change: the new password goes to the top of the history, and the current one stays.
     let f = fam.to_string();

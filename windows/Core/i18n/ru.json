@@ -929,6 +929,12 @@
 "SSH key": "SSH-ключ",
 "SWIFT": "SWIFT",
 "Same as this device": "Как на этом устройстве",
+"Same password in {n} items": {
+"few": "Один и тот же пароль в {n} записях",
+"many": "Один и тот же пароль в {n} записях",
+"one": "Один и тот же пароль в {n} записи",
+"other": "Один и тот же пароль в {n} записи"
+},
 "Save": "Сохранить",
 "Save ({keys})": "Сохранить ({keys})",
 "Save a passkey for {site}": "Сохранить ключ доступа для {site}",
@@ -1018,6 +1024,7 @@
 "Show QR code": "Показать QR-код",
 "Show a code to scan": "Показать код для сканирования",
 "Show again": "Показать снова",
+"Show in Watchtower": "Показать в Watchtower",
 "Show password": "Показать пароль",
 "Show recovery codes": "Показать коды восстановления",
 "Show the code": "Показать код",
@@ -1328,12 +1335,6 @@
 "Use this code": "Использовать этот код",
 "Use without seeing": "Использовать, не видя",
 "Use your SSH key “{key}”?": "Использовать ваш SSH-ключ «{key}»?",
-"Used in {n} other items": {
-"few": "Используется еще в {n} записях",
-"many": "Используется еще в {n} записях",
-"one": "Используется еще в {n} записи",
-"other": "Используется еще в {n} записях"
-},
 "Username": "Имя пользователя",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "Имя пользователя — это 2–32 строчные буквы, цифры, точки, дефисы или подчеркивания.",
 "Uses without seeing": "Использует, не видя",

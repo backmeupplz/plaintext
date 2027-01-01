@@ -2,7 +2,7 @@
 // generator, an item view, and adding or editing a login. Secrets come from the
 // background one item at a time, only when the user opens or copies them.
 // Everything else is in the full view (app.html), or in Safari the Mac app.
-import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, keyStep, monogram, problemText, QUICK_AFTER, quickRows, relay, sendFeedback, unsentText, useKeys } from './lib/ui.js'
+import { ask, busy, copy as copyText, el, explain, generatedRows, icon, iconButton, KIND_LISTS, kindChips, keyStep, monogram, problemText, QUICK_AFTER, quickRows, relay, sendFeedback, unsentText, useKeys } from './lib/ui.js'
 import { dateText, LANG, lower, t } from './lib/i18n.js'
 import { takeWanted } from './lib/tabs.js'
 
@@ -495,6 +495,23 @@ async function unlock(e, pw, go, err) {
 // ---------- The list ----------
 
 let query = ''
+/** The kind of item the list is narrowed to (UI.md "Categories at the top"), or null for all, and its chips. */
+let category = null
+let chips
+/** The chips of the kinds there are, drawn again only when those change, so the keyboard keeps its place. */
+function drawChips(list) {
+  const order = Object.keys(KIND_LISTS)
+  const at = (k) => order.indexOf(k) + 1 || 99
+  const kinds = [...new Set(every.rows.map((r) => r.kind))].sort((a, b) => at(a) - at(b) || a.localeCompare(b))
+  // Its last item is gone.
+  if (category && !kinds.includes(category)) category = null
+  const sig = JSON.stringify(kinds)
+  if (chips.dataset.kinds === sig) return
+  const next = kindChips(kinds.map((k) => [k, kindList(k)]), category, (k) => ((category = k), render(list))) ?? el('div')
+  next.dataset.kinds = sig
+  chips.replaceWith(next)
+  chips = next
+}
 async function home(problems = []) {
   const search = el('input', { type: 'search', id: 'search', placeholder: t('Search'), 'aria-label': t('Search'), autocomplete: 'off', value: query })
   const list = el('div', { class: 'list', id: 'list' })
@@ -534,6 +551,7 @@ async function home(problems = []) {
       }),
     ),
     el('div', { class: 'search' }, icon('search'), search),
+    (chips = el('div')),
     note,
     list,
   )
@@ -877,6 +895,8 @@ function kindName(kind = '') {
   const k = [...kind.slice(0, 1000)].slice(0, 60).join('').replace(/[^\P{C}\u200c\u200d]/gu, '').trim()
   return IMPORTED.get(k) ?? (k.includes('_') && /^[a-z\d_]+$/.test(k) ? k[0].toUpperCase() + k.slice(1).replaceAll('_', ' ') : k || t('item'))
 }
+/** A kind's chip and list, in the plural. */
+const kindList = (k) => (Object.hasOwn(KIND_LISTS, k) ? t(KIND_LISTS[k]) : kindName(k))
 /** A login saved for the page, or a card or identity for the page's fields. */
 const canFill = (r) => (r.here && (r.has_password || knownWay(r))) || pageKinds.has(r.kind)
 /** It signs in with an account whose buttons Plaintext knows on a page (lib/fields.js, which lib/tabs.js loads). */
@@ -914,18 +934,20 @@ async function render(list) {
   }
   if (seq !== renderSeq) return
   if (!query.trim()) every = data
+  if (every) drawChips(list)
   draw(list, data)
 }
 
 /** The first rows, and more as the list scrolls near its end: a key that matches hundreds redrew them all. */
 function draw(list, data) {
   webPage = Boolean(data.page)
-  const here = data.rows.filter((r) => r.here || pageKinds.has(r.kind))
-  const rest = data.rows.filter((r) => !here.includes(r))
+  const rows = category ? data.rows.filter((r) => r.kind === category) : data.rows
+  const here = rows.filter((r) => r.here || pageKinds.has(r.kind))
+  const rest = rows.filter((r) => !here.includes(r))
   const out = []
   if (here.length) out.push(() => el('h2', {}, t('On {host}', { host: data.page })), ...here.map((r) => () => row(r, data)))
-  if (rest.length) out.push(() => el('h2', {}, query ? t('Results') : t('All items')), ...rest.map((r) => () => row(r, data)))
-  if (!data.rows.length) {
+  if (rest.length) out.push(() => el('h2', {}, query ? t('Results') : category ? kindList(category) : t('All items')), ...rest.map((r) => () => row(r, data)))
+  if (!rows.length) {
     out.push(() =>
       el(
         'p',
@@ -941,13 +963,15 @@ function draw(list, data) {
 }
 
 function row(r, data) {
+  // Picked by its kind, a card or identity fills from here whether or not the page's own fields say they want one.
+  const fills = category ? canFillHere(r) : canFill(r)
   const secondary = [r.username || r.subtitle, byProvider(r) && t('Sign in with {provider}', { provider: r.sign_in }), data.several ? r.account_name || r.account : null].filter(Boolean).join(' · ') || vaultName({ name: r.vault_name })
   const actions = el('div', { class: 'row-actions' })
   if (r.username) actions.append(iconButton('user', t('Copy username for {title}', { title: r.title }), (e) => (e.stopPropagation(), copy(r.username, say))))
   if (r.has_password) actions.append(iconButton('copy', t('Copy password for {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'password', e.currentTarget))))
   if (r.has_totp) actions.append(iconButton('clock', t('Copy the one-time code of {title}', { title: r.title }), (e) => (e.stopPropagation(), copyField(r, 'totp', e.currentTarget))))
   // Last, so it stays put when pointing at the row brings up the copy buttons.
-  if (canFill(r)) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, fillSays(r)))
+  if (fills) actions.append(el('button', { class: 'primary small', type: 'button', onclick: (e) => (e.stopPropagation(), fillItem(r, e.currentTarget)) }, fillSays(r)))
   const div = el(
     'div',
     { class: 'row', tabindex: '0', role: 'button', 'aria-label': `${r.title}, ${secondary}`, onclick: () => itemView(r, div) },
@@ -957,7 +981,7 @@ function row(r, data) {
   )
   div.addEventListener('keydown', (e) => {
     if (e.target !== div) return
-    if (e.key === 'Enter') canFill(r) ? fillItem(r, div) : itemView(r, div)
+    if (e.key === 'Enter') fills ? fillItem(r, div) : itemView(r, div)
     if (e.key === 'ArrowDown') div.nextElementSibling?.matches('.row') ? div.nextElementSibling.focus() : null
     if (e.key === 'ArrowUp') (div.previousElementSibling?.matches('.row') ? div.previousElementSibling : document.getElementById('search'))?.focus()
   })

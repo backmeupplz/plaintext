@@ -351,7 +351,7 @@ sealed class AgentsPage
         public readonly StackPanel View;
 
         /// <summary>An organizer (made so, #1551) sees names only whatever this says, so that can't be changed here.</summary>
-        public Access(AgentPolicy p, bool organizer)
+        public Access(Model model, AgentPolicy p, bool organizer)
         {
             see = new ComboBox { Header = L("Can see"), ItemsSource = Text.See.Select(Lookup).ToList(), SelectedIndex = organizer ? 0 : (int)p.Contents, IsEnabled = !organizer, MinWidth = 220 };
             change = new ComboBox { Header = L("Can change"), ItemsSource = Text.Changes.Select(Lookup).ToList(), SelectedIndex = (int)p.Changes, MinWidth = 220 };
@@ -368,7 +368,7 @@ sealed class AgentsPage
                 if (see.SelectedIndex != 0) compare.IsOn = false;
             };
             change.SelectionChanged += (_, _) => changeHelp.Text = Lookup(Text.ChangesHelp[Math.Max(0, change.SelectedIndex)]);
-            View = Col(8, Col(2, see, seeHelp), Col(2, change, changeHelp), tags,
+            View = Col(8, Col(2, see, seeHelp), Col(2, change, changeHelp), Editor.TagField(model, tags),
                 Col(2, ask, Muted(L("Each time it starts, it waits for you to allow it in your Inbox"), 12)),
                 Col(2, compare, Muted(L("With names only, it sees fingerprints instead of values. It can tell which items share a password, never what it is."), 12)));
         }
@@ -392,13 +392,13 @@ sealed class AgentsPage
     }
 
     /// <summary>The vaults, none ticked yet, each opening to its own access; and the ticked ones' grants.</summary>
-    static (UIElement View, Func<VaultGrant[]> Ticked) Checklist(VaultInfo[] vaults, bool organizer, Action changed)
+    (UIElement View, Func<VaultGrant[]> Ticked) Checklist(VaultInfo[] vaults, bool organizer, Action changed)
     {
         var rows = new List<(VaultInfo Vault, CheckBox Box, Access Access)>();
         var col = Col(8);
         foreach (var v in vaults)
         {
-            var a = new Access(Model.StartPolicy, organizer);
+            var a = new Access(model, Model.StartPolicy, organizer);
             var box = new CheckBox { Content = Text.VaultName(v) };
             var summary = Muted(L("Not given"), 12);
             var x = new Expander { Header = Col(0, box, summary), Content = a.View, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -420,7 +420,7 @@ sealed class AgentsPage
     async Task ChangeAccess(string account, AgentInfo ag, AgentAccess x)
     {
         var error = SharingPage.ErrorText();
-        var a = new Access(x.Policy, ag.Organizer);
+        var a = new Access(model, x.Policy, ag.Organizer);
         var expiry = Expiry(x.Expires);
         ContentDialog d = null!;
         var saving = false;

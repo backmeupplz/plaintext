@@ -904,6 +904,14 @@
     <string name="t_aab2dc756143">مفتاح SSH</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">مثل هذا الجهاز</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="few">كلمة المرور نفسها في {n} عناصر</item>
+        <item quantity="many">كلمة المرور نفسها في {n} عنصرًا</item>
+        <item quantity="one">كلمة المرور نفسها في عنصر واحد</item>
+        <item quantity="other">كلمة المرور نفسها في {n} عنصر</item>
+        <item quantity="two">كلمة المرور نفسها في عنصرين</item>
+        <item quantity="zero">كلمة المرور نفسها ليست في أي عنصر</item>
+    </plurals>
     <string name="t_efc007a393f6">حفظ</string>
     <string name="t_1c7481031f64">هل تريد حفظ مفتاح مرور لـ {site}؟</string>
     <string name="t_55c25c59070c">هل تريد حفظ مفتاح مرور لـ {user} على {site}؟</string>
@@ -999,6 +1007,7 @@
     <string name="t_b2209deb9d92">عرض رمز للمسح</string>
     <string name="t_e4e9cfccd8d5">عرض رمز جديد</string>
     <string name="t_60174b8740a1">إظهار مجددًا</string>
+    <string name="t_30cb929e7fa4">إظهار في Watchtower</string>
     <string name="t_cff6ee0b2729">عرض بيانات تسجيل الدخول في لوحة المفاتيح</string>
     <string name="t_044b852f30b6">إظهار كلمة المرور</string>
     <string name="t_ec2cd05235df">إظهار الرمز</string>
@@ -1370,14 +1379,6 @@
     <string name="t_acd409db861f">استخدام مفتاح الأمان الخاص بي</string>
     <string name="t_28cbb194a643">استخدام كلمة المرور</string>
     <string name="t_bd005deb8efa">الاستخدام دون رؤية</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="few">مستخدمة في {n} عناصر أخرى</item>
-        <item quantity="many">مستخدمة في {n} عنصرًا آخر</item>
-        <item quantity="one">مستخدمة في عنصر آخر</item>
-        <item quantity="other">مستخدمة في {n} عنصر آخر</item>
-        <item quantity="two">مستخدمة في عنصرين آخرين</item>
-        <item quantity="zero">غير مستخدمة في عناصر أخرى</item>
-    </plurals>
     <string name="t_84c29015de33">اسم المستخدم</string>
     <string name="t_dabc6cf7e459">يتكون اسم المستخدم من 2 إلى 32 رمزًا: أحرف لاتينية صغيرة أو أرقام أو نقاط أو شرطات أو شرطات سفلية.</string>
     <string name="t_d9dcd2731586">يستخدم دون أن يرى</string>
@@ -1623,6 +1624,7 @@
     <string name="t_f8a724091eec">لم تعد {name} مشتركة معك، لذا لا يمكن إرسال هذه التغييرات الموجودة على هذا الجهاز:</string>
     <string name="t_483d48303803">لم يعد {name} مدعوًا.</string>
     <string name="t_aa0278951fdd">أنشأها {name} لبرامجه النصية. لا يقرأ كل منها إلا نسخًا محدّثة من العناصر المدرجة.</string>
+    <string name="t_4b24b1263148">{name} على {host}</string>
     <string name="t_f4fffdbda2f1">{name} على {server}</string>
     <string name="t_d9120cdb4b3d">أصبح {name} مالك الفريق الآن.</string>
     <string name="t_cc1c814d4519">أُضيف {name}. احفظ مجموعة الطوارئ الخاصة به من الإعدادات ← {username} الآن.</string>

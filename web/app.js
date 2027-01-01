@@ -1,8 +1,8 @@
 // The web app's pages (DESIGN "The web app", UI.md). Everything that touches a
 // key happens in Plaintext's core through core.js; this file draws and asks.
-import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, qrCode, readQr, ready, SCREEN_LOCK, shownSections, splitAddress, sshFile, signInProviders, sshFill, sshImport, sshShown, strength, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
+import { appPaired, CLEAR_CHOICES, copyToKeep, dateHint, dateRead, dateShown, DEFAULT_SERVER, deviceCode, EXTENSION, fillCardType, generate, holding, holdTab, isItemLink, isPairingCode, isVerifyCode, itemFromTemplate, itemKinds, itemLink, itemTemplate, KEY_RP, KEYS, keysFor, locationLink, locationMoved, locationPlaced, maxAttachment, newItemId, newSshKey, notesBlocks, ON_DEVICE_LOCK, ownKind, parseDeviceCode, pickTag, qrCode, readQr, ready, SCREEN_LOCK, shownSections, splitAddress, sshFile, signInProviders, sshFill, sshImport, sshShown, strength, suggestTags, TELLS_LOCK, templateFromItem, templateIcons, totp, whenLocked, wifiCode } from './core.js'
 import { t, dateText, LANG, LANGS, LOCALE, lower as lowerWord, chosen, choose as chooseLang } from './lib/i18n.js'
-import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
+import { PLATFORM, ask, b64, busy, bytes, copy as copyText, el, explain, forgetPasskey, generatedRows, icon, iconButton, KIND_LISTS, kindChips, keyError, keySecret, keyStep, makeKey, monogram, named, noun, platformAuthenticator, problemText, QUICK_AFTER, quickRows, sendFeedback, touchKey, unsentText, useKeys } from './lib/ui.js'
 
 const app = document.getElementById('app')
 const toastBox = document.getElementById('toast')
@@ -114,6 +114,30 @@ function field(label, control, note) {
 }
 const input = (props) => el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', ...props })
 
+/** A field of tags separated by commas, offering the ones in use as you type (UI.md "Tags are suggested as you type"):
+ *  `field`'s, with `change(text)` at each key. Once the field has had the keyboard the chips stay, so nothing moves under
+ *  a pointer on its way to Save. */
+function tagsField(label, props, change, note) {
+  let tags = null
+  const offers = el('div', { class: 'tag-offers' })
+  const offer = () =>
+    fill(
+      offers,
+      tags &&
+        suggestTags(box.value, tags).map((g) =>
+          el('button', { type: 'button', onpointerdown: (e) => e.preventDefault(), onclick: () => ((box.value = pickTag(box.value, g)), change(box.value), box.focus(), box.setSelectionRange(box.value.length, box.value.length), offer()) }, g),
+        ),
+    )
+  const box = input({
+    ...props,
+    oninput: () => (change(box.value), offer()),
+    onfocus: () => tags ?? ((tags = []), ask('items', { which: 'all' }).then((rows) => ((tags = rows.flatMap((r) => r.tags)), offer()), () => (tags = null))),
+  })
+  const f = field(label, box, note)
+  box.after(offers)
+  return [f, box]
+}
+
 /** One step of signing up or in: a centered card, with *Send feedback* under it, since this is where people get stuck. */
 function step(title, subtitle, ...body) {
   return el(
@@ -196,7 +220,7 @@ function forgetPage() {
   toastBox.replaceChildren()
   dropExport()
   show()
-  shell = side = listBox = detail = search = banner = vaultBar = manyBar = syncLine = importBtn = setupBox = drawn = drawnWatch = sharingDrawn = null
+  shell = side = listBox = detail = search = banner = kindBar = vaultBar = manyBar = syncLine = importBtn = setupBox = drawn = drawnWatch = sharingDrawn = null
   // It holds the list's rows (and the box they're in), names and all.
   moreRows = () => false
   listShape = null
@@ -1083,7 +1107,7 @@ function largeType(text) {
 
 // ---------- Home: vaults, the list, an item ----------
 
-let shell, side, listBox, detail, search, banner, vaultBar, manyBar, syncLine, importBtn, setupBox
+let shell, side, listBox, detail, search, banner, kindBar, vaultBar, manyBar, syncLine, importBtn, setupBox
 let syncTimer
 function home() {
   let edge
@@ -1093,6 +1117,7 @@ function home() {
   listBox = el('div', { class: 'list', role: 'listbox', 'aria-label': t('Items'), onkeydown: listKeys, onscroll: fillRows })
   detail = el('section', { class: 'detail', 'aria-label': t('Item') })
   banner = el('div', { class: 'banner', role: 'alert' })
+  kindBar = el('div', { hidden: true })
   vaultBar = el('div', { class: 'vault-bar', hidden: true })
   manyBar = el('div', { class: 'many-bar', hidden: true })
   syncLine = el('div', { class: 'sync-line', role: 'status' })
@@ -1110,6 +1135,7 @@ function home() {
       el('header', { class: 'bar' }, iconButton('menu', t('Vaults'), () => shell.classList.toggle('side-open'), 'icon-btn only-narrow'), el('div', { class: 'search' }, icon('search'), search), importBtn, iconButton('plus', t('New item'), () => newItem()), ...mainMenu()),
       banner,
       syncLine,
+      kindBar,
       vaultBar,
       setupBox,
       listBox,
@@ -1353,26 +1379,6 @@ function notice(p) {
   return el('div', { class: 'notice' }, el('p', {}, p.text), el('p', {}, ...[more, ok].filter(Boolean)))
 }
 
-/** A kind's list in the sidebar, in the plural (the Linux app's words). */
-const KIND_LISTS = {
-  login: /* i18n */ 'Logins',
-  password: /* i18n */ 'Passwords',
-  note: /* i18n */ 'Secure Notes',
-  card: /* i18n */ 'Payment Cards',
-  identity: /* i18n */ 'Identities',
-  document: /* i18n */ 'Documents',
-  ssh_key: /* i18n */ 'SSH Keys',
-  api_credential: /* i18n */ 'API Credentials',
-  bank: /* i18n */ 'Bank Accounts',
-  database: /* i18n */ 'Databases',
-  server: /* i18n */ 'Servers',
-  wifi: /* i18n */ 'Wi-Fi Networks',
-  passport: /* i18n */ 'Passports',
-  driver_license: /* i18n */ 'Driver Licenses',
-  membership: /* i18n */ 'Memberships',
-  crypto_wallet: /* i18n */ 'Crypto Wallets',
-  software_license: /* i18n */ 'Software Licenses',
-}
 const KIND_ICONS = { login: 'key-round', password: 'lock', note: 'sticky-note', card: 'credit-card', identity: 'user', document: 'file', ssh_key: 'terminal', api_credential: 'terminal', bank: 'landmark', database: 'database', server: 'server', wifi: 'wifi', passport: 'id-card', driver_license: 'id-card', membership: 'id-card', crypto_wallet: 'wallet', software_license: 'file-text' }
 /** The pictures someone's own template can have (the core's `templateIcons`). */
 const TEMPLATE_ICONS = { key: 'key-round', home: 'house', heart: 'heart', star: 'star', people: 'users', phone: 'phone', mail: 'mail', calendar: 'calendar', clock: 'clock', camera: 'camera', computer: 'monitor', document: 'file-text', game: 'gamepad-2', music: 'music', plane: 'plane', place: 'map-pin' }
@@ -1383,17 +1389,37 @@ const kindName = (k) => (KINDS.has(k) ? t(KINDS.get(k)) : ownKind(k ?? '') || t(
 const kindList = (k) => (inTable(KIND_LISTS, k) ? t(KIND_LISTS[k]) : kindName(k))
 const kindIcon = (k, ico = '') => inTable(TEMPLATE_ICONS, ico) ?? inTable(KIND_ICONS, k) ?? 'layout-template'
 
-/** Categories: shows or hides the kinds under it, at once and kept in this browser. */
-function categoriesButton() {
-  const open = !!local.get('categories')
-  const b = el('button', { type: 'button', class: 'nav categories', 'aria-expanded': String(open), title: t('Categories') }, icon('layout-template'), el('span', {}, t('Categories')), icon('chevron-right'))
+/** A button that shows or hides `panel`, at once and kept in this browser: `open()` says which, `keep(open)` keeps it. */
+function foldButton(props, panel, open, keep, ...body) {
+  const b = el('button', { type: 'button', 'aria-expanded': String(open()), ...props }, ...body, icon('chevron-right'))
+  panel.hidden = !open()
   b.onclick = () => {
-    const now = !local.get('categories')
-    local.set('categories', now)
-    b.setAttribute('aria-expanded', String(now))
-    b.nextElementSibling.hidden = !now
+    keep(!open())
+    b.setAttribute('aria-expanded', String(open()))
+    panel.hidden = !open()
   }
   return b
+}
+const isOpen = (id) => !(local.get('folded') ?? []).includes(id)
+/** `id`: an account's key, or 'tags'. */
+const keepOpen = (id) => (open) => local.set('folded', [...(local.get('folded') ?? []).filter((x) => x !== id), ...(open ? [] : [id])])
+
+/** The chips over the list, where the sidebar isn't beside it (style.css): All items and a kind's list, one chip each.
+ *  Drawn again only when the kinds change, so the keyboard keeps its place in them. */
+function renderKindBar(kinds) {
+  const at = (ui.which === 'all' && !ui.key) || ui.which === 'kind'
+  const sig = JSON.stringify(kinds)
+  if (kindBar.dataset.kinds !== sig) {
+    const chips = kindChips(kinds, ui.which === 'kind' ? ui.kind : null, (k) => go(k ? { which: 'kind', kind: k } : { which: 'all' })) ?? el('div', { hidden: true })
+    chips.dataset.kinds = sig
+    chips.dataset.none = kinds.length < 2 ? '1' : ''
+    kindBar.replaceWith(chips)
+    kindBar = chips
+  }
+  kindBar.hidden = !at || !!kindBar.dataset.none
+  const i = ui.which === 'kind' ? kinds.findIndex(([k]) => k === ui.kind) + 1 : 0
+  const radio = kindBar.querySelectorAll('input')[i]
+  if (radio && !radio.checked) (radio.checked = true), radio.parentElement.parentElement.scrollTo({ left: radio.parentElement.offsetLeft - 12 })
 }
 
 /** The sidebar (UI.md "Desktop sidebar"): All items and Favorites, Categories with a row per kind the vaults hold, each account
@@ -1431,22 +1457,27 @@ function renderSide() {
       const who = t('{name} on {server}', { name: a.username, server: hostOf(a.server) })
       const sel = { which: 'settings', account: a.key }
       const on = selected(sel)
+      const heading = el(
+        'button',
+        { type: 'button', class: `nav account${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, title: t('Account settings'), onclick: () => go(sel) },
+        el('span', {}, el('strong', {}, a.username), ' ', el('small', {}, its ? hostOf(a.server) : `${hostOf(a.server)} · ${t('Locked')}`)),
+        icon('settings'),
+      )
+      const rows =
+        its &&
+        el(
+          'div',
+          { class: 'folds' },
+          its.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(its, v))),
+          el('button', { type: 'button', class: 'nav add', 'aria-label': several ? t('New vault for {name}', { name: a.username }) : null, onclick: () => newVault(its) }, icon('folder-plus'), el('span', {}, t('New vault'))),
+          entry(t('People'), 'users', { which: 'people', account: a.key }, null, 'count', several ? `${t('People')}, ${who}` : null),
+        )
       return el(
         'div',
         { class: 'group', role: 'group', 'aria-label': who },
-        el(
-          'button',
-          { type: 'button', class: `nav account${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, title: t('Account settings'), onclick: () => go(sel) },
-          el('span', {}, el('strong', {}, a.username), ' ', el('small', {}, its ? hostOf(a.server) : `${hostOf(a.server)} · ${t('Locked')}`)),
-          icon('settings'),
-        ),
         its
-          ? [
-              ...its.vaults.map((v) => entry(vaultName(v), v.writable ? 'folder' : 'eye', { which: 'all', key: a.key, vault: v.id }, v.items, 'count', null, dropOn(its, v))),
-              el('button', { type: 'button', class: 'nav add', 'aria-label': several ? t('New vault for {name}', { name: a.username }) : null, onclick: () => newVault(its) }, icon('folder-plus'), el('span', {}, t('New vault'))),
-              entry(t('People'), 'users', { which: 'people', account: a.key }, null, 'count', several ? `${t('People')}, ${who}` : null),
-            ]
-          : el('button', { type: 'button', class: 'nav', 'aria-label': several ? `${t('Unlock')}, ${who}` : null, onclick: () => unlockOne(a.key) }, icon('lock-open'), el('span', {}, t('Unlock'))),
+          ? [el('div', { class: 'account-row' }, foldButton({ class: 'icon-btn fold', 'aria-label': `${t('Vaults')}, ${who}` }, rows, () => isOpen(a.key), keepOpen(a.key)), heading), rows]
+          : [heading, el('button', { type: 'button', class: 'nav', 'aria-label': several ? `${t('Unlock')}, ${who}` : null, onclick: () => unlockOne(a.key) }, icon('lock-open'), el('span', {}, t('Unlock')))],
       )
     }
     const entry = (label, ico, sel, extra, cls = 'count', aria = null, drop = {}) => {
@@ -1460,6 +1491,10 @@ function renderSide() {
       )
     }
     const order = [...KINDS.keys()]
+    const sorted = [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b))
+    renderKindBar(sorted.map(([k]) => [k, kindList(k)]))
+    const kindRows = el('div', { class: 'kinds' }, sorted.map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n)))
+    const tagRows = el('div', { class: 'kinds' }, [...tags].sort(([a], [b]) => a.localeCompare(b, LOCALE)).map(([g, n]) => entry(g, 'tag', { which: 'tag', tag: g }, n)))
     const unread = badge()
     fill(
       side,
@@ -1468,10 +1503,10 @@ function renderSide() {
       entry(t('Favorites'), 'star', { which: 'favorites' }),
       // Once an item has a location with coordinates.
       placed && entry(t('Nearby'), 'map-pin', { which: 'nearby' }),
-      kinds.size > 0 && categoriesButton(),
-      el('div', { class: 'kinds', hidden: !local.get('categories') }, [...kinds].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b)).map(([k, n]) => entry(kindList(k), kindIcon(k, icons.get(k)), { which: 'kind', kind: k }, n))),
+      kinds.size > 0 && foldButton({ class: 'nav', title: t('Categories') }, kindRows, () => !!local.get('categories'), (x) => local.set('categories', x), icon('layout-template'), el('span', {}, t('Categories'))),
+      kindRows,
       ui.accounts.map(account),
-      tags.size > 0 && el('div', { class: 'group' }, el('p', { class: 'group-label' }, t('Tags')), [...tags].sort(([a], [b]) => a.localeCompare(b, LOCALE)).map(([g, n]) => entry(g, 'tag', { which: 'tag', tag: g }, n))),
+      tags.size > 0 && el('div', { class: 'group' }, foldButton({ class: 'nav', title: t('Tags') }, tagRows, () => isOpen('tags'), keepOpen('tags'), icon('tag'), el('span', {}, t('Tags'))), tagRows),
       el(
         'div',
         { class: 'group gap' },
@@ -2120,7 +2155,7 @@ async function renderDetail() {
   let it, inVault, writable, watched, saves, keys, related
   try {
     // The item, its History and its passkeys as of one moment: no sync in between.
-    ;[{ item: it, vault_name: inVault, writable, history: saves, passkeys: keys, related }, watched] = await Promise.all([ask('item', { ...s, page: true }), ask('watchtower').then((w) => w.list, () => [])])
+    ;[{ item: it, vault_name: inVault, writable, history: saves, passkeys: keys, related }, watched] = await Promise.all([ask('item', { ...s, page: true }), ask('watchtower').catch(() => ({ list: [], duplicates: [], reused: [] }))])
   } catch {
     if (ui.selected !== s) return
     ui.selected = null
@@ -2175,7 +2210,7 @@ async function renderDetail() {
       el('header', { class: 'item-head' }, iconButton('arrow-left', t('Back to the list'), back, 'icon-btn only-narrow'), monogram(it.title, tileOf(it)), el('div', {}, el('h2', {}, it.title || t('Untitled')), el('p', { class: 'muted' }, `${vaultName({ name: inVault })} · ${kindName(it.kind)}`))),
       trashed && el('p', { class: 'note' }, t('Deleted {date}. It’s deleted for good 30 days after that.', { date: date(it.trashed) })),
       el('div', { class: 'item-actions' }, actions),
-      watchNotes(s, writable, watched.find((w) => w.vault === s.vault && w.id === s.id), !it.archived && ui.breached?.find((b) => b.vault === s.vault && b.id === s.id && b.updated === it.updated), it.title),
+      watchNotes(s, writable, watched, !it.archived && ui.breached?.find((b) => b.vault === s.vault && b.id === s.id && b.updated === it.updated), it.title),
       fields,
       el('p', { class: 'note dates' }, it.created ? t('Created {date}', { date: date(it.created) }) : '', it.updated ? ` · ${t('Updated {date}', { date: date(it.updated) })}` : ''),
     ),
@@ -2889,7 +2924,7 @@ function editor(e) {
   )
   parts.push(field(t('Notes'), el('textarea', { rows: 5, oninput: (x) => (it.notes = x.target.value) }, it.notes ?? '')))
   parts.push(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!it.conceal_notes, onchange: (x) => (it.conceal_notes = x.target.checked) }), t('Hide notes until revealed')))
-  parts.push(field(t('Tags'), input({ value: (it.tags ?? []).join(', '), placeholder: t('work, family'), oninput: (x) => (it.tags = x.target.value.split(',')) }), t('Separate tags with commas.')))
+  parts.push(tagsField(t('Tags'), { value: (it.tags ?? []).join(', '), placeholder: t('work, family') }, (x) => (it.tags = x.split(',')), t('Separate tags with commas.'))[0])
 
   /** `behind`: saved over another device's change after all while another editor is open, which stays. */
   async function save(behind = false) {
@@ -4293,10 +4328,11 @@ async function renderWatch(quiet = false) {
   let live = []
   let off = []
   let duplicates = []
+  let reused = []
   let sites = false // the list of breached sites is here
   let failed = null
   try {
-    ;[{ list, off, duplicates, sites }, live] = await Promise.all([ask('watchtower'), ask('items', { which: 'all' })])
+    ;[{ list, off, duplicates, reused, sites }, live] = await Promise.all([ask('watchtower'), ask('items', { which: 'all' })])
   } catch (e) {
     failed = explain(e)
   }
@@ -4304,16 +4340,19 @@ async function renderWatch(quiet = false) {
   const on = !!ui.settings?.breachCheck
   // Only what the check said of passwords still there and unchanged (an edit moves `updated`), not archived or deleted.
   const breached = (ui.breached ?? []).filter((b) => live.some((r) => r.vault === b.vault && r.id === b.id && r.updated === b.updated))
-  const shown = JSON.stringify([list, off, duplicates, sites, breached, on, ui.checking, ui.breachError, failed])
+  const shown = JSON.stringify([list, off, duplicates, reused, sites, breached, on, ui.checking, ui.breachError, failed])
   if (quiet && shown === drawnWatch) return
   drawnWatch = shown
   if (on && (!ui.breached || (!sites && !failed)) && !ui.checking && !ui.breachError) checkBreaches()
   const of = (f) => (list ?? []).filter((w) => w.findings.includes(f))
   const known = on && ui.breached
-  const stat = (label, n) => el('li', n == null ? { 'aria-label': t('{label}: not checked', { label }) } : {}, el('strong', { class: n ? 'warn' : '' }, n == null ? '–' : String(n)), el('span', {}, label))
+  // A count is a button that shows its list, the one named `to`.
+  const stat = (label, n, to) => {
+    const body = [el('strong', { class: n ? 'warn' : '' }, n == null ? '–' : String(n)), el('span', {}, label)]
+    return el('li', n == null ? { 'aria-label': t('{label}: not checked', { label }) } : {}, n ? el('button', { type: 'button', 'data-k': `stat ${to}`, onclick: () => watchGroup(to) }, body) : body)
+  }
   const sub = (w, f) =>
     w.count ? t('Seen in {n} breaches', { n: w.count })
-    : f === 'reused' ? t('Used in {n} other items', { n: w.reused_with })
     : f === 'expiring' ? expiryText(w)
     : f === 'breached_site' ? breachText(w)
     : w.subtitle || ''
@@ -4343,10 +4382,8 @@ async function renderWatch(quiet = false) {
     b.onclick = () => dismissFinding(w, f, hide, b)
     return b
   }
-  const itemButton = (title, w, text) =>
-    el('button', { type: 'button', class: 'watch-open', 'data-k': `open ${title} ${w.vault} ${w.id}`, onclick: () => openFrom(w) }, monogram(w.title, w.brand), el('span', { class: 'row-text' }, el('span', { class: 'title' }, w.title || t('Untitled')), el('span', { class: 'sub' }, text)))
   const group = (title, rows, f, ...acts) =>
-    rows.length > 0 && el('section', { class: 'watch-group' }, el('h3', {}, title), el('ul', { class: 'watch-list' }, rows.map((w) => el('li', {}, itemButton(title, w, sub(w, f)), acts.map((act) => button(title, w, f, act))))))
+    rows.length > 0 && el('section', { class: 'watch-group' }, el('h3', { 'data-group': f ?? 'breached', tabindex: '-1' }, title), el('ul', { class: 'watch-list' }, rows.map((w) => el('li', {}, watchItem(title, w, sub(w, f)), acts.map((act) => button(title, w, f, act))))))
   const names = { duplicate: t('Duplicates'), expiring: t('Expired or expiring soon'), breached_site: t('Breached sites'), no_two_factor: t('Two-factor available'), passkey_available: t('Passkey available') }
   // Each group of copies with Merge… and Dismiss for all of it.
   const copies =
@@ -4354,15 +4391,34 @@ async function renderWatch(quiet = false) {
     el(
       'section',
       { class: 'watch-group' },
-      el('h3', {}, names.duplicate),
+      el('h3', { 'data-group': 'duplicate', tabindex: '-1' }, names.duplicate),
       duplicates.map((g) => {
         const first = { ...g.items[0], key: g.key, vault: g.vault, writable: g.writable, ids: g.items.map((i) => i.id) }
         const merge = g.writable && g.items.every((i) => i.kind === first.kind) && el('button', { type: 'button', 'aria-label': t('Merge the copies of {title}', { title: first.title || t('Untitled') }), 'data-k': `merge ${g.vault} ${first.id}`, onclick: () => mergeSheet(g.items.map((i) => ({ key: g.key, vault: g.vault, id: i.id }))) }, t('Merge…'))
         return el(
           'div',
           { class: 'watch-copies' },
-          el('ul', { class: 'watch-list' }, g.items.map((i) => el('li', {}, itemButton(names.duplicate, { ...i, key: g.key, vault: g.vault }, [i.subtitle, t('Changed {date}', { date: day(i.updated / 1000) })].filter(Boolean).join(' · '))))),
+          el('ul', { class: 'watch-list' }, g.items.map((i) => el('li', {}, watchItem(names.duplicate, { ...i, key: g.key, vault: g.vault }, [i.subtitle, t('Changed {date}', { date: day(i.updated / 1000) })].filter(Boolean).join(' · '))))),
           g.writable && el('div', { class: 'actions' }, merge, button(names.duplicate, first, 'duplicate', 'dismiss')),
+        )
+      }),
+    )
+  // Each reused password with its items (a Change each), and Merge… for those that are one login saved more than once.
+  const shared =
+    reused.length > 0 &&
+    el(
+      'section',
+      { class: 'watch-group' },
+      el('h3', { 'data-group': 'reused', tabindex: '-1' }, t('Reused passwords')),
+      reused.map((g) => {
+        const [first] = g.same
+        const merge = first && g.same.every((i) => i.writable) && el('button', { type: 'button', 'aria-label': t('Merge the copies of {title}', { title: first.title || t('Untitled') }), 'data-k': `merge reused ${first.vault} ${first.id}`, onclick: () => mergeSheet(g.same.map(({ key, vault, id }) => ({ key, vault, id }))) }, t('Merge…'))
+        return el(
+          'div',
+          { class: 'watch-copies' },
+          el('h4', {}, t('Same password in {n} items', { n: g.items.length })),
+          el('ul', { class: 'watch-list' }, g.items.map((i) => el('li', {}, watchItem('reused', i, whereItIs(i)), button('reused', i, 'reused', 'change')))),
+          merge && el('div', { class: 'actions' }, merge),
         )
       }),
     )
@@ -4373,7 +4429,7 @@ async function renderWatch(quiet = false) {
       'section',
       { class: 'watch-group' },
       el('h3', {}, t('Dismissed')),
-      el('ul', { class: 'watch-list' }, off.flatMap((w) => w.findings.map((f) => el('li', {}, itemButton(`${t('Dismissed')} ${f}`, w, names[f]), button(t('Dismissed'), w, f, 'show'))))),
+      el('ul', { class: 'watch-list' }, off.flatMap((w) => w.findings.map((f) => el('li', {}, watchItem(`${t('Dismissed')} ${f}`, w, names[f]), button(t('Dismissed'), w, f, 'show'))))),
     )
   const toggle = el('input', {
     type: 'checkbox',
@@ -4411,16 +4467,16 @@ async function renderWatch(quiet = false) {
         'ul',
         { class: 'stats', 'aria-label': t('Summary') },
         [
-          [t('Weak'), of('weak').length],
-          [t('Reused'), of('reused').length],
-          [t('Breached'), known ? breached.length : null],
-          [t('Breached sites'), on && sites ? of('breached_site').length : null],
-          [t('Unsecured'), of('unsecured').length],
-          [t('Expiring'), of('expiring').length],
-          [t('Duplicates'), of('duplicate').length],
-          [t('No 2FA'), of('no_two_factor').length],
-          [t('No passkey'), of('passkey_available').length],
-        ].map(([label, n]) => stat(label, n)),
+          [t('Weak'), of('weak').length, 'weak'],
+          [t('Reused'), of('reused').length, 'reused'],
+          [t('Breached'), known ? breached.length : null, 'breached'],
+          [t('Breached sites'), on && sites ? of('breached_site').length : null, 'breached_site'],
+          [t('Unsecured'), of('unsecured').length, 'unsecured'],
+          [t('Expiring'), of('expiring').length, 'expiring'],
+          [t('Duplicates'), of('duplicate').length, 'duplicate'],
+          [t('No 2FA'), of('no_two_factor').length, 'no_two_factor'],
+          [t('No passkey'), of('passkey_available').length, 'passkey_available'],
+        ].map((x) => stat(...x)),
       ),
       el(
         'div',
@@ -4435,7 +4491,7 @@ async function renderWatch(quiet = false) {
       known && group(t('Breached'), breached, null, 'change'),
       group(names.breached_site, of('breached_site'), 'breached_site', 'change', 'dismiss'),
       group(t('Weak passwords'), of('weak'), 'weak', 'change'),
-      group(t('Reused passwords'), of('reused'), 'reused', 'change'),
+      shared,
       group(t('Unsecured websites'), of('unsecured'), 'unsecured'),
       group(names.expiring, of('expiring'), 'expiring', 'dismiss'),
       copies,
@@ -4448,7 +4504,22 @@ async function renderWatch(quiet = false) {
   )
   detail.scrollTop = top
   if (focus) detail.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus()
+  if (list && ui.watchAt) watchGroup(ui.watchAt)
+  ui.watchAt = null
 }
+
+/** Brings Watchtower's list of `f` (a finding, or 'breached') into view, the keyboard with it. */
+function watchGroup(f) {
+  const h = detail.querySelector(`[data-group="${f}"]`)
+  h?.focus({ preventScroll: true })
+  h?.scrollIntoView({ block: 'start' })
+}
+
+/** An item in Watchtower's lists and notes, which opens it: `text` under its title, `title` the list it's in. */
+const watchItem = (title, w, text) =>
+  el('button', { type: 'button', class: 'watch-open', 'data-k': `open ${title} ${w.vault} ${w.id}`, onclick: () => openFrom(w) }, monogram(w.title, w.brand), el('span', { class: 'row-text' }, el('span', { class: 'title' }, w.title || t('Untitled')), el('span', { class: 'sub' }, text)))
+/** What tells an item from the others with its password: its username, and its vault where there's more than one. */
+const whereItIs = (i) => [i.subtitle, ui.vaults?.flatMap((a) => a.vaults).length > 1 && vaultOf(i.key, i.vault) && vaultName(vaultOf(i.key, i.vault))].filter(Boolean).join(' · ')
 
 /** The opt-in breach check, on Watchtower's first showing once it's turned on. Its results stay until Plaintext locks. */
 async function checkBreaches() {
@@ -4561,7 +4632,19 @@ function openFrom(w, which = 'all') {
 
 /** The notes on an item Watchtower flags (UI.md "Item detail"), with Change for its password, and Dismiss on what can
  *  be dismissed (UI.md "Watchtower" → Dismissing). */
-function watchNotes(s, writable, w, b, title) {
+function watchNotes(s, writable, found, b, title) {
+  const me = (i) => i.vault === s.vault && i.id === s.id
+  const w = found.list.find(me)
+  // The others with its password, or that look like copies of it: the first few, and where they all are.
+  const others = (f) => {
+    const g = f === 'reused' ? found.reused.find((g) => g.items.some(me))?.items : f === 'duplicate' ? found.duplicates.filter((g) => g.vault === s.vault && g.items.some((i) => i.id === s.id)).flatMap((g) => g.items.map((i) => ({ ...i, key: g.key, vault: g.vault })))  : null
+    const rest = g?.filter((i) => !me(i))
+    if (!rest?.length) return null
+    return [
+      el('ul', { class: 'watch-others' }, rest.slice(0, 5).map((i) => el('li', {}, watchItem(`note ${f}`, i, whereItIs(i))))),
+      el('button', { type: 'button', class: 'link show-group', onclick: () => go({ which: 'watchtower', watchAt: f }) }, t('Show in Watchtower')),
+    ]
+  }
   // A vault two of your accounts share: Change goes through the one that may write to it.
   const through = writable ? s : [w, b].find((x) => x?.writable)
   // Each note, and the finding *Dismiss* on it dismisses, where the item can be changed.
@@ -4579,6 +4662,7 @@ function watchNotes(s, writable, w, b, title) {
         passkey_available: () => t('This site takes passkeys. You can make one in your account’s settings there.'),
       }[f]?.(),
       ['breached_site', 'expiring', 'no_two_factor', 'passkey_available'].includes(f) && f,
+      others(f),
     ]),
   ].filter((l) => l?.[0])
   if (!lines.length) return null
@@ -4595,7 +4679,7 @@ function watchNotes(s, writable, w, b, title) {
       },
       t('Dismiss'),
     )
-  return el('div', { class: 'watch-notes', role: 'note', 'aria-label': t('Watchtower') }, lines.map(([line, f]) => el('p', {}, icon('triangle-alert'), el('span', {}, line), f && through && off(f))), fix)
+  return el('div', { class: 'watch-notes', role: 'note', 'aria-label': t('Watchtower') }, lines.flatMap(([line, f, more]) => [el('p', {}, icon('triangle-alert'), el('span', {}, line), f && through && off(f)), ...(more ?? [])]), fix)
 }
 
 /** Dismiss a Watchtower finding (its name) on an item (`w`: its key, vault, id and title, or `ids` for a group of
@@ -6094,7 +6178,7 @@ function accessFields(p, organizer) {
   const [see, seeHelp] = pick(SEE, organizer ? 'names' : p.contents)
   see.disabled = organizer
   const [change, changeHelp] = pick(CHANGE, p.changes)
-  const tags = input({ value: (p.tags ?? []).join(', ') })
+  const [tagged, tags] = tagsField(t('Only items tagged (optional)'), { value: (p.tags ?? []).join(', ') }, () => {})
   const ask = el('input', { type: 'checkbox', checked: !!p.ask })
   const compare = el('input', { type: 'checkbox', checked: !!p.compare })
   // Only with names only: where it may use secrets, it could compare a value it chose with the others'.
@@ -6109,7 +6193,7 @@ function accessFields(p, organizer) {
     el: [
       field(t('Can see'), see, seeHelp),
       field(t('Can change'), change, changeHelp),
-      field(t('Only items tagged (optional)'), tags),
+      tagged,
       el('label', { class: 'check' }, ask, t('Ask me first')),
       el('p', { class: 'note' }, t('Each time it starts, it waits for you to allow it in your Inbox')),
       comparing,

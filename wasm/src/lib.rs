@@ -50,6 +50,20 @@ pub fn notes_blocks(notes: &str) -> String {
     serde_json::to_string(&plaintext_core::notes::parse(notes)).expect("serializable")
 }
 
+/// The tags to offer under a field of tags, from `tags` (every tag in use, once per item that has it): see
+/// `plaintext_core::tools::suggest_tags`.
+#[cfg(feature = "extension")]
+#[wasm_bindgen(js_name = suggestTags)]
+pub fn suggest_tags(typed: &str, tags: Vec<String>) -> Vec<String> {
+    plaintext_core::tools::suggest_tags(typed, tags.iter().map(String::as_str))
+}
+
+#[cfg(feature = "extension")]
+#[wasm_bindgen(js_name = pickTag)]
+pub fn pick_tag(typed: &str, tag: &str) -> String {
+    plaintext_core::tools::pick_tag(typed, tag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -523,3 +523,43 @@ export const relay = () =>
       })
       .catch(done)
   })
+
+/** A kind's list in the sidebar and the chips over the list, in the plural (the Linux app's words). */
+export const KIND_LISTS = {
+  login: /* i18n */ 'Logins',
+  password: /* i18n */ 'Passwords',
+  note: /* i18n */ 'Secure Notes',
+  card: /* i18n */ 'Payment Cards',
+  identity: /* i18n */ 'Identities',
+  document: /* i18n */ 'Documents',
+  ssh_key: /* i18n */ 'SSH Keys',
+  api_credential: /* i18n */ 'API Credentials',
+  bank: /* i18n */ 'Bank Accounts',
+  database: /* i18n */ 'Databases',
+  server: /* i18n */ 'Servers',
+  wifi: /* i18n */ 'Wi-Fi Networks',
+  passport: /* i18n */ 'Passports',
+  driver_license: /* i18n */ 'Driver Licenses',
+  membership: /* i18n */ 'Memberships',
+  crypto_wallet: /* i18n */ 'Crypto Wallets',
+  software_license: /* i18n */ 'Software Licenses',
+}
+
+/** The chips over a list (UI.md "Categories at the top"): `kinds` as `[[kind, name]…]`, after *All items*, `on` the one
+ *  shown (null: all), and `pick(kind)`. Nothing with fewer than two. One row that scrolls sideways, and radio buttons
+ *  under the chips, so it's one Tab stop with ← →. */
+export function kindChips(kinds, on, pick) {
+  if (kinds.length < 2) return null
+  const box = el(
+    'div',
+    { class: 'kind-chips', role: 'radiogroup', 'aria-label': t('Categories'), onwheel: (e) => e.deltaX || e.shiftKey || ((box.scrollLeft += document.dir === 'rtl' ? -e.deltaY : e.deltaY), e.preventDefault()) },
+    [[null, t('All items')], ...kinds].map(([k, name]) => el('label', {}, el('input', { type: 'radio', name: 'kind-chips', checked: k === on, onchange: () => (shown(), pick(k)) }), el('span', {}, name))),
+  )
+  // The one shown in view, without scrolling what's around the row.
+  const shown = () => {
+    const c = box.querySelector(':checked')?.parentElement
+    if (c) box.scrollLeft = c.offsetLeft - (box.clientWidth - c.offsetWidth) / 2
+  }
+  requestAnimationFrame(shown)
+  return box
+}

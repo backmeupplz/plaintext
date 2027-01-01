@@ -923,6 +923,9 @@
 "SSH key": "SSH 金鑰",
 "SWIFT": "SWIFT",
 "Same as this device": "與這台裝置相同",
+"Same password in {n} items": {
+"other": "{n} 個項目使用同一組密碼"
+},
 "Save": "儲存",
 "Save a passkey for {site}?": "要為 {site} 儲存密碼金鑰嗎？",
 "Save a passkey for {user} on {site}?": "要為 {user} 在 {site} 上儲存密碼金鑰嗎？",
@@ -1014,6 +1017,7 @@
 "Show QR code": "顯示 QR 碼",
 "Show a code to scan": "顯示代碼以供掃描",
 "Show again": "重新顯示",
+"Show in Watchtower": "在 Watchtower 中顯示",
 "Show the code": "顯示代碼",
 "Show this for {title} again": "再次為「{title}」顯示此提示",
 "Show {label} in large type": "以大字顯示{label}",
@@ -1352,9 +1356,6 @@
 "Use without seeing": "使用但看不到",
 "Use your SSH key “{key}”?": "要使用你的 SSH 金鑰「{key}」嗎？",
 "Use your password instead": "改用密碼",
-"Used in {n} other items": {
-"other": "用於其他 {n} 個項目"
-},
 "Username": "使用者名稱",
 "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "使用者名稱為 2–32 個小寫字母、數字、句點、連字號或底線。",
 "Uses Howdy. {why}": "使用 Howdy。{why}",

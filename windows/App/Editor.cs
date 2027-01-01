@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using uniffi.plaintext_ffi;
 using Windows.System;
 using static Plaintext.Ui;
@@ -174,8 +175,60 @@ sealed class Editor
         var hide = new ToggleSwitch { Header = L("Hide notes until revealed"), IsOn = d.ConcealNotes, OnContent = L("On"), OffContent = L("Off") };
         hide.Toggled += (_, _) => d = d with { ConcealNotes = hide.IsOn };
         col.Children.Add(hide);
-        col.Children.Add(Col(6, Field(L("Tags"), string.Join(", ", d.Tags), x => d = d with { Tags = [.. x.Split(',').Select(t => t.TrimStart())] }), Muted(L("Separate tags with commas."), 12)));
+        col.Children.Add(Col(6, TagField(model, Field(L("Tags"), string.Join(", ", d.Tags), x => d = d with { Tags = [.. x.Split(',').Select(t => t.TrimStart())] })), Muted(L("Separate tags with commas."), 12)));
         host.Child = Ui.Page(col, 760);
+    }
+
+    /// <summary>
+    /// <paramref name="box"/>, a field of tags separated by commas, which offers the ones in use as chips under it while it
+    /// has the keyboard (UI.md "The editor"). Picking one leaves the keyboard in the field, ready for the next.
+    /// </summary>
+    public static StackPanel TagField(Model model, TextBox box)
+    {
+        // One Tab stop after the field, with the arrows between the chips.
+        var chips = Wrap(6);
+        chips.TabFocusNavigation = KeyboardNavigationMode.Once;
+        chips.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled;
+        var col = Col(0, box, chips);
+        string[] shown = [];
+        void Offer(string[] tags)
+        {
+            if (tags.SequenceEqual(shown)) return;
+            shown = tags;
+            chips.Children.Clear();
+            chips.Margin = new Thickness(0, tags.Length > 0 ? 8 : 0, 0, 0);
+            foreach (var tag in tags)
+            {
+                var chip = new Button
+                {
+                    Content = T("#" + tag, 13, wrap: false),
+                    MaxWidth = 240,
+                    MinHeight = 32,
+                    Padding = new Thickness(10, 4, 10, 4),
+                    CornerRadius = new CornerRadius(6),
+                    AllowFocusOnInteraction = false, // a click leaves the keyboard where it is
+                };
+                AutomationProperties.SetName(chip, tag);
+                chip.Click += (_, _) =>
+                {
+                    box.Focus(FocusState.Programmatic); // from a chip pressed with the keyboard, before it goes
+                    box.Text = Ffi.PickTag(box.Text, tag);
+                    box.SelectionStart = box.Text.Length;
+                };
+                chips.Children.Add(chip);
+            }
+        }
+        bool Here() => col.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is UIElement e && (e == box || chips.Children.Contains(e));
+        void Suggest() { if (Here()) Offer(model.Core.SuggestTags(box.Text)); }
+        col.GotFocus += (_, _) => Suggest();
+        box.TextChanged += (_, _) => Suggest();
+        // The field is often the last thing in sight, with them under the edge.
+        chips.SizeChanged += (_, _) => { if (shown.Length > 0) chips.StartBringIntoView(); };
+        // Gone a moment after the keyboard is: at once, what's below would move from under the press that took it, and the click be lost.
+        var leave = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        leave.Tick += (_, _) => { leave.Stop(); if (!Here()) Offer([]); };
+        col.LostFocus += (_, _) => leave.Start();
+        return col;
     }
 
     /// <summary>A field's name, starting with <paramref name="label"/>'s, or null when cancelled.</summary>

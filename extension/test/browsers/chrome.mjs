@@ -129,6 +129,21 @@ await sleep(400)
 await p.screenshot({ path: `${shots}/06-popup-search-${theme}.png` })
 const results = await p.$$eval('.row .title', (e) => e.map((x) => x.textContent))
 check(results.length === 1 && results[0] === 'Google', `search ("goo" → ${results})`)
+// The kinds as chips (UI.md "Categories at the top"): one narrows the list, the search too, and its cards fill from the
+// list on a page that has no card fields of its own.
+const listed = () => p.$$eval('.row', (rows) => rows.map((r) => r.querySelector('.title').textContent + (r.querySelector('button.primary') ? ' Fill' : '')))
+const chip = async (name) => (await p.evaluate((n) => [...document.querySelectorAll('.kind-chips label')].find((l) => l.textContent === n).click(), name), sleep(400))
+const chipNames = await p.$$eval('.kind-chips label', (e) => e.map((x) => x.textContent))
+check(chipNames.slice(0, 2).join() === 'All items,Logins' && chipNames.includes('Payment Cards') && chipNames.includes('Identities'), `a chip for each kind (${chipNames})`)
+await chip('Payment Cards')
+check(!(await listed()).length && /Nothing matches/.test(await p.$eval('.empty', (e) => e.textContent)), 'a chip narrows the search')
+await p.$eval('#search', (e) => ((e.value = ''), e.dispatchEvent(new Event('input'))))
+await sleep(400)
+const cards = await listed()
+check(cards.includes('Demo Visa Fill') && !cards.some((c) => /Google|Alice/.test(c)), `the cards, each with Fill (${cards})`)
+await p.screenshot({ path: `${shots}/06b-popup-chips-${theme}.png` })
+await chip('All items')
+check((await listed()).some((c) => c.startsWith('Google')) && (await listed()).includes('Demo Visa'), 'and all of them again')
 await p.close().catch(() => {})
 
 // Signup: a new-password field opens the generator, then save after submit.

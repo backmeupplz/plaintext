@@ -1556,6 +1556,9 @@
  "SWIFT": "SWIFT",
  "Same as this browser": "与此浏览器相同",
  "Same as this device": "与此设备相同",
+ "Same password in {n} items": {
+  "other": "{n} 个项目使用同一密码"
+ },
  "Save": "保存",
  "Save ({keys})": "保存（{keys}）",
  "Save a passkey for {site}": "为 {site} 保存通行密钥",
@@ -1708,6 +1711,7 @@
  "Show a code to scan": "显示一个码供扫描",
  "Show a new code": "显示新码",
  "Show again": "再次显示",
+ "Show in Watchtower": "在 Watchtower 中显示",
  "Show logins in the keyboard": "在键盘上显示登录信息",
  "Show password": "显示密码",
  "Show recovery codes": "显示恢复码",
@@ -2434,9 +2438,6 @@
  "Use {how} when your browser asks.": "浏览器提示时，请使用 {how}。",
  "Use {how} when your browser asks. It asks twice.": "浏览器提示时，请使用 {how}。它会提示两次。",
  "Use {name} on this page": "在此页面上使用 {name}",
- "Used in {n} other items": {
-  "other": "在其他 {n} 个项目中使用"
- },
  "Username": "用户名",
  "Username: {name}": "用户名：{name}",
  "Usernames are 2–32 lowercase letters, digits, dots, dashes or underscores.": "用户名由 2–32 个小写字母、数字、点、短横线或下划线组成。",

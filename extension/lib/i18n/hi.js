@@ -904,6 +904,10 @@ export default {
 "SSH key": "SSH कुंजी",
 "SWIFT": "SWIFT",
 "Same as this browser": "इस ब्राउज़र जैसी",
+"Same password in {n} items": {
+"one": "{n} आइटम में एक ही पासवर्ड",
+"other": "{n} आइटम में एक ही पासवर्ड"
+},
 "Save": "सेव करें",
 "Save a passkey for {site}?": "{site} के लिए पासकी सेव करें?",
 "Save a passkey for {user} on {site}?": "{site} पर {user} के लिए पासकी सेव करें?",
@@ -992,6 +996,7 @@ export default {
 "Show QR code": "QR कोड दिखाएं",
 "Show a code to scan": "स्कैन करने के लिए कोड दिखाएं",
 "Show again": "फिर से दिखाएं",
+"Show in Watchtower": "Watchtower में दिखाएं",
 "Show password": "पासवर्ड दिखाएं",
 "Show the code": "कोड दिखाएं",
 "Show the list on {site} again": "{site} पर सूची फिर से दिखाएँ",
@@ -1372,10 +1377,6 @@ export default {
 "Use {how} when your browser asks.": "जब आपका ब्राउज़र पूछे, तो {how} इस्तेमाल करें।",
 "Use {how} when your browser asks. It asks twice.": "जब आपका ब्राउज़र पूछे, तो {how} इस्तेमाल करें। वह दो बार पूछता है।",
 "Use {name} on this page": "इस पेज पर {name} इस्तेमाल करें",
-"Used in {n} other items": {
-"one": "{n} दूसरे आइटम में इस्तेमाल हुआ",
-"other": "{n} दूसरे आइटम में इस्तेमाल हुआ"
-},
 "Username": "उपयोगकर्ता नाम",
 "Username: {name}": "उपयोगकर्ता नाम: {name}",
 "Uses without seeing": "बिना देखे इस्तेमाल करता है",

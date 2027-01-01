@@ -160,7 +160,7 @@ impl Access {
 type Checklist = Rc<Vec<(VaultInfo, adw::ExpanderRow, Access)>>;
 
 /// `vaults`, none ticked yet, each opening to its own access.
-fn checklist(vaults: &[VaultInfo], organizer: bool) -> (gtk::ListBox, Checklist) {
+fn checklist(model: &Rc<Model>, vaults: &[VaultInfo], organizer: bool) -> (gtk::ListBox, Checklist) {
     let list = boxed_list();
     let mut rows = vec![];
     for v in vaults {
@@ -173,6 +173,7 @@ fn checklist(vaults: &[VaultInfo], organizer: bool) -> (gtk::ListBox, Checklist)
         x.add_row(&a.see);
         x.add_row(&a.change);
         x.add_row(&a.tags);
+        x.add_row(&ui::tag_chips(model, &a.tags));
         x.add_row(&a.ask);
         x.add_row(&a.compare);
         let sub = {
@@ -855,6 +856,7 @@ fn change_access(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, account: &str, 
     list.append(&a.see);
     list.append(&a.change);
     list.append(&a.tags);
+    list.append(&ui::tag_chips(&st.model, &a.tags));
     list.append(&a.ask);
     list.append(&a.compare);
     let (exp, pick) = expiry_combo(x.expires);
@@ -918,7 +920,7 @@ fn change_access(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, account: &str, 
 fn give_access(parent: &gtk::Button, st: &Rc<State>, account: &str, name: &str, vaults: &[VaultInfo], organizer: bool) {
     let body = vbox(16);
     body.append(&label(t("Tick the vaults it may use, and open each to choose what it may do there."), &["muted"]));
-    let (list, rows) = checklist(vaults, organizer);
+    let (list, rows) = checklist(&st.model, vaults, organizer);
     body.append(&list);
     let more = boxed_list();
     let (exp, pick) = expiry_combo(None);
@@ -970,7 +972,7 @@ fn new_agent(parent: &impl IsA<gtk::Widget>, st: &Rc<State>, a: &AccountInfo) {
     form.append(&list);
     let vaults = vbox(8);
     vaults.append(&heading(t("Vaults")));
-    let (checks, rows) = checklist(&owned, false);
+    let (checks, rows) = checklist(&m, &owned, false);
     if owned.is_empty() {
         vaults.append(&label(t(NO_SHAREABLE_VAULT), &["muted"]));
     } else {

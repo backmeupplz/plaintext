@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,12 +23,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -86,6 +91,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,17 +110,23 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -124,6 +137,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +145,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import uniffi.plaintext_ffi.ItemData
 import uniffi.plaintext_ffi.ItemSummary
 import uniffi.plaintext_ffi.MergePreview
@@ -246,6 +261,7 @@ fun ItemsScreen() {
                     }
                 }
                 SearchField()
+                if (!model.selecting && model.kinds.size > 1 && (model.filter == Filter.All || model.filter is Filter.Kind)) KindChips()
                 if (!model.selecting) (model.filter as? Filter.Vault)?.let { model.vault(it.account, it.id) }?.let { VaultBar(it) }
             }
         },
@@ -303,7 +319,16 @@ fun ItemsScreen() {
                 val rest = if (favorites.isEmpty()) model.items else model.items.filter { !it.favorite }
                 // The item open beside the list on a wide window (under the editor, if one is open over it).
                 val open = (model.stack.lastOrNull { !it.isEditor } as? Route.Item)?.ref
-                LazyColumn(Modifier.fillMaxSize(), rememberListState(model.items), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
+                val state = rememberListState(model.items)
+                // Another list, or order, starts at its top, also one chosen while an item covered this one. Its hash: a
+                // tag's name stays out of the saved state.
+                val list = listOf(model.filter, model.vault.sortRecent).hashCode()
+                var placed by rememberSaveable { mutableIntStateOf(list) }
+                DisposableEffect(list) {
+                    if (placed != list) { placed = list; state.requestScrollToItem(0) }
+                    onDispose {}
+                }
+                LazyColumn(Modifier.fillMaxSize(), state, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
                     if (favorites.isNotEmpty()) {
                         item { SectionTitle(t("Favorites")) }
                         items(favorites, key = { "f/" + it.ref.key }) { ListRow(it, open) }
@@ -431,35 +456,51 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             DropdownMenuItem({ Text(t("Favorites")) }, { pick(Filter.Favorites) }, leadingIcon = { Icon(Icons.Rounded.Star, null) })
             if (model.hasPlaces) DropdownMenuItem({ Text(t("Nearby")) }, { pick(Filter.Nearby) }, leadingIcon = { Icon(Icons.Rounded.NearMe, null) })
             var categories by remember { mutableStateOf(model.vault.categoriesOpen) }
-            if (model.kinds.isNotEmpty()) DropdownMenuItem(
-                { Text(t("Categories")) }, { categories = !categories; model.vault.categoriesOpen = categories },
-                leadingIcon = { Icon(Icons.Rounded.Category, null) },
-                trailingIcon = { Icon(if (categories) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (categories) t("Expanded") else t("Collapsed"), tint = P.muted) },
+            // A heading that folds the rows under it, and says whether they show.
+            @Composable
+            fun Folding(name: String, icon: ImageVector, shown: Boolean, onClick: () -> Unit) = DropdownMenuItem(
+                { Text(name) }, onClick, leadingIcon = { Icon(icon, null) },
+                trailingIcon = { Icon(if (shown) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (shown) t("Expanded") else t("Collapsed"), tint = P.muted) },
             )
+            if (model.kinds.isNotEmpty()) Folding(t("Categories"), Icons.Rounded.Category, categories) { categories = !categories; model.vault.categoriesOpen = categories }
             if (categories) model.kinds.forEach { (k, n) ->
                 DropdownMenuItem({ Text(kindPlural(k)) }, { pick(Filter.Kind(k)) }, Modifier.padding(start = 16.dp), leadingIcon = { Icon(kindIcon(k, model.ownIcons[k].orEmpty()), null) }, trailingIcon = { Text("$n", color = P.muted) })
             }
+            var folded by remember { mutableStateOf(model.vault.accountsFolded) }
             model.known.forEach { a ->
                 val locked = model.account(a.id) == null
                 fun go(r: Route) { model.open(r); open = false }
                 // What reads the same under each account names it to TalkBack when there are several.
                 fun named(label: String) = if (model.known.size > 1) Modifier.semantics { contentDescription = "$label, ${a.name}" } else Modifier
                 HorizontalDivider()
-                // The account opens its settings, where a locked one unlocks.
-                DropdownMenuItem(
-                    {
-                        Column {
-                            Text(a.username, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (locked) "${a.host} · ${t("Locked")}" else a.host, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    },
-                    { go(Route.Account(a.id)) },
-                    trailingIcon = { Icon(Icons.Rounded.Settings, t("Account settings"), tint = P.muted) },
-                )
+                val shown = a.id !in folded
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The arrow, a button of its own, folds what's under the account; a locked one's Unlock always shows.
+                    if (!locked) IconButton(
+                        { folded = if (shown) folded + a.id else folded - a.id; model.vault.accountsFolded = folded },
+                        Modifier.semantics {
+                            contentDescription = "${t("Vaults")}, ${t("{name} on {host}", "name" to a.username, "host" to a.host)}"
+                            stateDescription = if (shown) t("Expanded") else t("Collapsed")
+                        },
+                    ) { Icon(if (shown) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = P.muted) }
+                    // The account opens its settings, where a locked one unlocks. As wide as the menu's other rows, with the arrow.
+                    DropdownMenuItem(
+                        {
+                            Column {
+                                Text(a.username, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (locked) "${a.host} · ${t("Locked")}" else a.host, color = P.muted, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        { go(Route.Account(a.id)) }, Modifier.weight(1f).widthIn(max = if (locked) 280.dp else 232.dp),
+                        trailingIcon = { Icon(Icons.Rounded.Settings, t("Account settings"), tint = P.muted) },
+                        contentPadding = PaddingValues(start = if (locked) 48.dp else 0.dp, end = 12.dp),
+                    )
+                }
                 if (locked) {
                     DropdownMenuItem({ Text(t("Unlock")) }, { go(Route.Account(a.id)) }, named(t("Unlock")), leadingIcon = { Icon(Icons.Rounded.LockOpen, null) })
                     return@forEach
                 }
+                if (!shown) return@forEach
                 model.vaults.filter { it.accountId == a.id }.forEach { v ->
                     DropdownMenuItem(
                         { Text(vaultName(v.name)) }, { pick(Filter.Vault(v.accountId, v.id)) },
@@ -472,10 +513,11 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
             }
             if (model.tags.isNotEmpty()) {
                 HorizontalDivider()
-                Text(t("Tags"), color = P.muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                model.tags.forEach { (tag, n) ->
+                var tags by remember { mutableStateOf(!model.vault.tagsFolded) }
+                Folding(t("Tags"), Icons.Rounded.Sell, tags) { tags = !tags; model.vault.tagsFolded = !tags }
+                if (tags) model.tags.forEach { (tag, n) ->
                     DropdownMenuItem(
-                        { Text(tag, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content)) }, { pick(Filter.Tag(tag)) },
+                        { Text(tag, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content)) }, { pick(Filter.Tag(tag)) }, Modifier.padding(start = 16.dp),
                         leadingIcon = { Icon(Icons.Rounded.Sell, null) }, trailingIcon = { Text("$n", color = P.muted) },
                     )
                 }
@@ -486,6 +528,33 @@ private fun VaultMenu(modifier: Modifier = Modifier) {
         }
     }
     creating?.let { a -> NewVaultDialog(a, { creating = null }) { model.choose(Filter.Vault(a, it)) } }
+}
+
+/** The kinds of item there are, as chips over the list they narrow (UI.md "Home" → Categories at the top). */
+@Composable
+private fun KindChips() {
+    val model = LocalContext.current.model
+    val chips = listOf<Filter>(Filter.All) + model.kinds.map { Filter.Kind(it.first) }
+    val at = chips.indexOf(model.filter)
+    val state = rememberLazyListState()
+    // The one shown stays in view, whoever picked it (the vault menu, a link), with a bit of the one before it.
+    val peek = with(LocalDensity.current) { 32.dp.roundToPx() }
+    LaunchedEffect(at) {
+        val row = snapshotFlow { state.layoutInfo }.first { it.totalItemsCount > 0 }
+        if (row.visibleItemsInfo.none { it.index == at && it.offset >= row.viewportStartOffset && it.offset + it.size <= row.viewportEndOffset }) state.animateScrollToItem(at, -peek)
+    }
+    LazyRow(Modifier.fillMaxWidth().selectableGroup(), state, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(chips, key = { _, f -> (f as? Filter.Kind)?.id ?: "" }) { i, f ->
+            FilterChip(
+                i == at, { model.choose(f) },
+                // Someone's own kind has the name they gave it, however long.
+                { Text(if (f is Filter.Kind) kindPlural(f.id) else t("All items"), Modifier.widthIn(max = 240.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // One of several, not a check box of its own.
+                Modifier.semantics { role = androidx.compose.ui.semantics.Role.RadioButton },
+                colors = FilterChipDefaults.filterChipColors(labelColor = P.fg, selectedContainerColor = P.accent, selectedLabelColor = P.accentFg),
+            )
+        }
+    }
 }
 
 @Composable
@@ -505,6 +574,10 @@ private fun SearchField() {
     )
 }
 
+/** An item's secondary line where items of any vault are: with its vault, when there are several. */
+fun Model.secondary(s: ItemSummary) =
+    if (accounts.size > 1 || vaults.size > 1) listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") else s.subtitle
+
 /**
  * A row: monogram, title, secondary line. Tap opens it; long-press shows the quick actions; swiping right copies
  * the password, swiping left adds to or removes from Favorites. With [onClick], a tap does that instead, with no
@@ -515,8 +588,7 @@ private fun SearchField() {
 fun ItemRow(s: ItemSummary, selected: Boolean = false, checked: Boolean? = null, vault: Boolean = false, onClick: (() -> Unit)? = null) {
     val model = LocalContext.current.model
     var menu by remember { mutableStateOf(false) }
-    val multi = model.accounts.size > 1 || model.vaults.size > 1
-    val secondary = if (model.filter == Filter.Nearby) listOfNotNull(model.distances[s.ref]?.let(::distanceText), s.subtitle.ifEmpty { null }).joinToString(" · ") else if ((model.filter is Filter.Vault && !vault) || !multi) s.subtitle else listOf(s.subtitle, s.vaultName.ifEmpty { null }?.let(::vaultName).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+    val secondary = if (model.filter == Filter.Nearby) listOfNotNull(model.distances[s.ref]?.let(::distanceText), s.subtitle.ifEmpty { null }).joinToString(" · ") else if (model.filter is Filter.Vault && !vault) s.subtitle else model.secondary(s)
     val trashed = s.trashed > 0uL
     // Each flag change sends both flags as they are now: one waits for the other, or it would undo it.
     val flagging = "flags/${s.ref.key}" in model.running

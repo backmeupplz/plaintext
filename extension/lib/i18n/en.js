@@ -84,6 +84,10 @@ export default {
 "one": "Renamed the tag on {n} item",
 "other": "Renamed the tag on {n} items"
 },
+"Same password in {n} items": {
+"one": "Same password in {n} item",
+"other": "Same password in {n} items"
+},
 "Seen in {n} breaches": {
 "one": "Seen in {n} breach",
 "other": "Seen in {n} breaches"
@@ -111,10 +115,6 @@ export default {
 "Took the tag off {n} items": {
 "one": "Took the tag off {n} item",
 "other": "Took the tag off {n} items"
-},
-"Used in {n} other items": {
-"one": "Used in {n} other item",
-"other": "Used in {n} other items"
 },
 "{items}, {n} attachments ({size})": {
 "one": "{items}, {n} attachment ({size})",

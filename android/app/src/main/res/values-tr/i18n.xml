@@ -836,6 +836,10 @@
     <string name="t_aab2dc756143">SSH anahtarı</string>
     <string name="t_19e6802b518d">SWIFT</string>
     <string name="t_6d7f06441ea4">Bu cihazla aynı</string>
+    <plurals name="t_6a9aa525223d">
+        <item quantity="one">{n} öğede aynı parola</item>
+        <item quantity="other">{n} öğede aynı parola</item>
+    </plurals>
     <string name="t_efc007a393f6">Kaydet</string>
     <string name="t_1c7481031f64">{site} için geçiş anahtarı kaydedilsin mi?</string>
     <string name="t_55c25c59070c">{site} üzerinde {user} için bir geçiş anahtarı kaydedilsin mi?</string>
@@ -927,6 +931,7 @@
     <string name="t_b2209deb9d92">Taranacak bir kod göster</string>
     <string name="t_e4e9cfccd8d5">Yeni kod göster</string>
     <string name="t_60174b8740a1">Yeniden göster</string>
+    <string name="t_30cb929e7fa4">Watchtower’da göster</string>
     <string name="t_cff6ee0b2729">Giriş bilgilerini klavyede göster</string>
     <string name="t_044b852f30b6">Parolayı göster</string>
     <string name="t_ec2cd05235df">Kodu göster</string>
@@ -1258,10 +1263,6 @@
     <string name="t_acd409db861f">Güvenlik anahtarımı kullan</string>
     <string name="t_28cbb194a643">Parolayı kullan</string>
     <string name="t_bd005deb8efa">Görmeden kullan</string>
-    <plurals name="t_deed361dc125">
-        <item quantity="one">{n} başka öğede kullanılıyor</item>
-        <item quantity="other">{n} başka öğede kullanılıyor</item>
-    </plurals>
     <string name="t_84c29015de33">Kullanıcı adı</string>
     <string name="t_dabc6cf7e459">Kullanıcı adları 2–32 karakterden oluşur: küçük harfler, rakamlar, noktalar, tireler veya alt çizgiler.</string>
     <string name="t_d9dcd2731586">Görmeden kullanır</string>
@@ -1499,6 +1500,7 @@
     <string name="t_f8a724091eec">{name} artık sizinle paylaşılmıyor, bu yüzden bu cihazdaki şu değişiklikler gönderilemez:</string>
     <string name="t_483d48303803">{name} artık davetli değil.</string>
     <string name="t_aa0278951fdd">{name} bunları kendi betikleri için oluşturdu. Her biri yalnızca listelenen öğelerin güncel kopyalarını okur.</string>
+    <string name="t_4b24b1263148">{host} üzerinde {name}</string>
     <string name="t_f4fffdbda2f1">{server} üzerinde {name}</string>
     <string name="t_d9120cdb4b3d">Ekibin sahibi artık {name}.</string>
     <string name="t_cc1c814d4519">{name} eklendi. Acil durum kitini şimdi Ayarlar → {username} bölümünden kaydedin.</string>
