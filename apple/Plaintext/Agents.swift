@@ -16,7 +16,7 @@ struct AgentsView: View {
             ForEach(model.accounts, id: \.id) { a in
                 Section(model.accounts.count > 1 ? accountLabel(a) : t("Your agents")) {
                     ForEach(listed(model.agents[a.id] ?? []), id: \.name) { ag in
-                        NavigationLink { AgentPage(account: a.id, name: ag.name).id("\(a.id)/\(ag.name)") } label: {
+                        NavigationLink { AgentPage(account: a.id, name: ag.name).leavesWithPage().id("\(a.id)/\(ag.name)") } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Label(ag.name, systemImage: "cpu").font(.body.weight(.medium)).foregroundStyle(Palette.fg)

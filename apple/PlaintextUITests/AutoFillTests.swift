@@ -33,14 +33,22 @@ final class AutoFillTests: XCTestCase {
         return e
     }
 
-    /// Taps a row of the iPad's sidebar. Where it's hidden (an 11-inch iPad in portrait) it's shown over the columns
-    /// for that, then a tap beside it closes it again.
-    func sidebar(_ row: String) {
+    /// Taps a row of the iPad's sidebar, or what's over it. Where it's hidden (an 11-inch iPad in portrait) it's shown
+    /// over the columns for that, then hidden again.
+    func sidebar(_ row: String) { sidebar(tap: app.collectionViews["Sidebar"].staticTexts[row].firstMatch) }
+    func sidebar(tap row: XCUIElement) {
         let show = app.buttons["Show Sidebar"].firstMatch
-        let hidden = show.exists
-        if hidden { show.tap() }
-        wait(app.staticTexts[row]).tap()
-        if hidden { app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.97)).tap() }
+        let hidden = show.exists || env["PT_HINGE"] != nil // on a Duo it may lie over them already
+        if show.exists { show.tap() }
+        // A Duo's is short: down to the row, or back up.
+        let side = app.collectionViews["Sidebar"]
+        _ = row.waitForExistence(timeout: 2)
+        for _ in 0..<3 where !(row.exists && row.isHittable) { side.swipeUp() }
+        for _ in 0..<3 where !(row.exists && row.isHittable) { side.swipeDown() }
+        wait(row).tap()
+        guard hidden else { return }
+        app.navigationBars["Plaintext"].buttons["Hide Sidebar"].tap()
+        _ = app.buttons["Show Sidebar"].firstMatch.waitForExistence(timeout: 5)
     }
 
     /// Alice in Settings (on an iPad her heading in the sidebar says the same).
@@ -478,9 +486,14 @@ final class AutoFillTests: XCTestCase {
         shot("deleted")
 
         // The other way in: beside the account's vaults.
-        if UIDevice.current.userInterfaceIdiom == .pad { return } // Nothing in the sidebar leaves Settings there yet (#1988).
-        for bar in ["People", "alice@127.0.0.1:7984"] { app.navigationBars[bar].buttons.firstMatch.tap() }
-        tap(app.buttons["Vaults and sharing"])
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            sidebar("Vaults and sharing") // out of Settings, and her People with it
+            _ = wait(app.navigationBars["Vaults"])
+            XCTAssertTrue(app.buttons["Add people"].waitForNonExistence(timeout: 5))
+        } else {
+            for bar in ["People", "alice@127.0.0.1:7984"] { app.navigationBars[bar].buttons.firstMatch.tap() }
+            tap(app.buttons["Vaults and sharing"])
+        }
         tap(app.buttons["People"].firstMatch)
         _ = wait(button("carol"))
         shot("from-vaults")
@@ -490,6 +503,8 @@ final class AutoFillTests: XCTestCase {
     /// *People*, her page from her heading, then bob, added with a password of his own: after a restart only alice's
     /// opens, he's *Locked* there, and *Unlock* opens his page, which has his plan first once he's in.
     func testAccounts() throws {
+        // In portrait an 11-inch iPad's sidebar lies over the pages it opens.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
         wait(app.buttons["Sign in"]).tap()
         try signInForm("alice", XCTUnwrap(env["PT_SECRET_KEY"]), XCTUnwrap(env["PT_PASSWORD"]))
@@ -573,6 +588,92 @@ final class AutoFillTests: XCTestCase {
         XCTAssertTrue(out.waitForNonExistence(timeout: 10))
         if phone { _ = wait(app.buttons["Add account"]) } else { _ = wait(app.buttons["New item"]) }
         shot("signed-out")
+    }
+
+    /// The iPad's gear and sidebar (SIDEBAR=1), both ways up, and an unfolded iPhone Duo's (with HINGE): with Settings open
+    /// and a page opened from it, each row of the sidebar shows its own page and nothing of Settings, and the gear opens it
+    /// again. The same after a page opened from *Vaults and sharing*. On a Duo, folding and unfolding keeps Settings.
+    func testSidebarLeavesSettings() throws {
+        let duo = env["PT_HINGE"] != nil
+        try signIn(autoFill: false)
+        func bar(_ title: String) -> XCUIElement { app.navigationBars[title].firstMatch }
+        // It hides a sidebar that lies over the columns, so what's in Settings can be tapped at once.
+        func gear() {
+            if app.buttons["Show Sidebar"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+            wait(app.buttons["settings"]).tap()
+            _ = wait(bar("Settings"))
+        }
+        /// Taps what may be further down in a column (a Duo is short).
+        func below(_ e: XCUIElement) {
+            _ = e.waitForExistence(timeout: 5)
+            for _ in 0..<4 where !(e.exists && e.isHittable) {
+                for column in app.collectionViews.matching(NSPredicate(format: "label != 'Sidebar'")).allElementsBoundByIndex { column.swipeUp() }
+            }
+            wait(e).tap()
+        }
+        let account = app.staticTexts["Your fingerprint"]
+        if duo { fold(true) }
+        for way in duo ? [XCUIDevice.shared.orientation] : [UIDeviceOrientation.landscapeLeft, .portrait] {
+            if !duo { XCUIDevice.shared.orientation = way; sleep(2) }
+            let n = way == .portrait ? "portrait" : "landscape"
+            for (name, title) in [("Family", "Family"), ("Inbox", "Inbox"), ("Vaults and sharing", "Vaults"), ("Watchtower", "Watchtower"), ("People", "People"), ("All items", "All items"), ("All items", "All items")] {
+                gear()
+                wait(accountRow).tap()
+                _ = wait(account)
+                shot("\(n)-settings")
+                sidebar(name)
+                XCTAssertTrue(bar(title).waitForExistence(timeout: 5), "\(name) doesn't show its page (\(n))")
+                shot("\(n)-\(name)")
+                XCTAssertFalse(bar("Settings").exists, "Settings stays over \(name) (\(n))")
+                XCTAssertFalse(account.exists, "the account opened from Settings stays beside \(name) (\(n))")
+            }
+            for _ in 0..<2 { gear() } // the second from Settings itself
+            wait(accountRow).tap()
+            _ = wait(account)
+            sidebar("Vaults and sharing")
+            wait(app.buttons["People"].firstMatch).tap()
+            _ = wait(app.buttons["Add people"])
+            shot("\(n)-people-from-vaults")
+            // What's opened from there goes too, and from an account's heading, two deep.
+            sidebar(tap: app.collectionViews["Sidebar"].cells.containing(NSPredicate(format: "label BEGINSWITH 'alice'")).firstMatch)
+            _ = wait(account)
+            XCTAssertFalse(app.buttons["Add people"].exists, "People stays beside alice (\(n))")
+            wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'People, '")).firstMatch).tap()
+            _ = wait(app.buttons["Add people"])
+            sidebar("Vaults and sharing")
+            XCTAssertTrue(app.buttons["Add people"].waitForNonExistence(timeout: 5), "People stays beside Vaults (\(n))")
+            for vault in ["Personal", "Family"] { // one in the other's place
+                wait(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", vault + ", ")).firstMatch).tap()
+                _ = wait(bar(vault))
+            }
+            below(app.buttons["Activity"].firstMatch)
+            _ = wait(bar("Activity"))
+            shot("\(n)-activity")
+            sidebar("All items")
+            _ = wait(bar("All items"))
+            XCTAssertFalse(bar("Activity").exists, "a vault's Activity stays beside All items (\(n))")
+            XCTAssertFalse(app.buttons["Add people"].exists, "People stays beside All items (\(n))")
+            wait(app.staticTexts["Local site"].firstMatch).tap()
+            _ = wait(app.staticTexts["alice@example.com"])
+            shot("\(n)-item")
+        }
+        guard duo else {
+            // Hidden by the gear in portrait, back where there's room.
+            gear()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(app.navigationBars["Plaintext"].buttons["Hide Sidebar"].waitForExistence(timeout: 5))
+            shot("turned")
+            XCUIDevice.shared.orientation = .portrait
+            return
+        }
+        gear()
+        fold(false)
+        _ = wait(app.buttons["Add account"])
+        shot("folded")
+        fold(true)
+        _ = wait(bar("Settings"))
+        XCTAssertFalse(app.buttons["Items"].exists, "unfolded: the columns")
+        fold(false)
     }
 
     /// Selecting many, kinds and tags (SELECT=1), on iPhone and iPad: *Select* two items, delete them with one Undo,

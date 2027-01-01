@@ -44,6 +44,8 @@ enum Haptics {
 extension EnvironmentValues {
     /// HomeView's layout: sidebar and columns (true) or the phone's tabs and stacks, from the window's size classes.
     @Entry var split = true
+    /// The Mac's Settings window: what's shown in the main one closes nothing there.
+    @Entry var settingsWindow = false
 }
 
 enum Device {

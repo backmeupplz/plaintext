@@ -198,6 +198,7 @@ struct SettingsRoot: View {
             .background(Palette.bg)
         } else {
             NavigationStack { SettingsView() }
+                .environment(\.settingsWindow, true)
                 // The main window's banner is out of sight behind this window.
                 .overlay(alignment: .top) { BannerView(leaving: $leaving, inSettings: true) }
                 .leaveDialog($leaving)

@@ -33,6 +33,7 @@
 # With PEOPLE=1 it makes a team, adds people by username, with a seat and vaults, and with a link, takes the unused link
 # back, changes what one of them may open, disables and enables him, takes him out of the team and its vault, and
 # deletes his account, all on the People page (UI.md "People").
+# With SIDEBAR=1 it leaves Settings for each row of the iPad's sidebar, both ways up (on an iPhone Duo, with HINGE, unfolded).
 # With NOTES=1 it reads a Wi-Fi item's QR code off the screen and checks its notes show their Markdown.
 # With SSH=1 it generates an SSH key into a new item, then imports one with a passphrase; ssh-keygen checks both.
 # With NEARBY=1 it checks Nearby at an item's place, elsewhere and refused, and puts the current location on an item.
@@ -208,6 +209,7 @@ else
     env PT_PW="$pw" PLAINTEXT_HOME="$tmp/bob" PLAINTEXT_KEYCHAIN=file expect "$tmp/pt.exp" target/debug/plaintext signup --server $url --username bob --invite "$invite" >/dev/null
     pt vault create Family >/dev/null
   fi
+  [ "${SIDEBAR:-}" = 1 ] && pt vault create Family >/dev/null
   if [ "${ACCOUNTS:-}" = 1 ]; then # bob's password is his own; he joined on an invite, so he's on the trial
     export TEST_RUNNER_PT_OTHER_PASSWORD="another long password"
     invite=$(pt user invite | grep -o -- '--invite [^ ]*' | cut -d' ' -f2 | tr -d '\r')
@@ -251,6 +253,7 @@ tests=-only-testing:PlaintextUITests/AutoFillTests/testFillsALoginInSafari
 [ "${SHARE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSharesAVault
 [ "${PEOPLE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testPeople
 [ "${ACCOUNTS:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testAccounts
+[ "${SIDEBAR:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testSidebarLeavesSettings
 [ "${LINK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testShareLinkFields
 [ "${FEEDBACK:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testFeedback
 [ "${RATE:-}" = 1 ] && tests=-only-testing:PlaintextUITests/AutoFillTests/testRatingDialog

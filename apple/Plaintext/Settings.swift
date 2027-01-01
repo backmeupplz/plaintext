@@ -80,11 +80,12 @@ struct SettingsView: View {
         Form {
             Section("Accounts") {
                 ForEach(model.known) { k in
-                    NavigationLink { AccountSettings(known: k) } label: {
+                    NavigationLink { AccountSettings(known: k).leavesWithPage().id(k.id) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(k.username).foregroundStyle(Palette.fg)
-                                Text(k.host).font(.caption.monospaced()).foregroundStyle(Palette.muted)
+                                // Not the palette's: these turn light on the iPad's green row of the account open beside it.
+                                Text(k.username).foregroundStyle(.primary)
+                                Text(k.host).font(.caption.monospaced()).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if model.account(k.id) == nil { Text("Locked").font(.caption).foregroundStyle(Palette.warn) }
@@ -126,7 +127,7 @@ struct SettingsView: View {
                 }
                 #endif
                 Toggle("Hide while sharing the screen", isOn: $hideOnShare)
-                NavigationLink("Generator history") { GeneratorHistory() }
+                NavigationLink("Generator history") { GeneratorHistory().leavesWithPage() }
                 Button("Lock now") { model.lock() }
             } header: {
                 Text("Security")
@@ -203,8 +204,8 @@ struct SettingsView: View {
                 .onChanged(of: siteIcons) { _, on in model.useSiteIcons(on) }
                 Button { importing = true } label: { Label("Import from 1Password, Bitwarden, CSV or Credential Exchange", systemImage: "square.and.arrow.down") }
                 Button { Task { if await model.confirmOwner(reason: t("export your vaults to a file")), !model.locked { exporting = true } } } label: { Label("Export to a Bitwarden file", systemImage: "square.and.arrow.up") }
-                NavigationLink { VaultsView() } label: { Label("Vaults and sharing", systemImage: "person.2") }
-                NavigationLink { AgentsView() } label: { Label("Agents", systemImage: "cpu") }
+                NavigationLink { VaultsView().leavesWithPage() } label: { Label("Vaults and sharing", systemImage: "person.2") }
+                NavigationLink { AgentsView().leavesWithPage() } label: { Label("Agents", systemImage: "cpu") }
             }
             Section {
                 TextField("Link page", text: $linkPage).plainInput().font(.body.monospaced())
@@ -235,13 +236,14 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .sheet(isPresented: $adding) {
             Onboarding(adding: true) { adding = false }
+                .holdsLinks()
                 #if os(macOS)
                 .frame(width: 520, height: 640)
                 #endif
         }
         // Into starts on the vault in view, as from the list.
         .sheet(isPresented: $importing) { ImportView(shown: model.vaultInView) }
-        .sheet(isPresented: $exporting) { ExportView() }
+        .sheet(isPresented: $exporting) { ExportView().holdsLinks() }
         .task(id: servers) {
             // A retry says "Checking…" again while it runs.
             checked = []
@@ -382,7 +384,7 @@ struct AccountSettings: View {
             }
             if info != nil {
                 Section {
-                    NavigationLink { PeopleView(account: known.id) } label: {
+                    NavigationLink { PeopleView(account: known.id).leavesWithPage() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("People").foregroundStyle(Palette.fg)
                             Text("Your team and its payment, your invites, and who’s in your vaults").font(.caption).foregroundStyle(Palette.muted)
@@ -442,7 +444,7 @@ struct AccountSettings: View {
                     Button { if secretKey() != nil { changing = true } } label: { Label("Change password", systemImage: "key") }
                 }
                 Section {
-                    NavigationLink { LinksView(account: known.id) } label: {
+                    NavigationLink { LinksView(account: known.id).leavesWithPage() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Share links").foregroundStyle(Palette.fg)
                             Text("See the ones you made, and delete them").font(.caption).foregroundStyle(Palette.muted)
@@ -485,10 +487,10 @@ struct AccountSettings: View {
             await load()
             loading = false
         }
-        .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(known: known, code: deviceCode ?? "") }
-        .sheet(isPresented: $changing) { ChangePassword(known: known) }
+        .sheet(isPresented: Binding(get: { deviceCode != nil }, set: { if !$0 { deviceCode = nil } })) { AddDeviceSheet(known: known, code: deviceCode ?? "").holdsLinks() }
+        .sheet(isPresented: $changing) { ChangePassword(known: known).holdsLinks() }
         // Deleted: this screen has nothing left to show.
-        .sheet(isPresented: $deleting, onDismiss: { if pushed, model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known) }
+        .sheet(isPresented: $deleting, onDismiss: { if pushed, model.known(known.id) == nil { dismiss() } }) { DeleteAccount(known: known).holdsLinks() }
         .sheet(isPresented: Binding(get: { largeKey != nil }, set: { if !$0 { largeKey = nil } })) { LargeType(text: largeKey ?? "") }
         .alert("No Secret Key", isPresented: $lostKey) {} message: { Text(lostSecretKey) }
         .confirmationDialog(t("Sign out of {name}?", ["name": known.name]), isPresented: $confirmSignOut, titleVisibility: .visible) {

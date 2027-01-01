@@ -26,6 +26,16 @@ struct HomeView: View {
         if !shown { model.openVersion = nil }
     }
 
+    /// An item list, not one of the sidebar's pages.
+    private var listed: Bool { model.navIsList || model.nav == .trash }
+
+    /// For an approval's notification, once no sheet would lose its work or what it shows only once (`staysOpen`).
+    private func openInbox() {
+        guard model.showInbox, model.holding.isEmpty else { return }
+        model.showInbox = false
+        if split { model.nav = .inbox } else { tab = .inbox }
+    }
+
     var body: some View {
         Group {
             if split {
@@ -35,8 +45,8 @@ struct HomeView: View {
             }
         }
         .environment(\.split, split)
-        // Folding or unfolding keeps the place: the sidebar's Watchtower or Inbox is that tab and back, the open item
-        // stays open (the phone's Items stack follows model.selection; one opened from Watchtower is selected under All
+        // Folding or unfolding keeps the place: the sidebar's Watchtower, Inbox or Settings is that tab and back, the open
+        // item stays open (the phone's Items stack follows model.selection; one opened from Watchtower is selected under All
         // items, as the columns' Watchtower does), and the editor's sheet hangs above the switch.
         .onChanged(of: split) { _, split in
             // Several picked with ⌘-click, then narrowed into one page: they stay picked, in *Select*.
@@ -49,6 +59,7 @@ struct HomeView: View {
                 case .watchtower:
                     if let r = watchPath.last { model.nav = .all; model.selection = r.id } else { model.nav = .watchtower }
                 case .inbox: model.nav = .inbox
+                case .settings: model.nav = .settings
                 default: break
                 }
                 watchPath = []
@@ -56,7 +67,7 @@ struct HomeView: View {
                 switch model.nav {
                 case .watchtower?: tab = .watchtower; model.nav = .all
                 case .inbox?: tab = .inbox; model.nav = .all
-                case .agents?, .vaults?: tab = .settings; model.nav = .all
+                case .settings?, .agents?, .vaults?: tab = .settings; model.nav = .all
                 case .account?, .people?: model.accountPage = model.nav; model.nav = .all
                 default: tab = .items
                 }
@@ -73,17 +84,20 @@ struct HomeView: View {
             model.rateTurn = 0
         }
         // An approval's notification was tapped (perhaps before the unlock that shows this).
-        .onChanged(of: model.showInbox, initial: true) { _, go in
-            guard go else { return }
-            model.showInbox = false
-            if split { model.nav = .inbox } else { tab = .inbox }
-        }
+        .onChanged(of: model.showInbox, initial: true) { _, _ in openInbox() }
         // An account's settings or People, from the phone's vault menu.
         .onChanged(of: model.accountPage) { _, p in if p != nil { tab = .settings } }
         // An item link was opened, perhaps before the unlock that shows this, or over an open editor.
         .onChanged(of: model.itemLink, initial: true) { _, _ in model.followLink() }
         .onChanged(of: model.editor == nil) { _, _ in model.followLink() }
-        .onChanged(of: model.holding.isEmpty) { _, _ in model.followLink() }
+        .onChanged(of: model.holding.isEmpty) { _, _ in
+            openInbox()
+            model.followLink()
+        }
+        // Folded while it was locked: the phone's Items has lists only.
+        .onAppear { if !split, !listed, model.holding.isEmpty { model.nav = .all } }
+        // ⌘F where there's no item search: it's spent, so the next one counts.
+        .onChanged(of: model.focusSearch) { _, f in if f, !listed || (!split && tab != .items) { model.focusSearch = false } }
         .onChanged(of: model.showItems) { _, go in
             guard go else { return }
             model.showItems = false
@@ -101,22 +115,70 @@ struct HomeView: View {
 }
 
 extension View {
-    /// A sheet that can't be swiped away while `on`: work is running in it, or it shows something once. An item link
-    /// opened from then on waits until it closes, since the work's error shows in it too.
+    /// What a link in the sidebar's page (Settings, Vaults and sharing, Agents, an account's) opens beside it: the iPad
+    /// would keep it there, over the item, when another row of the sidebar is tapped.
+    @ViewBuilder func leavesWithPage() -> some View {
+        #if os(iOS)
+        modifier(LeavesWithPage())
+        #else
+        self
+        #endif
+    }
+
+    /// A sheet that can't be swiped away while `on`: work is running in it, or it shows something once. An item link or
+    /// an approval's notification opened from then on waits until it closes, since the work's error shows in it too.
     func staysOpen(_ on: Bool) -> some View { interactiveDismissDisabled(on).holdsLinks(on) }
 
     /// A sheet an item link waits for, from the first time it's `on` until it closes.
     func holdsLinks(_ on: Bool = true) -> some View { modifier(HoldsLinks(on: on)) }
+
+    /// A page an item link waits for only while `on`: work is running in it, and it stays open after.
+    func holdsLinks(while on: Bool) -> some View { modifier(HoldsLinks(on: on, untilClosed: false)) }
 }
+
+#if os(iOS)
+/// What a page's link opened, for the sidebar to close: with another page open over it, it's told of no change itself.
+@MainActor
+final class OpenedPage: ObservableObject {
+    var close: DismissAction?
+}
+
+/// Those of one window's columns, each as long as it's open.
+@MainActor
+final class OpenedPages {
+    let all = NSHashTable<OpenedPage>.weakObjects()
+
+    func close() { for page in all.allObjects { page.close?() } }
+}
+
+private extension EnvironmentValues {
+    @Entry var openedPages: OpenedPages?
+}
+
+private struct LeavesWithPage: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openedPages) private var pages
+    @StateObject private var page = OpenedPage()
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            page.close = dismiss
+            pages?.all.add(page)
+        }
+    }
+}
+#endif
 
 private struct HoldsLinks: ViewModifier {
     @EnvironmentObject var model: AppModel
+    @Environment(\.settingsWindow) private var settingsWindow
     let on: Bool
+    var untilClosed = true
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onChanged(of: on, initial: true) { _, on in if on { model.holding.insert(id) } }
+            .onChanged(of: on, initial: true) { _, on in if on, !settingsWindow { model.holding.insert(id) } else if !untilClosed { model.holding.remove(id) } }
             .onDisappear { model.holding.remove(id) }
     }
 }
@@ -294,6 +356,10 @@ struct SplitHome: View {
     #if os(macOS)
     @AppStorage(DesktopPrefs.listWidth) private var savedWidth: Double = 0
     @State private var importing = false
+    #else
+    @State private var pages = OpenedPages()
+    @State private var width: CGFloat = 0
+    @State private var tucked = false
     #endif
 
     var body: some View {
@@ -313,8 +379,8 @@ struct SplitHome: View {
             }
             .onChanged(of: model.focusSearch) { _, f in
                 guard f else { return }
-                // ⌘F over an empty list: the list and its search come back. Where there's no item search, it's spent.
-                if spans { model.searchHeld = true } else if !listsItems { model.focusSearch = false }
+                // ⌘F over an empty list: the list and its search come back.
+                if spans { model.searchHeld = true }
             }
             // Only the list's own divider, dragged by hand (UI.md "List width"): not the sidebar's, nor a window
             // resized or laid out (AppKit names the divider for those too), so the mouse is down and it's no resize.
@@ -326,7 +392,12 @@ struct SplitHome: View {
             }
         #else
         NavigationSplitView(columnVisibility: $columns) {
-            Sidebar()
+            Sidebar {
+                model.nav = .settings
+                // In view at once, where the sidebar lies over it (an 11-inch iPad in portrait, a Duo).
+                // ponytail: no API says which it is; iOS 27 has room for the three from 1032 points (13-inch), not at 951.
+                if width < 1000 { (columns, tucked) = (.doubleColumn, true) }
+            }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } content: {
             content
@@ -347,6 +418,13 @@ struct SplitHome: View {
                 }
             }
         }
+        .environment(\.openedPages, pages)
+        .background(GeometryReader { g in Color.clear.onChanged(of: g.size.width, initial: true) { _, w in
+            width = w
+            // Turned or widened: room for the sidebar the gear hid.
+            if tucked, w >= 1000 { (columns, tucked) = (.all, false) }
+        } })
+        .onChanged(of: model.nav) { _, _ in pages.close() }
         // Unfolded with an item open: the list and the item, not the sidebar over them (it's a tap away).
         .onAppear { if model.selection != nil { columns = .doubleColumn } }
         #endif
@@ -360,6 +438,7 @@ struct SplitHome: View {
         case .agents: AgentsView()
         case .vaults: VaultsView()
         case .account, .people: AccountPage(nav: model.nav)
+        case .settings: SettingsView()
         default: ItemList()
         }
     }
@@ -368,7 +447,7 @@ struct SplitHome: View {
     /// An item list (not Watchtower, Inbox, Agents, Vaults and sharing or an account's page).
     private var listsItems: Bool {
         switch model.nav ?? .all {
-        case .watchtower, .inbox, .agents, .vaults, .account, .people: return false
+        case .watchtower, .inbox, .agents, .vaults, .account, .people, .settings: return false
         default: return true
         }
     }
@@ -551,10 +630,14 @@ struct ListToolbar: ViewModifier {
 
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
+    /// Opens Settings on the iPad. (The Mac has a menu for it.)
+    private let gear: () -> Void
     /// The vault a drag is over, which takes the items.
     @State private var target: String?
     @State private var creating: String?
     @AppStorage(Prefs.categoriesOpen) private var categoriesOpen = false
+
+    init(gear: @escaping () -> Void = {}) { self.gear = gear }
 
     private func counted(_ name: String, icon: String, _ n: Int) -> some View {
         Label {
@@ -680,7 +763,8 @@ struct Sidebar: View {
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings").accessibilityIdentifier("settings")
+                // A page of the sidebar's like its rows, so they take its place: pushed from here it would stay over theirs.
+                Button(action: gear) { Image(systemName: "gearshape") }.accessibilityLabel("Settings").accessibilityIdentifier("settings")
             }
             #endif
         }

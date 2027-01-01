@@ -195,7 +195,7 @@ struct PeopleView: View {
         if !people.isEmpty || !links.isEmpty {
             Section {
                 ForEach(people, id: \.username) { p in
-                    NavigationLink { PersonView(data: data, name: p.username) } label: {
+                    NavigationLink { PersonView(data: data, name: p.username).leavesWithPage().id(p.username) } label: {
                         HStack(spacing: 12) {
                             Circle().fill(Palette.code).frame(width: 36, height: 36)
                                 .overlay {

@@ -37,6 +37,8 @@ extension VaultInfo {
 /// Sidebar sections (Mac and iPad) and the phone's vault picker.
 enum Nav: Hashable {
     case all, favorites, nearby, archive, trash, watchtower, inbox, agents, vaults
+    /// The gear over the iPad's sidebar. (On the Mac it's a window of its own.)
+    case settings
     case vault(account: String, id: String)
     /// An account's settings, from its heading over its vaults, and its People.
     case account(String), people(String)
@@ -289,7 +291,7 @@ final class AppModel: ObservableObject {
     @Tracked var linkFound = false
     /// A sync is looking for `itemLink`'s item.
     private var finding = false
-    /// Open sheets an item link waits for (`staysOpen`, `holdsLinks`).
+    /// Open sheets, and pages while they work, that an item link or an approval's notification waits for (`staysOpen`, `holdsLinks`).
     @Tracked var holding: Set<UUID> = []
     /// An item to show is not in the phone's tab in view (a link's, one related to Watchtower's): Home goes to Items.
     @Tracked var showItems = false
@@ -1682,7 +1684,7 @@ final class AppModel: ObservableObject {
     /// The sidebar shows an item list that selects many (not Recently Deleted, Watchtower or a page).
     var navIsList: Bool {
         switch nav ?? .all {
-        case .trash, .watchtower, .inbox, .agents, .vaults, .account, .people: return false
+        case .trash, .watchtower, .inbox, .agents, .vaults, .account, .people, .settings: return false
         default: return true
         }
     }

@@ -35,7 +35,7 @@ struct VaultsView: View {
             ForEach(model.accounts, id: \.id) { a in
                 Section {
                     ForEach(model.vaults.filter { $0.accountId == a.id }, id: \.key) { v in
-                        NavigationLink { VaultDetail(account: v.accountId, vault: v.id) } label: {
+                        NavigationLink { VaultDetail(account: v.accountId, vault: v.id).leavesWithPage().id(v.key) } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: v.members.count > 1 ? "person.2.fill" : "lock.fill").foregroundStyle(Palette.accent).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -66,7 +66,7 @@ struct VaultsView: View {
                         .listRowBackground(Palette.surface)
                     // Its own for each account: in the iPad's and Mac's columns one takes another's place.
                     // Its own colour: the Mac turns a picked row's text white, over this list's light background.
-                    NavigationLink { PeopleView(account: a.id).id(a.id) } label: { Label { Text("People").foregroundStyle(Palette.fg) } icon: { Image(systemName: "person.2").foregroundStyle(Palette.accent) } }
+                    NavigationLink { PeopleView(account: a.id).leavesWithPage().id(a.id) } label: { Label { Text("People").foregroundStyle(Palette.fg) } icon: { Image(systemName: "person.2").foregroundStyle(Palette.accent) } }
                         .listRowBackground(Palette.surface)
                 } header: {
                     Text(model.accounts.count > 1 ? accountLabel(a) : t("Vaults"))
@@ -171,6 +171,7 @@ struct VaultSheet: View {
                 .inlineTitle()
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .holdsLinks()
         #if os(macOS)
         .frame(width: 480, height: 600)
         #endif
@@ -278,7 +279,8 @@ struct VaultDetail: View {
                     .background(Palette.bg)
             }
         }
-        .staysOpen(working != nil)
+        .interactiveDismissDisabled(working != nil)
+        .holdsLinks(while: working != nil)
         .confirmationDialog(t("Remove {name}?", ["name": removing?.username ?? ""]), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
             Button("Remove", role: .destructive) { if let m = removing { remove(m) } }
         } message: {

@@ -306,6 +306,7 @@ struct ImportView: View {
             .inlineTitle()
         }
         .staysOpen(model.importRun?.finished == false)
+        .holdsLinks()
         // The account of the vault in view, else the first.
         .onAppear { if account.isEmpty { account = shown.map(\.account).flatMap { a in model.accounts.contains { $0.id == a } ? a : nil } ?? model.accounts.first?.id ?? "" } }
         // A file import gives way to another app handing its items over, unless it's importing, showing what's in
