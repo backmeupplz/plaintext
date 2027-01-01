@@ -425,6 +425,7 @@ private struct AddSomeone: View {
                 }
                 Button(action: share) { Label("Share", systemImage: "person.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
+                    .labelStyle(.titleAndIcon) // As on "Add people" (People.swift).
                     .disabled(busy)
                     .listRowBackground(Palette.surface)
             } else {

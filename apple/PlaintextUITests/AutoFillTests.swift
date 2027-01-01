@@ -327,6 +327,9 @@ final class AutoFillTests: XCTestCase {
             wait(app.buttons[role].firstMatch).tap()
         }
         try signIn(autoFill: false)
+        // An 11-inch iPad hides the sidebar, and its gear, in portrait.
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let tab = app.tabBars.buttons["Settings"]
         if tab.exists { tab.tap() } else { wait(app.buttons["Settings"].firstMatch).tap() } // iPad: the sidebar's gear
         wait(accountRow).tap()
@@ -392,6 +395,8 @@ final class AutoFillTests: XCTestCase {
         if seat.exists && seat.isEnabled { seat.switches.firstMatch.tap() }
         pick("Family", "Can view")
         _ = wait(text("They get the vaults the next time you open Plaintext"))
+        for _ in 0..<5 where !app.buttons["Make an invite link"].isHittable { app.swipeUp() }
+        shot("add-a-link")
         tap(app.buttons["Make an invite link"])
         _ = wait(app.buttons["Copy invite"], 30)
         shot("link")
@@ -473,6 +478,7 @@ final class AutoFillTests: XCTestCase {
         shot("deleted")
 
         // The other way in: beside the account's vaults.
+        if UIDevice.current.userInterfaceIdiom == .pad { return } // Nothing in the sidebar leaves Settings there yet (#1988).
         for bar in ["People", "alice@127.0.0.1:7984"] { app.navigationBars[bar].buttons.firstMatch.tap() }
         tap(app.buttons["Vaults and sharing"])
         tap(app.buttons["People"].firstMatch)

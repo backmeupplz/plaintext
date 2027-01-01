@@ -335,6 +335,7 @@ struct KeyStepView: View {
                     Busy(asking, t("Waiting for your key"), small: true) { Label("Use my security key", systemImage: "key") }
                 }
                 .buttonStyle(.borderedProminent)
+                .labelStyle(.titleAndIcon) // In Settings it's in a list row: as on "Add people" (People.swift).
                 .disabled(asking || busy)
                 Text(route == .nfc ? t("Hold your key to the top of your iPhone when asked.")
                     : route == .usb ? t("Plug in your key, then touch it when it blinks.")

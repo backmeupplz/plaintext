@@ -126,6 +126,7 @@ struct PeopleView: View {
             Section {
                 Button { sheet = .add(page) } label: { Label("Add people", systemImage: "person.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
+                    .labelStyle(.titleAndIcon) // Else a list row tints the icon like the button itself: it can't be seen.
                     .disabled(data.busy)
             } header: {
                 if model.accounts.count > 1 { Text(accountLabel(model.account(account))) }
@@ -643,6 +644,7 @@ private struct AddPeople: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .labelStyle(.titleAndIcon) // As on "Add people".
             .disabled(!ready)
         }
     }
