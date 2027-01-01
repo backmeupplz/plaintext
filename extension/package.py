@@ -49,8 +49,9 @@ def safari(m):
     # random one, and Safari knows no `use_dynamic_url`, as Firefox doesn't.
     m["web_accessible_resources"] = [{k: v for k, v in w.items() if k != "use_dynamic_url"} for w in m["web_accessible_resources"]]
     m["background"] = {"scripts": ["safari.js"], "type": "module", "persistent": False}
-    # activeTab: Safari grants hosts per site, so opening the popup grants this tab.
-    m["permissions"] = [p for p in m["permissions"] if p not in ("offscreen", "unlimitedStorage", "contextMenus", "idle")] + ["nativeMessaging", "activeTab"]
+    # activeTab: Safari grants hosts per site, so opening the popup grants this tab. Safari lets no extension answer
+    # its own sign-in box (webRequest).
+    m["permissions"] = [p for p in m["permissions"] if p not in ("offscreen", "unlimitedStorage", "contextMenus", "idle", "webRequest", "webRequestAuthProvider")] + ["nativeMessaging", "activeTab"]
     # No network and no WebAssembly: everything goes through the app. Web pages may frame the picker (only it is
     # web-accessible), as in Chrome and Firefox.
     m["content_security_policy"]["extension_pages"] = "default-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https: http:"

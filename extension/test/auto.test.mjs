@@ -13,7 +13,7 @@ globalThis.chrome = {
   // (Tab 4 was opened by tab 3.)
   tabs: { get: async (id) => ({ id, incognito: id === 2, openerTabId: id === 4 ? 3 : undefined, url: urls[id] ?? 'https://example.com/login' }), sendMessage: async (id, msg) => (msg.action === 'hints' ? (id === 40 ? { kind: 'password', ways: ['Google'] } : undefined) : void told.push([id, msg.op, msg.way].filter(Boolean).join(' '))) },
 }
-const { choose, defaults, fromLoginPage, fromPicker, lastUsed, onCard, onStep, setUsed, signInFromPopup } = await import('../lib/auto.js')
+const { choose, defaults, fromLoginPage, fromPicker, lastUsed, onBox, onCard, onStep, setUsed, signInFromPopup } = await import('../lib/auto.js')
 const { cardPage, loginPage, siteOf, takesLogin } = await import('../lib/tabs.js')
 
 const row = (id, username) => ({ account: 'a', vault: 'v', id, username })
@@ -503,4 +503,38 @@ test('a card field: the list when there are cards, or while locked; not with non
   stored.autofill = { picker: false, auto: true, v: 2 }
   assert.equal(await onCard(some, 1, page), null)
   delete stored.autofill
+})
+
+test("the browser's own sign-in box: one login answers, and the person is asked where that isn't clear", async () => {
+  const page = 'https://nas.example:8443/'
+  const nas = (id) => ({ ...row(id, `user${id}`), kind: 'login', here: true, has_password: true })
+  let rows = [nas('1')]
+  const ops = { listFor: async () => rows }
+  const shut = (name) => ({ listFor: async () => { throw Object.assign(new Error(name), { name }) } })
+  const clear = () => [stored, session].forEach((o) => Object.keys(o).forEach((k) => delete o[k]))
+  clear()
+  assert.deepEqual(await onBox(ops, 1, page), { login: rows[0] })
+  assert.deepEqual(await onBox(ops, 1, page, true), { rows }, 'led there by another site')
+  assert.deepEqual(await onBox(shut('locked'), 1, page), { locked: true })
+  assert.equal(await onBox(shut('app_closed'), 1, page), null)
+  session.boxes = { 'https://nas.example:8443': 'failed' }
+  assert.deepEqual(await onBox(ops, 1, page), { rows }, "one that didn't take isn't sent again by itself")
+  session.boxes = { 'https://nas.example:8443': 'closed' }
+  assert.equal(await onBox(ops, 1, page), null)
+  clear()
+  session['out:1'] = { site: 'nas.example', at: Date.now() }
+  assert.deepEqual(await onBox(ops, 1, page), { rows }, 'right after Sign out')
+  clear()
+  stored.used = { 'nas.example': { key: 'a', vault: 'v', id: '2' } }
+  rows = [nas('1'), nas('2'), { ...nas('3'), here: false }, { ...nas('4'), has_password: false }]
+  assert.deepEqual((await onBox(ops, 1, page)).rows.map((r) => r.id), ['2', '1'])
+  stored.quiet = { 'nas.example': Date.now() + 1000 }
+  assert.equal(await onBox(ops, 1, page), null)
+  rows = []
+  assert.equal(await onBox(ops, 1, page), null)
+  clear()
+  rows = [nas('1')]
+  stored.autofill = { auto: false, picker: false, v: 2 }
+  assert.equal(await onBox(ops, 1, page), null)
+  clear()
 })

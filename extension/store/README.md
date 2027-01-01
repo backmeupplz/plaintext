@@ -102,6 +102,10 @@ end-to-end encrypted Plaintext password vaults.
 - `contextMenus`: adds Open Plaintext to the toolbar button's own right-click menu, which opens the full app inside
   the extension. It adds nothing to the menus of web pages.
 - `clipboardWrite`: the copy buttons for usernames, passwords and one-time codes.
+- `webRequest` and `webRequestAuthProvider`: some sites ask for a username and password in the browser's own sign-in
+  box (HTTP authentication), which an extension can't fill once it shows. The extension answers that request with the
+  login the person saved for the site, or asks which one in its own window. It acts only on the tab's own page, and
+  neither changes, blocks nor records any request.
 - `nativeMessaging` (optional): asked for only when the person chooses to pair the extension with the Plaintext
   desktop app on the same computer, so the app can unlock it.
 - Host permissions and the content script on all http and https sites: a password manager has to find login forms

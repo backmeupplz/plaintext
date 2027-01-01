@@ -39,6 +39,8 @@ node "$here/chrome.mjs" chrome "$root/extension/dist/chrome" http://localhost:80
 PLAINTEXT_SEED_SHARED=1 seed
 node "$here/passkeys.mjs" "$root/extension/dist/chrome" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/passkeys"
 seed
+node "$here/http-auth.mjs" chrome "$root/extension/dist/chrome" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/http-auth"
+node "$here/http-auth.mjs" firefox "$(ls "$root"/extension/dist/plaintext-firefox-*.xpi | head -1)" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/http-auth"
 node "$here/firefox.mjs" "$(ls "$root"/extension/dist/plaintext-firefox-*.xpi | head -1)" http://localhost:8080 "$(cat "$tmp/sk")" "$pw" "$shots/firefox"
 # The full view (app.html): signing up there, every screen, and the session it shares with the popup.
 fresh

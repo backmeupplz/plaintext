@@ -27,7 +27,7 @@
 //            app's pages), which opens the same accounts from session:<key> and keeps their copies too
 import init, { Account, Generated, PendingSignIn, brandTile, checkPassword, generate, insecureUrl, itemBrand, newItemId, openForKey, passkeyAsked, passkeyOrder, pinArm, pinOpen, pinSet, sealForKey, setNewLoginsExact, shownSections, strength, totp } from './pkg/plaintext_wasm.js'
 import { appMode, pairingCode } from './lib/app.js'
-import { AUTO, best, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onPasskeyWaiting, onPickerPort, pickerFrame, signInFromPopup } from './lib/auto.js'
+import { AUTO, best, boxAnswer, boxPick, boxQuiet, boxShows, boxWent, fillAndGo, fromLoginPage, fromPickerFrame, noteFill, onBox, onPasskeyWaiting, onPickerPort, pickerFrame, signInFromPopup } from './lib/auto.js'
 import { send } from './lib/net.js'
 import { generatedHistory } from './lib/generated.js'
 import { badge, dropPending, fail, filledFirst, fillForm, fillLogin, fillTab, fillUsername, formKinds, hostOf, loginPage, offerSave, pending, rememberFill, said, shownPending, signupField, siteFor, stale, tabPage, updates, words } from './lib/tabs.js'
@@ -403,6 +403,21 @@ const own = {
       await lockIfIdle()
       if (!(await unlocked()).length) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
       return fromPage({ action: 'fillPassword', tabId, password: (await fromPage({ action: 'generate', recipe })).password })
+    }),
+  listFor: (page) =>
+    serial(async () => {
+      await lockIfIdle()
+      const on = await unlocked()
+      if (!on.length) throw fail((await accounts()).length ? 'locked' : 'none', /* i18n */ 'Unlock Plaintext first.')
+      return on.flatMap(([a, acct]) => JSON.parse(acct.list(page, '')).map((r) => ({ ...r, account: a.key })))
+    }),
+  creds: (page, { key, vault, id }, quiet) =>
+    serial(async () => {
+      await lockIfIdle()
+      const [, acct] = (await unlocked()).find(([a]) => a.key === key) ?? []
+      if (!acct) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+      if (!quiet) await touch()
+      return JSON.parse(acct.fill(vault, id, page))
     }),
   // The password is typed into the popup, never into a page's frame.
   unlock: null,
@@ -1267,6 +1282,8 @@ async function fromContent(msg, sender) {
     case 'loaded':
       // Browsers clear a tab's badge when it navigates, which most sign-ins do.
       await badge(tabId, Boolean(await pending(tabId)))
+      // A page is there now, not the browser's sign-in box.
+      if (sender.frameId === 0) await chrome.storage.session.remove(`box:${tabId}`)
       return null
     case 'openPopup':
       try {
@@ -1586,7 +1603,8 @@ async function askPasskey(op, fields, from, chosen) {
 // This browser's own accounts (wasm/src/passkeys.rs) ask in a window of the extension's own (popup.html?passkey=<request>),
 // which no page can draw over, press for the person, or tell from another site's: it names the site as the browser does.
 
-/** request → {op, r (the request, JSON), page, site, user, windowId, tab and from (the page's tab and window), rows, saving,
+/** (Those of `op` 'login' are the browser's own sign-in box's, below: {op, page, led, tab, from, windowId, answer, resolve}.)
+ *  request → {op, r (the request, JSON), page, site, user, windowId, tab and from (the page's tab and window), rows, saving,
  *  resolve}. */
 const prompts = new Map()
 /** The tabs where the person last said no. */
@@ -1639,7 +1657,7 @@ const passkeyRows = (on, r, page) => on.flatMap(([a, acct]) => JSON.parse(acct.p
 /** Over the page's top right corner, where the toolbar's popup opens. */
 async function openPrompt(request, from) {
   const at = await chrome.windows.get(from).catch(() => ({}))
-  const make = (place) => chrome.windows.create({ url: `popup.html?passkey=${request}`, type: 'popup', focused: true, ...PROMPT, ...(prompts.get(request)?.op === 'create' && { height: 640 }), ...place })
+  const make = (place) => chrome.windows.create({ url: prompts.get(request)?.op === 'login' ? `popup.html?login=${request}&site=${encodeURIComponent(hostOf(prompts.get(request).page))}` : `popup.html?passkey=${request}`, type: 'popup', focused: true, ...PROMPT, ...(prompts.get(request)?.op === 'create' && { height: 640 }), ...place })
   const place = Number.isInteger(at.left) && at.width ? { left: Math.max(0, at.left + at.width - PROMPT.width - 24), top: Math.max(0, at.top + 80) } : {}
   // Chrome refuses a place that's mostly off the screen.
   const w = await make(place).catch(() => make({}))
@@ -1668,7 +1686,8 @@ chrome.windows?.onRemoved.addListener((id) => {
   for (const [request, p] of prompts) {
     if (p.windowId !== id) continue
     p.windowId = null
-    if (!p.saving) refuse(request, p)
+    if (p.op === 'login') boxWent(new URL(p.page).origin, 'closed').finally(() => endPrompt(request, null))
+    else if (!p.saving) refuse(request, p)
   }
 })
 
@@ -1729,6 +1748,89 @@ const OWN_PASSKEYS = {
   },
 }
 
+// ---------- The browser's own sign-in box (DESIGN "The browser's own sign-in box") ----------
+
+/** Tab → its last request here, {key, ours}: answered with a login (`ours`), or left to the browser. Asked again, what
+ *  answered didn't take, and the browser's box has it from then on. */
+const answered = new Map()
+/** A page waits blank meanwhile: should the core be held up (a sync, an upload), the browser's box it is. */
+const soon = (p) => Promise.race([p, new Promise((resolve) => setTimeout(resolve, 3000, null))])
+
+/** The username and password for a site that asks the tab to sign in over HTTP, or null: the browser shows its box. Only
+ *  for the tab's own page, never what a page loads from elsewhere, nor a proxy. */
+async function httpAuth({ requestId, url, tabId, isProxy, documentLifecycle, initiator, originUrl }) {
+  if (isProxy || tabId < 0 || documentLifecycle === 'prerender') return null
+  const { origin, hostname } = new URL(url)
+  // Chrome's word, or Firefox's; neither for an address the person typed or a bookmark, and the browser's own pages and
+  // extensions' aren't a site's.
+  const from = initiator ?? originUrl
+  const led = from != null && !/^(chrome|edge|opera|about|(chrome|moz)-extension):/.test(from) && !(URL.canParse(from) && new URL(from).hostname === hostname)
+  const ops = await autoOps()
+  const key = `${requestId} ${url}`
+  const answer = (r, quiet) => (answered.set(tabId, { key, ours: true }), boxAnswer(ops, tabId, url, r, quiet))
+  const leave = () => (answered.set(tabId, { key, ours: false }), boxShows(tabId, origin).then(() => null))
+  const before = answered.get(tabId)
+  if (before?.key === key) {
+    if (before.ours) await boxWent(origin, 'failed')
+    return leave()
+  }
+  try {
+    const picked = await boxPick(tabId, origin)
+    if (picked) return await answer(picked)
+    const what = await soon(onBox(ops, tabId, url, led))
+    if (what?.login) return (await soon(answer(what.login, true))) ?? (await leave())
+    if (what && chrome.windows && (await chrome.tabs.get(tabId)).active) return (await askLogin(requestId, tabId, url, led, answer)) ?? (await leave())
+  } catch (e) {
+    console.warn('Plaintext: the sign-in box is left to the browser', e?.name)
+  }
+  return leave()
+}
+
+/** Ask which login, or to unlock first, in a window of the extension's own (popup.html?login=<request>). */
+async function askLogin(requestId, tab, page, led, answer) {
+  const request = crypto.randomUUID()
+  const { windowId: from } = await chrome.tabs.get(tab)
+  // Stopped, or the tab went elsewhere, where Firefox says nothing of this request. (Closed: `tabs.onRemoved`, below.)
+  const where = { urls: ['https://*/*', 'http://*/*'], types: ['main_frame'], tabId: tab }
+  const stopped = (d) => void (d.requestId === requestId && endPrompt(request, null))
+  const left = (d) => void (d.requestId !== requestId && endPrompt(request, null))
+  chrome.webRequest.onErrorOccurred.addListener(stopped, where)
+  chrome.webRequest.onBeforeRequest.addListener(left, where)
+  try {
+    return await new Promise((resolve) => {
+      prompts.set(request, { op: 'login', page, led, tab, from, answer, resolve })
+      openPrompt(request, from).catch(() => endPrompt(request, null))
+    })
+  } finally {
+    chrome.webRequest.onErrorOccurred.removeListener(stopped)
+    chrome.webRequest.onBeforeRequest.removeListener(left)
+  }
+}
+
+// (Safari has no such event.)
+chrome.webRequest?.onAuthRequired?.addListener(
+  (details, done) => void httpAuth(details).then((authCredentials) => done(authCredentials ? { authCredentials } : {}), () => done({})),
+  { urls: ['https://*/*', 'http://*/*'], types: ['main_frame'] },
+  ['asyncBlocking'],
+)
+
+/** That window's questions. */
+const BOX = {
+  // Every few seconds, which also keeps this background running while the page waits.
+  boxOpen: async (p) => Boolean(p),
+  /** The logins to choose from, once unlocked; null when it's over: one was clearly meant, or there's none. */
+  boxLogins: async (p, { request }) => {
+    if (!p) return null
+    const what = await onBox(await autoOps(), p.tab, p.page, p.led)
+    if (what?.locked) throw fail('locked', /* i18n */ 'Unlock Plaintext first.')
+    if (what?.rows) return what.rows.map(({ account, vault, id, title, username }) => ({ account, vault, id, title, username }))
+    await endPrompt(request, what?.login ? await p.answer(what.login, true) : null)
+    return null
+  },
+  boxUse: async (p, { request, login }) => (p && (await endPrompt(request, await p.answer(login))), true),
+  boxQuiet: async (p, { request }) => (p && (await boxQuiet(p.page), await endPrompt(request, null)), true),
+}
+
 /** The history's questions, not behind the core's queue either: a sync mustn't hold a copy's record up, nor a lock lose it. */
 const HISTORY = {
   recordGenerated: async (msg) => (await history.record({ ...msg, site: await siteFor(msg.tabId, msg.site) }), true),
@@ -1758,6 +1860,10 @@ async function answer(msg, sender) {
   if (AUTO.has(msg?.action)) return fromLoginPage(await autoOps(), msg, sender)
   const mine = (sender.url ?? '').startsWith(chrome.runtime.getURL(''))
   if (mine && PAIRING.has(msg?.action)) return pairing(msg)
+  if (mine && Object.hasOwn(BOX, msg?.action ?? '')) {
+    const p = prompts.get(msg.request)
+    return BOX[msg.action](p?.op === 'login' ? p : null, msg)
+  }
   // Not one at a time: the app's prompt may wait for the person.
   if (!mine && msg?.action === 'passkey') return passkey(msg, sender)
   if (mine && (await local('app'))) return msg?.action === 'status' ? { ...(await viaApp.fromPage(msg)), app: true } : viaApp.fromPage(msg)
@@ -1807,7 +1913,9 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   refused.delete(tabId)
-  chrome.storage.session.remove([`pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`])
+  answered.delete(tabId)
+  for (const [request, p] of prompts) if (p.op === 'login' && p.tab === tabId) endPrompt(request, null)
+  chrome.storage.session.remove([`box:${tabId}`, `pending:${tabId}`, `filled:${tabId}`, `picker:${tabId}`, `idp:${tabId}`, `out:${tabId}`, `want:${tabId}`])
   chrome.storage.session.get(null).then((s) => chrome.storage.session.remove(Object.keys(s).filter((k) => k.startsWith(`passkey:${tabId}:`))))
   passkeyPicks.delete(tabId)
   passkeyCancel(tabId)

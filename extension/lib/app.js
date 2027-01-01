@@ -18,6 +18,11 @@ export function appMode(native, copied) {
     return { page: page && hostOf(page), rows: await filledFirst(tabId, rows), several }
   }
 
+  /** The browser's own sign-in box (lib/auto.js `onBox`): the rows for `page`, which isn't the tab's yet, and the
+   *  username and password of one of them, if it's saved for `page`. */
+  const listFor = async (page) => (await native('list', { page, query: '', quiet: true })).rows
+  const creds = (page, { key, vault, id }, quiet) => native('fill', { key, vault, id, page, ...(quiet && { quiet }) })
+
   /** `opts`: lib/auto.js's (`submit`, `quiet`, `remember`); the app keeps the idle time, and `quiet` (a page load's
    *  sign-in) tells it this isn't the person using it. */
   async function fill(tabId, key, vault, id, opts = {}) {
@@ -164,6 +169,8 @@ export function appMode(native, copied) {
     list: (tabId) => list(tabId, '', true),
     fill,
     fillItem,
+    listFor,
+    creds,
     unlock: () => native('unlock'),
     newPassword: async (tabId, recipe) => fromPage({ action: 'fillPassword', tabId, password: (await native('generate', { recipe })).password }),
   }

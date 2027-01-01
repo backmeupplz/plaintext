@@ -28,6 +28,8 @@ if (existsSync(process.env.FAKE_APP_WAYS ?? '')) ITEMS.push({ ...ITEMS[1], id: '
 const hereFor = (i, page) => (i.id === 'other' ? /^http:\/\/127\.0\.0\.1:8091\//.test(page ?? '') : here(page))
 const withKeys = () => existsSync(process.env.FAKE_APP_KEYS ?? '')
 const b64 = (x) => Buffer.from(x).toString('base64url')
+// With $FAKE_APP_ONE, only the first login for the site.
+if (existsSync(process.env.FAKE_APP_ONE ?? '')) ITEMS.splice(1, 1)
 const KEYS = ['alice@example.com', 'alice-at-work'].map((user, n) => ({ credential: b64(`demo-key-${n}`), user, rp: 'localhost' }))
 const locked = () => existsSync(process.env.FAKE_APP_LOCKED ?? '')
 

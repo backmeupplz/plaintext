@@ -15,7 +15,11 @@ const status = document.getElementById('status')
 const PHONE = (await chrome.runtime.getPlatformInfo?.())?.os === 'android'
 /** A page's passkey request this window asks about (background.js `openPrompt`), instead of being the toolbar's popup. */
 const PASSKEY = new URLSearchParams(location.search).get('passkey')
-document.documentElement.classList.toggle('phone', PHONE || Boolean(PASSKEY))
+/** Or a site that asks to sign in over HTTP, before the browser's own box (background.js `askLogin`), and its host. */
+const LOGIN = new URLSearchParams(location.search).get('login')
+const SITE = new URLSearchParams(location.search).get('site')
+const ASKS = Boolean(PASSKEY || LOGIN)
+document.documentElement.classList.toggle('phone', PHONE || ASKS)
 let statusTimer
 function say(text, kind = '') {
   status.textContent = text
@@ -68,8 +72,8 @@ let newExact = true
 /** Safari copies through the Mac app (safari.js), as the app copies. */
 const copy = (text, say) => copyText(text, say, native && !app)
 const header = (...right) =>
-  // A passkey's window only asks: its buttons would leave it.
-  el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...(PASSKEY ? [] : right)))
+  // A window that asks only asks: its buttons would leave it.
+  el('header', { class: 'bar' }, el('h1', { class: 'wordmark' }, 'plain', el('span', {}, 'text')), el('div', { class: 'bar-actions' }, ...(ASKS ? [] : right)))
 
 /** Under an error from the paired app: its version and this one's, when they aren't the same. */
 async function versions(e) {
@@ -108,6 +112,7 @@ async function start() {
  *  (unless a submitted login is waiting to be saved), the list otherwise. */
 async function landing(problems = []) {
   if (PASSKEY) return passkeyPanel()
+  if (LOGIN) return loginPanel()
   // The account picker's Generate a password and New login, whatever else waits.
   const wanted = tabId == null ? null : await takeWanted(tabId)
   if (wanted === 'generate') return generator()
@@ -238,6 +243,64 @@ async function passkeyPlaces() {
 /** The browser's own prompt instead: another password manager, a phone or a security key. */
 const otherPasskey = () => el('button', { type: 'button', onclick: () => ask('passkeyOther', { request: PASSKEY }).finally(() => close()) }, t('Use the browser or a security key'))
 
+/** What the window asks about, over the lock screen, and the way to answer without Plaintext under it. */
+const asks = () => ASKS && el('p', { class: 'passkey-question' }, PASSKEY ? t('Unlock Plaintext to use a passkey') : t('Sign in to {site}?', { site: SITE }))
+const instead = () => (PASSKEY ? otherPasskey() : LOGIN && notNow())
+
+// ---------- The browser's own sign-in box ----------
+
+/** The browser's box instead, and for a day on the site, as the picker's Not now. */
+const notNow = () => el('button', { type: 'button', onclick: () => ask('boxQuiet', { request: LOGIN }).finally(() => close()) }, t('Not now'))
+
+/** Which login the site gets. The background answers the browser and closes this window. */
+async function loginPanel() {
+  let rows
+  try {
+    rows = await ask('boxLogins', { request: LOGIN })
+  } catch (e) {
+    if (e.name === 'locked') return start()
+    throw e
+  }
+  if (!rows) return close()
+  const err = el('p', { class: 'error', role: 'alert' })
+  const go = el('button', { class: 'primary', type: 'submit', disabled: true }, t('Sign in'))
+  // As the passkey's: a click or an Enter meant for the page under it isn't an answer.
+  setTimeout(() => (go.disabled = false), 600)
+  const form = el(
+    'form',
+    {
+      class: 'center passkey',
+      onsubmit: async (e) => {
+        e.preventDefault()
+        busy(go, true)
+        err.textContent = ''
+        try {
+          await ask('boxUse', { request: LOGIN, login: rows[Number(form.querySelector('input:checked')?.value ?? 0)] })
+          close()
+        } catch (x) {
+          if (x.name === 'locked' || x.name === 'signed_out') return start()
+          err.textContent = explain(x)
+        } finally {
+          busy(go, false)
+        }
+      },
+    },
+    rows.length > 1 ? asks() : el('p', { class: 'passkey-question' }, t('Sign in to {site} as {user}?', { site: SITE, user: rows[0].username || rows[0].title })),
+    rows.length > 1 && el('div', { class: 'passkey-rows', role: 'radiogroup', 'aria-label': t('Logins') }, ...rows.map((r, i) => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'login', value: i, checked: !i }), el('span', {}, r.username || r.title, r.username && el('span', { class: 'muted small-text' }, r.title))))),
+    err,
+    go,
+    notNow(),
+  )
+  main.replaceChildren(header(), form)
+  form.querySelector('input')?.focus()
+}
+
+if (LOGIN) {
+  setInterval(() => ask('boxOpen', { request: LOGIN }).then((on) => on || close(), () => {}), 5000)
+  // Unlocked elsewhere meanwhile.
+  addEventListener('focus', () => document.querySelector('#pw, #pin, .key-step') && ask('status').then((st) => st.accounts.some((a) => a.unlocked) && loginPanel(), () => {}))
+}
+
 if (PASSKEY) {
   // The page gave up, or the background forgot (the browser stopped it): nothing to ask any more.
   setInterval(() => ask('passkeyOpen', { request: PASSKEY }).then((on) => on || close(), () => {}), 5000)
@@ -252,7 +315,7 @@ const hostOf = (server) => new URL(server).host
 const keyButton = (keys, cls = '', key = '') =>
   el(
     'button',
-    { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => PASSKEY || close()) },
+    { class: cls, type: 'button', onclick: () => chrome.tabs.create({ url: chrome.runtime.getURL(`setup.html#unlock${key && `=${encodeURIComponent(key)}`}`) }).then(() => ASKS || close()) },
     icon('key-round'),
     useKeys(keys.map((k) => k.kind)),
   )
@@ -302,7 +365,7 @@ function locked(accounts, pin = false, why = '') {
   const form = el(
     'form',
     { class: 'center', onsubmit: (e) => unlock(e, pw, go, err) },
-    PASSKEY && el('p', { class: 'passkey-question' }, t('Unlock Plaintext to use a passkey')),
+    asks(),
     el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
     ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)),
     el('label', { for: 'pw' }, t('Password')),
@@ -310,7 +373,7 @@ function locked(accounts, pin = false, why = '') {
     err,
     go,
     accounts.some((a) => !a.unlocked && a.keys.length) && keyButton(accounts.filter((a) => !a.unlocked).flatMap((a) => a.keys)),
-    PASSKEY && otherPasskey(),
+    instead(),
   )
   main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pw.focus()
@@ -346,7 +409,7 @@ function pinLocked(accounts) {
         }
       },
     },
-    PASSKEY && el('p', { class: 'passkey-question' }, t('Unlock Plaintext to use a passkey')),
+    asks(),
     el('p', {}, t('Unlock {names}.', { names: names(accounts) })),
     el('label', { for: 'pin' }, t('PIN')),
     pin,
@@ -354,7 +417,7 @@ function pinLocked(accounts) {
     go,
     accounts.some((a) => a.keys.length) && keyButton(accounts.flatMap((a) => a.keys)),
     el('button', { type: 'button', onclick: () => locked(accounts) }, t('Use your password instead')),
-    PASSKEY && otherPasskey(),
+    instead(),
   )
   main.replaceChildren(header(fullButton(), iconButton('settings', t('Settings'), openSettings)), form)
   pin.focus()
@@ -378,7 +441,7 @@ function nativeLocked(accounts) {
   }
   main.replaceChildren(
     header(fullButton(), app ? iconButton('settings', t('Settings'), openSettings) : null),
-    el('div', { class: 'center' }, el('p', {}, t('Unlock {names} to fill from your vaults.', { names: names(accounts) })), ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)), err, go),
+    el('div', { class: 'center' }, asks(), el('p', {}, t('Unlock {names} to fill from your vaults.', { names: names(accounts) })), ...accounts.map(whyLocked).filter(Boolean).map((x) => el('p', { class: 'muted small-text' }, x)), err, go, instead()),
   )
   go.focus()
 }
@@ -390,7 +453,7 @@ function keyPanel(waits) {
     const rest = (await ask('awaitingKey').catch(() => [])).filter((w) => waits.some((x) => x.key === w.key))
     return rest.length ? keyPanel(rest) : landing(r?.problems ?? [])
   }
-  main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next), PASSKEY && otherPasskey()))
+  main.replaceChildren(header(iconButton('settings', t('Settings'), openSettings)), el('div', { class: 'center' }, keyStep(waits[0], next), instead()))
 }
 
 async function unlock(e, pw, go, err) {

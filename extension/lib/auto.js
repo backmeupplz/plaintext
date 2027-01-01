@@ -8,6 +8,8 @@
 //   fillItem(tabId, key, vault, id, picked, frame)   a card or an identity, picked in the list under its field
 //                  (`picked`, its name; `frame`, the payment provider's frame a card's field is in, if any)
 //   newPassword(tabId, recipe)   a password made and put into the page's new-password fields, as the popup's generator does
+//   listFor(page), creds(page, {key, vault, id}, quiet)   for the browser's own sign-in box (`onBox`), before the tab
+//                  is at `page`: its rows, and a login's {username, password} if it's saved for `page`
 //   passkeys       {here(), waiting(tabId, at), sign(tabId, at, pick, waits)} where pages' passkey calls come to
 //                  Plaintext (background.js `passkeyOps`); none in Safari. `at`: the frame that has the step and its
 //                  origin, {frame, origin}
@@ -44,6 +46,10 @@
 //            want:<tabId> {view, at}    what the picker's Generate a password or New login has the popup open on
 //            wait:<tabId> true          the tab asked to be signed in once Plaintext unlocks (the prompt shown on
 //                                      a login step while locked)
+//            box:<tabId> {origin, pick}   the browser's own sign-in box shows in the tab (`onBox`), and the login the
+//                                      popup's Fill loads the page again with
+//            boxes {origin: 'failed' | 'closed'}   where a login didn't take in that box (nothing answers by itself), or
+//                                      the person closed the window that asks which (nor does it open by itself)
 //            idp:<tabId> {site, at}    the tab (or popup) the site's Google button opened, whose Google login is
 //                                      remembered for the site
 import { cardInside, cardPage, fail, FILLED_FOR_MS, hintsOf, hostOf, intoOwnFrame, isPrivate, loginFrame, loginPage, rememberFill, siteOf, tabPage, topHints } from './tabs.js'
@@ -213,6 +219,73 @@ export async function onSignedOut(tabId, page) {
   await chrome.storage.session.set({ [`out:${tabId}`]: { site: siteOf(hostOf(page)), at: Date.now() } })
 }
 
+async function justOut(tabId, site) {
+  const out = (await chrome.storage.session.get(`out:${tabId}`).catch(() => ({})))[`out:${tabId}`]
+  return out?.site === site && Date.now() - out.at < OUT_MS
+}
+
+// ---------- The browser's own sign-in box (HTTP authentication) ----------
+
+const boxes = async () => (await chrome.storage.session.get('boxes').catch(() => ({}))).boxes ?? {}
+/** How the sign-in box went at `origin`: see `boxes` above. */
+export const boxWent = async (origin, how) => chrome.storage.session.set({ boxes: { ...(await boxes()), [origin]: how } })
+
+/** What to do where the site at `page` asks the tab to sign in over HTTP, before the browser shows its box: `{login}`,
+ *  the one to answer with; `{rows}`, those to ask the person about, or `{locked}`, in a window of the extension's own;
+ *  or null, to leave it to the browser. By the rules of `step`, as far as they apply. `led`: another site led here. Its
+ *  link may do something there once signed in (a router's `/reboot`), which the browser's box would have stopped, so the
+ *  person is asked. */
+export async function onBox(ops, tabId, page, led = false) {
+  const p = await prefs()
+  if (!p.auto && !p.picker) return null
+  const site = siteOf(hostOf(page))
+  const went = (await boxes())[new URL(page).origin]
+  const ask = went !== 'closed' && !(await putOff(p, site))
+  let rows
+  try {
+    rows = usable(await ops.listFor(page), 'password')
+  } catch (e) {
+    // (Nor does it start an app that isn't running: that's for the person.)
+    return e.name === 'locked' && ask && !(await justOut(tabId, site)) ? { locked: true } : null
+  }
+  if (rows.length === 1 && p.auto && !went && !led && !(await justOut(tabId, site))) return { login: rows[0] }
+  return rows.length && ask && p.picker ? { rows: ordered(rows, {}, null, await lastUsed(tabId, site)) } : null
+}
+
+/** The username and password of `r` for the box at `page`, as the browser takes them. */
+export async function boxAnswer(ops, tabId, page, r, quiet) {
+  const ids = { key: r.account, vault: r.vault, id: r.id }
+  const { username, password } = await ops.creds(page, ids, quiet)
+  await setUsed(tabId, siteOf(hostOf(page)), ids)
+  return { username: username ?? '', password: password ?? '' }
+}
+
+/** Not now, in the window that asks: as the picker's. */
+export const boxQuiet = (page) => setIn('quiet', siteOf(hostOf(page)), Date.now() + QUIET_MS)
+
+/** The browser's box shows in the tab, for `origin`. */
+export const boxShows = (tabId, origin) => chrome.storage.session.set({ [`box:${tabId}`]: { origin } })
+
+/** What the popup's Fill picked for the box at `origin`, once. */
+export async function boxPick(tabId, origin) {
+  const k = `box:${tabId}`
+  const b = (await chrome.storage.session.get(k))[k]
+  if (!b) return null
+  await chrome.storage.session.remove(k)
+  return b.origin === origin && b.pick && Date.now() - b.pick.at < 30_000 ? b.pick : null
+}
+
+/** Nothing can type into the browser's box once it shows: the page is loaded again, and the login answers instead. */
+async function fillBox(tabId, r) {
+  const k = `box:${tabId}`
+  const b = (await chrome.storage.session.get(k).catch(() => ({})))[k]
+  const page = b && (await tabPage(tabId).catch(() => null))
+  if (!page || new URL(page).origin !== b.origin) return false
+  await chrome.storage.session.set({ [k]: { ...b, pick: { ...r, at: Date.now() } } })
+  await chrome.tabs.reload(tabId)
+  return true
+}
+
 /** A login step the page's content script found (`kind`: username, password, code; way, a page with only
  *  buttons that sign in with another account, `ways`; chooser, an account chooser listing `emails`; methods, Google's list of ways to prove
  *  it's you, with its Authenticator among them). Signs in by itself when the rules allow, else answers `{nonce}` to
@@ -260,8 +333,7 @@ async function step(ops, tabId, page, msg, now) {
   // A sign-in the person started from the picker (or "Continue with Google") goes on by itself, whatever the setting;
   // never right after the person signed out here (or went to switch accounts), and never without a button that says
   // it signs in (a password asked again before a deletion or a payment is filled at most, from the picker).
-  const out = (await chrome.storage.session.get(`out:${tabId}`).catch(() => ({})))[`out:${tabId}`]
-  const signedOut = out?.site === site && Date.now() - out.at < OUT_MS
+  const signedOut = await justOut(tabId, site)
   const automatic = !again && !signedOut && msg.submit !== false && (p.auto || going?.auto)
   // The page came back to a step just submitted: stop there, and don't go on by itself in this tab.
   if (again && flow?.auto) await rememberFill(tabId, flow.key, flow.vault, flow.id, { ...flow, auto: false })
@@ -583,6 +655,7 @@ export async function onUnlockPrompt(ops, tabId, page, op) {
  *  can't sign in by itself (a field out of view), it only fills. `fill` is the caller's own (already one core call
  *  at a time). */
 export async function fillAndGo(fill, tabId, key, vault, id) {
+  if (await fillBox(tabId, { account: key, vault, id })) return true
   if (!(await prefs()).auto) return fill(tabId, key, vault, id)
   const hints = await hintsOf(tabId)
   const kind = KINDS.has(hints?.kind) ? hints.kind : 'password'
