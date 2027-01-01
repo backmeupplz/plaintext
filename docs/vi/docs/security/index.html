@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>Khóa bí mật</strong> là 128 bit ngẫu nhiên được tạo trên thiết bị đầu tiên của bạn và được giữ trong chuỗi khóa của thiết bị đó và trong bộ khẩn cấp. Nó chỉ rời khỏi thiết bị khi đã được niêm phong bên trong kho của chính bạn, nên một cơ sở dữ liệu bị đánh cắp không thể bị bẻ khóa bằng cách đoán mật khẩu.</li>
+<li><strong>Khóa bí mật</strong> là 128 bit ngẫu nhiên được tạo trên thiết bị đầu tiên của bạn và được giữ trong chuỗi khóa của thiết bị đó và trong bộ khẩn cấp. Nó chỉ được gửi đi khi đã được niêm phong, bên trong kho của chính bạn hoặc đến một thiết bị mới có mã mà bạn quét, nên một cơ sở dữ liệu bị đánh cắp không thể bị bẻ khóa bằng cách đoán mật khẩu.</li>
 <li><strong>Không thứ gì do máy chủ chọn được dùng để tạo khóa.</strong> Salt và các thiết lập Argon2id được cố định theo từng phiên bản giao thức, và không có lệnh gọi prelogin nào để máy chủ nói dối, nên nó không thể dụ thiết bị của bạn dùng mã hóa yếu hơn.</li>
 <li><strong>Khi đăng nhập</strong>, thiết bị ký một dấu thời gian và địa chỉ của máy chủ bằng khóa đăng nhập, nên máy chủ chỉ lưu khóa công khai, một lần đăng nhập bị bắt được không thể phát lại, và một máy chủ giả mạo không thể chuyển tiếp nó đến máy chủ thật.</li>
 <li><strong>Khóa định danh là ngẫu nhiên</strong>, không dẫn xuất từ mật khẩu, nên khi đổi mật khẩu, bạn vẫn giữ nguyên định danh, các khóa mà người khác đã ghim cho bạn và mọi kho.</li>

@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>Gizli anahtar</strong>, ilk cihazınızda oluşturulan ve o cihazın anahtar zincirinde ve acil durum kitinizde tutulan 128 rastgele bittir. Cihazdan yalnızca kendi kasanızın içinde mühürlü olarak çıkar; bu yüzden çalınan bir veritabanı parola tahmin edilerek kırılamaz.</li>
+<li><strong>Gizli anahtar</strong>, ilk cihazınızda oluşturulan ve o cihazın anahtar zincirinde ve acil durum kitinizde tutulan 128 rastgele bittir. Yalnızca mühürlü olarak, kendi kasanızın içinde veya kodunu taradığınız yeni bir cihaza gönderilir; bu yüzden çalınan bir veritabanı parola tahmin edilerek kırılamaz.</li>
 <li><strong>Sunucunun seçtiği hiçbir şey bir anahtara girdi olmaz.</strong> Tuz ve Argon2id ayarları protokol sürümüne göre sabittir ve sunucunun yalan söyleyebileceği bir ön giriş çağrısı yoktur; bu yüzden sunucu cihazlarınızı daha zayıf bir şifrelemeye ikna edemez.</li>
 <li><strong>Oturum açarken</strong> bir zaman damgası ve sunucunun adresi giriş anahtarıyla imzalanır. Böylece sunucu yalnızca bir açık anahtar saklar, ele geçirilen bir oturum açma isteği yeniden oynatılamaz ve benzer görünümlü bir sunucu onu gerçek sunucuya aktaramaz.</li>
 <li><strong>Kimlik anahtarları rastgeledir</strong>, paroladan türetilmez; bu yüzden parola değişikliği kimliğinizi, başkalarının ona yaptığı sabitlemeleri ve tüm kasaları korur.</li>

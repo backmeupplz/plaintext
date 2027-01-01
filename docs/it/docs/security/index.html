@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>La chiave segreta</strong> è composta da 128 bit casuali generati sul tuo primo dispositivo e conservati nel suo portachiavi e nel tuo kit di emergenza. Lascia il dispositivo solo sigillata dentro la tua cassaforte, quindi un database rubato non può essere forzato tentando di indovinare le password.</li>
+<li><strong>La chiave segreta</strong> è composta da 128 bit casuali generati sul tuo primo dispositivo e conservati nel suo portachiavi e nel tuo kit di emergenza. Viene inviata solo sigillata, dentro la tua cassaforte o a un nuovo dispositivo di cui scansioni il codice, quindi un database rubato non può essere forzato tentando di indovinare le password.</li>
 <li><strong>Nessuna scelta del server entra in una chiave.</strong> Il sale e i parametri di Argon2id sono fissi per ogni versione del protocollo, e non c’è una chiamata di prelogin in cui un server possa mentire, quindi non può convincere i tuoi dispositivi a usare una crittografia più debole.</li>
 <li><strong>L’accesso</strong> firma un timestamp e l’indirizzo del server con la chiave di accesso, così il server conserva solo una chiave pubblica, un accesso intercettato non può essere riutilizzato e un server sosia non può inoltrarlo a quello vero.</li>
 <li><strong>Le chiavi di identità sono casuali</strong>, non derivate dalla password, quindi cambiando la password mantieni la tua identità, le chiavi che gli altri ne hanno fissato e tutte le casseforti.</li>

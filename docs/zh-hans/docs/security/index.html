@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>秘密密钥</strong>是在你的第一台设备上生成的 128 位随机数，保存在该设备的钥匙串和你的紧急工具包中。它只会封装在你自己的保险库里离开设备，因此被盗的数据库无法通过猜测密码来破解。</li>
+<li><strong>秘密密钥</strong>是在你的第一台设备上生成的 128 位随机数，保存在该设备的钥匙串和你的紧急工具包中。它只会以封装的形式发送，要么在你自己的保险库里，要么发给由你扫码的新设备，因此被盗的数据库无法通过猜测密码来破解。</li>
 <li><strong>服务器选择的任何内容都不会进入密钥。</strong>盐值和 Argon2id 参数按协议版本固定，也没有可供服务器撒谎的预登录调用，因此它无法诱使你的设备采用更弱的加密。</li>
 <li><strong>登录时</strong>，设备会用登录密钥对时间戳和服务器地址签名，因此服务器只保存一个公钥，截获的登录无法被重放，仿冒的服务器也无法把它转发给真正的服务器。</li>
 <li><strong>身份密钥是随机生成的</strong>，而不是由密码派生，因此更改密码后，你的身份、他人对它所做的固定以及每个保险库都保持不变。</li>

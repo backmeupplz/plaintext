@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>La clé secrète</strong> est une valeur aléatoire de 128 bits créée sur votre premier appareil et conservée dans son trousseau et dans votre kit d’urgence. Elle ne quitte l’appareil que scellée dans votre propre coffre : une base de données volée ne peut donc pas être cassée en devinant des mots de passe.</li>
+<li><strong>La clé secrète</strong> est une valeur aléatoire de 128 bits créée sur votre premier appareil et conservée dans son trousseau et dans votre kit d’urgence. Elle n’est envoyée que scellée, dans votre propre coffre ou à un nouvel appareil dont vous scannez le code : une base de données volée ne peut donc pas être cassée en devinant des mots de passe.</li>
 <li><strong>Rien de ce que choisit le serveur n’entre dans le calcul d’une clé.</strong> Le sel et les paramètres d’Argon2id sont fixés pour chaque version du protocole, et il n’existe pas d’appel de préconnexion dans lequel un serveur pourrait mentir : il ne peut donc pas amener vos appareils à un chiffrement plus faible.</li>
 <li><strong>La connexion</strong> signe un horodatage et l’adresse du serveur avec la clé de connexion : le serveur ne stocke donc qu’une clé publique, une connexion interceptée ne peut pas être rejouée, et un serveur imitant le vrai ne peut pas la relayer jusqu’au vrai.</li>
 <li><strong>Les clés d’identité sont aléatoires</strong>, et non dérivées du mot de passe : un changement de mot de passe conserve donc votre identité, les épinglages que les autres en ont faits et tous vos coffres.</li>

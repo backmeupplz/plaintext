@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>Kunci rahasia</strong> berupa 128 bit acak yang dibuat di perangkat pertama Anda dan disimpan di keychain-nya serta di Kit Darurat Anda. Kunci ini hanya meninggalkan perangkat dalam keadaan tersegel di dalam brankas Anda sendiri, sehingga database yang dicuri tidak dapat dibobol dengan menebak kata sandi.</li>
+<li><strong>Kunci rahasia</strong> berupa 128 bit acak yang dibuat di perangkat pertama Anda dan disimpan di keychain-nya serta di Kit Darurat Anda. Kunci ini hanya dikirim dalam keadaan tersegel, di dalam brankas Anda sendiri atau ke perangkat baru yang kodenya Anda pindai, sehingga database yang dicuri tidak dapat dibobol dengan menebak kata sandi.</li>
 <li><strong>Tidak ada pilihan server yang ikut membentuk kunci.</strong> Salt dan pengaturan Argon2id ditetapkan per versi protokol, dan tidak ada panggilan prelogin tempat server bisa berbohong, sehingga server tidak bisa membujuk perangkat Anda untuk memakai enkripsi yang lebih lemah.</li>
 <li><strong>Proses masuk</strong> menandatangani stempel waktu dan alamat server dengan kunci masuk, sehingga server hanya menyimpan kunci publik, proses masuk yang tertangkap tidak bisa diputar ulang, dan server tiruan tidak bisa meneruskannya ke server asli.</li>
 <li><strong>Kunci identitas dibuat secara acak</strong>, tidak diturunkan dari kata sandi, sehingga mengganti kata sandi tetap mempertahankan identitas Anda, pin yang dibuat orang lain atasnya, dan setiap brankas.</li>

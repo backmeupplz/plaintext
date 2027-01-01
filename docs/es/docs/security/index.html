@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>La clave secreta</strong> son 128 bits aleatorios creados en tu primer dispositivo y guardados en su llavero y en tu kit de emergencia. Solo sale del dispositivo sellada dentro de tu propia bóveda, así que una base de datos robada no se puede romper adivinando contraseñas.</li>
+<li><strong>La clave secreta</strong> son 128 bits aleatorios creados en tu primer dispositivo y guardados en su llavero y en tu kit de emergencia. Solo se envía sellada, dentro de tu propia bóveda o a un dispositivo nuevo cuyo código escaneas, así que una base de datos robada no se puede romper adivinando contraseñas.</li>
 <li><strong>Nada de lo que elige el servidor interviene en una clave.</strong> La sal y los parámetros de Argon2id son fijos para cada versión del protocolo, y no hay ninguna llamada previa al inicio de sesión en la que el servidor pueda mentir, así que no puede convencer a tus dispositivos de usar un cifrado más débil.</li>
 <li><strong>Al iniciar sesión</strong> se firman una marca de tiempo y la dirección del servidor con la clave de inicio de sesión, así que el servidor solo guarda una clave pública, un inicio de sesión capturado no se puede reutilizar y un servidor que imita al real no puede reenviárselo.</li>
 <li><strong>Las claves de identidad son aleatorias</strong>, no se derivan de la contraseña, así que al cambiar la contraseña conservas tu identidad, las claves que otros fijaron de ella y todas tus bóvedas.</li>

@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>De geheime sleutel</strong> bestaat uit 128 willekeurige bits, gemaakt op je eerste apparaat en bewaard in de sleutelhanger daarvan en in je noodkit. Hij verlaat het apparaat alleen verzegeld in je eigen kluis, dus een gestolen database kan niet worden gekraakt door wachtwoorden te raden.</li>
+<li><strong>De geheime sleutel</strong> bestaat uit 128 willekeurige bits, gemaakt op je eerste apparaat en bewaard in de sleutelhanger daarvan en in je noodkit. Hij wordt alleen verzegeld verstuurd, in je eigen kluis of naar een nieuw apparaat waarvan je de code scant, dus een gestolen database kan niet worden gekraakt door wachtwoorden te raden.</li>
 <li><strong>Niets wat de server kiest, gaat in een sleutel.</strong> De salt en de instellingen van Argon2id liggen per protocolversie vast, en er is geen prelogin-aanroep waarin een server kan liegen, dus hij kan je apparaten geen zwakkere versleuteling aanpraten.</li>
 <li><strong>Inloggen</strong> ondertekent een tijdstempel en het adres van de server met de loginsleutel, dus de server bewaart alleen een publieke sleutel, een onderschepte inlogpoging kan niet opnieuw worden afgespeeld en een server die op de echte lijkt, kan hem niet doorsturen naar de echte.</li>
 <li><strong>Identiteitssleutels zijn willekeurig</strong> en niet afgeleid van het wachtwoord, dus als je je wachtwoord wijzigt, behoud je je identiteit, de pins die anderen ervan hebben gemaakt en elke kluis.</li>

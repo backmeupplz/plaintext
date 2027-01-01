@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>秘密金鑰</strong>是在你的第一台裝置上產生的 128 個隨機位元，保存在該裝置的鑰匙圈和你的緊急工具包中。它只會以密封在你自己保險庫中的形式離開裝置，所以失竊的資料庫無法靠猜測密碼來破解。</li>
+<li><strong>秘密金鑰</strong>是在你的第一台裝置上產生的 128 個隨機位元，保存在該裝置的鑰匙圈和你的緊急工具包中。它只會以密封的形式傳送，不是在你自己的保險庫中，就是傳給由你掃描代碼的新裝置，所以失竊的資料庫無法靠猜測密碼來破解。</li>
 <li><strong>伺服器選擇的任何東西都不會用於產生金鑰。</strong>鹽值和 Argon2id 設定在每個協定版本中都是固定的，也沒有可供伺服器說謊的預先登入呼叫，所以它無法誘使你的裝置改用較弱的加密。</li>
 <li><strong>登入時</strong>，會用登入金鑰簽署時間戳記和伺服器的位址，所以伺服器只儲存公開金鑰，被攔截的登入無法重播，仿冒的伺服器也無法把它轉送給真正的伺服器。</li>
 <li><strong>身分金鑰是隨機產生的</strong>，而不是從密碼衍生而來，所以變更密碼後，你的身分、其他人對它的固定，以及每個保險庫都會保持不變。</li>

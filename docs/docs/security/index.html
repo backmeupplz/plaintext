@@ -136,7 +136,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>The Secret Key</strong> is 128 random bits made on your first device and kept in its keychain and your Emergency Kit. It leaves the device only sealed inside your own vault, so a stolen database can't be cracked by guessing passwords.</li>
+<li><strong>The Secret Key</strong> is 128 random bits made on your first device and kept in its keychain and your Emergency Kit. It is sent only sealed, inside your own vault or to a new device whose code you scan, so a stolen database can't be cracked by guessing passwords.</li>
 <li><strong>Nothing the server chooses feeds a key.</strong> The salt and Argon2id settings are fixed per protocol version, and there is no prelogin call for a server to lie in, so it can't talk your devices into weaker encryption.</li>
 <li><strong>Logging in</strong> signs a timestamp and the server's address with the login key, so the server stores only a public key, a captured login can't be replayed, and a look-alike server can't relay it to the real one.</li>
 <li><strong>Identity keys are random</strong>, not derived from the password, so a password change keeps your identity, the pins others made of it and every vault.</li>

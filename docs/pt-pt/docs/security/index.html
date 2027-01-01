@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>A chave secreta</strong> são 128 bits aleatórios criados no seu primeiro dispositivo e guardados no respetivo porta-chaves e no seu kit de emergência. Só sai do dispositivo selada dentro do seu próprio cofre, por isso uma base de dados roubada não pode ser quebrada a adivinhar palavras-passe.</li>
+<li><strong>A chave secreta</strong> são 128 bits aleatórios criados no seu primeiro dispositivo e guardados no respetivo porta-chaves e no seu kit de emergência. Só é enviada selada, dentro do seu próprio cofre ou para um novo dispositivo cujo código digitaliza, por isso uma base de dados roubada não pode ser quebrada a adivinhar palavras-passe.</li>
 <li><strong>Nada do que o servidor escolhe entra numa chave.</strong> O salt e as definições do Argon2id são fixos para cada versão do protocolo, e não há nenhuma chamada prévia ao início de sessão em que o servidor possa mentir, por isso não consegue levar os seus dispositivos a usar uma encriptação mais fraca.</li>
 <li><strong>Iniciar sessão</strong> assina uma marca temporal e o endereço do servidor com a chave de início de sessão, por isso o servidor guarda apenas uma chave pública, um início de sessão capturado não pode ser repetido e um servidor parecido não o pode reencaminhar para o verdadeiro.</li>
 <li><strong>As chaves de identidade são aleatórias</strong>, não derivadas da palavra-passe, por isso uma mudança de palavra-passe mantém a sua identidade, as fixações que os outros fizeram dela e todos os cofres.</li>

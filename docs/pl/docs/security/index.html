@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>Tajny klucz</strong> to 128 losowych bitów utworzonych na pierwszym urządzeniu i przechowywanych w jego pęku kluczy oraz w zestawie awaryjnym. Opuszcza urządzenie tylko zapieczętowany w Twoim własnym sejfie, więc skradzionej bazy danych nie da się złamać zgadywaniem haseł.</li>
+<li><strong>Tajny klucz</strong> to 128 losowych bitów utworzonych na pierwszym urządzeniu i przechowywanych w jego pęku kluczy oraz w zestawie awaryjnym. Jest wysyłany tylko zapieczętowany, w Twoim własnym sejfie lub do nowego urządzenia, którego kod skanujesz, więc skradzionej bazy danych nie da się złamać zgadywaniem haseł.</li>
 <li><strong>Nic, co wybiera serwer, nie wpływa na klucz.</strong> Sól i ustawienia Argon2id są stałe dla danej wersji protokołu i nie ma wywołania prelogin, w którym serwer mógłby skłamać, więc nie może on namówić Twoich urządzeń na słabsze szyfrowanie.</li>
 <li><strong>Logowanie</strong> podpisuje znacznik czasu i adres serwera kluczem logowania, więc serwer przechowuje tylko klucz publiczny, przechwyconego logowania nie da się odtworzyć, a serwer podszywający się pod prawdziwy nie może go do niego przekazać.</li>
 <li><strong>Klucze tożsamości są losowe</strong>, a nie wyprowadzane z hasła, więc zmiana hasła zachowuje Twoją tożsamość, przypięcia, które zrobili jej inni, i każdy sejf.</li>

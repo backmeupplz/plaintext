@@ -133,7 +133,7 @@ Secret Key (128 random bits) ─────────────────
 Account Unlock Key ─seals─► Account Key ─seals─► keyring (identity keys, pins)
 identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─► items</code></pre>
 <ul>
-<li><strong>Den hemliga nyckeln</strong> är 128 slumpmässiga bitar som skapas på din första enhet och förvaras i dess nyckelring och i ditt nödkit. Den lämnar bara enheten förseglad inuti ditt eget valv, så en stulen databas kan inte knäckas genom att gissa lösenord.</li>
+<li><strong>Den hemliga nyckeln</strong> är 128 slumpmässiga bitar som skapas på din första enhet och förvaras i dess nyckelring och i ditt nödkit. Den skickas bara förseglad, inuti ditt eget valv eller till en ny enhet vars kod du skannar, så en stulen databas kan inte knäckas genom att gissa lösenord.</li>
 <li><strong>Inget som servern väljer ingår i en nyckel.</strong> Saltet och inställningarna för Argon2id är fasta per protokollversion, och det finns inget prelogin-anrop där servern kan ljuga, så den kan inte lura dina enheter att använda svagare kryptering.</li>
 <li><strong>Inloggning</strong> signerar en tidsstämpel och serverns adress med inloggningsnyckeln, så servern lagrar bara en publik nyckel, en uppfångad inloggning kan inte spelas upp igen och en server som bara liknar den rätta kan inte vidarebefordra den till den riktiga.</li>
 <li><strong>Identitetsnycklar är slumpmässiga</strong>, inte härledda från lösenordet, så när du byter lösenord behåller du din identitet, de nycklar som andra har fäst för den och alla valv.</li>
