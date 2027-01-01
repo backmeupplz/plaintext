@@ -1505,7 +1505,7 @@ sealed class HomeScreen : IScreen
             Pane.Edit when editor != null => editor.View,
             Pane.Settings => (settings ??= new SettingsPage(model, this, settingsOn)).View,
             // Drawn again (a check done, something merged), it stays where it was scrolled to.
-            Pane.Watchtower => watchtower = WatchtowerPage.Build(model, this, watchtower is { IsLoaded: true } was ? WatchtowerPage.At(was) : watchAt is { } f ? (WatchtowerPage.Name(f), null) : null),
+            Pane.Watchtower => watchtower = WatchtowerPage.Build(model, this, watchtower is { IsLoaded: true } was ? WatchtowerPage.At(was) : watchAt is { } f ? new(WatchtowerPage.Name(f)) : null),
             Pane.Inbox => (inbox ??= new InboxPage(model)).View,
             Pane.Sharing => (sharing ??= new SharingPage(model, peopleOf)).View,
             Pane.Agents => (agents ??= new AgentsPage(model)).View,

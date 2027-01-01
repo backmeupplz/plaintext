@@ -14,11 +14,10 @@ namespace Plaintext;
 /// </summary>
 static class WatchtowerPage
 {
-    /// <summary>The page, gone to a list, or scrolled back to where it was: so far past that list's heading (<see cref="At"/>).</summary>
-    public static ScrollViewer Build(Model model, HomeScreen home, (string List, double? Past)? at)
+    /// <summary>The page, gone to a list, or scrolled back to where it was (<see cref="At"/>).</summary>
+    public static ScrollViewer Build(Model model, HomeScreen home, Place? at)
     {
-        // Each list's heading, by its name: what its count goes to.
-        var lists = new Dictionary<string, FrameworkElement>();
+        var lists = new Lists();
         List<WatchItem> With(Finding f) => [.. model.Watch.Where(w => w.Findings.Contains(f))];
         var breachOn = model.Store.BreachCheck;
         var breachKnown = breachOn && !model.BreachChecking && model.BreachChecked;
@@ -56,7 +55,7 @@ static class WatchtowerPage
                 Padding = new Thickness(8),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch,
-            }.Also(b => b.Click += (_, _) => GoTo(page, list, animate: Animations));
+            }.Also(b => b.Click += (_, _) => GoTo(page, new Place(list), Animations));
             stat.Margin = new Thickness(0, 0, 8, 8);
             AutomationProperties.SetName(stat, n is int count ? Lf("{label}: {count}", ("label", label), ("count", count)) : Lf("{label}: not checked", ("label", label)));
             stats.Children.Add(stat);
@@ -83,25 +82,19 @@ static class WatchtowerPage
             Finding.Expiring => w.Expired ? Lf("Expired {date}", ("date", Text.Day(w.Expires))) : Lf("Expires {date}", ("date", Text.Day(w.Expires))),
             _ => w.Subtitle,
         }, f))];
-        void Group(string title, IEnumerable<UIElement> rows)
-        {
-            var list = rows.ToList();
-            if (list.Count == 0) return;
-            col.Children.Add(lists[title] = Label(title).Also(l => l.Margin = new Thickness(0, 8, 0, 0)));
-            foreach (var r in list) col.Children.Add(r);
-        }
-        void Found(Finding f, Act act) => Group(Name(f), Lines(f).Select(l => ItemRow(model, home, l, act)));
+        void Found(Finding f, Act act) => lists.Add(Name(f), Lines(f).Select(l => ItemRow(model, home, l, act)));
 
-        Group(L("Breached"), breached.Select(l => ItemRow(model, home, l, Act.Change)));
+        lists.Add(L("Breached"), breached.Select(l => ItemRow(model, home, l, Act.Change)));
         Found(Finding.BreachedSite, Act.Change | Act.Dismiss);
         Found(Finding.Weak, Act.Change);
-        Group(Name(Finding.Reused), model.Reused.Select(g => Reused(model, home, g)));
+        lists.Add(Name(Finding.Reused), model.Reused.Select(g => Reused(model, home, g)));
         Found(Finding.Unsecured, Act.None);
         Found(Finding.Expiring, Act.Dismiss);
-        Group(Name(Finding.Duplicate), model.Duplicates.Select(g => Copies(model, home, g)));
+        lists.Add(Name(Finding.Duplicate), model.Duplicates.Select(g => Copies(model, home, g)));
         Found(Finding.NoTwoFactor, Act.Dismiss);
         Found(Finding.PasskeyAvailable, Act.Dismiss);
-        Group(L("Dismissed"), model.Dismissed.SelectMany(w => w.Findings.Select(f => ItemRow(model, home, new Line(new ItemRef(w.AccountId, w.VaultId, w.Id), w.Title, Name(f), f), Act.ShowAgain))));
+        lists.Add(L("Dismissed"), model.Dismissed.SelectMany(w => w.Findings.Select(f => ItemRow(model, home, new Line(new ItemRef(w.AccountId, w.VaultId, w.Id), w.Title, Name(f), f), Act.ShowAgain))));
+        if (lists.Any) col.Children.Add(lists.View);
         if (model.Watch.Length == 0 && breached.Count == 0 && (!breachOn || (breachKnown && model.BreachError == null)))
             col.Children.Add(Row(8, Glyph("", 18, P.Accent), T(L("Nothing to fix. Nice."), 14, P.Accent)).Also(r => r.Margin = new Thickness(0, 16, 0, 0)));
         // Whose lists it goes by, as their licence (CC BY 4.0) asks.
@@ -112,26 +105,177 @@ static class WatchtowerPage
         AutomationProperties.SetName(col, L("Watchtower"));
         page = Ui.Page(col, 760);
         page.Tag = lists;
-        if (at is var (to, past)) page.Loaded += (_, _) => GoTo(page, to, past);
+        if (at != null) page.Loaded += (_, _) => GoTo(page, at);
         return page;
     }
 
-    /// <summary>Brings a list to the top of the page, and the keyboard to its first item; with <paramref name="past"/>, only scrolls, so far past its heading.</summary>
-    static void GoTo(ScrollViewer page, string list, double? past = null, bool animate = false)
+    /// <summary>A place on the page: a list, and how far past that row of it (its heading is 0) the page's top is, or null to only go to the list, with the keyboard.</summary>
+    public record Place(string List, int Row = 0, double? Past = null);
+
+    /// <summary>What a row of the lists is, which its height goes by.</summary>
+    enum Part { Heading, Item, Note, Buttons }
+
+    /// <summary>
+    /// The lists' headings and rows, one under another, made only around what's in sight: a vault can have thousands of
+    /// findings. A card of several rows is as many pieces here, so one of any length stays cheap. It's the layout too:
+    /// StackLayout guesses the heights of rows it hasn't made, and could show nothing after a long jump.
+    /// </summary>
+    sealed partial class Lists : VirtualizingLayout, IElementFactory
     {
-        if (!((Dictionary<string, FrameworkElement>)page.Tag).TryGetValue(list, out var heading)) return;
-        page.UpdateLayout();
-        // First: what takes the keyboard is scrolled into view too.
-        if (past == null && heading.Parent is Panel all && FocusManager.FindFirstFocusableElement(all.Children[all.Children.IndexOf(heading) + 1]) is Control first) first.Focus(FocusState.Programmatic);
-        page.ChangeView(null, Y(heading, page) + page.VerticalOffset + (past ?? 0), null, !animate);
+        readonly List<(Func<UIElement> Make, (Part, bool Top, bool End) Shape)> rows = [];
+        readonly List<(string Name, int Row)> headings = [];
+        readonly Stack<Border> free = new();
+        ItemsRepeater? view;
+        /// <summary>Where each row begins, and the last ends.</summary>
+        double[] tops = [];
+        double width = -1;
+        /// <summary>The rows in the page now.</summary>
+        int from, to;
+
+        public bool Any => rows.Count > 0;
+
+        public ItemsRepeater View => view ??= new ItemsRepeater
+        {
+            Layout = this,
+            ItemTemplate = this,
+            ItemsSource = Enumerable.Range(0, rows.Count).ToList(),
+            Margin = new Thickness(0, 0, 0, -12), // the space after the last row is the page's own
+            TabFocusNavigation = KeyboardNavigationMode.Local, // every row's buttons; the lists are one stop otherwise
+        };
+
+        public void Add(string title, IEnumerable<(Part, Func<UIElement>)[]> cards)
+        {
+            var heading = rows.Count;
+            rows.Add((() => Label(title).Also(l => l.Margin = new Thickness(0, 8, 0, 12)), (Part.Heading, true, true)));
+            foreach (var card in cards)
+                for (var i = 0; i < card.Length; i++)
+                {
+                    var (part, make) = card[i];
+                    var (top, end) = (i == 0, i == card.Length - 1);
+                    rows.Add((() => Card(make()).Also(c =>
+                    {
+                        var (t, e) = (top ? 1 : 0, end ? 1 : 0);
+                        c.BorderThickness = new Thickness(1, t, 1, e);
+                        c.CornerRadius = new CornerRadius(12 * t, 12 * t, 12 * e, 12 * e);
+                        c.Padding = new Thickness(4, 4 * t, 4, 4 * e);
+                        c.Margin = new Thickness(0, 0, 0, 12 * e);
+                    }), (part, top, end)));
+                }
+            if (rows.Count == heading + 1) rows.RemoveAt(heading); else headings.Add((title, heading));
+        }
+
+        /// <summary>Where a place is among the rows: its list may have got shorter. Null when the list is gone.</summary>
+        public int? Row(Place p)
+        {
+            var i = headings.FindIndex(h => h.Name == p.List);
+            return i < 0 ? null : Math.Min(headings[i].Row + p.Row, (i + 1 < headings.Count ? headings[i + 1].Row : rows.Count) - 1);
+        }
+
+        /// <summary>Laid out, so each row has its place.</summary>
+        public bool Ready => tops.Length > 0;
+
+        /// <summary>How far under the lists' top a row is.</summary>
+        public double Top(int row) => tops[row];
+
+        /// <summary>The place <paramref name="y"/> under the lists' top; a pixel short of a row, it's that row's.</summary>
+        public Place At(double y)
+        {
+            var row = RowAt(y + 1);
+            var (name, heading) = headings.Last(h => h.Row <= row);
+            return new Place(name, row - heading, y - tops[row]);
+        }
+
+        int RowAt(double y)
+        {
+            var i = Array.BinarySearch(tops, 0, rows.Count, y);
+            return i >= 0 ? i : Math.Max(0, ~i - 1);
+        }
+
+        protected override Windows.Foundation.Size MeasureOverride(VirtualizingLayoutContext context, Windows.Foundation.Size available)
+        {
+            var room = new Windows.Foundation.Size(available.Width, double.PositiveInfinity);
+            double Height(int row)
+            {
+                var e = context.GetOrCreateElementAt(row);
+                e.Measure(room);
+                return e.DesiredSize.Height;
+            }
+            if (available.Width != width)
+            {
+                width = available.Width;
+                // Rows of one shape are as high as its first.
+                var heights = new Dictionary<(Part, bool, bool), double>();
+                tops = new double[rows.Count + 1];
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    if (!heights.TryGetValue(rows[i].Shape, out var h)) heights[rows[i].Shape] = h = Height(i);
+                    tops[i + 1] = tops[i] + h;
+                }
+            }
+            var near = context.RealizationRect;
+            from = to = RowAt(near.Top);
+            for (; to < rows.Count && tops[to] < near.Bottom; to++)
+            {
+                // But for one with no second line, a name in a taller script, a note that wraps.
+                var more = Height(to) - (tops[to + 1] - tops[to]);
+                if (Math.Abs(more) > 0.01) for (var i = to + 1; i < tops.Length; i++) tops[i] += more;
+            }
+            return new(available.Width, tops[^1]);
+        }
+
+        protected override Windows.Foundation.Size ArrangeOverride(VirtualizingLayoutContext context, Windows.Foundation.Size final)
+        {
+            for (var i = from; i < to; i++) context.GetOrCreateElementAt(i).Arrange(new(0, tops[i], final.Width, tops[i + 1] - tops[i]));
+            return final;
+        }
+
+        public UIElement GetElement(ElementFactoryGetArgs args)
+        {
+            if (!free.TryPop(out var slot)) slot = new Border();
+            slot.Child = rows[(int)args.Data].Make();
+            return slot;
+        }
+
+        public void RecycleElement(ElementFactoryRecycleArgs args)
+        {
+            var slot = (Border)args.Element;
+            slot.Child = null;
+            free.Push(slot);
+        }
     }
 
-    /// <summary>Where a page is scrolled to, as <see cref="Build"/> takes it: the last list that begins above, or null at the top.</summary>
-    public static (string List, double? Past)? At(ScrollViewer page) =>
-        ((Dictionary<string, FrameworkElement>)page.Tag).Select(l => (l.Key, Past: -Y(l.Value, page))).Where(l => l.Past > -1).OrderBy(l => l.Past).Select(l => ((string, double?)?)(l.Key, l.Past)).FirstOrDefault();
+    /// <summary>Brings a list to the top of the page, and the keyboard to its first item; or, with how far past a row, only scrolls there.</summary>
+    static void GoTo(ScrollViewer page, Place to, bool animate = false)
+    {
+        var lists = (Lists)page.Tag;
+        if (!page.IsLoaded || lists.Row(to) is not int row) return; // drawn again meanwhile
+        page.UpdateLayout();
+        if (!lists.Ready) return;
+        var y = Math.Min(Y(lists, page) + page.VerticalOffset + lists.Top(row) + (to.Past ?? 0), page.ScrollableHeight);
+        if (Math.Abs(y - page.VerticalOffset) >= 1)
+        {
+            page.ViewChanged += There;
+            page.ChangeView(null, y, null, !animate);
+            return;
+        }
+        // A group begins with its note.
+        for (var i = row + 1; to.Past == null && i <= row + 2; i++)
+            if (lists.View.TryGetElement(i) is { } e && FocusManager.FindFirstFocusableElement(e) is Control first) { first.Focus(FocusState.Programmatic); return; }
 
-    /// <summary>How far under the page's top <paramref name="e"/> is now, with the space over it.</summary>
-    static double Y(FrameworkElement e, ScrollViewer page) => e.TransformToVisual(page).TransformPoint(new Windows.Foundation.Point(0, 0)).Y - e.Margin.Top;
+        void There(object? sender, ScrollViewerViewChangedEventArgs e)
+        {
+            if (e.IsIntermediate) return;
+            page.ViewChanged -= There;
+            // Rows made on the way may be of other heights than thought, so once more, unless the person scrolled elsewhere.
+            if (Math.Abs(Math.Min(y, page.ScrollableHeight) - page.VerticalOffset) < 1) page.DispatcherQueue.TryEnqueue(() => GoTo(page, to));
+        }
+    }
+
+    /// <summary>Where a page is scrolled to, as <see cref="Build"/> takes it, or null before the lists.</summary>
+    public static Place? At(ScrollViewer page) => (Lists)page.Tag is { Ready: true } lists && Y(lists, page) is < 1 and var y ? lists.At(-y) : null;
+
+    /// <summary>How far under the page's top the lists are now.</summary>
+    static double Y(Lists lists, ScrollViewer page) => lists.View.TransformToVisual(page).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
 
     /// <summary>A row's buttons: Change the password, Dismiss the finding or Show it again, or none.</summary>
     [Flags]
@@ -178,7 +322,8 @@ static class WatchtowerPage
         return open;
     }
 
-    static UIElement ItemRow(Model model, HomeScreen home, Line w, Act act) => Card(Buttons(model, home, w, act), 4);
+    /// <summary>A card of one row.</summary>
+    static (Part, Func<UIElement>)[] ItemRow(Model model, HomeScreen home, Line w, Act act) => [(Part.Item, () => Buttons(model, home, w, act))];
 
     /// <summary>A row without its card: the item, and its buttons.</summary>
     static Grid Buttons(Model model, HomeScreen home, Line w, Act act)
@@ -214,14 +359,14 @@ static class WatchtowerPage
     }
 
     /// <summary>Items that share a password, each with Change, then Merge… for the ones among them that are one login saved more than once.</summary>
-    static UIElement Reused(Model model, HomeScreen home, ReusedGroup g)
-    {
-        var col = Col(0, Muted(Lf("Same password in {n} items", ("n", g.Items.Length)), 12).Also(t => t.Margin = new Thickness(4, 4, 4, 2)));
-        foreach (var s in g.Items) col.Children.Add(Buttons(model, home, new Line(HomeScreen.Ref(s), s.Title, home.WithVault(s)), Act.Change));
-        if (g.Same.Length > 1 && g.Same.All(s => model.CanWrite(s.AccountId, s.VaultId)))
-            col.Children.Add(MergeButton(model, g.Same, !model.Running.Contains(Model.Merging)).Also(b => b.Margin = new Thickness(0, 4, 0, 4)));
-        return Card(col, 4);
-    }
+    static (Part, Func<UIElement>)[] Reused(Model model, HomeScreen home, ReusedGroup g) =>
+    [
+        (Part.Note, () => Muted(Lf("Same password in {n} items", ("n", g.Items.Length)), 12).Also(t => t.Margin = new Thickness(4, 4, 4, 2))),
+        .. g.Items.SelectMany(s => ItemRow(model, home, new Line(HomeScreen.Ref(s), s.Title, home.WithVault(s)), Act.Change)),
+        .. g.Same.Length > 1 && g.Same.All(s => model.CanWrite(s.AccountId, s.VaultId))
+            ? ((Part, Func<UIElement>)[])[(Part.Buttons, () => MergeButton(model, g.Same, !model.Running.Contains(Model.Merging)).Also(b => b.Margin = new Thickness(0, 4, 0, 4)))]
+            : [],
+    ];
 
     /// <summary>One of a group of copies: what it is and when it changed.</summary>
     static string CopyText(ItemSummary s)
@@ -231,20 +376,19 @@ static class WatchtowerPage
     }
 
     /// <summary>A group of copies, with Merge… and Dismiss for all of it.</summary>
-    static UIElement Copies(Model model, HomeScreen home, DuplicateGroup g)
+    static (Part, Func<UIElement>)[] Copies(Model model, HomeScreen home, DuplicateGroup g)
     {
-        var col = Col(0);
-        foreach (var s in g.Items) col.Children.Add(Opens(home, new ItemRef(s.AccountId, s.VaultId, s.Id), s.Title, CopyText(s)));
-        if (model.CanWrite(g.AccountId, g.VaultId))
+        var opens = g.Items.Select(s => (Part.Item, (Func<UIElement>)(() => Opens(home, HomeScreen.Ref(s), s.Title, CopyText(s)))));
+        if (!model.CanWrite(g.AccountId, g.VaultId)) return [.. opens];
+        return [.. opens, (Part.Buttons, () =>
         {
             var first = g.Items[0];
-            var r = new ItemRef(first.AccountId, first.VaultId, first.Id);
+            var r = HomeScreen.Ref(first);
             var title = ("title", (object)Text.Untitled(first.Title));
             var busy = model.Running.Contains("dismiss/" + r.Key) || model.Running.Contains(Model.Merging);
             var merge = MergeButton(model, g.Items, !busy);
             var dismiss = RowButton(L("Dismiss"), Lf("Dismiss this for {title}", title), () => model.Dismiss(Finding.Duplicate, r, first.Title, true, [.. g.Items.Select(i => i.Id)]), !busy);
-            col.Children.Add(Row(8, dismiss, g.Items.DistinctBy(i => i.Kind).Count() == 1 ? merge : null).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 4, 0, 4); }));
-        }
-        return Card(col, 4);
+            return Row(8, dismiss, g.Items.DistinctBy(i => i.Kind).Count() == 1 ? merge : null).Also(b => { b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 4, 0, 4); });
+        })];
     }
 }
