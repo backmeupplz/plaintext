@@ -150,7 +150,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 <p>Há quatro exceções:</p>
 <ul>
-<li><strong>A chave secreta</strong> tem cerca de 64 bits de segurança perante o algoritmo de Grover contra alguém que também tenha a base de dados do servidor, além da sua palavra-passe e de uma execução do Argon2id por cada tentativa, como qualquer segredo de 128 bits.</li>
+<li><strong>A chave secreta</strong> tem cerca de 64 bits de segurança perante o algoritmo de Grover, como qualquer segredo de 128 bits. Essa pesquisa não precisa da sua palavra-passe nem de uma execução do Argon2id, porque o ID da sua conta é derivado apenas da chave secreta e basta para verificar uma tentativa. Quem tiver o ID pode fazê-la: o servidor, o Stripe, se o servidor vender planos através dele (como o Plaintext Cloud), e a Apple ou a Google, se comprou um plano através delas. Encontrada a chave secreta, ainda é preciso adivinhar a sua palavra-passe, com uma execução do Argon2id por tentativa, e, de todos eles, só o servidor tem aquilo com que essas tentativas são verificadas.</li>
 <li><strong>As chaves de segurança</strong> respondem com ECDSA ou Ed25519 gerados no respetivo hardware. Isso serve apenas como prova de posse da chave; nunca dá a ninguém uma chave dos cofres.</li>
 <li><strong>As chaves de acesso</strong> guardadas para sites usam o algoritmo que cada site pede, que hoje é P-256.</li>
 <li><strong>As impressões digitais das chaves</strong> têm 120 bits de SHA-256, curtas o suficiente para serem lidas em voz alta; encontrar uma correspondência exige cerca de 2<sup>60</sup> avaliações quânticas de hash, cada uma com uma geração de chave lá dentro.</li>

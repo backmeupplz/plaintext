@@ -668,7 +668,7 @@ struct SecretKeyStep: View {
     var body: some View {
         StepPage(title: t("Enter your Secret Key"), subtitle: t("It's on your Emergency Kit and starts with A1. Dashes and capitals don't matter.")) {
             Field(label: t("Secret Key")) {
-                TextField("A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX", text: $flow.secretKey, axis: .vertical)
+                TextField("A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX", text: $flow.secretKey, axis: .vertical)
                     .plainInput()
                     .font(.body.monospaced())
                     .padding(.vertical, 12)

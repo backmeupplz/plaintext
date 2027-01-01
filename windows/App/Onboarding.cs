@@ -743,7 +743,7 @@ sealed class OnboardingScreen : IScreen
             try { secretKey = Ffi.NormalizeSecretKey(secretKey); Go(Step.Password); }
             catch (Exception e) { errorText.Text = Text.Error(e); }
         }
-        var field = Field(L("Secret Key"), secretKey, v => { secretKey = v; next.IsEnabled = v.Length >= 10; }, "A1-XXXXXX-…", mono: true);
+        var field = Field(L("Secret Key"), secretKey, v => { secretKey = v; next.IsEnabled = v.Length >= 10; }, "A1-XXXXXXX-…", mono: true);
         OnEnter(field, Next);
         next = Primary(L("Continue"), Next, secretKey.Length >= 10);
         return Page(L("Enter your Secret Key"), L("It's on your Emergency Kit and starts with A1. Dashes and capitals don't matter."), true, [field, errorText], next);

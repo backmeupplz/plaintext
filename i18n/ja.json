@@ -40,7 +40,7 @@
  "A template needs a name.": "テンプレートには名前が必要です。",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "ユーザー名には小文字の英字、数字、ドット、ハイフン、アンダースコアが使えます。",
  "A vault needs a name.": "保管庫には名前が必要です。",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "API認証情報",
  "API Credentials": "API認証情報",
  "API credential": "API認証情報",

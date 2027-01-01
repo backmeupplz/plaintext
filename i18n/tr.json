@@ -40,7 +40,7 @@
  "A template needs a name.": "Bir şablon için ad gerekir.",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "Kullanıcı adı küçük harflerden, rakamlardan, noktalardan, kısa çizgilerden veya alt çizgilerden oluşur.",
  "A vault needs a name.": "Bir kasa için ad gerekir.",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "API Kimlik Bilgisi",
  "API Credentials": "API Kimlik Bilgileri",
  "API credential": "API kimlik bilgisi",

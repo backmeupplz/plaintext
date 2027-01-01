@@ -40,7 +40,7 @@
  "A template needs a name.": "Шаблону потрібна назва.",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "Ім’я користувача може містити лише малі латинські літери, цифри, крапки, дефіси та підкреслення.",
  "A vault needs a name.": "Сейфу потрібна назва.",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "Облікові дані API",
  "API Credentials": "Облікові дані API",
  "API credential": "Облікові дані API",

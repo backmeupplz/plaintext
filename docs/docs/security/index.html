@@ -153,7 +153,7 @@ identity key ◄─sealed to── Vault Key (per vault and epoch) ─seals─�
 </ul>
 <p>There are four exceptions:</p>
 <ul>
-<li><strong>The Secret Key</strong> has about 64 bits of security under Grover's algorithm against someone who also holds the server's database, on top of your password and an Argon2id run for every guess, like any 128-bit secret.</li>
+<li><strong>The Secret Key</strong> has about 64 bits of security under Grover's algorithm, like any 128-bit secret. That search needs neither your password nor an Argon2id run, because your account ID is derived from the Secret Key alone and is enough to check a guess. Whoever has the ID could run it: the server, Stripe if the server sells plans through it (as Plaintext Cloud does), and Apple or Google if you bought a plan through them. With the Secret Key found, your password still has to be guessed, at one Argon2id run per guess, and of all these, only the server holds what the guesses are checked against.</li>
 <li><strong>Security keys</strong> answer with ECDSA or Ed25519 made in their hardware. That only stands in for possession of the key; it never gets anyone a key to the vaults.</li>
 <li><strong>Passkeys</strong> saved for websites use the algorithm each site asks for, which is P-256 today.</li>
 <li><strong>Fingerprints</strong> are 120 bits of SHA-256, short enough to read aloud; matching one takes about 2<sup>60</sup> quantum hash evaluations, each with a key generation inside.</li>

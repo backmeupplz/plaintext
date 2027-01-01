@@ -40,7 +40,7 @@
  "A template needs a name.": "Un modèle a besoin d’un nom.",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "Un nom d’utilisateur se compose de lettres minuscules, de chiffres, de points, de tirets ou de tirets bas.",
  "A vault needs a name.": "Un coffre a besoin d’un nom.",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "Accès API",
  "API Credentials": "Accès API",
  "API credential": "Accès API",

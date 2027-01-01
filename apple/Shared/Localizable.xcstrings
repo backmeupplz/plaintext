@@ -2883,133 +2883,133 @@
         }
       }
     },
-    "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": {
+    "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+            "value": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX"
           }
         }
       }

@@ -40,7 +40,7 @@
  "A template needs a name.": "У шаблона должно быть название.",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "Имя пользователя состоит из строчных латинских букв, цифр, точек, дефисов и подчеркиваний.",
  "A vault needs a name.": "У сейфа должно быть название.",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "Учетные данные API",
  "API Credentials": "Учетные данные API",
  "API credential": "Учетные данные API",

@@ -541,7 +541,7 @@ private fun SecretKeyStep(flow: Flow) {
         t("Enter your Secret Key"), t("It's on your Emergency Kit and starts with A1. Dashes and capitals don't matter."), onBack = { flow.back() },
         actions = { PrimaryButton(t("Continue"), ::next, enabled = flow.secretKey.length >= 10) },
     ) {
-        Field(t("Secret Key"), flow.secretKey, { flow.secretKey = it }, kind = Input.Secret, placeholder = "A1-XXXXXX-…", singleLine = false, revealed = true, onDone = ::next)
+        Field(t("Secret Key"), flow.secretKey, { flow.secretKey = it }, kind = Input.Secret, placeholder = "A1-XXXXXXX-…", singleLine = false, revealed = true, onDone = ::next)
         ErrorNote(error)
     }
 }

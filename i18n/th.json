@@ -40,7 +40,7 @@
  "A template needs a name.": "เทมเพลตต้องมีชื่อ",
  "A username is lowercase letters, digits, dots, dashes or underscores.": "ชื่อผู้ใช้ประกอบด้วยตัวอักษรพิมพ์เล็ก ตัวเลข จุด ขีดกลาง หรือขีดล่าง",
  "A vault needs a name.": "ตู้นิรภัยต้องมีชื่อ",
- "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX": "A1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+ "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX": "A1-XXXXXXX-XXXXXXX-XXXXXXX-XXXXXXX",
  "API Credential": "ข้อมูลรับรอง API",
  "API Credentials": "ข้อมูลรับรอง API",
  "API credential": "ข้อมูลรับรอง API",
