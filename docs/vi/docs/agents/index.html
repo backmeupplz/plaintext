@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Tìm kho và mục.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Đọc các trường không bí mật của một mục; mật khẩu, trường ẩn, khóa, số thẻ và ghi chú được trả về dưới dạng tham chiếu <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Chạy một lệnh với bí mật trong biến môi trường, đồng thời xóa dạng thô, dạng base64 và dạng mã hóa phần trăm của chúng khỏi đầu ra.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Đăng nhập vào trang web bằng khóa truy cập đã lưu, trong trình duyệt của chính tác nhân. Mô hình và trình duyệt không bao giờ nhận được khóa riêng tư của khóa truy cập đó.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Tạo một mật khẩu và trả về mật khẩu đó.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Lưu một thông tin đăng nhập mới; với <code>generate=true</code>, lệnh lưu một mật khẩu được tạo tự động mà mô hình không bao giờ thấy.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Tạo một khóa SSH và lưu vào một kho; mô hình nhận được khóa công khai, dấu vân tay của khóa và một tham chiếu <code>pt://</code>, không bao giờ nhận khóa riêng tư.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Máy chủ MCP không đưa giá trị bí mật cho mô hình trừ khi bạn đặt <code>PLAINTEXT_MCP_REVEAL=1</code>, thiết lập này thêm công cụ <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Đăng nhập bằng khóa truy cập</h3>
+<p>Từ phiên bản 0.1.36, tác nhân được phép dùng bí mật của một kho cũng có thể đăng nhập bằng các khóa truy cập trong kho đó. Trình duyệt không cần ứng dụng hay tiện ích Plaintext, nhưng phải là Chromium đang mở cổng DevTools:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Tác nhân mở trang đăng nhập của trang web, gọi <code>sign_in_with_passkey</code> rồi nhấn nút khóa truy cập trên trang. Plaintext chỉ trả lời đúng một yêu cầu đó, và chỉ trên trang web của chính khóa truy cập. Với trình duyệt ở địa chỉ khác, hãy đặt <code>PLAINTEXT_BROWSER</code> bên cạnh khóa tác nhân.</p>
+<p>Không ai được hỏi trước khi đăng nhập. Để tự mình cho phép từng phiên của tác nhân, hãy bật <em>Hỏi tôi trước</em> cho kho đó.</p>
 
 <h3 id="clients">Thêm vào Claude Code, Claude Desktop hoặc Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

@@ -1134,6 +1134,7 @@ pub const AUDIT_IDS: usize = 50;
 pub const AUDIT_TOOLS: &[&str] = &[
     "cli:get", "cli:read", "cli:run", "cli:inject", "cli:totp", "cli:download", "cli:ls", "cli:ssh-agent",
     "mcp:get_item", "mcp:read_secret", "mcp:run_with_secrets", "mcp:list_items", "mcp:search_items", "mcp:find_duplicates", "mcp:watchtower", "mcp:list_tags",
+    "mcp:sign_in_with_passkey",
 ];
 
 /// `POST /v1/vaults/{id}/audit` (agents): what one of Plaintext's tools did with the vault it pulled, which the server

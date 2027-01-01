@@ -5,7 +5,7 @@
   "display_name": "Plaintext",
   "version": "VERSION",
   "description": "Use passwords and keys from your Plaintext vaults in commands, without the model seeing them.",
-  "long_description": "Plaintext is an open-source, end-to-end encrypted password manager. This server signs in with an agent account's key, never with your own: an agent is an account you make in the app's Agents page (or with `plaintext agent create`), with access only to the vaults you give it, what it may see and change in each, an expiry, and, if you like, *Ask me first*, so each new session waits until you allow it in your Inbox.\n\nThe model can search items and read their non-secret fields; passwords, keys, card numbers and notes come back as `pt://` references. `run_with_secrets` runs a command with those secrets in its environment and scrubs them from the output, so a deploy or a migration can use a credential the model never sees. It can also save new logins with generated passwords, make crypto wallets whose keys it never sees, tidy items and tags, and ask you for access it lacks. A model that runs commands can still reach anything its agent can read, so give agents only the vaults they need. Every read is in the vault's audit log.",
+  "long_description": "Plaintext is an open-source, end-to-end encrypted password manager. This server signs in with an agent account's key, never with your own: an agent is an account you make in the app's Agents page (or with `plaintext agent create`), with access only to the vaults you give it, what it may see and change in each, an expiry, and, if you like, *Ask me first*, so each new session waits until you allow it in your Inbox.\n\nThe model can search items and read their non-secret fields; passwords, keys, card numbers and notes come back as `pt://` references. `run_with_secrets` runs a command with those secrets in its environment and scrubs them from the output, so a deploy or a migration can use a credential the model never sees. `sign_in_with_passkey` signs in to a website with a saved passkey, in a Chromium the agent runs with its DevTools port open. It can also save new logins with generated passwords, make crypto wallets whose keys it never sees, tidy items and tags, and ask you for access it lacks. A model that runs commands can still reach anything its agent can read, so give agents only the vaults they need. Every read is in the vault's audit log.",
   "author": {
     "name": "Plaintext",
     "url": "https://getplaintext.org"
@@ -29,7 +29,8 @@
       "args": ["${__dirname}/server/plaintext.sh", "mcp"],
       "env": {
         "PLAINTEXT_SERVER": "${user_config.server}",
-        "PLAINTEXT_AGENT_KEY": "${user_config.agent_key}"
+        "PLAINTEXT_AGENT_KEY": "${user_config.agent_key}",
+        "PLAINTEXT_BROWSER": "${user_config.browser}"
       },
       "platform_overrides": {
         "win32": {
@@ -53,6 +54,13 @@
       "description": "The ptk_… key of an agent you made in the app's Agents page. Not your own password: the server only runs as an agent.",
       "sensitive": true,
       "required": true
+    },
+    "browser": {
+      "type": "string",
+      "title": "The agent's browser",
+      "description": "For signing in with passkeys: the DevTools address of the Chromium your agent uses.",
+      "default": "http://127.0.0.1:9222",
+      "required": false
     }
   },
   "tools": [
@@ -60,6 +68,7 @@
     {"name": "search_items", "description": "Find items by title, username, URL, tag or field label."},
     {"name": "get_item", "description": "One item's non-secret fields, with pt:// references for its secrets."},
     {"name": "run_with_secrets", "description": "Run a command with secrets in its environment, scrubbed from the output."},
+    {"name": "sign_in_with_passkey", "description": "Sign in to a website with a saved passkey, in the agent's own browser, without the model seeing its key."},
     {"name": "create_item", "description": "Save a new login, with a generated password the model never sees."},
     {"name": "create_wallet", "description": "Make a crypto wallet whose recovery phrase and keys the model never sees."},
     {"name": "watchtower", "description": "Items with weak, reused or breached passwords, breached sites, duplicates, or something about to expire, without their values."},

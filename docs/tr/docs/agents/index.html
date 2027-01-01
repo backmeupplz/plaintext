@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Kasaları ve öğeleri bulur.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Bir öğenin gizli olmayan alanlarını okur; parolalar, gizli alanlar, anahtarlar, kart numaraları ve notlar <code>pt://</code> referansları olarak döner.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Sırları ortamına koyarak bir komut çalıştırır; sırların düz, base64 ve yüzde kodlamalı biçimleri çıktıdan temizlenir.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Ajanın kendi tarayıcısında, kayıtlı bir geçiş anahtarıyla bir web sitesinde oturum açar. Model ve tarayıcı, onun özel anahtarını asla almaz.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Bir parola oluşturur ve döndürür.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Yeni bir giriş bilgisi kaydeder; <code>generate=true</code> ile modelin hiçbir zaman görmediği, oluşturulmuş bir parola saklar.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Bir SSH anahtarı oluşturup bir kasaya kaydeder; model açık anahtarı, parmak izini ve bir <code>pt://</code> referansını alır, özel anahtarı asla almaz.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p><code>PLAINTEXT_MCP_REVEAL=1</code> ayarlamadığınız sürece sır değerlerini modele vermez; bu ayar bir <code>read_secret</code> aracı ekler.</p>
+
+<h3 id="passkeys">Geçiş anahtarlarıyla oturum açma</h3>
+<p>0.1.36 sürümünden itibaren, bir kasanın sırlarını kullanabilen bir ajan o kasadaki geçiş anahtarlarıyla da oturum açabilir. Tarayıcının Plaintext uygulamasına veya uzantısına ihtiyacı yoktur, ancak DevTools bağlantı noktası açık bir Chromium olmalıdır:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Ajan sitenin oturum açma sayfasını açar, <code>sign_in_with_passkey</code> aracını çağırır ve sayfadaki geçiş anahtarı düğmesine basar. Plaintext yalnızca bu tek isteği ve yalnızca geçiş anahtarının kendi sitesinde yanıtlar. Başka bir adresteki tarayıcı için ajan anahtarının yanında <code>PLAINTEXT_BROWSER</code> değerini ayarlayın.</p>
+<p>Oturum açmadan önce kimseye sorulmaz. Ajanın her oturumuna kendiniz izin vermek için o kasada <em>Önce bana sor</em> seçeneğini açın.</p>
 
 <h3 id="clients">Claude Code, Claude Desktop ya da Cursor’a ekleme</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

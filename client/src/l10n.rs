@@ -208,6 +208,7 @@ pub(crate) fn describe(vault: Option<&Vault>, who: &str, action: &str, items: &[
             "cli:ssh-agent" => ("plaintext ssh-agent", "{who} used {items} with {tool}", "{who} used {tool}"),
             "cli:ls" => ("plaintext ls", /* i18n */ "{who} listed items with {tool}", "{who} listed items with {tool}"),
             "mcp:run_with_secrets" => ("run_with_secrets (MCP)", "{who} used {items} with {tool}", "{who} used {tool}"),
+            "mcp:sign_in_with_passkey" => ("sign_in_with_passkey (MCP)", "{who} used {items} with {tool}", "{who} used {tool}"),
             "mcp:read_secret" => ("read_secret (MCP)", "{who} read {items} with {tool}", "{who} read items with {tool}"),
             "mcp:get_item" => ("get_item (MCP)", "{who} looked at {items} with {tool}", "{who} looked at items with {tool}"),
             "mcp:list_items" => ("list_items (MCP)", "{who} listed items with {tool}", "{who} listed items with {tool}"),

@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Trova casseforti ed elementi.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Legge i campi non segreti di un elemento; password, campi nascosti, chiavi, numeri di carta e note vengono restituiti come riferimenti <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Esegue un comando con i segreti nel suo ambiente, eliminando dall’output le loro forme in chiaro, in base64 e con codifica percentuale.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Accedere a un sito web con una passkey salvata, nel browser dell’agente stesso. Il modello e il browser non ricevono mai la sua chiave privata.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Genera una password e la restituisce.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Salva un nuovo login; con <code>generate=true</code> conserva una password generata che il modello non vede mai.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Crea una chiave SSH e la salva in una cassaforte; il modello riceve la chiave pubblica, la sua impronta e un riferimento <code>pt://</code>, mai la chiave privata.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Non passa valori segreti al modello a meno che tu non imposti <code>PLAINTEXT_MCP_REVEAL=1</code>, che aggiunge uno strumento <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Accedere con le passkey</h3>
+<p>Dalla versione 0.1.36, un agente che può usare i segreti di una cassaforte può anche accedere con le sue passkey. Il browser non ha bisogno dell’app o dell’estensione di Plaintext, ma deve essere un Chromium con la porta DevTools aperta:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>L’agente apre la pagina di accesso del sito, chiama <code>sign_in_with_passkey</code> e preme il pulsante della passkey nella pagina. Plaintext risponde solo a quella richiesta, e solo sul sito della passkey. Per un browser a un altro indirizzo, imposta <code>PLAINTEXT_BROWSER</code> accanto alla chiave dell’agente.</p>
+<p>Nessuno riceve una richiesta prima di un accesso. Per consentire tu stesso ogni sessione dell’agente, attiva <em>Chiedi prima a me</em> per quella cassaforte.</p>
 
 <h3 id="clients">Aggiungerlo a Claude Code, Claude Desktop o Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

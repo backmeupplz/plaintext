@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Buscar bóvedas y elementos.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Leer los campos no secretos de un elemento; las contraseñas, los campos ocultos, las claves, los números de tarjeta y las notas se devuelven como referencias <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Ejecutar un comando con secretos en su entorno, borrando de la salida sus formas en claro, en base64 y con codificación porcentual.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Iniciar sesión en un sitio web con una llave de acceso guardada, en el navegador del propio agente. Ni el modelo ni el navegador reciben nunca su clave privada.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generar una contraseña y devolverla.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Guardar una credencial nueva; con <code>generate=true</code> guarda una contraseña generada que el modelo nunca ve.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Crear una clave SSH y guardarla en una bóveda; el modelo recibe su clave pública, su huella y una referencia <code>pt://</code>, nunca la clave privada.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>No entrega valores secretos al modelo a menos que definas <code>PLAINTEXT_MCP_REVEAL=1</code>, que añade la herramienta <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Iniciar sesión con llaves de acceso</h3>
+<p>A partir de la versión 0.1.36, un agente que puede usar los secretos de una bóveda también puede iniciar sesión con sus llaves de acceso. El navegador no necesita la app ni la extensión de Plaintext, pero debe ser un Chromium con el puerto de DevTools abierto:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>El agente abre la página de inicio de sesión del sitio, llama a <code>sign_in_with_passkey</code> y pulsa el botón de llave de acceso de la página. Plaintext responde solo a esa petición, y solo en el sitio de la llave de acceso. Para un navegador en otra dirección, define <code>PLAINTEXT_BROWSER</code> junto a la clave del agente.</p>
+<p>No se pregunta a nadie antes de iniciar sesión. Para permitir tú cada sesión del agente, activa <em>Preguntarme antes</em> en esa bóveda.</p>
 
 <h3 id="clients">Añadirlo a Claude Code, Claude Desktop o Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

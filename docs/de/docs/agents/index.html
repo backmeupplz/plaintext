@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Tresore und Einträge finden.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Die nicht geheimen Felder eines Eintrags lesen; Passwörter, verborgene Felder, Schlüssel, Kartennummern und Notizen kommen als <code>pt://</code>-Verweise zurück.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Einen Befehl mit Geheimnissen in seiner Umgebung ausführen; ihre Klartext-, Base64- und Prozent-kodierten Formen werden aus der Ausgabe entfernt.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Mit einem gespeicherten Passkey auf einer Website anmelden, im eigenen Browser des Agenten. Das Modell und der Browser bekommen nie den privaten Schlüssel des Passkeys.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Ein Passwort generieren und zurückgeben.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Ein neues Login speichern; mit <code>generate=true</code> speichert es ein generiertes Passwort, das das Modell nie sieht.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Einen SSH-Schlüssel erstellen und in einem Tresor speichern; das Modell bekommt den öffentlichen Schlüssel, den Fingerabdruck und einen <code>pt://</code>-Verweis, nie den privaten Schlüssel.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Er übergibt dem Modell keine geheimen Werte, außer du setzt <code>PLAINTEXT_MCP_REVEAL=1</code>, was ein Tool <code>read_secret</code> hinzufügt.</p>
+
+<h3 id="passkeys">Mit Passkeys anmelden</h3>
+<p>Ab Version 0.1.36 kann sich ein Agent, der die Geheimnisse eines Tresors verwenden darf, auch mit dessen Passkeys anmelden. Der Browser braucht weder die Plaintext-App noch die Erweiterung, muss aber ein Chromium mit offenem DevTools-Port sein:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Der Agent öffnet die Anmeldeseite der Website, ruft <code>sign_in_with_passkey</code> auf und drückt auf der Seite den Passkey-Button. Plaintext beantwortet nur diese eine Anfrage und nur auf der Website, zu der der Passkey gehört. Für einen Browser unter einer anderen Adresse setzt du <code>PLAINTEXT_BROWSER</code> neben dem Agentenschlüssel.</p>
+<p>Vor einer Anmeldung wird niemand gefragt. Wenn du jede Sitzung des Agenten selbst erlauben willst, schalte für diesen Tresor <em>Mich zuerst fragen</em> ein.</p>
 
 <h3 id="clients">In Claude Code, Claude Desktop oder Cursor einbinden</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

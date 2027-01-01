@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Trouver des coffres et des éléments.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Lire les champs non secrets d’un élément ; les mots de passe, champs masqués, clés, numéros de carte et notes sont renvoyés sous forme de références <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Exécuter une commande avec des secrets dans son environnement, en effaçant de la sortie leurs formes en clair, en base64 et en encodage pourcent.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Se connecter à un site web avec une clé d’accès enregistrée, dans le propre navigateur de l’agent. Ni le modèle ni le navigateur ne reçoivent jamais sa clé privée.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Générer un mot de passe et le renvoyer.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Enregistrer un nouvel identifiant ; avec <code>generate=true</code>, il stocke un mot de passe généré que le modèle ne voit jamais.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Créer une clé SSH et l’enregistrer dans un coffre ; le modèle reçoit sa clé publique, son empreinte et une référence <code>pt://</code>, jamais la clé privée.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Il ne transmet pas de valeurs secrètes au modèle, sauf si vous définissez <code>PLAINTEXT_MCP_REVEAL=1</code>, ce qui ajoute un outil <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Se connecter avec des clés d’accès</h3>
+<p>À partir de la version 0.1.36, un agent autorisé à utiliser les secrets d’un coffre peut aussi se connecter avec ses clés d’accès. Le navigateur n’a besoin ni de l’app ni de l’extension Plaintext, mais ce doit être un Chromium dont le port DevTools est ouvert :</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>L’agent ouvre la page de connexion du site, appelle <code>sign_in_with_passkey</code> et appuie sur le bouton de clé d’accès de la page. Plaintext ne répond qu’à cette demande, et seulement sur le site de la clé d’accès. Pour un navigateur à une autre adresse, définissez <code>PLAINTEXT_BROWSER</code> à côté de la clé de l’agent.</p>
+<p>Personne n’est consulté avant une connexion. Pour autoriser vous-même chaque session de l’agent, activez <em>Me demander d’abord</em> pour ce coffre.</p>
 
 <h3 id="clients">L’ajouter à Claude Code, Claude Desktop ou Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

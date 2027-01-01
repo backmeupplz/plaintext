@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>尋找保險庫和項目。</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>讀取項目中的非機密欄位；密碼、隱藏欄位、金鑰、卡號和備註會以 <code>pt://</code> 參照的形式傳回。</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>以環境中帶有機密的方式執行指令，並從輸出中清除這些機密的原始形式、base64 形式和百分比編碼形式。</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>在代理程式自己的瀏覽器中，使用已儲存的密碼金鑰登入網站。模型和瀏覽器絕不會取得它的私密金鑰。</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>產生密碼並傳回。</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>儲存新的登入資料；使用 <code>generate=true</code> 時，它會儲存一組模型從未看過的產生密碼。</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>建立 SSH 金鑰，並儲存在保險庫中；模型會取得它的公開金鑰、指紋和一個 <code>pt://</code> 參照，但絕不會取得私密金鑰。</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>除非你設定 <code>PLAINTEXT_MCP_REVEAL=1</code>，否則它不會把機密的值交給模型；設定後會多出一個 <code>read_secret</code> 工具。</p>
+
+<h3 id="passkeys">使用密碼金鑰登入</h3>
+<p>從 0.1.36 版起，可以使用某個保險庫中機密的代理程式，也能用其中的密碼金鑰登入。瀏覽器不需要安裝 Plaintext App 或擴充功能，但必須是已開啟 DevTools 連接埠的 Chromium：</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>代理程式會開啟網站的登入頁面，呼叫 <code>sign_in_with_passkey</code>，然後按下頁面上的密碼金鑰按鈕。Plaintext 只回應這一次要求，而且只在該密碼金鑰所屬的網站上回應。如果瀏覽器位於其他位址，請在代理程式金鑰旁設定 <code>PLAINTEXT_BROWSER</code>。</p>
+<p>登入前不會詢問任何人。若要親自允許代理程式的每個工作階段，請為該保險庫開啟<em>先詢問我</em>。</p>
 
 <h3 id="clients">加入 Claude Code、Claude Desktop 或 Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

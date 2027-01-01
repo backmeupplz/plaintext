@@ -216,6 +216,27 @@ pub fn assert(p: &mut Passkey, client_data_hash: &[u8]) -> Result<(Vec<u8>, Vec<
     Ok((ad, sig.to_der().as_bytes().to_vec()))
 }
 
+/// A sign-in's answer as extension/passkeys.js builds the page's credential from it, for `client_data` and the `prf`
+/// inputs the page gave. As `assert`, the item needs saving when `p.counter` changed.
+pub fn assertion(p: &mut Passkey, client_data: &[u8], prf: &Value) -> Result<Value, BadKey> {
+    let b64 = |b: &[u8]| URL_SAFE_NO_PAD.encode(b);
+    let (ad, sig) = assert(p, &sha256(client_data))?;
+    let id = &p.credential_id.0;
+    let mut out = json!({ "credentialId": b64(id), "clientDataJSON": b64(client_data), "authenticatorData": b64(&ad), "signature": b64(&sig) });
+    if !p.user_handle.0.is_empty() {
+        out["userHandle"] = json!(b64(&p.user_handle.0));
+    }
+    if let Some(r) = prf_results(&prf_outputs(p, &prf_salts(prf, id))) {
+        out["prf"] = json!({ "results": r });
+    }
+    Ok(out)
+}
+
+/// The passkey's PRF output for each salt: all of them, or none.
+pub fn prf_outputs(p: &Passkey, salts: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    salts.iter().map(|s| Some(p.prf(s.as_slice().try_into().ok()?)?.to_vec())).collect::<Option<_>>().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

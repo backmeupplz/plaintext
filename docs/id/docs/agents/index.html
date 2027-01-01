@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Menemukan brankas dan item.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Membaca kolom item yang tidak rahasia; kata sandi, kolom tersembunyi, kunci, nomor kartu, dan catatan dikembalikan sebagai referensi <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Menjalankan perintah dengan rahasia di lingkungannya, dengan bentuk polos, base64, dan percent-encoded dari rahasia itu dibersihkan dari keluarannya.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Masuk ke situs web dengan kunci sandi tersimpan, di browser milik agen sendiri. Model dan browser tidak pernah mendapatkan kunci privatnya.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Membuat kata sandi dan mengembalikannya.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Menyimpan info masuk baru; dengan <code>generate=true</code>, alat ini menyimpan kata sandi buatan yang tidak pernah dilihat model.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Membuat kunci SSH lalu menyimpannya di brankas; model mendapat kunci publiknya, sidik jarinya, dan referensi <code>pt://</code>, tetapi tidak pernah kunci privatnya.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Server ini tidak menyerahkan nilai rahasia kepada model kecuali Anda menyetel <code>PLAINTEXT_MCP_REVEAL=1</code>, yang menambahkan alat <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Masuk dengan kunci sandi</h3>
+<p>Mulai versi 0.1.36, agen yang boleh menggunakan rahasia suatu brankas juga dapat masuk dengan kunci sandi di brankas itu. Browser tidak memerlukan aplikasi atau ekstensi Plaintext, tetapi harus berupa Chromium dengan port DevTools terbuka:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Agen membuka halaman masuk situs, memanggil <code>sign_in_with_passkey</code>, lalu menekan tombol kunci sandi di halaman itu. Plaintext hanya menjawab satu permintaan itu, dan hanya di situs milik kunci sandi tersebut. Untuk browser di alamat lain, setel <code>PLAINTEXT_BROWSER</code> di samping kunci agen.</p>
+<p>Tidak ada yang ditanya sebelum agen masuk. Untuk mengizinkan sendiri setiap sesi agen, aktifkan <em>Tanya saya dulu</em> untuk brankas itu.</p>
 
 <h3 id="clients">Menambahkannya ke Claude Code, Claude Desktop, atau Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

@@ -596,6 +596,7 @@ dependencies = [
  "cfg-if",
  "cipher 0.5.3",
  "cpufeatures 0.3.2",
+ "rand_core 0.10.1",
  "zeroize",
 ]
 
@@ -1431,7 +1432,7 @@ version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ea1015b5a70616b688dc230cfe50c8af89d972cb132d5a622814d29773b10b9"
 dependencies = [
- "rand",
+ "rand 0.8.8",
  "rand_core 0.6.4",
 ]
 
@@ -2401,7 +2402,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plaintext-cli"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "anyhow",
  "apple-native-keyring-store",
@@ -2426,6 +2427,7 @@ dependencies = [
  "libc",
  "pbkdf2 0.13.0",
  "plaintext-client",
+ "plaintext-core",
  "plaintext-host",
  "plaintext-server",
  "qrcode",
@@ -2439,6 +2441,8 @@ dependencies = [
  "stellar-strkey",
  "substrate-bip39",
  "tokio",
+ "tungstenite",
+ "ureq",
  "windows-native-keyring-store",
  "windows-sys 0.101.0",
  "zeroize",
@@ -2446,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-client"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "axum",
  "base64",
@@ -2478,7 +2482,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-core"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "argon2",
  "base64",
@@ -2505,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-ffi"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "base64",
  "ciborium",
@@ -2528,7 +2532,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-host"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "libc",
  "serde_json",
@@ -2537,7 +2541,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-server"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "axum",
  "base64",
@@ -2563,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "plaintext-wasm"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "base64",
  "getrandom 0.4.4",
@@ -2720,6 +2724,17 @@ dependencies = [
  "libc",
  "rand_chacha",
  "rand_core 0.6.4",
+]
+
+[[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "chacha20",
+ "getrandom 0.4.4",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -3708,6 +3723,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.5",
+ "sha1",
+ "thiserror",
+]
+
+[[package]]
 name = "typed-path"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3776,7 +3807,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen-kotlin"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "uniffi",
 ]

@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>ค้นหาตู้นิรภัยและรายการ</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>อ่านช่องที่ไม่ใช่ข้อมูลลับของรายการ ส่วนรหัสผ่าน ช่องที่ซ่อนไว้ คีย์ หมายเลขบัตร และโน้ต จะส่งกลับมาเป็นการอ้างอิง <code>pt://</code></td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>รันคำสั่งโดยมีข้อมูลลับอยู่ในตัวแปรสภาพแวดล้อม และลบข้อมูลลับทั้งในรูปแบบข้อความธรรมดา base64 และ percent-encoded ออกจากเอาต์พุต</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>ลงชื่อเข้าใช้เว็บไซต์ด้วยพาสคีย์ที่บันทึกไว้ ในเบราว์เซอร์ของเอเจนต์เอง โมเดลและเบราว์เซอร์จะไม่ได้รับคีย์ส่วนตัวของพาสคีย์นั้นเลย</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>สร้างรหัสผ่านและส่งคืน</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>บันทึกข้อมูลเข้าสู่ระบบใหม่ หากใช้ <code>generate=true</code> จะจัดเก็บรหัสผ่านที่สร้างขึ้นซึ่งโมเดลไม่เคยเห็น</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>สร้างคีย์ SSH และบันทึกไว้ในตู้นิรภัย โมเดลจะได้รับคีย์สาธารณะ ลายนิ้วมือคีย์ และการอ้างอิง <code>pt://</code> แต่ไม่เคยได้รับคีย์ส่วนตัว</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>เซิร์ฟเวอร์ MCP จะไม่ส่งค่าข้อมูลลับให้โมเดล เว้นแต่คุณจะตั้งค่า <code>PLAINTEXT_MCP_REVEAL=1</code> ซึ่งจะเพิ่มเครื่องมือ <code>read_secret</code></p>
+
+<h3 id="passkeys">การลงชื่อเข้าใช้ด้วยพาสคีย์</h3>
+<p>ตั้งแต่เวอร์ชัน 0.1.36 เอเจนต์ที่ใช้ข้อมูลลับของตู้นิรภัยได้ จะลงชื่อเข้าใช้ด้วยพาสคีย์ในตู้นั้นได้ด้วย เบราว์เซอร์ไม่จำเป็นต้องมีแอปหรือส่วนขยาย Plaintext แต่ต้องเป็น Chromium ที่เปิดพอร์ต DevTools ไว้:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>เอเจนต์เปิดหน้าลงชื่อเข้าใช้ของเว็บไซต์ เรียก <code>sign_in_with_passkey</code> แล้วกดปุ่มพาสคีย์บนหน้านั้น Plaintext จะตอบเฉพาะคำขอเดียวนั้น และเฉพาะบนเว็บไซต์ของพาสคีย์เอง หากเบราว์เซอร์อยู่ที่ที่อยู่อื่น ให้ตั้งค่า <code>PLAINTEXT_BROWSER</code> ไว้คู่กับคีย์เอเจนต์</p>
+<p>ไม่มีการถามใครก่อนลงชื่อเข้าใช้ หากต้องการอนุญาตแต่ละเซสชันของเอเจนต์ด้วยตัวเอง ให้เปิด <em>ถามฉันก่อน</em> สำหรับตู้นิรภัยนั้น</p>
 
 <h3 id="clients">การเพิ่มลงใน Claude Code, Claude Desktop หรือ Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

@@ -7,9 +7,9 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use plaintext_client::plaintext_core::api::{Hex, safe_text};
-use plaintext_client::plaintext_core::crypto::{framed_client_data, sha256};
+use plaintext_client::plaintext_core::crypto::framed_client_data;
 use plaintext_client::plaintext_core::item::{Item, Passkey};
-use plaintext_client::plaintext_core::passkey::{self, Framed, bytes, framed, prf_results, prf_salts, registration_parts, relying_party};
+use plaintext_client::plaintext_core::passkey::{self, Framed, bytes, framed, prf_outputs, prf_results, prf_salts, registration_parts, relying_party};
 use plaintext_client::plaintext_core::{self as core};
 use plaintext_client::{AsyncTransport, Error, NewPasskey, PasskeyPlace, Session, now_ms, order_passkey_places};
 use serde_json::{Value, json};
@@ -111,24 +111,11 @@ pub async fn sign<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, 
     let mut it = find(s, vault, id)?.2.clone();
     let i = at(&it)?;
     let data = q.client_data("webauthn.get");
-    let (ad, sig) = passkey::assert(&mut it.passkeys[i], &sha256(&data)).map_err(|_| refused("This passkey's key can't be read."))?;
-    let p = it.passkeys[i].clone();
+    let out = passkey::assertion(&mut it.passkeys[i], &data, &r["prf"]).map_err(|_| refused("This passkey's key can't be read."))?;
     if counts && writable(s, &s.vaults[&vid]) {
         s.put_item_async(&vid, iid, it).await?;
     }
-    let mut out = json!({ "credentialId": b64(&cred), "clientDataJSON": b64(&data), "authenticatorData": b64(&ad), "signature": b64(&sig) });
-    if !p.user_handle.0.is_empty() {
-        out["userHandle"] = json!(b64(&p.user_handle.0));
-    }
-    if let Some(r) = prf_results(&outputs(&p, &prf_salts(&r["prf"], &cred))) {
-        out["prf"] = json!({ "results": r });
-    }
     Ok(out)
-}
-
-/// The passkey's PRF output for each salt: all of them, or none.
-fn outputs(p: &Passkey, salts: &[Vec<u8>]) -> Vec<Vec<u8>> {
-    salts.iter().map(|s| Some(p.prf(s.as_slice().try_into().ok()?)?.to_vec())).collect::<Option<_>>().unwrap_or_default()
 }
 
 impl Request {
@@ -189,7 +176,7 @@ pub async fn make<T: AsyncTransport>(s: &mut Session<T>, r: &Value, page: &str, 
     });
     if r["prf"].is_object() {
         out["prf"] = json!({ "enabled": true });
-        if let Some(r) = prf_results(&outputs(&p, &prf_salts(&r["prf"], &[]))) {
+        if let Some(r) = prf_results(&prf_outputs(&p, &prf_salts(&r["prf"], &[]))) {
             out["prf"]["results"] = r;
         }
     }

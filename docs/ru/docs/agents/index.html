@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Находит сейфы и записи.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Читает несекретные поля записи; пароли, скрытые поля, ключи, номера карт и заметки возвращаются в виде ссылок <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Выполняет команду с секретами в ее окружении и вычищает из вывода их открытые формы, а также формы в base64 и с процентным кодированием.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Войти на сайт с сохраненным ключом доступа в собственном браузере агента. Ни модель, ни браузер никогда не получают его закрытый ключ.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Генерирует пароль и возвращает его.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Сохраняет новый логин; с <code>generate=true</code> сохраняет сгенерированный пароль, которого модель никогда не видит.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Создает SSH-ключ и сохраняет его в сейфе; модель получает открытый ключ, его отпечаток и ссылку <code>pt://</code>, но никогда — закрытый ключ.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Секретные значения он передает модели, только если вы задали <code>PLAINTEXT_MCP_REVEAL=1</code>: это добавляет инструмент <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Вход с ключами доступа</h3>
+<p>Начиная с версии 0.1.36 агент, которому разрешено использовать секреты сейфа, может и входить на сайты с ключами доступа из него. Браузеру не нужны ни приложение, ни расширение Plaintext, но это должен быть Chromium с открытым портом DevTools:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Агент открывает страницу входа на сайте, вызывает <code>sign_in_with_passkey</code> и нажимает на странице кнопку входа с ключом доступа. Plaintext отвечает только на этот один запрос и только на сайте самого ключа доступа. Для браузера по другому адресу задайте <code>PLAINTEXT_BROWSER</code> рядом с ключом агента.</p>
+<p>Перед входом никого не спрашивают. Чтобы самостоятельно разрешать каждый сеанс агента, включите для этого сейфа <em>Сначала спрашивать меня</em>.</p>
 
 <h3 id="clients">Подключение к Claude Code, Claude Desktop или Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

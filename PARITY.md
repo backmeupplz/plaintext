@@ -170,4 +170,4 @@ Every feature is in every app, and a release waits until each app has every feat
 | List width drag, remembered | — | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | Desktop layouts; phones, tablets and the CLI keep their own. |
 | Header: Import and New item, no Sync button | — | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | Desktop layouts; phones, tablets and the CLI keep their own. |
 | **Agent tooling** | | | | | | | | | | |
-| MCP server; `run`, `read`, `inject`; child agents; wallets | — | — | — | — | — | — | — | — | ✓ | What an agent runs, in the CLI by nature. The apps show the `run` and MCP snippets. `run` hides the secrets it injected in output that isn't a terminal (`--no-masking` leaves them). |
+| MCP server; `run`, `read`, `inject`; child agents; wallets | — | — | — | — | — | — | — | — | ✓ | What an agent runs, in the CLI by nature. The apps show the `run` and MCP snippets. MCP's `sign_in_with_passkey` signs in with a passkey in the agent's own browser. `run` hides the secrets it injected in output that isn't a terminal (`--no-masking` leaves them). |

@@ -1,0 +1,2 @@
+• Steam Guard codes work: logins imported from Bitwarden and KeePassXC show Steam's own 5-character codes.
+• Your agents can sign in to websites with the passkeys in vaults you share with them. Each agent's activity shows when.

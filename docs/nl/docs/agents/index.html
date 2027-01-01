@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Kluizen en items zoeken.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>De niet-geheime velden van een item lezen; wachtwoorden, verborgen velden, sleutels, kaartnummers en notities komen terug als <code>pt://</code>-verwijzingen.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Een commando uitvoeren met geheimen in de omgeving, waarbij de platte, base64- en procent-gecodeerde vormen uit de uitvoer worden gewist.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Met een opgeslagen toegangssleutel inloggen op een website, in de eigen browser van de agent. Het model en de browser krijgen nooit de privésleutel ervan.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Een wachtwoord genereren en teruggeven.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Een nieuwe login opslaan; met <code>generate=true</code> bewaart het een gegenereerd wachtwoord dat het model nooit ziet.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Een SSH-sleutel aanmaken en in een kluis opslaan; het model krijgt de openbare sleutel, de vingerafdruk en een <code>pt://</code>-verwijzing, nooit de privésleutel.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>Hij geeft geen geheime waarden aan het model, tenzij je <code>PLAINTEXT_MCP_REVEAL=1</code> instelt, wat een tool <code>read_secret</code> toevoegt.</p>
+
+<h3 id="passkeys">Inloggen met toegangssleutels</h3>
+<p>Vanaf versie 0.1.36 kan een agent die de geheimen van een kluis mag gebruiken, ook inloggen met de toegangssleutels ervan. De browser heeft geen Plaintext-app of -extensie nodig, maar moet wel een Chromium zijn waarvan de DevTools-poort openstaat:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>De agent opent de inlogpagina van de site, roept <code>sign_in_with_passkey</code> aan en drukt op de toegangssleutelknop van de pagina. Plaintext beantwoordt alleen dat ene verzoek, en alleen op de site van de toegangssleutel zelf. Stel voor een browser op een ander adres <code>PLAINTEXT_BROWSER</code> in naast de agentsleutel.</p>
+<p>Er wordt niemand iets gevraagd vóór het inloggen. Wil je elke sessie van de agent zelf toestaan, zet dan <em>Eerst mij vragen</em> aan voor die kluis.</p>
 
 <h3 id="clients">Toevoegen aan Claude Code, Claude Desktop of Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

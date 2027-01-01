@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Hitta valv och objekt.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Läs ett objekts icke-hemliga fält; lösenord, dolda fält, nycklar, kortnummer och anteckningar returneras som <code>pt://</code>-referenser.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Kör ett kommando med hemligheter i miljön, där deras klartext-, base64- och procentkodade former rensas bort från utdata.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Logga in på en webbplats med en sparad lösennyckel, i agentens egen webbläsare. Modellen och webbläsaren får aldrig dess privata nyckel.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generera ett lösenord och returnera det.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Spara en ny inloggning; med <code>generate=true</code> lagras ett genererat lösenord som modellen aldrig ser.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Skapa en SSH-nyckel och spara den i ett valv; modellen får den publika nyckeln, dess fingeravtryck och en <code>pt://</code>-referens, aldrig den privata nyckeln.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>MCP-servern lämnar inte ut hemliga värden till modellen om du inte ställer in <code>PLAINTEXT_MCP_REVEAL=1</code>, som lägger till verktyget <code>read_secret</code>.</p>
+
+<h3 id="passkeys">Logga in med lösennycklar</h3>
+<p>Från och med version 0.1.36 kan en agent som får använda ett valvs hemligheter också logga in med valvets lösennycklar. Webbläsaren behöver varken Plaintext-appen eller tillägget, men den måste vara en Chromium med öppen DevTools-port:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>Agenten öppnar webbplatsens inloggningssida, anropar <code>sign_in_with_passkey</code> och trycker på sidans knapp för lösennyckel. Plaintext svarar bara på den enda begäran, och bara på lösennyckelns egen webbplats. För en webbläsare på en annan adress ställer du in <code>PLAINTEXT_BROWSER</code> bredvid agentnyckeln.</p>
+<p>Ingen tillfrågas före en inloggning. Om du själv vill tillåta varje session för agenten slår du på <em>Fråga mig först</em> för det valvet.</p>
 
 <h3 id="clients">Lägg till den i Claude Code, Claude Desktop eller Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

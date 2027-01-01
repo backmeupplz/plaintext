@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>वॉल्ट और आइटम ढूंढता है।</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>किसी आइटम के गैर-गोपनीय फ़ील्ड पढ़ता है; पासवर्ड, छिपे हुए फ़ील्ड, कुंजियां, कार्ड नंबर और नोट <code>pt://</code> रेफ़रेंस के रूप में लौटते हैं।</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>गोपनीय वैल्यू को एनवायरनमेंट में रखकर कोई कमांड चलाता है, और आउटपुट से उनके सादे, base64 और percent-encoded रूप हटा देता है।</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>एजेंट के अपने ब्राउज़र में, सेव की गई पासकी से किसी वेबसाइट पर साइन इन करता है। मॉडल और ब्राउज़र को उसकी प्राइवेट कुंजी कभी नहीं मिलती।</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>एक पासवर्ड जनरेट करके लौटाता है।</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>एक नया लॉगिन सेव करता है; <code>generate=true</code> के साथ यह एक जनरेट किया गया पासवर्ड स्टोर करता है, जिसे मॉडल कभी नहीं देखता।</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>एक SSH कुंजी बनाता है और उसे वॉल्ट में सेव करता है; मॉडल को उसकी पब्लिक कुंजी, फ़िंगरप्रिंट और एक <code>pt://</code> रेफ़रेंस मिलता है, प्राइवेट कुंजी कभी नहीं।</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>यह मॉडल को गोपनीय वैल्यू तब तक नहीं देता, जब तक आप <code>PLAINTEXT_MCP_REVEAL=1</code> सेट न करें, जिससे एक <code>read_secret</code> टूल जुड़ जाता है।</p>
+
+<h3 id="passkeys">पासकी से साइन इन करना</h3>
+<p>0.1.36 वर्शन से, जो एजेंट किसी वॉल्ट की गोपनीय वैल्यू इस्तेमाल कर सकता है, वह उसकी पासकी से साइन इन भी कर सकता है। ब्राउज़र को Plaintext ऐप या एक्सटेंशन की ज़रूरत नहीं है, लेकिन वह ऐसा Chromium होना चाहिए जिसका DevTools पोर्ट खुला हो:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>एजेंट साइट का साइन-इन पेज खोलता है, <code>sign_in_with_passkey</code> को कॉल करता है और पेज का पासकी बटन दबाता है। Plaintext सिर्फ़ उसी एक अनुरोध का जवाब देता है, और सिर्फ़ उस पासकी की अपनी साइट पर। किसी दूसरे पते पर चल रहे ब्राउज़र के लिए, एजेंट कुंजी के साथ <code>PLAINTEXT_BROWSER</code> सेट करें।</p>
+<p>साइन इन से पहले किसी से नहीं पूछा जाता। एजेंट के हर सेशन की अनुमति खुद देने के लिए, उस वॉल्ट के लिए <em>पहले मुझसे पूछें</em> चालू करें।</p>
 
 <h3 id="clients">इसे Claude Code, Claude Desktop या Cursor में जोड़ना</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

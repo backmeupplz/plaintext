@@ -1,6 +1,7 @@
 //! `plaintext`: the command line for people and agents, and an MCP server.
 
 mod app;
+mod browser;
 mod child;
 mod mask;
 mod mcp;

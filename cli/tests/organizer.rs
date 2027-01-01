@@ -292,7 +292,7 @@ fn organizer_tidies_without_seeing() {
     let got: Value = serde_json::from_str(&out).unwrap_or_else(|_| panic!("{out}"));
     assert!(ok && got["password"] == a.password.as_str() && got["has_history"] == true && got["versions"].as_array().is_some_and(|v| v.len() > 1), "{out}");
     let mut m = Mcp::start(&url, &plain_key, false);
-    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "generate_password", "create_child_key", "create_vault", "request_access"]);
+    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "sign_in_with_passkey", "generate_password", "create_child_key", "create_vault", "request_access"]);
     let got = m.ok("get_item", json!({"item": "GitHub (alice)", "vault": "Imported"}));
     assert_eq!(got["password"], "pt://Imported/GitHub (alice)/password");
 }
@@ -341,7 +341,7 @@ fn policies_per_vault() {
 
     // Its tools: what some vault allows; reveal or not, nothing shows a secret, since no vault lets it see them.
     let mut m = Mcp::start(&url, &key, true);
-    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "generate_password", "create_item", "create_ssh_key", "create_wallet", "create_child_key", "create_vault", "request_access"]);
+    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "sign_in_with_passkey", "generate_password", "create_item", "create_ssh_key", "create_wallet", "create_child_key", "create_vault", "request_access"]);
     let vaults = m.ok("list_vaults", json!({}));
     let access = |n: &str| vaults.as_array().unwrap().iter().find(|v| v["name"] == n).unwrap()["access"].as_str().unwrap().to_string();
     assert_eq!((access("Docs"), access("CI")), ("names only · no changes".to_string(), "uses without seeing · adds items".to_string()));
@@ -551,7 +551,7 @@ fn tags_and_watchtower_at_every_level() {
     let (key, _) = alice.new_agent_with("tidy", &[(imported, names), (docs, user)], false, None, |e| e.to_string()).unwrap();
 
     let mut m = Mcp::start(&url, &key, true);
-    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "generate_password", "create_item", "create_ssh_key", "create_wallet", "rename_tag", "remove_tag", "update_item", "merge_items", "create_child_key", "create_vault", "request_access"]);
+    assert_eq!(m.tool_names(), ["list_vaults", "list_items", "search_items", "get_item", "find_duplicates", "list_tags", "watchtower", "run_with_secrets", "sign_in_with_passkey", "generate_password", "create_item", "create_ssh_key", "create_wallet", "rename_tag", "remove_tag", "update_item", "merge_items", "create_child_key", "create_vault", "request_access"]);
     // Flags only, by name; reused names the other item in its own level, not the probe.
     let wt = m.ok("watchtower", json!({}));
     let row = |id: Hex| wt["items"].as_array().unwrap().iter().find(|r| r["id"] == json!(id.to_string())).cloned();

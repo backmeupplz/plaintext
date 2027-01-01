@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>보관함과 항목을 찾아요.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>항목에서 비밀이 아닌 필드를 읽어요. 비밀번호, 숨겨진 필드, 키, 카드 번호, 메모는 <code>pt://</code> 참조로 돌아와요.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>비밀을 환경 변수에 넣어 명령을 실행하고, 출력에서 그 비밀의 평문, base64, 퍼센트 인코딩 형태를 지워요.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>저장된 패스키로 에이전트 자신의 브라우저에서 웹사이트에 로그인해요. 모델과 브라우저는 패스키의 개인 키를 절대 받지 않아요.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>비밀번호를 생성해 돌려줘요.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>새 로그인 정보를 저장해요. <code>generate=true</code>를 쓰면 모델이 절대 보지 못하는 생성된 비밀번호를 저장해요.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>SSH 키를 만들어 보관함에 저장해요. 모델은 공개 키와 핑거프린트, <code>pt://</code> 참조만 받으며, 개인 키는 절대 받지 않아요.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p><code>PLAINTEXT_MCP_REVEAL=1</code>을 설정하지 않는 한 비밀 값을 모델에 넘기지 않아요. 이 값을 설정하면 <code>read_secret</code> 도구가 추가돼요.</p>
+
+<h3 id="passkeys">패스키로 로그인하기</h3>
+<p>0.1.36 버전부터 보관함의 비밀을 사용할 수 있는 에이전트는 그 보관함의 패스키로도 로그인할 수 있어요. 브라우저에 Plaintext 앱이나 확장 프로그램은 필요 없지만, DevTools 포트가 열린 Chromium이어야 해요:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>에이전트가 사이트의 로그인 페이지를 열고 <code>sign_in_with_passkey</code>를 호출한 다음 페이지의 패스키 버튼을 눌러요. Plaintext는 그 요청 하나에만, 패스키 자신의 사이트에서만 응답해요. 브라우저가 다른 주소에 있으면 에이전트 키 옆에 <code>PLAINTEXT_BROWSER</code>를 설정하세요.</p>
+<p>로그인하기 전에 누구에게도 묻지 않아요. 에이전트의 세션을 매번 직접 허용하려면 그 보관함에서 <em>먼저 나에게 묻기</em>를 켜세요.</p>
 
 <h3 id="clients">Claude Code, Claude Desktop, Cursor에 추가하기</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>البحث عن الخزنات والعناصر.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>قراءة الحقول غير السرية في العنصر؛ أما كلمات المرور والحقول المخفية والمفاتيح وأرقام البطاقات والملاحظات فتعود مراجعَ <code>pt://</code>.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>تشغيل أمر مع الأسرار في بيئته، مع حذف صيغها الصريحة وبترميز base64 وبالترميز المئوي من المخرجات.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>تسجيل الدخول إلى موقع ويب بمفتاح مرور محفوظ، في متصفح الوكيل نفسه. لا يحصل النموذج ولا المتصفح أبدًا على المفتاح الخاص لمفتاح المرور.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>توليد كلمة مرور وإرجاعها.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>حفظ بيانات تسجيل دخول جديدة؛ ومع <code>generate=true</code> تُخزَّن كلمة مرور مولَّدة لا يراها النموذج أبدًا.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>إنشاء مفتاح SSH وحفظه في خزنة؛ يحصل النموذج على مفتاحه العام وبصمته وعلى مرجع <code>pt://</code>، ولا يحصل أبدًا على المفتاح الخاص.</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>لا يسلّم قيم الأسرار إلى النموذج إلا إذا ضبطت <code>PLAINTEXT_MCP_REVEAL=1</code>، الذي يضيف الأداة <code>read_secret</code>.</p>
+
+<h3 id="passkeys">تسجيل الدخول بمفاتيح المرور</h3>
+<p>بدءًا من الإصدار 0.1.36، يستطيع الوكيل المسموح له باستخدام أسرار خزنة أن يسجّل الدخول بمفاتيح المرور الموجودة فيها أيضًا. لا يحتاج المتصفح إلى تطبيق Plaintext ولا إلى إضافته، لكن يجب أن يكون متصفح Chromium ومنفذ DevTools فيه مفتوح:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>يفتح الوكيل صفحة تسجيل الدخول في الموقع، ويستدعي <code>sign_in_with_passkey</code>، ثم يضغط زر مفتاح المرور في الصفحة. يجيب Plaintext عن هذا الطلب الواحد فقط، وفي الموقع الخاص بمفتاح المرور فقط. إذا كان المتصفح على عنوان آخر، فاضبط <code>PLAINTEXT_BROWSER</code> بجانب مفتاح الوكيل.</p>
+<p>لا يُسأل أحد قبل تسجيل الدخول. للسماح بكل جلسة للوكيل بنفسك، فعّل <em>اسألني أولًا</em> لتلك الخزنة.</p>
 
 <h3 id="clients">إضافته إلى Claude Code أو Claude Desktop أو Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

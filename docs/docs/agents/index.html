@@ -137,6 +137,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>Find vaults and items.</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>Read an item's non-secret fields; passwords, hidden fields, keys, card numbers and notes come back as <code>pt://</code> references.</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>Run a command with secrets in its environment, with their plain, base64 and percent-encoded forms scrubbed from the output.</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>Sign in to a website with a saved passkey, in the agent's own browser. The model and the browser never get its private key.</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>Generate a password and return it.</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>Save a new login; with <code>generate=true</code> it stores a generated password the model never sees.</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>Make an SSH key and save it in a vault; the model gets its public key, its fingerprint and a <code>pt://</code> reference, never the private key.</td></tr>
@@ -151,6 +152,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p>It doesn't hand secret values to the model unless you set <code>PLAINTEXT_MCP_REVEAL=1</code>, which adds a <code>read_secret</code> tool.</p>
+
+<h3 id="passkeys">Signing in with passkeys</h3>
+<p>From version 0.1.36 on, an agent that may use a vault's secrets can sign in with its passkeys too. The browser needs no Plaintext app or extension, but it must be a Chromium with its DevTools port open:</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>The agent opens the site's sign-in page, calls <code>sign_in_with_passkey</code> and presses the page's passkey button. Plaintext answers that one request, only on the passkey's own site. For a browser at another address, set <code>PLAINTEXT_BROWSER</code> next to the agent key.</p>
+<p>Nobody is asked before a sign-in. To allow each session of the agent yourself, turn on <em>Ask me first</em> for that vault.</p>
 
 <h3 id="clients">Adding it to Claude Code, Claude Desktop or Cursor</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

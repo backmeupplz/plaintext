@@ -134,6 +134,7 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 <tr><th scope="row"><code>list_vaults</code>, <code>list_items</code>, <code>search_items</code></th><td>保管庫とアイテムを検索します。</td></tr>
 <tr><th scope="row"><code>get_item</code></th><td>アイテムの秘密でないフィールドを読み取ります。パスワード、非表示フィールド、鍵、カード番号、メモは<code>pt://</code>参照として返されます。</td></tr>
 <tr><th scope="row"><code>run_with_secrets</code></th><td>環境変数にシークレットを入れてコマンドを実行し、出力からはシークレットのそのままの形、base64の形、パーセントエンコードされた形を取り除きます。</td></tr>
+<tr><th scope="row"><code>sign_in_with_passkey</code></th><td>保存済みのパスキーを使い、エージェント自身のブラウザでWebサイトにサインインします。モデルとブラウザがパスキーの秘密鍵を受け取ることは決してありません。</td></tr>
 <tr><th scope="row"><code>generate_password</code></th><td>パスワードを生成して返します。</td></tr>
 <tr><th scope="row"><code>create_item</code></th><td>新しいログインを保存します。<code>generate=true</code>を指定すると、モデルが一度も見ないパスワードを生成して保存します。</td></tr>
 <tr><th scope="row"><code>create_ssh_key</code></th><td>SSHキーを作成して保管庫に保存します。モデルが受け取るのは公開鍵、フィンガープリント、<code>pt://</code>参照で、秘密鍵は決して受け取りません。</td></tr>
@@ -148,6 +149,12 @@ plaintext inject -i config.tpl -o config.yml       <span class="c"># {{ pt://Inf
 </tbody>
 </table>
 <p><code>PLAINTEXT_MCP_REVEAL=1</code>を設定しない限り、シークレットの値をモデルに渡すことはありません。これを設定すると<code>read_secret</code>ツールが追加されます。</p>
+
+<h3 id="passkeys">パスキーでサインインする</h3>
+<p>バージョン0.1.36から、保管庫のシークレットを使えるエージェントは、その保管庫のパスキーでもサインインできます。ブラウザにPlaintextのアプリや拡張機能は不要ですが、DevToolsのポートを開いたChromiumである必要があります。</p>
+<pre><code>google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/agent-chrome"</code></pre>
+<p>エージェントはサイトのサインインページを開き、<code>sign_in_with_passkey</code>を呼び出して、ページのパスキーボタンを押します。Plaintextはその1回の要求にだけ、パスキー自身のサイトでのみ応答します。ブラウザが別のアドレスにある場合は、エージェントキーと並べて<code>PLAINTEXT_BROWSER</code>を設定します。</p>
+<p>サインインの前に誰かに確認することはありません。エージェントのセッションを毎回自分で許可するには、その保管庫で<em>事前に確認する</em>をオンにします。</p>
 
 <h3 id="clients">Claude Code、Claude Desktop、Cursorに追加する</h3>
 <pre><code>claude mcp add plaintext -e PLAINTEXT_SERVER=https://vault.example.com -e PLAINTEXT_AGENT_KEY=ptk_… -- plaintext mcp</code></pre>

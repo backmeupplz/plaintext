@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use plaintext_client::plaintext_core::Content;
 use plaintext_client::plaintext_core::findings::SiteBreaches;
-use plaintext_client::plaintext_core::item::{Item, template};
+use plaintext_client::plaintext_core::item::{Item, Passkey, template};
+use plaintext_client::plaintext_core::passkey::assertion;
 use plaintext_client::plaintext_core::tools::{self, Recipe};
 use plaintext_client::plaintext_core::new_item_id as new_id;
 use plaintext_client::plaintext_core::api::{Changes, Contents, Hex, Policy};
@@ -61,6 +62,8 @@ fn tools_list(pols: &[Policy], children: bool, vaults: bool) -> Value {
                 "command": {"type": "array", "items": {"type": "string"}},
                 "env": {"type": "object", "additionalProperties": {"type": "string"}, "description": "VAR → pt://Vault/Item/field"},
                 "cwd": {"type": "string"}}, "required": ["command", "env"]}}));
+        tools.push(json!({"name": "sign_in_with_passkey", "description": "Sign in to a website with an item's passkey, in your own browser (a Chromium with its DevTools port open). Open the site's sign-in page, call this, then within two minutes press the page's passkey button, or reload the page if it has none: Plaintext answers that one request, on the passkey's site only. You never see the key. The page shows whether it worked; call this again for another try.",
+            "inputSchema": o(json!({"id": id, "user": {"type": "string", "description": "The passkey's user name, when the item has several for one site"}}), &["id"])}));
     }
     if reveal() && some(&|p| p.contents == Contents::See) {
         tools.push(json!({"name": "read_secret", "description": "The value of one pt://Vault/Item/field reference (one-time codes too: field totp).",
@@ -152,6 +155,7 @@ fn hide(item: &Item, vault: &str) -> Value {
         "password": (!item.password.is_empty()).then(|| reference("password")),
         "one_time_code": (!item.totp.is_empty()).then(|| reference("totp")),
         "fields": fields, "tags": item.tags,
+        "passkeys": item.passkeys.len(),
         "notes": (!item.notes.is_empty()).then(|| reference("notes")),
         "files": item.files.iter().map(|f| &f.name).collect::<Vec<_>>(),
     })
@@ -252,6 +256,41 @@ fn call(s: &mut S, name: &str, a: &Value) -> Res<String> {
             let shown = |b: &[u8]| String::from_utf8_lossy(&mask::mask(b, &secrets)).into_owned();
             let text = format!("exit code {}\n{}{}", out.status.code().unwrap_or(-1), shown(&out.stdout), shown(&out.stderr));
             text.chars().take(20_000).collect()
+        }
+        "sign_in_with_passkey" => {
+            let (vid, id, mut it) = by_id(s, a, "id")?;
+            s.need(&vid, Contents::Use, Changes::None)?;
+            if it.passkeys.iter().any(|p| p.counter != 0) {
+                s.pull(&vid)?;
+                it = by_id(s, a, "id")?.2;
+            }
+            let user = arg(a, "user");
+            let fits = |p: &Passkey| user.is_none_or(|u| p.user_name == u);
+            let chosen: Vec<Passkey> = it.passkeys.iter().filter(|p| fits(p)).cloned().collect();
+            if chosen.is_empty() {
+                return Err(format!("{} has no passkey{}", it.title, user.map_or(String::new(), |u| format!(" for {u}"))).into());
+            }
+            if let Some(p) = chosen.iter().find(|p| chosen.iter().any(|q| q.rp_id == p.rp_id && q.user_name != p.user_name)) {
+                let users: Vec<&str> = chosen.iter().filter(|q| q.rp_id == p.rp_id).map(|q| q.user_name.as_str()).collect();
+                return Err(format!("{} has passkeys for several users of {}: name one in user ({})", it.title, p.rp_id, users.join(", ")).into());
+            }
+            if chosen.iter().any(|p| assertion(&mut p.clone(), b"", &Value::Null).is_err()) {
+                return Err(format!("Plaintext can't read the key of the passkey on {}", it.title).into());
+            }
+            let before = crate::browser::last().map_or(String::new(), |l| format!("The call before: {l}.\n"));
+            let b = crate::browser::Browser::connect()?;
+            crate::used(vid, Some(id));
+            // One that keeps a sign count (some imported ones do) has the next saved first, where we may: the site takes
+            // one that's past its own.
+            if chosen.iter().any(|p| p.counter != 0) && s.need(&vid, Contents::Use, Changes::Edit).is_ok() {
+                let mut next = it.clone();
+                next.passkeys.iter_mut().filter(|p| p.counter != 0 && fits(p)).for_each(|p| p.counter = p.counter.saturating_add(1));
+                sent(s.put_item(&vid, id, next))?;
+            }
+            let sites: std::collections::BTreeSet<String> = chosen.iter().map(|p| p.rp_id.clone()).collect();
+            let sites = sites.into_iter().collect::<Vec<_>>().join(", ");
+            crate::browser::sign_in(b, chosen, it.title);
+            format!("{before}Ready for {} seconds, for one sign-in on {sites}. Press the page's passkey button in your browser now, or reload the page if it has none.", crate::browser::WAIT.as_secs())
         }
         "generate_password" => match a.get("words").and_then(Value::as_u64) {
             Some(w) => tools::generate(&Recipe::Memorable { words: w as u32, separator: "-".into(), capitalize: false, number: false }),
@@ -647,7 +686,7 @@ pub fn serve() -> Res<()> {
             "initialize" => initialize(req, if blind {
                 "Plaintext password manager, as an organizer: you tidy vaults without seeing contents. You see titles, usernames, URLs, tags and field labels, and each item's history as dates, counts and what changed, never a password, one-time code, note or field value: an item with no password but an earlier one in its history isn't empty. find_duplicates groups likely duplicates; merge_items and update_item tidy them, and move_item and delete_item where you may delete (deleted items stay restorable for 30 days; where you may not, a merge archives the others). list_tags, rename_tag and remove_tag tidy tags; watchtower names the items with weak, reused or breached passwords, http addresses or no one-time code, so you can tidy those or tell your owner. Scripts may use items through pt://Vault/Title/label references, which renaming, moving or merging breaks: ask your owner before you change an item that looks used that way. create_vault makes a vault that's your owner's too, where you see names only, to move items into."
             } else {
-                "Plaintext password manager. Use run_with_secrets to use credentials without seeing them. If you lack access, use request_access."
+                "Plaintext password manager. Use run_with_secrets to use credentials without seeing them, and sign_in_with_passkey to sign in to a website with a passkey in your own browser. If you lack access, use request_access."
             }),
             "ping" => json!({}),
             "tools/list" => tools_list(&pols(&s), makes_children(&s), makes_vaults(&s)),
@@ -698,7 +737,7 @@ mod tests {
         assert_eq!(init["instructions"], super::NO_KEY);
         let tools = super::unconfigured("tools/list", &req).unwrap();
         let names: Vec<_> = tools["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        for t in ["run_with_secrets", "create_item", "create_ssh_key", "create_wallet", "delete_item", "create_child_key", "request_access"] {
+        for t in ["run_with_secrets", "sign_in_with_passkey", "create_item", "create_ssh_key", "create_wallet", "delete_item", "create_child_key", "request_access"] {
             assert!(names.contains(&t), "{t} missing from {names:?}");
         }
         let call = super::unconfigured("tools/call", &json!({"params": {"name": "list_vaults"}})).unwrap();
