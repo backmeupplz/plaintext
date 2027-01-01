@@ -315,6 +315,10 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     if !has_col(&c, "teams", "sub_until")? {
         c.execute_batch("BEGIN; ALTER TABLE teams ADD COLUMN sub_until INTEGER NOT NULL DEFAULT 0; UPDATE teams SET sub_until = until; COMMIT;")?;
     }
+    // What Stripe knows the account by (`stripe_ref`), made the first time it's offered a checkout.
+    if !has_col(&c, "accounts", "stripe_ref")? {
+        c.execute_batch("BEGIN; ALTER TABLE accounts ADD COLUMN stripe_ref BLOB; CREATE UNIQUE INDEX accounts_stripe_ref ON accounts(stripe_ref); COMMIT;")?;
+    }
     // When a rule that refuses what was taken before starts to (seconds): the first start of the
     // server that has it, and an hour for the one before, still answering while it starts. `checkout_metadata`:
     // personal Checkout Sessions made since count only with the account in their metadata (`stripe`).
@@ -2692,7 +2696,7 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
     };
     // Its own, and the one that counts: a team's when that lasts longer (DESIGN "Teams").
     let (own, plan) = (plan_of("plans")?, plan_of("plan_now")?);
-    // `client_reference_id` is what the Stripe webhook ties the payment to, and only to a person.
+    // `client_reference_id` (`stripe_ref`) is what the Stripe webhook ties the payment to, and only to a person.
     // A trial whose checkout already tied a customer to it is waiting on that payment, not a second one.
     let (billed, manage, retrying) = if c.human { store::billed(db, cfg, &c.id)? } else { (None, None, false) };
     let subscribed = billed.is_some();
@@ -2704,14 +2708,13 @@ fn account_now(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(AccountRespon
     // renews it there (`manage`).
     // Nor is one a team pays for now; one leaving a team is, as its own plan says.
     let offer = c.human && !retrying && !team::pays_for(db, &c.id)? && own.as_ref().is_some_and(|p| (p.name == "trial" && !subscribed) || p.lapsed(now()));
-    let checkout = cfg.checkout.as_ref().filter(|_| offer).map(|url| {
-        format!("{url}{}client_reference_id={}", if url.contains('?') { '&' } else { '?' }, hex::encode(&c.id))
-    });
+    let reference = if offer && (cfg.checkout.is_some() || cfg.stripe_success.is_some()) { stripe_ref(db, &c.id) } else { None };
+    let checkout = cfg.checkout.as_ref().zip(reference.as_ref()).map(|(url, r)| format!("{url}{}client_reference_id={r}", if url.contains('?') { '&' } else { '?' }));
     // Stripe's trial ends a little before the plan does, so its first invoice is paid before the
     // plan lapses, and only when Stripe allows one (2 days out at least); otherwise it charges now.
-    let session = (offer && cfg.stripe_success.is_some()).then(|| {
+    let session = reference.filter(|_| cfg.stripe_success.is_some()).map(|r| {
         let trial_end = own.as_ref().filter(|p| p.name == "trial" && !p.lapsed(now())).and_then(|p| p.until).map(|u| u.saturating_sub(STRIPE_TRIAL_EARLY));
-        (hex::encode(&c.id), trial_end.filter(|&t| t >= now() + STRIPE_TRIAL_MIN))
+        (r, trial_end.filter(|&t| t >= now() + STRIPE_TRIAL_MIN))
     });
     let paid = db
         // Child vaults count against the person too, but no sync offers to leave one (DESIGN "Agents").
@@ -2767,7 +2770,41 @@ const STRIPE_TRIAL_MIN: u64 = 2 * 86400 + 3600;
 /// How long after Stripe failed to make a Checkout Session for someone it's asked again, in seconds.
 const CHECKOUT_RETRY: u64 = 300;
 
-/// Whom a Checkout Session is for: the account (hex) and its Stripe trial's end, if any.
+/// What Stripe knows account `id` by, in hex: a random number kept with the account, which says
+/// nothing to anyone but this server. The id itself would let a quantum computer search for the
+/// Secret Key it's derived from (DESIGN "Post-quantum"). `None` (logged) if it can't be kept (a full
+/// disk): then no checkout is offered, as one naming a number nobody has would pay for no account.
+fn stripe_ref(db: &Connection, id: &[u8]) -> Option<String> {
+    let kept = || db.query_row("SELECT lower(hex(stripe_ref)) FROM accounts WHERE id = ? AND stripe_ref IS NOT NULL", [id], |r| r.get(0)).optional();
+    let made = || -> rusqlite::Result<Option<String>> {
+        if let Some(r) = kept()? {
+            return Ok(Some(r));
+        }
+        // Written and then read, not RETURNING, which answers before the write is committed.
+        db.execute("UPDATE accounts SET stripe_ref = ? WHERE id = ? AND stripe_ref IS NULL", params![plaintext_core::crypto::random::<16>(), id])?;
+        kept()
+    };
+    made().unwrap_or_else(|e| {
+        eprintln!("stripe: couldn't keep a reference for account {} ({e}), so it's offered no checkout", hex::encode(id));
+        None
+    })
+}
+
+/// Names the accounts in a Stripe event's object by their ids where it has their `stripe_ref`.
+/// What names none stays: servers up to 0.1.36 gave Stripe the id itself, and a team's
+/// subscription keeps its `buyer` for as long as it renews.
+fn stripe_accounts(db: &Connection, o: &mut serde_json::Value) -> R<()> {
+    for at in ["/client_reference_id", "/metadata/account", "/metadata/buyer", "/parent/subscription_details/metadata/buyer", "/subscription_details/metadata/buyer"] {
+        let Some(v) = o.pointer_mut(at) else { continue };
+        let Some(r) = v.as_str().and_then(|s| hex::decode(s).ok()) else { continue };
+        if let Some(id) = db.query_row("SELECT lower(hex(id)) FROM accounts WHERE stripe_ref = ?", [r], |r| r.get::<_, String>(0)).optional().map_err(db_err)? {
+            *v = id.into();
+        }
+    }
+    Ok(())
+}
+
+/// Whom a Checkout Session is for: the account (its `stripe_ref`) and its Stripe trial's end, if any.
 type CheckoutFor = (String, Option<u64>);
 
 /// Team Checkout Sessions one owner may have made in the last 23 hours (those `SESSIONS` keeps, in this process): one per
@@ -2776,15 +2813,15 @@ type CheckoutFor = (String, Option<u64>);
 const TEAM_CHECKOUTS: usize = 20;
 
 /// Checkout Sessions made so far: their address and when they expire.
-// ponytail: in memory, so a restart makes new ones; shared by every server in the process (tests), whose account ids differ.
+// ponytail: in memory, so a restart makes new ones; shared by every server in the process (tests), whose references differ.
 static SESSIONS: Mutex<std::collections::BTreeMap<CheckoutFor, (String, u64)>> = Mutex::new(std::collections::BTreeMap::new());
 
 /// A Stripe Checkout Session selling the plan's first price (`stripe_prices`; Stripe's
 /// upsell on it offers the others) to `account`, its trial ending at `trial_end` if any,
 /// made with `stripe_key` and reused until an hour before it expires. `None` (logged) if
 /// Stripe fails: never a link that would charge at once instead of after the trial.
-/// With `team`, `account` is `team_<team id>` and it sells that many seats to its
-/// owner (in hex), naming both in its metadata (DESIGN "Teams").
+/// `account` is its `stripe_ref`, never its id. With `team`, it's `team_<team id>` and the session
+/// sells that many seats to its owner (their `stripe_ref`), naming both in its metadata (DESIGN "Teams").
 fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: Option<(u32, String)>) -> Option<String> {
     let key = (team.as_ref().map_or_else(|| account.to_owned(), |(n, buyer)| format!("{account}x{n}b{buyer}")), trial_end);
     // Stripe allows 24 hours at most, by its clock.
@@ -2859,7 +2896,7 @@ fn checkout_session(cfg: &Config, account: &str, trial_end: Option<u64>, team: O
         }
         Err(e) => e.to_string(),
     };
-    eprintln!("stripe: couldn't make a checkout for account {account} ({err}), so it's offered none");
+    eprintln!("stripe: couldn't make a checkout for reference {account} ({err}), so it's offered none");
     // For a few minutes, so a Stripe outage (or its rate limit) costs a call and a log line per account, not one per
     // account fetch; a team's counts towards its owner's limit until then. Unless a request that raced this one got a link meanwhile.
     let mut sessions = lock(&SESSIONS);
@@ -3504,7 +3541,7 @@ async fn set_plan(State(db): State<Db>, h: HeaderMap, Path(name): Path<String>, 
 }
 
 /// Stripe's events (DESIGN "Plans"). A checkout names the account it pays for in
-/// `client_reference_id` (its id in hex); a paid invoice for one of the plan's
+/// `client_reference_id` (its `stripe_ref`); a paid invoice for one of the plan's
 /// prices keeps that account's plan going until its period ends, plus
 /// `BILLING_GRACE`. Either may arrive first. A customer stays tied to the first
 /// account a checkout named until a later checkout with a subscription replaces
@@ -3519,7 +3556,10 @@ async fn stripe(State(db): State<Db>, axum::Extension(cfg): axum::Extension<Conf
     if !stripe_signed(secret, sig, &body, now()) {
         return Err((StatusCode::BAD_REQUEST, "bad signature"));
     }
-    let ev: serde_json::Value = serde_json::from_slice(&body).map_err(|_| (BAD, "bad event"))?;
+    let mut ev: serde_json::Value = serde_json::from_slice(&body).map_err(|_| (BAD, "bad event"))?;
+    if let Some(o) = ev.pointer_mut("/data/object") {
+        stripe_accounts(&lock(&db), o)?;
+    }
     let o = &ev["data"]["object"];
     let id = o["id"].as_str().unwrap_or("?");
     // Events this can't use still get 200, or Stripe would send them again.
@@ -6043,6 +6083,50 @@ mod tests {
             let got: (bool, String) = db.query_row("SELECT direct_keys, (SELECT ip FROM pending_logins) FROM accounts", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
             assert_eq!(got, (false, String::new()));
         }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// What Stripe knows an account by: kept (in databases from before it too), or none at all, and
+    /// found in Stripe's events wherever they name an account.
+    #[test]
+    fn stripe_refs() {
+        let path = super::testdir::dir().join(format!("plaintext-stripe-refs-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let old = super::open_db(path.to_str().unwrap()).unwrap();
+        old.execute_batch(
+            "INSERT INTO accounts(id, username, kind, identity, auth_key, account_key, keyring, created) VALUES (x'a1', 'alice', 'human', '', x'', x'', x'', 0), (x'b1', 'bob', 'human', '', x'', x'', x'', 0);
+             DROP INDEX accounts_stripe_ref; ALTER TABLE accounts DROP COLUMN stripe_ref;",
+        )
+        .unwrap();
+        drop(old);
+        let db = super::open_db(path.to_str().unwrap()).unwrap();
+        // The write itself goes through, and only its commit fails (as on a full disk).
+        db.execute_batch(
+            "PRAGMA foreign_keys = ON; CREATE TABLE no(id REFERENCES accounts(id) DEFERRABLE INITIALLY DEFERRED);
+             CREATE TRIGGER no_commit AFTER UPDATE ON accounts BEGIN INSERT INTO no VALUES (x'00'); END;",
+        )
+        .unwrap();
+        assert_eq!(super::stripe_ref(&db, &[0xa1]), None, "one that can't be kept isn't given out");
+        db.execute_batch("DROP TRIGGER no_commit; DROP TABLE no;").unwrap();
+        let (a, b) = (super::stripe_ref(&db, &[0xa1]).unwrap(), super::stripe_ref(&db, &[0xb1]).unwrap());
+        assert!(a.len() == 32 && a != b);
+        drop(db);
+        let db = super::open_db(path.to_str().unwrap()).unwrap();
+        assert_eq!(super::stripe_ref(&db, &[0xa1]), Some(a.clone()));
+        assert_eq!(super::stripe_ref(&db, &[0xc1]), None, "no such account");
+        let event = |alice: &str, bob: &str| {
+            serde_json::json!({ "client_reference_id": alice, "metadata": { "account": alice, "buyer": bob }, "subscription_details": { "metadata": { "buyer": bob } },
+                "parent": { "subscription_details": { "metadata": { "buyer": bob, "team": "cc" } } } })
+        };
+        let named = |mut o: serde_json::Value| {
+            super::stripe_accounts(&db, &mut o).unwrap();
+            o
+        };
+        assert_eq!(named(event(&a, &b)), event("a1", "b1"));
+        assert_eq!(named(event("a1", "b1")), event("a1", "b1"), "the ids older servers gave Stripe");
+        assert_eq!(named(event("team_cc", "?")), event("team_cc", "?"));
+        db.execute("DELETE FROM accounts WHERE id = x'a1'", []).unwrap();
+        assert_eq!(named(event(&a, &b)), event(&a, "b1"), "a deleted account's names nobody");
         let _ = std::fs::remove_file(&path);
     }
 

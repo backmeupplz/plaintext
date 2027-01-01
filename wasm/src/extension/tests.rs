@@ -993,8 +993,9 @@ fn the_plan_and_where_to_pay() {
     let mut bob = run(signup(t, "bob", "pw", None, "Web")).unwrap().session.unwrap();
     run(sync(&mut bob)).unwrap();
     let p = plan(&bob);
-    let link = format!("{stripe}?client_reference_id={}", hex::encode(bob.account.id));
-    assert_eq!((p["name"].as_str(), p["lapsed"].as_bool(), p["checkout"].as_str()), (Some("trial"), Some(false), Some(link.as_str())));
+    let link = p["checkout"].as_str().unwrap().to_owned();
+    assert!(link.starts_with(&format!("{stripe}?client_reference_id=")) && !link.contains(&hex::encode(bob.account.id)), "never the account id: {link}");
+    assert_eq!((p["name"].as_str(), p["lapsed"].as_bool()), (Some("trial"), Some(false)));
     assert!(p["until"].as_u64().unwrap() > now());
 
     // Lapsed (an `until` in the past counts as now): read-only, still offered the link, and sync says so.

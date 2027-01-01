@@ -15,7 +15,7 @@ const MAX_SEATS: u32 = 100_000;
 
 /// Stripe customers and their subscriptions, to cancel.
 type Subs = Vec<(String, Option<String>)>;
-/// A team Checkout Session to make: `team_<id>`, and the seats and buyer (hex) it sells to.
+/// A team Checkout Session to make: `team_<id>`, and the seats and buyer (`stripe_ref`) it sells to.
 type Sale = (String, (u32, String));
 
 const NO_TEAM: (StatusCode, &str) = (StatusCode::NOT_FOUND, "you're in no team");
@@ -320,7 +320,7 @@ pub(crate) fn invites_for(db: &Connection, account: &[u8]) -> R<Vec<TeamInvite>>
         .collect())
 }
 
-/// The caller's team view, and the team, seats and buyer (the owner, in hex) to make a Checkout Session for.
+/// The caller's team view, and the team, seats and buyer (the owner's `stripe_ref`) to make a Checkout Session for.
 fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sale>)> {
     let c = person(db, cfg, h)?;
     let invites = invites_for(db, &c.id)?;
@@ -372,7 +372,7 @@ fn view(db: &Connection, cfg: &Config, h: &HeaderMap) -> R<(TeamView, Option<Sal
         team.links = open_invites(db, &c.username)?.iter().filter(|i| i.team).count() as u32;
         // A team that pays now isn't sold a second subscription, unless an earlier owner bought it.
         if cfg.stripe_success.is_some() && (!paid || !bought) {
-            session = Some((format!("team_{}", hex::encode(&t.id)), (t.asked, hex::encode(&c.id))));
+            session = stripe_ref(db, &c.id).map(|buyer| (format!("team_{}", hex::encode(&t.id)), (t.asked, buyer)));
         }
     }
     Ok((TeamView { team: Some(team), invites }, session))

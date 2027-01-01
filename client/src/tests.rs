@@ -1464,6 +1464,14 @@ impl Transport for Named {
     }
 }
 
+/// What Stripe knows `s`'s account by, which isn't its id.
+fn stripe_ref(path: &std::path::Path, s: &Session<Http>) -> String {
+    let id = hex::encode(s.account.id);
+    let r: String = plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row(&format!("SELECT lower(hex(stripe_ref)) FROM accounts WHERE id = x'{id}'"), [], |r| r.get(0)).unwrap();
+    assert!(r.len() == 32 && r != id);
+    r
+}
+
 fn count(path: &std::path::Path, sql: &str) -> i64 {
     plaintext_server::open_db(path.to_str().unwrap()).unwrap().query_row(sql, [], |r| r.get(0)).unwrap()
 }
@@ -1923,7 +1931,8 @@ fn checkout() {
     assert_eq!((alice.plan.clone(), alice.checkout.clone()), (None, None), "the admin has no plan");
     bob.sync().unwrap();
     assert_eq!(bob.plan.as_ref().unwrap().name, "trial");
-    let link = format!("https://pay.example/x?client_reference_id={}", hex::encode(bob.account.id));
+    // It names bob by a number of his own, never the account id.
+    let link = format!("https://pay.example/x?client_reference_id={}", stripe_ref(&path, &bob));
     assert_eq!(bob.checkout.as_deref(), Some(link.as_str()));
     assert!(bob.problems.is_empty() && !bob.lapsed);
     let v = bob.default_vault().unwrap();
@@ -1953,12 +1962,13 @@ fn checkout() {
     // it replaces, which may still be retrying its renewal, is cancelled and untied.
     // (A link can't carry the metadata a server-made session has, so no checkout needs it here, however late.)
     plaintext_server::open_db(path.to_str().unwrap()).unwrap().execute("UPDATE rules_since SET since = 0", []).unwrap();
-    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 200, "customer": "cus_2", "client_reference_id": hex::encode(bob.account.id), "subscription": "sub_new" } } });
+    let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": { "mode": "subscription", "payment_status": "paid", "created": 200, "customer": "cus_2", "client_reference_id": stripe_ref(&path, &bob), "subscription": "sub_new" } } });
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     let call = stripe_calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert!(call.starts_with("delete /v1/subscriptions/sub_old http/1.1\r\n") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
     assert_eq!(count(&path, "SELECT COUNT(*) FROM billing WHERE customer = 'cus_1' AND account_id IS NULL"), 1);
     assert_eq!(count(&path, &format!("SELECT COUNT(*) FROM billing WHERE customer = 'cus_2' AND subscription = 'sub_new' AND account_id = x'{}'", hex::encode(bob.account.id))), 1);
+    // (The ones below name bob by his account id, as links from servers up to 0.1.36 do.)
     // Sent again, it cancels nothing more; nor does the replaced checkout's, sent again
     // late, or one without a subscription.
     let bob_id = hex::encode(bob.account.id);
@@ -2052,14 +2062,14 @@ fn checkout() {
     assert_eq!(bot.checkout, None, "agents get no checkout link");
 
     // Without trials, an account has no plan and no link; a link that has a query already gets `&`.
-    let (url, _path) = server_with(plaintext_server::Config { open_signup: true, checkout: Some("https://pay.example/x?a=1".into()), ..Default::default() });
+    let (url, path) = server_with(plaintext_server::Config { open_signup: true, checkout: Some("https://pay.example/x?a=1".into()), ..Default::default() });
     let (_, admin) = join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     bob.sync().unwrap();
     assert_eq!((bob.plan.clone(), bob.checkout.clone(), bob.lapsed), (None, None, false), "no plan");
     assert_eq!(status(admin.call::<()>("PUT", "/v1/users/bob/plan", Some(&Some(Plan { name: "personal".into(), quota: None, until: Some(1) })))), 200);
     bob.sync().unwrap();
-    assert_eq!(bob.checkout, Some(format!("https://pay.example/x?a=1&client_reference_id={}", hex::encode(bob.account.id))));
+    assert_eq!(bob.checkout, Some(format!("https://pay.example/x?a=1&client_reference_id={}", stripe_ref(&path, &bob))));
     let (url, _path) = server_with(plaintext_server::Config { open_signup: true, trial: Some(3600), ..Default::default() });
     let _ = join(Http::new(&url), "admin", "admin pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
@@ -2090,7 +2100,7 @@ fn checkout_sessions() {
         stripe_managed: true,
         ..Default::default()
     };
-    let (url, _path) = server_with(cfg.clone());
+    let (url, path) = server_with(cfg.clone());
     let (_, alice) = join(Http::new(&url), "alice", "alice pw", None, "t");
     let (_, mut bob) = join(Http::new(&url), "bob", "bob pw", None, "t");
     let bob_id = hex::encode(bob.account.id);
@@ -2102,8 +2112,11 @@ fn checkout_sessions() {
     assert_eq!(bob.checkout, session);
     let call = calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert!(call.starts_with("post /v1/checkout/sessions ") && call.contains("\r\nauthorization: bearer rk_test\r\n"), "{call}");
+    // Stripe never gets the account id, only a number that stands for it.
+    let bob_ref = stripe_ref(&path, &bob);
+    assert!(!call.contains(&bob_id), "{call}");
     let trial_end = format!("subscription_data%5Btrial_end%5D={}", trial.until.unwrap() - 7200);
-    for p in ["mode=subscription", "line_items%5B0%5D%5Bprice%5D=price_month", &format!("client_reference_id={bob_id}"), &format!("metadata%5Baccount%5D={bob_id}"), "success_url=https%3A%2F%2Fgetplaintext.org%2Fsubscribed%2F", &trial_end] {
+    for p in ["mode=subscription", "line_items%5B0%5D%5Bprice%5D=price_month", &format!("client_reference_id={bob_ref}"), &format!("metadata%5Baccount%5D={bob_ref}"), "success_url=https%3A%2F%2Fgetplaintext.org%2Fsubscribed%2F", &trial_end] {
         assert!(call.contains(p), "{p}: {call}");
     }
     bob.sync().unwrap();
@@ -2123,23 +2136,28 @@ fn checkout_sessions() {
 
     // A Stripe trial's checkout costs nothing yet: it ties the customer (no second checkout), but the trial stays.
     assert_eq!(set(trial.clone()), 200);
-    let made = |customer: &str, created: u64, meta: serde_json::Value| serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
-        "mode": "subscription", "payment_status": "no_payment_required", "created": created, "customer": customer, "client_reference_id": bob_id, "subscription": format!("sub_{customer}"), "metadata": meta } } });
+    let made = |customer: &str, created: u64, account: &str, meta: serde_json::Value| serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
+        "mode": "subscription", "payment_status": "no_payment_required", "created": created, "customer": customer, "client_reference_id": account, "subscription": format!("sub_{customer}"), "metadata": meta } } });
     // Checkouts made from an hour after the server first started with the rule on (sessions made
     // before it lack the metadata).
     let later = now() + 2 * 86400;
     // Only a checkout the server made counts: one from anywhere else on the Stripe account (a
     // Payment Link or trial link naming bob's id, say) lacks the account it writes into the metadata.
-    for meta in [serde_json::json!({}), serde_json::json!({ "account": hex::encode(alice.account.id) })] {
-        assert_eq!(send_stripe(&url, &made("cus_f", later, meta), now(), secret), 200);
-        bob.sync().unwrap();
-        assert_eq!(bob.checkout, session, "not tied");
+    for account in [&bob_id, &bob_ref] {
+        for meta in [serde_json::json!({}), serde_json::json!({ "account": hex::encode(alice.account.id) })] {
+            assert_eq!(send_stripe(&url, &made("cus_f", later, account, meta), now(), secret), 200);
+            bob.sync().unwrap();
+            assert_eq!(bob.checkout, session, "not tied");
+        }
     }
-    // One made before then still counts, and a later one replaces it.
-    assert_eq!(send_stripe(&url, &made("cus_old", 100, serde_json::Value::Null), now(), secret), 200);
+    // One made before then still counts, as does one naming the account id itself (servers up to
+    // 0.1.36), and a later one replaces it.
+    assert_eq!(send_stripe(&url, &made("cus_older", 99, &bob_id, serde_json::Value::Null), now(), secret), 200);
+    assert_eq!(send_stripe(&url, &made("cus_old", 100, &bob_id, serde_json::json!({ "account": bob_id })), now(), secret), 200);
+    assert!(calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_cus_older "));
     bob.sync().unwrap();
     assert_eq!(bob.checkout, None);
-    let checkout = made("cus_t", later, serde_json::json!({ "account": bob_id }));
+    let checkout = made("cus_t", later, &bob_ref, serde_json::json!({ "account": bob_ref }));
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     assert!(calls.recv_timeout(std::time::Duration::from_secs(5)).unwrap().starts_with("delete /v1/subscriptions/sub_cus_old "));
     bob.sync().unwrap();
@@ -6279,7 +6297,10 @@ fn teams() {
     // Joins come in order of time, and this test runs within seconds: bob made it well before.
     db().execute("UPDATE team_members SET joined = joined - 100", []).unwrap();
     let call = wait();
-    for p in ["line_items%5B0%5D%5Bquantity%5D=2", &format!("client_reference_id=team_{team}"), "metadata%5Bseats%5D=2", &format!("subscription_data%5Bmetadata%5D%5Bteam%5D={team}")] {
+    let bob_hex = hex::encode(bob.account.id);
+    let bob_ref = stripe_ref(&path, &bob);
+    assert!(!call.contains(&bob_hex), "Stripe never gets the account id: {call}");
+    for p in [&format!("&metadata%5Bbuyer%5D={bob_ref}"), &format!("subscription_data%5Bmetadata%5D%5Bbuyer%5D={bob_ref}"), "line_items%5B0%5D%5Bquantity%5D=2", &format!("client_reference_id=team_{team}"), "metadata%5Bseats%5D=2", &format!("subscription_data%5Bmetadata%5D%5Bteam%5D={team}")] {
         assert!(call.contains(p), "{p}: {call}");
     }
     assert_eq!(status(bob.create_team("Two", 2)), 409, "one team at a time");
@@ -6291,11 +6312,10 @@ fn teams() {
 
     // Its first invoice may come before its checkout: it pays for the team, and nobody's own plan.
     let end = now() + 30 * 86400;
-    let bob_hex = hex::encode(bob.account.id);
     let invoice = |sub: &str, reason: &str, quantity: u64, end: u64, created: u64| {
         serde_json::json!({ "type": "invoice.paid", "data": { "object": {
             "id": "in_team", "customer": "cus_team", "total": 99 * quantity, "billing_reason": reason, "created": created,
-            "parent": { "type": "subscription_details", "subscription_details": { "subscription": sub, "metadata": { "team": team, "buyer": bob_hex, "made": "1000" } } },
+            "parent": { "type": "subscription_details", "subscription_details": { "subscription": sub, "metadata": { "team": team, "buyer": bob_ref, "made": "1000" } } },
             "lines": { "data": [{ "pricing": { "price_details": { "price": "price_month" } }, "quantity": quantity, "amount": 99 * quantity, "period": { "start": now(), "end": end } }] } } } })
     };
     assert_eq!(send_stripe(&url, &invoice("sub_ok", "subscription_create", 2, end, now()), now(), secret), 200);
@@ -6332,7 +6352,7 @@ fn teams() {
     assert_eq!(count(&path, "SELECT COUNT(*) FROM plans WHERE name = 'personal'"), 0);
     let checkout = serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
         "mode": "subscription", "payment_status": "paid", "created": now() - 60, "customer": "cus_team", "client_reference_id": format!("team_{team}"),
-        "subscription": "sub_ok", "metadata": { "seats": "2", "buyer": bob_hex, "made": "1000" } } } });
+        "subscription": "sub_ok", "metadata": { "seats": "2", "buyer": bob_ref, "made": "1000" } } } });
     assert_eq!(send_stripe(&url, &checkout, now(), secret), 200);
     let t = bob.team().unwrap().team.unwrap();
     assert!(t.paid && t.checkout.is_none(), "paid up: no second subscription");
@@ -6502,6 +6522,13 @@ fn teams() {
         let mut paid = invoice(&sub, "subscription_create", 3, month, now());
         paid["data"]["object"]["customer"] = format!("cus_{sub}").into();
         paid["data"]["object"]["parent"]["subscription_details"]["metadata"] = serde_json::json!({ "team": team, "buyer": carol_hex, "made": made });
+        if invoice_first {
+            // As Stripe's API versions before 2025-03-31 send it, naming her as sessions made now do.
+            let o = paid["data"]["object"].as_object_mut().unwrap();
+            o.remove("parent");
+            o.insert("subscription".into(), sub.as_str().into());
+            o.insert("subscription_details".into(), serde_json::json!({ "metadata": { "team": team, "buyer": stripe_ref(&path, &carol), "made": made } }));
+        }
         drain();
         if invoice_first {
             assert_eq!(send_stripe(&url, &paid, now(), secret), 200);
