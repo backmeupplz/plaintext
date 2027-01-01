@@ -1675,6 +1675,16 @@ pub(crate) mod tests {
         assert_eq!(join(&have, &card(&[("on", "true"), ("2FA on", "true")])), None, "one value doesn't stand for two");
     }
 
+    /// Bitwarden keeps Steam Guard as `steam://<secret>`; the item shows its code, and an export gives the same back.
+    #[test]
+    fn bitwarden_steam_guard() {
+        let json = r#"{"encrypted":false,"items":[{"type":1,"name":"Steam","login":{"username":"ann","password":"pw","totp":"steam://HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ","uris":[]}}]}"#;
+        let v = bitwarden(json.as_bytes()).unwrap();
+        let it = &v[0].items[0].0;
+        assert_eq!(plaintext_core::tools::totp(&it.totp, 1_672_531_200), Some(("7W6CJ".into(), 30)));
+        assert_eq!(to_bitwarden(&[it])["items"][0]["login"]["totp"], "steam://HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ");
+    }
+
     /// The fixture is a real Bitwarden export with passkeys from webauthn.io
     /// (SpecterOps/pass-the-passkey's sample), unedited. Its MIT notice is in
     /// tests/fixtures/bitwarden-passkeys.LICENSE.

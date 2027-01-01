@@ -1108,7 +1108,7 @@ function otpField(label, spec, ticks) {
   const left = el('span', { class: 'muted small-text' })
   // The code after this one, in the last 5 seconds (UI.md "Item detail"); an older desktop app doesn't send it.
   const next = el('span', { class: 'muted small-text' })
-  const group = (c) => `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`
+  const group = (c) => (c.length < 6 ? c : `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`) // Steam's five characters stay together
   let current = ''
   ticks.push(async () => {
     const now = await ask('totp', { spec }).catch(() => null)

@@ -399,12 +399,12 @@ function otpRow(label, spec) {
 }
 
 // Authenticators take a bare base32 secret as a "setup key"; an otpauth:// link
-// is reduced to that unless it sets non-default digits, period or algorithm.
+// is reduced to that unless it sets non-default digits, period or algorithm, or is Steam's.
 function setupKey(spec) {
-  if (!/^otpauth:/i.test(spec.trim())) return [/* i18n */ 'Setup key', spec]
+  if (!/^(otpauth|steam):/i.test(spec.trim())) return [/* i18n */ 'Setup key', spec]
   try {
     const p = new Map([...new URL(spec.trim()).searchParams].map(([k, v]) => [k.toLowerCase(), v]))
-    const plain = (p.get('digits') || '6') === '6' && (p.get('period') || '30') === '30' && (p.get('algorithm') || 'SHA1').toUpperCase() === 'SHA1'
+    const plain = (p.get('digits') || '6') === '6' && (p.get('period') || '30') === '30' && (p.get('algorithm') || 'SHA1').toUpperCase() === 'SHA1' && p.get('encoder')?.toLowerCase() !== 'steam'
     if (plain && p.get('secret')) return [/* i18n */ 'Setup key', p.get('secret')]
   } catch {}
   return [/* i18n */ 'Setup link', spec]

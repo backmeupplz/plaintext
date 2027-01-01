@@ -51,7 +51,7 @@ pub struct Item {
     /// their whole site. Off for items from before it; `template` turns it on (`new_logins_exact`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub exact_host: bool,
-    /// `otpauth://` URI or a base32 secret.
+    /// `otpauth://` URI, a base32 secret or a Steam Guard one (`steam://…`): what `tools::totp` reads.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub totp: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]

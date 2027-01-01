@@ -502,7 +502,7 @@ dialog.sheet .segmented { margin-bottom: 14px; }
 /* Import: what a push or upload that failed says, a line each. */
 .import-warning { white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; }
 /* Import: what's in the file and where each part goes, the bar while it runs, and what it did. */
-.import-total { font-weight: 600; margin: 0 0 12px; }
+.import-total { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0 0 12px; }
 .import-parts { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
 .import-parts li { display: grid; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .import-parts .title { font-weight: 600; overflow-wrap: anywhere; }

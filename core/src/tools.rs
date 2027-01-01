@@ -143,11 +143,16 @@ fn base32_rfc4648(s: &str) -> Option<Vec<u8>> {
     (!out.is_empty()).then_some(out)
 }
 
-/// The current code for an `otpauth://totp/…` URI or a bare base32 secret, and
-/// the seconds it stays valid.
+/// The current code for an `otpauth://totp/…` URI, a bare base32 secret or a Steam Guard
+/// one (`steam://<secret>` as Bitwarden keeps it, or KeePassXC's `encoder=steam` in the
+/// URI), and the seconds it stays valid.
 pub fn totp(spec: &str, now: u64) -> Option<(String, u64)> {
     let (mut secret, mut digits, mut period, mut algo) = (spec.trim().to_string(), 6u32, 30u64, "SHA1".to_string());
     let t = spec.trim();
+    let mut steam = false;
+    if t.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("steam://")) {
+        (secret, steam) = (t[8..].to_string(), true);
+    }
     let uri = t.get(..15).is_some_and(|p| p.eq_ignore_ascii_case("otpauth://totp/"));
     if let Some((_, q)) = uri.then(|| t[15..].split_once('?')).flatten() {
         for kv in q.split('&') {
@@ -158,9 +163,13 @@ pub fn totp(spec: &str, now: u64) -> Option<(String, u64)> {
                 "digits" => digits = v.parse().ok()?,
                 "period" => period = v.parse().ok()?,
                 "algorithm" => algo = v.to_uppercase(),
+                "encoder" => steam = v.eq_ignore_ascii_case("steam"),
                 _ => {}
             }
         }
+    }
+    if steam {
+        (digits, period, algo) = (6, 30, "SHA1".into()); // whatever the URI says; the code's own five characters are below
     }
     if !(6..=10).contains(&digits) || period == 0 {
         return None;
@@ -176,8 +185,13 @@ pub fn totp(spec: &str, now: u64) -> Option<(String, u64)> {
     };
     let off = (mac[mac.len() - 1] & 0xf) as usize;
     let bin = u32::from_be_bytes(mac[off..off + 4].try_into().ok()?) & 0x7fff_ffff;
+    let left = period - now % period;
+    if steam {
+        const ALPHABET: &[u8; 26] = b"23456789BCDFGHJKMNPQRTVWXY";
+        return Some(((0..5).map(|i| ALPHABET[(bin / 26u32.pow(i) % 26) as usize] as char).collect(), left));
+    }
     let code = bin as u64 % 10u64.pow(digits);
-    Some((format!("{code:0width$}", width = digits as usize), period - now % period))
+    Some((format!("{code:0width$}", width = digits as usize), left))
 }
 
 /// Who an `otpauth://totp/…` link sets up a code for, as the link says it: the site and the username there, each "" when
@@ -687,6 +701,23 @@ mod tests {
         assert_eq!((code.as_str(), left), ("287082", 1));
         // A trailing `&`, a bare flag and an upper-case scheme still parse.
         assert_eq!(totp(&format!("OTPAuth://TOTP/x?secret={sha1}&flag&"), 59).unwrap().0, "287082");
+    }
+
+    /// Steam Guard: Bitwarden's `steam://` and KeePassXC's `encoder=steam`, the same secret either way.
+    #[test]
+    fn steam_codes() {
+        // Bitwarden's own test vector, then values computed apart from this code (Python's hmac).
+        assert_eq!(totp("steam://HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ", 1_672_531_200), Some(("7W6CJ".into(), 30)));
+        let secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        for (at, code, left) in [(59, "PV9M4", 1), (1_111_111_109, "PY4YB", 1), (2_000_000_000, "9N776", 10)] {
+            let keepass = format!("otpauth://totp/Steam:ann?secret={secret}&period=30&digits=5&issuer=Steam&encoder=steam");
+            for spec in [format!("steam://{secret}"), format!(" Steam://{}\n", secret.to_lowercase()), keepass] {
+                assert_eq!(totp(&spec, at), Some((code.into(), left)), "{spec}");
+            }
+        }
+        for bad in ["steam://", "steam://not base32!", "steam:/GEZDGNBV", "otpauth://totp/x?encoder=steam"] {
+            assert_eq!(totp(bad, 59), None, "{bad}");
+        }
     }
 
     #[test]

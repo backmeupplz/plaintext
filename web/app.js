@@ -2619,7 +2619,7 @@ function otpRow(label, spec, ticks) {
   const ring = el('span', { class: 'ring', 'aria-hidden': 'true' })
   // The code after this one, in the last 5 seconds (UI.md "Item detail").
   const next = el('span', { class: 'note otp-next' })
-  const group = (c) => `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`
+  const group = (c) => (c.length < 6 ? c : `${c.slice(0, c.length / 2)} ${c.slice(c.length / 2)}`) // Steam's five characters stay together
   const tick = () => {
     const now = Math.floor(Date.now() / 1000)
     const [c, s] = JSON.parse(totp(spec, now))
@@ -7018,7 +7018,7 @@ async function importSheet() {
       what = [el('p', { class: 'import-total' }, t('Stopped after {done} of {n} items', { done: r.items, n: out.reduce((n, o) => n + o[1], 0) })), el('p', {}, text.filter(Boolean).join(' '))]
     } else
       what = [
-        el('p', { class: 'import-total' }, icon('check'), ` ${t('Imported {n} items.', { n: r.items })}`),
+        el('p', { class: 'import-total' }, icon('check'), t('Imported {n} items.', { n: r.items })),
         el(
           'ul',
           { class: 'import-parts' },
