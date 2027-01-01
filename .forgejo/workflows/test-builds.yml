@@ -65,8 +65,8 @@ jobs:
         with:
           workspaces: linux
           shared-key: desktop
-      # Ubuntu 24.04's GTK 4.14 and libadwaita 1.5 are the oldest the app supports, and its glibc 2.39 the oldest the
-      # AppImage runs on.
+      # Ubuntu 24.04's GTK 4.14 and libadwaita 1.5 are the oldest the app supports; the AppImage also runs on older
+      # systems, with this one's glibc.
       - name: GTK 4, libadwaita, and what the packages carry or are checked with
         run: |
           s=; [ "$(id -u)" = 0 ] || s=sudo

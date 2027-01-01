@@ -450,6 +450,7 @@ jobs:
       UBUNTU_IMAGE: "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
       FEDORA_IMAGE: "fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
       ARCH_IMAGE: "archlinux:latest@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c"
+      OLD_UBUNTU_IMAGE: "ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f"
       SNAPCRAFT_IMAGE: "ghcr.io/canonical/snapcraft:8_core24@sha256:f51fc5081f844bece0bb69d7b19a9c543f4666685da630dd9f9f7d0fb74e08f5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -592,6 +593,12 @@ jobs:
       - name: appimage-check on Arch
         if: github.event_name == 'pull_request' && needs.changes.outputs.appimage == 'true'
         uses: docker://${{ github.event.pull_request.user.login != 'renovate' && 'forgejo-ci.invalid/pkgcheck:arch' || env.ARCH_IMAGE }}
+        with:
+          entrypoint: bash
+          args: linux/packaging/check-appimage.sh dist
+      - name: appimage-check on Ubuntu 22.04, whose glibc is older than the bundle's
+        if: github.event_name == 'pull_request' && needs.changes.outputs.appimage == 'true'
+        uses: docker://${{ env.OLD_UBUNTU_IMAGE }}
         with:
           entrypoint: bash
           args: linux/packaging/check-appimage.sh dist

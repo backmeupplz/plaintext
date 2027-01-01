@@ -6,8 +6,8 @@
 #                                               asks for, and the license. It runs on the system's GTK 4 (4.14 or later)
 #                                               and libadwaita (1.5 or later); aur/PKGBUILD installs it as it is.
 #   plaintext-linux-<version>-<arch>.AppImage  the same with GTK 4, libadwaita, the Adwaita icons and the rest of their
-#                                               libraries inside, for distributions without them (glibc as new as the
-#                                               build machine's still comes from the system).
+#                                               libraries inside, for distributions without them. On a glibc older than
+#                                               the build machine's it also runs on its own C library.
 # Usage: linux/packaging/build.sh 0.1.4-test.153 dist
 # Needs Rust and the packages .forgejo/workflows/test-builds.yml installs. The AppImage tools are downloaded and checked
 # against the sums below.
@@ -96,9 +96,35 @@ done
 rm -f "$appdir/usr/lib/libelf.so.1" "$appdir/usr/lib/libzstd.so.1" "$appdir/usr/lib/libffi.so.8"
 # libudev (security keys) reads the system's own udev database, so it comes from the system as well.
 rm -f "$appdir/usr/lib/libudev.so.1"
+# A glibc older than this machine's can't run any of it (Ubuntu 22.04, Debian 12), so there AppRun starts the app with
+# the loader and the C library from here, and with the text libraries linuxdeploy leaves to the system, which are too old
+# for this Pango. A newer system keeps its own, which get its security fixes and which its GL driver was built against.
+# The loader sits next to the app because it's what /proc/self/exe names, and the app looks for the native-messaging host
+# next to that.
+loader=$(patchelf --print-interpreter "$appdir/usr/bin/plaintext-desktop")
+install -Dm755 "$loader" "$appdir/usr/bin/$(basename "$loader")"
+mkdir "$appdir/usr/lib/compat"
+for f in libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libresolv.so.2 libutil.so.1 libanl.so.1 \
+  libharfbuzz.so.0 libfreetype.so.6 libfontconfig.so.1 libfribidi.so.0; do
+  cp -L "/usr/lib/$multiarch/$f" "$appdir/usr/lib/compat/"
+done
+glibc=$(getconf GNU_LIBC_VERSION | cut -d' ' -f2)
+start='exec "$this_dir"/AppRun.wrapped "$@"'
+grep -qxF "$start" "$appdir/AppRun" || { echo "linuxdeploy's AppRun changed"; exit 1; }
+grep -vxF "$start" "$appdir/AppRun" > "$work/AppRun"
+cat >> "$work/AppRun" <<EOF
+# linux/packaging/build.sh: a glibc older than $glibc, or none, gets the bundle's
+system=\$(getconf GNU_LIBC_VERSION 2> /dev/null | cut -d' ' -f2 || true)
+if [ "\$(printf '%s\n' "$glibc" "\$system" | sort -V | head -n 1)" != "$glibc" ]; then
+  exec "\$this_dir/usr/bin/$(basename "$loader")" --library-path "\$this_dir/usr/lib/compat" \\
+    --argv0 "\$this_dir/AppRun.wrapped" "\$this_dir/usr/bin/plaintext-desktop" "\$@"
+fi
+$start
+EOF
+cat "$work/AppRun" > "$appdir/AppRun" # keeps its mode
 # GTK, libadwaita and much of what they load are LGPL: each bundled library's package's copyright file goes along.
 find "$appdir/usr/lib" -type f -name '*.so*' -printf '%P\n' | while read -r f; do
-  dpkg -S "*/$multiarch/$f" | sed 's/: \/.*//' | tr ',' '\n' | sed 's/^ *//; s/:.*//'
+  dpkg -S "*/$multiarch/${f#compat/}" | sed 's/: \/.*//' | tr ',' '\n' | sed 's/^ *//; s/:.*//'
 done | sort -u | while read -r p; do
   install -Dm644 "/usr/share/doc/$p/copyright" "$appdir/usr/share/doc/$p/copyright"
 done

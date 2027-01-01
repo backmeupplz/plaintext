@@ -23,4 +23,3 @@ Not submitted, and why:
 - **Gentoo GURU**: Gentoo forbids contributions made with AI tools (Council, 2024-04-14).
 - **Homebrew core** takes a self-submission only from a GitHub repository with 90 forks, 90 watchers or 225 stars,
   normally at least 30 days old. The tap `backmeupplz/tap` covers Homebrew.
-- **AppImageHub** tests on Ubuntu 22.04, and the AppImage, built on 24.04, needs glibc 2.39.
