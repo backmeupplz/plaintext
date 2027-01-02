@@ -89,8 +89,9 @@ end-to-end encrypted Plaintext password vaults.
   session lives in session storage, in memory only.
 - `unlimitedStorage`: the encrypted vault copies of a large vault can outgrow the default storage quota.
 - `scripting`: puts the extension's own content script into a tab that was already open before the extension was
-  installed or updated, when the person fills a login there, and into a frame of the page's own origin, which may
-  hold the site's login form; and registers the extension's packaged passkey scripts while it is paired with a Plaintext desktop app that answers passkeys through it (the Linux app, and
+  installed or updated, when the person fills a login there, and into the frames a fill may go to: those of the page's
+  own origin and those on its fixed lists of companies' sign-ins and payment providers (it first reads each frame's
+  address and whether it shows a login form); and registers the extension's packaged passkey scripts while it is paired with a Plaintext desktop app that answers passkeys through it (the Linux app, and
   the portable Windows app), otherwise only once the person turns on *Save
   and use passkeys with Plaintext* in its settings. It never runs code from anywhere else.
 - `alarms`: locks the extension after the idle time the person chose, and clears a copied password from the
@@ -109,15 +110,18 @@ end-to-end encrypted Plaintext password vaults.
 - `nativeMessaging` (optional): asked for only when the person chooses to pair the extension with the Plaintext
   desktop app on the same computer, so the app can unlock it.
 - Host permissions and the content script on all http and https sites: a password manager has to find login forms
-  on whatever site the person has a login for, fill them when asked and notice a submitted login to offer saving
-  it. The extension also has to reach the Plaintext server the person signs in to, which can be any address,
+  on whatever site the person has a login for, fill them (when the person picks a login, or as the page loads when
+  one is clearly meant, unless *Sign in automatically* is off) and notice a submitted login to offer saving it. It
+  fills in frames of other origins only where they're on its fixed lists: companies' own sign-ins (Apple's in iCloud)
+  and payment providers' card fields. The extension also has to reach the Plaintext server the person signs in to, which can be any address,
   since people host their own.
 
 **Remote code:** none. Every script and the WebAssembly core ship in the package, and the content security policy
 allows scripts from the extension itself only.
 
-**Data the extension handles (Chrome's form):** authentication information, meaning the logins in the person's
-vaults. It is sent only to the Plaintext server the person signs in to, end-to-end encrypted, to sync their vaults.
+**Data the extension handles (Chrome's form):** authentication information (logins), financial and payment
+information (cards) and personally identifiable information (identities), meaning the items in the person's vaults.
+They are sent only to the Plaintext server the person signs in to, end-to-end encrypted, to sync their vaults.
 If the person turns on Watchtower's breach check, the first five characters of each password's SHA-1 hash go to Have
 I Been Pwned's Pwned Passwords range API (k-anonymity: never a password or a full hash).
 Location isn't ticked: the full view asks the browser for the position only when the person opens Nearby or presses
@@ -129,7 +133,7 @@ purpose, not used to determine creditworthiness or for lending. **Firefox** (the
 `data_collection_permissions`): `authenticationInfo`, `financialAndPaymentInfo` and `personallyIdentifyingInfo`, required.
 Logins, cards and identities sync to the person's server, and Mozilla counts that as transmitting them, encrypted or not.
 
-**Reviewer account:** the extension can't create accounts, so each store's reviewers get one on
+**Reviewer account:** the Chrome, Firefox and Edge reviewers get a ready one (Opera's make their own, above), with logins for two test pages, on
 https://vault.getplaintext.org. Make it when submitting (its 14-day trial starts at signup; after that it can still
 sign in and fill, but not save): `plaintext signup --server https://vault.getplaintext.org --username extreview`,
 then `plaintext add` logins for https://the-internet.herokuapp.com/login (tomsmith / SuperSecretPassword!) and
